@@ -22,6 +22,7 @@ import android.provider.Settings
 import android.text.InputType
 import android.view.View
 import android.widget.Button
+import android.widget.FrameLayout
 import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.LinearLayout
@@ -60,9 +61,9 @@ class MainActivity : Activity() {
         content.setPadding(dp(18), dp(40), dp(18), dp(40))
         scroll.addView(
             content,
-            ScrollView.LayoutParams(
-                ScrollView.LayoutParams.MATCH_PARENT,
-                ScrollView.LayoutParams.WRAP_CONTENT
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT
             )
         )
         setContentView(scroll)
