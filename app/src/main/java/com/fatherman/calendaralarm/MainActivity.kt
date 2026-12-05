@@ -1,0 +1,528 @@
+package com.fatherman.calendaralarm
+
+import android.Manifest
+import android.app.Activity
+import android.app.AlertDialog
+import android.app.NotificationManager
+import android.app.TimePickerDialog
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.graphics.Color
+import android.graphics.Typeface
+import android.media.AudioAttributes
+import android.media.MediaPlayer
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.os.PowerManager
+import android.provider.CalendarContract
+import android.provider.OpenableColumns
+import android.provider.Settings
+import android.text.InputType
+import android.view.View
+import android.widget.Button
+import android.widget.CheckBox
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.Switch
+import android.widget.TextView
+import android.widget.Toast
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
+
+class MainActivity : Activity() {
+
+    companion object {
+        private const val REQ_CAL = 1
+        private const val REQ_NOTIF = 2
+        private const val REQ_PICK = 3
+    }
+
+    private class CalInfo(val id: String, val name: String, val account: String)
+
+    private lateinit var scroll: ScrollView
+    private lateinit var content: LinearLayout
+    private lateinit var prefs: Prefs
+    private var previewPlayer: MediaPlayer? = null
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        prefs = Prefs(this)
+        scroll = ScrollView(this)
+        scroll.setBackgroundColor(Color.parseColor("#101727"))
+        content = LinearLayout(this)
+        content.orientation = LinearLayout.VERTICAL
+        content.setPadding(dp(18), dp(40), dp(18), dp(40))
+        scroll.addView(
+            content,
+            ScrollView.LayoutParams(
+                ScrollView.LayoutParams.MATCH_PARENT,
+                ScrollView.LayoutParams.WRAP_CONTENT
+            )
+        )
+        setContentView(scroll)
+        CalendarJobService.arm(this)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        render()
+        refreshAsync()
+    }
+
+    override fun onPause() {
+        stopPreview()
+        super.onPause()
+    }
+
+    private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
+
+    // ---------- small UI helpers ----------
+
+    private fun title(text: String) {
+        val t = TextView(this)
+        t.text = text
+        t.setTextColor(Color.WHITE)
+        t.textSize = 28f
+        t.setTypeface(Typeface.DEFAULT, Typeface.BOLD)
+        content.addView(t)
+    }
+
+    private fun section(text: String) {
+        val t = TextView(this)
+        t.text = text
+        t.setTextColor(Color.parseColor("#9FB3E6"))
+        t.textSize = 18f
+        t.setTypeface(Typeface.DEFAULT, Typeface.BOLD)
+        t.setPadding(0, dp(28), 0, dp(6))
+        content.addView(t)
+    }
+
+    private fun body(text: String, color: String = "#D7E0F7"): TextView {
+        val t = TextView(this)
+        t.text = text
+        t.setTextColor(Color.parseColor(color))
+        t.textSize = 15f
+        t.setPadding(0, dp(3), 0, dp(3))
+        content.addView(t)
+        return t
+    }
+
+    private fun button(text: String, onClick: () -> Unit): Button {
+        val b = Button(this)
+        b.text = text
+        b.isAllCaps = false
+        b.setOnClickListener { onClick() }
+        content.addView(b)
+        return b
+    }
+
+    private fun switchRow(text: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+        val s = Switch(this)
+        s.text = text
+        s.setTextColor(Color.WHITE)
+        s.textSize = 16f
+        s.isChecked = checked
+        s.setPadding(0, dp(8), 0, dp(8))
+        s.setOnCheckedChangeListener { _, isChecked -> onChange(isChecked) }
+        content.addView(s)
+    }
+
+    private fun toast(msg: String) {
+        Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
+    }
+
+    private fun statusRow(label: String, ok: Boolean, fixText: String, fix: () -> Unit) {
+        if (ok) {
+            body("[OK]  $label", "#9FE6B0")
+        } else {
+            body("[Needed]  $label", "#FFB4A8")
+            button(fixText, fix)
+        }
+    }
+
+    // ---------- screen ----------
+
+    private fun render() {
+        val y = scroll.scrollY
+        content.removeAllViews()
+
+        title("Calendar Alarm")
+        val tz = TimeZone.getDefault()
+        body("Time zone in use: " + tz.id + " (follows your phone)")
+
+        renderSetup()
+        renderStatus()
+        renderCalendars()
+        renderRules()
+        renderSnooze()
+        renderSound()
+        renderUpcoming()
+
+        scroll.post { scroll.scrollTo(0, y) }
+    }
+
+    private fun renderSetup() {
+        section("1. Setup (all must say OK)")
+        statusRow(
+            "Calendar access", Scheduler.hasCalendarPermission(this), "Allow calendar access"
+        ) { requestPermissions(arrayOf(Manifest.permission.READ_CALENDAR), REQ_CAL) }
+
+        if (Build.VERSION.SDK_INT >= 33) {
+            val ok = checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+            statusRow("Notifications", ok, "Allow notifications") {
+                requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQ_NOTIF)
+            }
+        }
+
+        if (Build.VERSION.SDK_INT >= 34) {
+            val nm = getSystemService(NotificationManager::class.java)
+            statusRow("Full-screen alarm over the lock screen", nm.canUseFullScreenIntent(), "Allow full-screen alarms") {
+                try {
+                    startActivity(
+                        Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.parse("package:$packageName"))
+                    )
+                } catch (_: Throwable) {
+                    toast("Open Settings > Apps > Calendar Alarm > Allow full-screen notifications")
+                }
+            }
+        }
+
+        val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+        statusRow(
+            "Battery: not restricted", pm.isIgnoringBatteryOptimizations(packageName), "Turn off battery limits"
+        ) {
+            try {
+                startActivity(
+                    Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName"))
+                )
+            } catch (_: Throwable) {
+                toast("Open Settings > Apps > Calendar Alarm > Battery > Unrestricted")
+            }
+        }
+        body(
+            "Samsung tip: also add this app to Never sleeping apps in Settings > Battery.",
+            "#8FA0C8"
+        )
+    }
+
+    private fun renderStatus() {
+        section("2. Status")
+        val last = prefs.lastRefresh
+        val fmt = SimpleDateFormat("EEE MMM d, h:mm a", Locale.getDefault())
+        val lines = prefs.scheduleSummary.split('\n').count { it.isNotBlank() }
+        body(
+            "Last checked: " + (if (last == 0L) "never" else fmt.format(Date(last))) +
+                "\nAlarms set: " + prefs.scheduledKeys.size
+        )
+        if (prefs.lastError.isNotEmpty()) body("Problem: " + prefs.lastError, "#FFB4A8")
+        if (lines == 0 && prefs.lastError.isEmpty()) {
+            body("No upcoming alarms. Check that your Google calendar is selected below.", "#FFD9A0")
+        }
+        button("Check calendar now") {
+            refreshAsync()
+            toast("Checking...")
+        }
+        button("Ring a test alarm in 10 seconds") {
+            Scheduler.scheduleTest(this, 10)
+            toast("Test alarm in 10 seconds. You can lock the phone.")
+        }
+    }
+
+    private fun loadCalendars(): List<CalInfo> {
+        val out = ArrayList<CalInfo>()
+        if (!Scheduler.hasCalendarPermission(this)) return out
+        val c = contentResolver.query(
+            CalendarContract.Calendars.CONTENT_URI,
+            arrayOf(
+                CalendarContract.Calendars._ID,
+                CalendarContract.Calendars.CALENDAR_DISPLAY_NAME,
+                CalendarContract.Calendars.ACCOUNT_NAME
+            ),
+            null, null,
+            CalendarContract.Calendars.ACCOUNT_NAME + ", " + CalendarContract.Calendars.CALENDAR_DISPLAY_NAME
+        )
+        c?.use {
+            while (it.moveToNext()) {
+                out.add(CalInfo(it.getLong(0).toString(), it.getString(1) ?: "Calendar", it.getString(2) ?: ""))
+            }
+        }
+        return out
+    }
+
+    private fun renderCalendars() {
+        section("3. Which calendars ring")
+        val cals = loadCalendars()
+        if (cals.isEmpty()) {
+            body("No calendars found yet. Allow calendar access, and make sure your Google account is added in Settings > Accounts.", "#FFD9A0")
+            return
+        }
+        val selected = prefs.calendarIds
+        val boxes = ArrayList<Pair<CalInfo, CheckBox>>()
+        for (cal in cals) {
+            val cb = CheckBox(this)
+            cb.text = cal.name + "\n" + cal.account
+            cb.setTextColor(Color.WHITE)
+            cb.isChecked = selected == null || selected.contains(cal.id)
+            boxes.add(Pair(cal, cb))
+            content.addView(cb)
+        }
+        for (pair in boxes) {
+            pair.second.setOnCheckedChangeListener { _, _ ->
+                val chosen = HashSet<String>()
+                for (p in boxes) if (p.second.isChecked) chosen.add(p.first.id)
+                prefs.calendarIds = if (chosen.size == boxes.size) null else chosen
+                refreshAsync()
+            }
+        }
+    }
+
+    private fun clockText(minutes: Int): String {
+        val h24 = minutes / 60
+        val m = minutes % 60
+        val ampm = if (h24 >= 12) "PM" else "AM"
+        val h12 = if (h24 % 12 == 0) 12 else h24 % 12
+        return h12.toString() + ":" + (if (m < 10) "0" else "") + m + " " + ampm
+    }
+
+    private fun renderRules() {
+        section("4. When alarms ring")
+        switchRow("Ring when the event starts", prefs.alarmAtStart) {
+            prefs.alarmAtStart = it
+            refreshAsync()
+        }
+        switchRow("Also ring at each reminder set on the event (10 min, 1 hour, 72 hours, ...)", prefs.useReminders) {
+            prefs.useReminders = it
+            refreshAsync()
+        }
+        switchRow("Alarm for all-day events", prefs.allDayEnabled) {
+            prefs.allDayEnabled = it
+            refreshAsync()
+        }
+        button("All-day alarm time: " + clockText(prefs.allDayMinutes)) {
+            val cur = prefs.allDayMinutes
+            TimePickerDialog(this, { _, h, m ->
+                prefs.allDayMinutes = h * 60 + m
+                refreshAsync()
+            }, cur / 60, cur % 60, false).show()
+        }
+        switchRow("Also use the reminders on all-day events", prefs.allDayUseReminders) {
+            prefs.allDayUseReminders = it
+            refreshAsync()
+        }
+    }
+
+    private fun askNumber(title: String, current: Int, min: Int, max: Int, onOk: (Int) -> Unit) {
+        val input = EditText(this)
+        input.inputType = InputType.TYPE_CLASS_NUMBER
+        input.setText(current.toString())
+        AlertDialog.Builder(this)
+            .setTitle(title)
+            .setView(input)
+            .setPositiveButton("Save") { _, _ ->
+                val v = input.text.toString().toIntOrNull()
+                if (v != null) onOk(v.coerceIn(min, max))
+                render()
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun renderSnooze() {
+        section("5. Snooze")
+        button("Snooze length: " + prefs.snoozeMinutes + " min") {
+            askNumber("Snooze length (minutes, 1 to 120)", prefs.snoozeMinutes, 1, 120) { prefs.snoozeMinutes = it }
+        }
+        val max = prefs.maxSnoozes
+        button("Snoozes allowed per alarm: " + (if (max == 0) "0 (snooze off)" else max.toString())) {
+            askNumber("Snoozes allowed (0 turns snooze off, up to 20)", prefs.maxSnoozes, 0, 20) { prefs.maxSnoozes = it }
+        }
+    }
+
+    private fun renderSound() {
+        section("6. Sound")
+        body("Current: " + Sounds.labelFor(this, prefs))
+        button("Choose a sound") { chooseSound() }
+        button(if (previewPlayer != null) "Stop preview" else "Preview this sound") { togglePreview() }
+        button("Import my own sound (mp4 or audio file)") { pickSound() }
+        switchRow("Start quiet and get gradually louder", prefs.rampUp) { prefs.rampUp = it }
+        switchRow("Vibrate", prefs.vibrate) { prefs.vibrate = it }
+        body("Alarms play at your phone's alarm volume. Raise it with the volume keys while a test alarm rings.", "#8FA0C8")
+    }
+
+    private fun renderUpcoming() {
+        section("7. Next alarms")
+        val fmt = SimpleDateFormat("EEE MMM d, h:mm a", Locale.getDefault())
+        val lines = prefs.scheduleSummary.split('\n').filter { it.isNotBlank() }.take(25)
+        if (lines.isEmpty()) {
+            body("None yet.")
+            return
+        }
+        for (line in lines) {
+            val parts = line.split('\t')
+            if (parts.size < 3) continue
+            val at = parts[0].toLongOrNull() ?: continue
+            body(fmt.format(Date(at)) + "\n" + parts[1] + "  (" + parts[2] + ")")
+        }
+        body("Showing the next ${lines.size} of ${prefs.scheduledKeys.size}.", "#8FA0C8")
+    }
+
+    // ---------- actions ----------
+
+    private fun refreshAsync() {
+        Thread {
+            if (Scheduler.hasCalendarPermission(this)) {
+                Scheduler.refresh(this)
+                CalendarJobService.arm(this)
+            }
+            runOnUiThread { if (!isDestroyed) render() }
+        }.start()
+    }
+
+    private fun chooseSound() {
+        val labels = ArrayList<String>()
+        for (b in Sounds.builtins) labels.add(b.label)
+        val hasCustom = Sounds.hasCustom(this)
+        if (hasCustom) labels.add("Imported: " + (prefs.customSoundName ?: "my sound"))
+        var checked = Sounds.builtins.indexOfFirst { it.key == prefs.soundKey }
+        if (prefs.soundKey == "custom" && hasCustom) checked = labels.size - 1
+        if (checked < 0) checked = 0
+        AlertDialog.Builder(this)
+            .setTitle("Choose a sound")
+            .setSingleChoiceItems(labels.toTypedArray(), checked) { dialog, which ->
+                prefs.soundKey = if (which < Sounds.builtins.size) Sounds.builtins[which].key else "custom"
+                stopPreview()
+                dialog.dismiss()
+                render()
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun stopPreview() {
+        val p = previewPlayer
+        previewPlayer = null
+        if (p != null) {
+            try {
+                p.stop()
+            } catch (_: Throwable) {
+            }
+            p.release()
+        }
+    }
+
+    private fun togglePreview() {
+        if (previewPlayer != null) {
+            stopPreview()
+            render()
+            return
+        }
+        val mp = MediaPlayer()
+        try {
+            mp.setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_ALARM)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                    .build()
+            )
+            if (prefs.soundKey == "custom" && Sounds.hasCustom(this)) {
+                mp.setDataSource(Sounds.customFile(this).absolutePath)
+            } else {
+                val afd = resources.openRawResourceFd(Sounds.builtinFor(prefs.soundKey).resId)
+                mp.setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
+                afd.close()
+            }
+            mp.setOnCompletionListener {
+                stopPreview()
+                render()
+            }
+            mp.prepare()
+            mp.start()
+            previewPlayer = mp
+        } catch (t: Throwable) {
+            mp.release()
+            toast("Could not play that sound")
+        }
+        render()
+    }
+
+    private fun pickSound() {
+        val i = Intent(Intent.ACTION_OPEN_DOCUMENT)
+        i.addCategory(Intent.CATEGORY_OPENABLE)
+        i.type = "*/*"
+        i.putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("audio/*", "video/mp4", "video/*"))
+        @Suppress("DEPRECATION")
+        startActivityForResult(i, REQ_PICK)
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        @Suppress("DEPRECATION")
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == REQ_PICK && resultCode == RESULT_OK) {
+            val uri = data?.data ?: return
+            importSound(uri)
+        }
+    }
+
+    private fun importSound(uri: Uri) {
+        toast("Importing...")
+        val appContext = applicationContext
+        Thread {
+            var ok = false
+            var name = "my sound"
+            try {
+                contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
+                    if (it.moveToFirst()) name = it.getString(0) ?: name
+                }
+                val tmp = File(appContext.filesDir, "custom_sound.tmp")
+                contentResolver.openInputStream(uri)?.use { input ->
+                    tmp.outputStream().use { out -> input.copyTo(out) }
+                }
+                val mp = MediaPlayer()
+                try {
+                    mp.setDataSource(tmp.absolutePath)
+                    mp.prepare()
+                    ok = mp.duration > 0
+                } finally {
+                    mp.release()
+                }
+                if (ok) {
+                    val dest = Sounds.customFile(appContext)
+                    if (dest.exists()) dest.delete()
+                    ok = tmp.renameTo(dest)
+                } else {
+                    tmp.delete()
+                }
+            } catch (_: Throwable) {
+                ok = false
+            }
+            runOnUiThread {
+                if (ok) {
+                    prefs.customSoundName = name
+                    prefs.soundKey = "custom"
+                    toast("Imported: $name")
+                } else {
+                    toast("That file could not be played")
+                }
+                render()
+            }
+        }.start()
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        refreshAsync()
+        render()
+    }
+
+    override fun onDestroy() {
+        stopPreview()
+        super.onDestroy()
+    }
+}
