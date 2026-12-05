@@ -44,8 +44,6 @@ class MainActivity : Activity() {
         private const val REQ_PICK = 3
     }
 
-    private class CalInfo(val id: String, val name: String, val account: String)
-
     private lateinit var scroll: ScrollView
     private lateinit var content: LinearLayout
     private lateinit var prefs: Prefs
@@ -235,51 +233,67 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun loadCalendars(): List<CalInfo> {
-        val out = ArrayList<CalInfo>()
-        if (!Scheduler.hasCalendarPermission(this)) return out
-        val c = contentResolver.query(
-            CalendarContract.Calendars.CONTENT_URI,
-            arrayOf(
-                CalendarContract.Calendars._ID,
-                CalendarContract.Calendars.CALENDAR_DISPLAY_NAME,
-                CalendarContract.Calendars.ACCOUNT_NAME
-            ),
-            null, null,
-            CalendarContract.Calendars.ACCOUNT_NAME + ", " + CalendarContract.Calendars.CALENDAR_DISPLAY_NAME
-        )
-        c?.use {
-            while (it.moveToNext()) {
-                out.add(CalInfo(it.getLong(0).toString(), it.getString(1) ?: "Calendar", it.getString(2) ?: ""))
-            }
-        }
-        return out
-    }
-
     private fun renderCalendars() {
         section("3. Which calendars ring")
-        val cals = loadCalendars()
+        val cals = CalendarList.load(this)
         if (cals.isEmpty()) {
-            body("No calendars found yet. Allow calendar access, and make sure your Google account is added in Settings > Accounts.", "#FFD9A0")
+            body("No calendars found yet. Allow calendar access above, then add your Google account to the phone.", "#FFD9A0")
+            button("Add a Google account") { addGoogleAccount() }
             return
         }
-        val selected = prefs.calendarIds
+        val selected = CalendarList.selectedIds(this, prefs)
         val boxes = ArrayList<Pair<CalInfo, CheckBox>>()
-        for (cal in cals) {
+
+        fun addBox(cal: CalInfo, label: String) {
             val cb = CheckBox(this)
-            cb.text = cal.name + "\n" + cal.account
+            cb.text = label
             cb.setTextColor(Color.WHITE)
-            cb.isChecked = selected == null || selected.contains(cal.id)
+            cb.isChecked = selected.contains(cal.id)
             boxes.add(Pair(cal, cb))
             content.addView(cb)
         }
+
+        val main = cals.filter { it.defaultOn }
+        val other = cals.filter { !it.defaultOn }
+
+        body("Google accounts on this phone:", "#8FA0C8")
+        if (main.isEmpty()) {
+            body("No Google calendar found. Tap the button below to add your Google account.", "#FFD9A0")
+        }
+        var lastAccount = ""
+        for (cal in main) {
+            if (cal.account != lastAccount) {
+                body(cal.account, "#9FB3E6")
+                lastAccount = cal.account
+            }
+            addBox(cal, cal.displayName)
+        }
+        button("Add a Google account") { addGoogleAccount() }
+
+        if (other.isNotEmpty()) {
+            body("Other calendars (off by default: holidays, birthdays, Samsung, phone-only):", "#8FA0C8")
+            for (cal in other) {
+                addBox(cal, cal.rawName + "  (" + cal.account + ")")
+            }
+        }
+
         for (pair in boxes) {
             pair.second.setOnCheckedChangeListener { _, _ ->
                 val chosen = HashSet<String>()
                 for (p in boxes) if (p.second.isChecked) chosen.add(p.first.id)
-                prefs.calendarIds = if (chosen.size == boxes.size) null else chosen
+                prefs.calendarIds = chosen
                 refreshAsync()
             }
+        }
+    }
+
+    private fun addGoogleAccount() {
+        try {
+            val i = Intent(Settings.ACTION_ADD_ACCOUNT)
+            i.putExtra(Settings.EXTRA_ACCOUNT_TYPES, arrayOf("com.google"))
+            startActivity(i)
+        } catch (_: Throwable) {
+            toast("Open Settings > Accounts and backup > Manage accounts > Add account > Google")
         }
     }
 

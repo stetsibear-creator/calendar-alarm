@@ -109,7 +109,7 @@ object Scheduler {
     private fun plan(ctx: Context, prefs: Prefs): List<Planned> {
         val now = System.currentTimeMillis()
         val windowEnd = now + prefs.lookaheadDays * DAY
-        val selected = prefs.calendarIds
+        val selected = CalendarList.selectedIds(ctx, prefs)
         val out = ArrayList<Planned>()
         val seen = HashSet<String>()
         val reminderCache = HashMap<Long, List<Int>>()
@@ -144,7 +144,7 @@ object Scheduler {
 
                 // 2 = cancelled event, 2 = you declined the invite.
                 if (status == 2 || selfStatus == 2) continue
-                if (selected != null && !selected.contains(calId)) continue
+                if (!selected.contains(calId)) continue
 
                 if (allDay) {
                     if (!prefs.allDayEnabled) continue
