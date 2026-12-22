@@ -160,8 +160,17 @@ check "the banner button opens the puzzle screen" 'adb shell cmd statusbar expan
 shot puzzle_math
 check "solving the math puzzle on screen turns it off" 'solvemath && waitlog "DISMISSED: mathp" 8 && silent'
 
+# power button while the banner is up
+adb shell input keyevent HOME; sleep 1
+ci --es do add --es id power --ei s 5 --es puzzle math; waitlog "RANG: power" 20; sleep 4
+adb shell input keyevent POWER; sleep 6; shot power_button
+check "power button does not stop a ringing alarm" 'sounding'
+check "power button brings up the full alarm screen" 'dump | grep -q "Math 1 of 3"'
+ci --es do dismiss --ez cheat true; silent; sleep 3
+
 # the rest ring with the screen off, as at night
-dark() { adb shell input keyevent SLEEP; sleep 3; }
+# (a banner that is still closing would light the screen again, so give it time to go)
+dark() { sleep 4; adb shell input keyevent SLEEP; sleep 3; }
 ci --es do sentence; dark; ci --es do add --es id typep --ei s 5 --es puzzle type
 waitlog "RANG: typep" 20; sleep 4; shot puzzle_type
 adb shell input text 'feet%son%sthe%sfloor%slights%son'

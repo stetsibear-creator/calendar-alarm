@@ -94,12 +94,13 @@ class AlarmService : Service() {
 
     private fun finish(startId: Int) {
         quiet()
+        // First, so the closing banner cannot light the screen again if the power button is pressed now.
+        stopForeground(STOP_FOREGROUND_REMOVE)
         announce()
         AlarmEngine.stopHeartbeat(this)
         // A snooze must be handed to Android before the phone is allowed to sleep or stop this app.
         AlarmEngine.syncSafely(this)
         releaseWake()
-        stopForeground(STOP_FOREGROUND_REMOVE)
         // With an id, a new alarm that arrived this instant is not cut off.
         stopSelf(startId)
     }
