@@ -29,6 +29,11 @@ android {
         debug {
             signingConfig signingConfigs.debug
         }
+        // Same app plus a remote control for the automatic tests. Never released.
+        ci {
+            initWith debug
+            matchingFallbacks = ['debug']
+        }
     }
 
     compileOptions {
@@ -39,4 +44,8 @@ android {
     kotlinOptions {
         jvmTarget = '17'
     }
+}
+
+dependencies {
+    testImplementation 'junit:junit:4.13.2'
 }

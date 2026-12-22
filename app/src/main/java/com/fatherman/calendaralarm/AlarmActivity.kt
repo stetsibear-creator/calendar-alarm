@@ -11,6 +11,7 @@ import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Bundle
 import android.view.Gravity
+import android.view.KeyEvent
 import android.view.View
 import android.view.WindowManager
 import android.widget.Button
@@ -87,10 +88,22 @@ class AlarmActivity : Activity() {
         render()
     }
 
+    /** Back must not hide a ringing alarm. */
+    @Deprecated("Deprecated in Java")
+    @android.annotation.SuppressLint("MissingSuperCall")
+    override fun onBackPressed() {
+    }
+
+    /** Volume keys do nothing here, so a sleepy hand cannot turn the alarm down. */
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean = when (event.keyCode) {
+        KeyEvent.KEYCODE_VOLUME_UP, KeyEvent.KEYCODE_VOLUME_DOWN, KeyEvent.KEYCODE_VOLUME_MUTE -> true
+        else -> super.dispatchKeyEvent(event)
+    }
+
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
 
     private fun render() {
-        val list = AlarmService.snapshot()
+        val list = AlarmEngine.ringing(this)
         if (list.isEmpty()) {
             finish()
             return
@@ -99,7 +112,7 @@ class AlarmActivity : Activity() {
         root.removeAllViews()
 
         val header = TextView(this)
-        header.text = if (list.size == 1) "Calendar alarm" else list.size.toString() + " calendar alarms"
+        header.text = if (list.size == 1) "Alarm" else list.size.toString() + " alarms"
         header.setTextColor(Color.parseColor("#9FB3E6"))
         header.textSize = 16f
         header.gravity = Gravity.CENTER
@@ -119,9 +132,9 @@ class AlarmActivity : Activity() {
             root.addView(title)
 
             val whenText = if (r.allDay) {
-                "All day - " + dateFmt.format(Date(r.start))
+                "All day - " + dateFmt.format(Date(r.eventStart))
             } else {
-                dateFmt.format(Date(r.start)) + " at " + timeFmt.format(Date(r.start))
+                dateFmt.format(Date(r.eventStart)) + " at " + timeFmt.format(Date(r.eventStart))
             }
             val sub = TextView(this)
             sub.text = if (r.label.isNotEmpty()) r.label + "\n" + whenText else whenText
@@ -131,8 +144,7 @@ class AlarmActivity : Activity() {
             root.addView(sub)
         }
 
-        val max = prefs.maxSnoozes
-        val canSnooze = max > 0 && list.any { it.snoozeCount < max }
+        val canSnooze = AlarmLogic.canSnooze(list, prefs.maxSnoozes)
 
         val spacer = View(this)
         root.addView(spacer, LinearLayout.LayoutParams(1, dp(56)))

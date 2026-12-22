@@ -5,7 +5,7 @@ import android.content.SharedPreferences
 
 class Prefs(context: Context) {
     private val sp: SharedPreferences =
-        context.applicationContext.getSharedPreferences("settings", Context.MODE_PRIVATE)
+        Storage.ctx(context).getSharedPreferences("settings", Context.MODE_PRIVATE)
 
     var alarmAtStart: Boolean
         get() = sp.getBoolean("alarmAtStart", true)
@@ -41,6 +41,16 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("rampUp", true)
         set(v) { sp.edit().putBoolean("rampUp", v).apply() }
 
+    /** Percent of the phone's highest alarm volume. The phone is set to this while an alarm rings. */
+    var loudness: Int
+        get() = sp.getInt("loudness", 100)
+        set(v) { sp.edit().putInt("loudness", v).apply() }
+
+    /** Boosts the sound past the phone's normal highest volume. */
+    var extraLoud: Boolean
+        get() = sp.getBoolean("extraLoud", true)
+        set(v) { sp.edit().putBoolean("extraLoud", v).apply() }
+
     var vibrate: Boolean
         get() = sp.getBoolean("vibrate", true)
         set(v) { sp.edit().putBoolean("vibrate", v).apply() }
@@ -74,14 +84,9 @@ class Prefs(context: Context) {
             e.apply()
         }
 
-    var scheduledKeys: Set<String>
-        get() = sp.getStringSet("scheduledKeys", emptySet())?.toSet() ?: emptySet()
-        set(v) { sp.edit().putStringSet("scheduledKeys", HashSet(v)).apply() }
-
-    /** Lines of: fireAt, title, label separated by a tab. */
-    var scheduleSummary: String
-        get() = sp.getString("scheduleSummary", "") ?: ""
-        set(v) { sp.edit().putString("scheduleSummary", v).apply() }
+    var askedNotifications: Boolean
+        get() = sp.getBoolean("askedNotifications", false)
+        set(v) { sp.edit().putBoolean("askedNotifications", v).apply() }
 
     var lastRefresh: Long
         get() = sp.getLong("lastRefresh", 0L)

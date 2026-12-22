@@ -1,13 +1,9 @@
 package com.fatherman.calendaralarm
 
 import android.Manifest
-import android.app.AlarmManager
-import android.app.PendingIntent
 import android.content.ContentUris
 import android.content.Context
-import android.content.Intent
 import android.content.pm.PackageManager
-import android.net.Uri
 import android.provider.CalendarContract
 import java.util.Calendar
 import java.util.TimeZone
@@ -17,30 +13,10 @@ object Scheduler {
     private const val DAY = 24L * 60L * 60L * 1000L
     private val lock = Any()
 
-    private class Planned(
-        val fireAt: Long,
-        val key: String,
-        val title: String,
-        val label: String,
-        val allDay: Boolean,
-        val eventStart: Long
-    )
-
     fun hasCalendarPermission(ctx: Context): Boolean =
         ctx.checkSelfPermission(Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED
 
-    private fun ringIntent(ctx: Context, key: String): Intent =
-        Intent(ctx, AlarmService::class.java)
-            .setAction(AlarmService.ACTION_RING)
-            .setData(Uri.parse("calalarm://alarm/$key"))
-
-    private fun showAppPending(ctx: Context): PendingIntent =
-        PendingIntent.getActivity(
-            ctx, 0, Intent(ctx, MainActivity::class.java),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-        )
-
-    /** Reads the calendar and (re)schedules every upcoming alarm. Safe to call from any thread. */
+    /** Reads the calendar and updates its alarms. Safe to call from any thread. */
     fun refresh(context: Context) {
         val ctx = context.applicationContext
         val prefs = Prefs(ctx)
@@ -56,61 +32,17 @@ object Scheduler {
     }
 
     private fun doRefresh(ctx: Context, prefs: Prefs) {
-        val am = ctx.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-
-        // Cancel everything this app scheduled last time.
-        for (key in prefs.scheduledKeys) {
-            val old = PendingIntent.getForegroundService(
-                ctx, 0, ringIntent(ctx, key),
-                PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
-            )
-            if (old != null) {
-                am.cancel(old)
-                old.cancel()
-            }
-        }
-        prefs.scheduledKeys = emptySet()
-        prefs.scheduleSummary = ""
-
-        if (!hasCalendarPermission(ctx)) {
-            throw IllegalStateException("Calendar permission is off")
-        }
-
-        val planned = plan(ctx, prefs).sortedBy { it.fireAt }.take(MAX_ALARMS)
-        val showPi = showAppPending(ctx)
-        val keys = HashSet<String>()
-        val summary = StringBuilder()
-        var lines = 0
-
-        for (p in planned) {
-            val intent = ringIntent(ctx, p.key)
-                .putExtra(AlarmService.EXTRA_TITLE, p.title)
-                .putExtra(AlarmService.EXTRA_LABEL, p.label)
-                .putExtra(AlarmService.EXTRA_START, p.eventStart)
-                .putExtra(AlarmService.EXTRA_ALL_DAY, p.allDay)
-                .putExtra(AlarmService.EXTRA_SNOOZE_COUNT, 0)
-            val pi = PendingIntent.getForegroundService(
-                ctx, 0, intent,
-                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-            )
-            am.setAlarmClock(AlarmManager.AlarmClockInfo(p.fireAt, showPi), pi)
-            keys.add(p.key)
-            if (lines < 60) {
-                summary.append(p.fireAt).append('\t')
-                    .append(p.title.replace('\t', ' ').replace('\n', ' ')).append('\t')
-                    .append(p.label).append('\n')
-                lines++
-            }
-        }
-        prefs.scheduledKeys = keys
-        prefs.scheduleSummary = summary.toString()
+        // Any failure here throws before the saved alarms are touched, so they keep working.
+        if (!hasCalendarPermission(ctx)) throw IllegalStateException("Calendar permission is off")
+        val fresh = plan(ctx, prefs).sortedBy { it.fireAt }.take(MAX_ALARMS)
+        AlarmEngine.replaceCalendar(ctx, fresh)
     }
 
-    private fun plan(ctx: Context, prefs: Prefs): List<Planned> {
+    private fun plan(ctx: Context, prefs: Prefs): List<Alarm> {
         val now = System.currentTimeMillis()
         val windowEnd = now + prefs.lookaheadDays * DAY
         val selected = CalendarList.selectedIds(ctx, prefs)
-        val out = ArrayList<Planned>()
+        val out = ArrayList<Alarm>()
         val seen = HashSet<String>()
         val reminderCache = HashMap<Long, List<Int>>()
 
@@ -192,14 +124,14 @@ object Scheduler {
     }
 
     private fun addPlanned(
-        out: MutableList<Planned>, seen: MutableSet<String>, now: Long, windowEnd: Long,
+        out: MutableList<Alarm>, seen: MutableSet<String>, now: Long, windowEnd: Long,
         eventId: Long, begin: Long, fireAt: Long, title: String, label: String,
         allDay: Boolean, eventStart: Long
     ) {
-        if (fireAt <= now + 3000L || fireAt > windowEnd) return
+        if (fireAt <= now - AlarmLogic.CALENDAR_GRACE || fireAt > windowEnd) return
         val key = eventId.toString() + "_" + begin + "_" + fireAt
         if (!seen.add(key)) return
-        out.add(Planned(fireAt, key, title, label, allDay, eventStart))
+        out.add(Alarm(key, Alarm.SOURCE_CALENDAR, title, label, fireAt, eventStart, allDay))
     }
 
     private fun reminders(ctx: Context, eventId: Long, cache: HashMap<Long, List<Int>>): List<Int> {
@@ -233,24 +165,5 @@ object Scheduler {
             min % 60 == 0 -> plural(min / 60, "hour")
             else -> plural(min, "minute")
         }
-    }
-
-    /** Rings a test alarm a few seconds from now. Not tracked, so refresh never cancels it. */
-    fun scheduleTest(context: Context, seconds: Int) {
-        val ctx = context.applicationContext
-        val am = ctx.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-        val at = System.currentTimeMillis() + seconds * 1000L
-        val intent = Intent(ctx, AlarmService::class.java)
-            .setAction(AlarmService.ACTION_RING)
-            .setData(Uri.parse("calalarm://test/$at"))
-            .putExtra(AlarmService.EXTRA_TITLE, "Test alarm")
-            .putExtra(AlarmService.EXTRA_LABEL, "If you can see and hear this, it works")
-            .putExtra(AlarmService.EXTRA_START, at)
-            .putExtra(AlarmService.EXTRA_ALL_DAY, false)
-            .putExtra(AlarmService.EXTRA_SNOOZE_COUNT, 0)
-        val pi = PendingIntent.getForegroundService(
-            ctx, 0, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-        )
-        am.setAlarmClock(AlarmManager.AlarmClockInfo(at, showAppPending(ctx)), pi)
     }
 }

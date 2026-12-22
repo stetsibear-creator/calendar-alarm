@@ -1,0 +1,74 @@
+package com.fatherman.calendaralarm
+
+import android.annotation.SuppressLint
+import android.content.Context
+import org.json.JSONArray
+import org.json.JSONObject
+
+/** The saved list of alarms. Every change is on disk before the call returns. */
+@SuppressLint("ApplySharedPref")
+class AlarmStore(context: Context) {
+    private val sp = Storage.ctx(context).getSharedPreferences("alarms", Context.MODE_PRIVATE)
+
+    fun load(): List<Alarm> {
+        val out = ArrayList<Alarm>()
+        val arr = try {
+            JSONArray(sp.getString("list", "[]"))
+        } catch (_: Throwable) {
+            JSONArray()
+        }
+        for (i in 0 until arr.length()) {
+            // One unreadable alarm must not take the others down with it.
+            try {
+                out.add(fromJson(arr.getJSONObject(i)))
+            } catch (_: Throwable) {
+            }
+        }
+        return out
+    }
+
+    fun save(alarms: List<Alarm>) {
+        val arr = JSONArray()
+        for (a in alarms) arr.put(toJson(a))
+        sp.edit().putString("list", arr.toString()).commit()
+    }
+
+    fun doneIds(): Set<String> = done().keys
+
+    fun addDone(ids: Collection<String>, now: Long) {
+        if (ids.isEmpty()) return
+        val all = HashMap(done().filterValues { now - it < AlarmLogic.DONE_KEEP })
+        for (id in ids) all[id] = now
+        sp.edit().putStringSet("done", all.mapTo(HashSet()) { it.value.toString() + "|" + it.key }).commit()
+    }
+
+    private fun done(): Map<String, Long> {
+        val out = HashMap<String, Long>()
+        for (s in sp.getStringSet("done", emptySet()) ?: emptySet()) {
+            val at = s.substringBefore('|').toLongOrNull() ?: continue
+            out[s.substringAfter('|')] = at
+        }
+        return out
+    }
+
+    /** Ids currently handed to Android. */
+    var registered: Set<String>
+        get() = sp.getStringSet("registered", emptySet())?.toSet() ?: emptySet()
+        set(v) { sp.edit().putStringSet("registered", HashSet(v)).commit() }
+
+    /** The phone's alarm volume before we raised it, or -1. */
+    var savedVolume: Int
+        get() = sp.getInt("savedVolume", -1)
+        set(v) { sp.edit().putInt("savedVolume", v).commit() }
+
+    private fun toJson(a: Alarm) = JSONObject()
+        .put("id", a.id).put("source", a.source).put("title", a.title).put("label", a.label)
+        .put("fireAt", a.fireAt).put("eventStart", a.eventStart).put("allDay", a.allDay)
+        .put("snoozeCount", a.snoozeCount).put("ringing", a.ringing).put("ringingSince", a.ringingSince)
+
+    private fun fromJson(o: JSONObject) = Alarm(
+        o.getString("id"), o.getString("source"), o.getString("title"), o.optString("label"),
+        o.getLong("fireAt"), o.optLong("eventStart"), o.optBoolean("allDay"),
+        o.optInt("snoozeCount"), o.optBoolean("ringing"), o.optLong("ringingSince")
+    )
+}

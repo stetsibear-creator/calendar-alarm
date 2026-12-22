@@ -1,0 +1,19 @@
+package com.fatherman.calendaralarm
+
+import android.app.Application
+
+class App : Application() {
+    override fun onCreate() {
+        super.onCreate()
+        val previous = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, error ->
+            try {
+                AlarmLog.add(this, "APP CRASHED: " + error.javaClass.simpleName + ": " + error.message)
+                if (AlarmEngine.ringing(this).isNotEmpty()) AlarmEngine.startHeartbeat(this, 2_000L)
+            } catch (_: Throwable) {
+            }
+            previous?.uncaughtException(thread, error)
+        }
+        Storage.migrate(this)
+    }
+}

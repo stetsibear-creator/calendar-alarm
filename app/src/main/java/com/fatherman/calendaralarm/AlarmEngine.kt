@@ -1,0 +1,166 @@
+package com.fatherman.calendaralarm
+
+import android.app.AlarmManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+
+/**
+ * Keeps Android's alarm clock matched to the saved list. Three layers:
+ * 1. every alarm is registered as a real alarm clock alarm,
+ * 2. a backup alarm 30 seconds later re-checks that it rang,
+ * 3. while ringing, a check every minute restarts the ringing if Android killed the app.
+ */
+object AlarmEngine {
+    private val lock = Any()
+    const val HEARTBEAT_MS = 60_000L
+
+    private fun am(ctx: Context) = ctx.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+
+    private const val UPDATE = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+
+    private fun ringIntent(ctx: Context, id: String) = Intent(ctx, AlarmService::class.java)
+        .setAction(AlarmService.ACTION_RING)
+        .setData(Uri.Builder().scheme("calalarm").authority("alarm").appendPath(id).build())
+        .putExtra(AlarmService.EXTRA_ID, id)
+
+    private fun guardPending(ctx: Context) = PendingIntent.getBroadcast(
+        ctx, 10, Intent(ctx, GuardReceiver::class.java), UPDATE
+    )
+
+    private fun heartbeatPending(ctx: Context) = PendingIntent.getForegroundService(
+        ctx, 11, Intent(ctx, AlarmService::class.java).setAction(AlarmService.ACTION_HEARTBEAT), UPDATE
+    )
+
+    private fun clock(ctx: Context, at: Long, pi: PendingIntent) {
+        val show = PendingIntent.getActivity(ctx, 0, Intent(ctx, MainActivity::class.java), UPDATE)
+        am(ctx).setAlarmClock(AlarmManager.AlarmClockInfo(at, show), pi)
+    }
+
+    // ---------- reading ----------
+
+    fun all(ctx: Context): List<Alarm> = synchronized(lock) { AlarmStore(ctx).load() }
+
+    fun ringing(ctx: Context): List<Alarm> = all(ctx).filter { it.ringing }
+
+    // ---------- changing ----------
+
+    fun put(ctx: Context, alarm: Alarm) {
+        synchronized(lock) {
+            val s = AlarmStore(ctx)
+            s.save(s.load().filter { it.id != alarm.id } + alarm)
+        }
+        sync(ctx)
+    }
+
+    fun replaceCalendar(ctx: Context, fresh: List<Alarm>) {
+        synchronized(lock) {
+            val s = AlarmStore(ctx)
+            s.save(AlarmLogic.mergeCalendar(s.load(), s.doneIds(), fresh, System.currentTimeMillis()))
+        }
+        sync(ctx)
+    }
+
+    /** Marks an alarm as ringing. Returns false if it already rang, was deleted, or was moved. */
+    fun startRinging(ctx: Context, id: String): Boolean = synchronized(lock) {
+        val s = AlarmStore(ctx)
+        val list = s.load()
+        val now = System.currentTimeMillis()
+        val a = list.firstOrNull { it.id == id }
+        if (a == null || !AlarmLogic.canStartRinging(a, now)) return false
+        val lateMs = now - a.fireAt
+        s.save(list.map { if (it.id == id) it.copy(ringing = true, ringingSince = now) else it })
+        AlarmLog.add(
+            ctx, "RANG: " + a.title +
+                (if (lateMs > 5_000) " (" + lateMs / 1000 + " seconds late)" else " (on time)")
+        )
+        true
+    }
+
+    fun dismissRinging(ctx: Context) {
+        synchronized(lock) {
+            val s = AlarmStore(ctx)
+            val (ringing, rest) = s.load().partition { it.ringing }
+            s.addDone(ringing.map { it.id }, System.currentTimeMillis())
+            s.save(rest)
+            for (a in ringing) AlarmLog.add(ctx, "DISMISSED: " + a.title)
+        }
+    }
+
+    /** Returns false, changing nothing, when snooze is not allowed. */
+    fun snoozeRinging(ctx: Context): Boolean = synchronized(lock) {
+        val s = AlarmStore(ctx)
+        val prefs = Prefs(ctx)
+        val list = s.load()
+        val ringing = list.filter { it.ringing }
+        if (!AlarmLogic.canSnooze(ringing, prefs.maxSnoozes)) return false
+        val now = System.currentTimeMillis()
+        s.save(list.map {
+            if (it.ringing) AlarmLogic.snooze(it, now, prefs.snoozeMinutes, prefs.maxSnoozes) else it
+        })
+        for (a in ringing) AlarmLog.add(ctx, "SNOOZED " + prefs.snoozeMinutes + " min: " + a.title)
+        true
+    }
+
+    // ---------- Android side ----------
+
+    /** Makes Android's alarms match the saved list. Safe to call at any time, from any thread. */
+    fun sync(context: Context) {
+        val ctx = context.applicationContext ?: context
+        val missed: List<Alarm>
+        synchronized(lock) {
+            val s = AlarmStore(ctx)
+            val now = System.currentTimeMillis()
+            val split = AlarmLogic.splitMissed(s.load(), now, AlarmService.running)
+            missed = split.missed
+            if (missed.isNotEmpty()) {
+                s.save(split.keep)
+                s.addDone(missed.map { it.id }, now)
+            }
+
+            val wanted = AlarmLogic.toRegister(split.keep)
+            val wantedIds = wanted.mapTo(HashSet()) { it.id }
+            for (id in s.registered) {
+                if (id in wantedIds) continue
+                val old = PendingIntent.getForegroundService(
+                    ctx, 0, ringIntent(ctx, id), PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
+                )
+                if (old != null) {
+                    am(ctx).cancel(old)
+                    old.cancel()
+                }
+            }
+            // Saved before registering: a crash in between can only leave an extra id, never a lost alarm.
+            s.registered = wantedIds
+            for (a in wanted) {
+                // An overdue alarm (phone was off) is registered in the past, so Android fires it at once.
+                clock(ctx, a.fireAt, PendingIntent.getForegroundService(ctx, 0, ringIntent(ctx, a.id), UPDATE))
+            }
+
+            val guard = AlarmLogic.guardTime(split.keep, now)
+            if (guard != null) clock(ctx, guard, guardPending(ctx)) else am(ctx).cancel(guardPending(ctx))
+
+            // An alarm was ringing when the phone or app died: start it again.
+            if (split.keep.any { it.ringing } && !AlarmService.running) startHeartbeat(ctx, 1_000L)
+        }
+        for (a in missed) AlarmLog.add(ctx, "MISSED (phone was off or app was stopped): " + a.title)
+        if (missed.isNotEmpty()) Notices.missed(ctx, missed)
+    }
+
+    fun startHeartbeat(ctx: Context, delay: Long = HEARTBEAT_MS) =
+        clock(ctx, System.currentTimeMillis() + delay, heartbeatPending(ctx))
+
+    fun stopHeartbeat(ctx: Context) = am(ctx).cancel(heartbeatPending(ctx))
+
+    /** Rings a test alarm through exactly the same path as a real one. */
+    fun scheduleTest(ctx: Context, seconds: Int) {
+        val at = System.currentTimeMillis() + seconds * 1000L
+        put(
+            ctx, Alarm(
+                "test_$at", Alarm.SOURCE_TEST, "Test alarm",
+                "If you can see and hear this, it works", at, at
+            )
+        )
+    }
+}

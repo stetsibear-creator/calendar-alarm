@@ -51,7 +51,9 @@ class CalendarJobService : JobService() {
         val ctx = applicationContext
         Thread {
             try {
-                if (Scheduler.hasCalendarPermission(ctx)) Scheduler.refresh(ctx)
+                Storage.migrate(ctx)
+                if (Scheduler.hasCalendarPermission(ctx)) Scheduler.refresh(ctx) else AlarmEngine.sync(ctx)
+                Notices.health(ctx)
             } catch (_: Throwable) {
             }
             // Re-arm the "calendar changed" trigger; it only fires once per schedule.

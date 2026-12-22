@@ -3,7 +3,6 @@ package com.fatherman.calendaralarm
 import android.Manifest
 import android.app.Activity
 import android.app.AlertDialog
-import android.app.NotificationManager
 import android.app.TimePickerDialog
 import android.content.Context
 import android.content.Intent
@@ -11,6 +10,7 @@ import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.Typeface
 import android.media.AudioAttributes
+import android.media.MediaMetadataRetriever
 import android.media.MediaPlayer
 import android.net.Uri
 import android.os.Build
@@ -162,47 +162,15 @@ class MainActivity : Activity() {
         renderSnooze()
         renderSound()
         renderUpcoming()
+        renderLog()
 
         scroll.post { scroll.scrollTo(0, y) }
     }
 
     private fun renderSetup() {
         section("1. Setup (all must say OK)")
-        statusRow(
-            "Calendar access", Scheduler.hasCalendarPermission(this), "Allow calendar access"
-        ) { requestPermissions(arrayOf(Manifest.permission.READ_CALENDAR), REQ_CAL) }
-
-        if (Build.VERSION.SDK_INT >= 33) {
-            val ok = checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
-            statusRow("Notifications", ok, "Allow notifications") {
-                requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQ_NOTIF)
-            }
-        }
-
-        if (Build.VERSION.SDK_INT >= 34) {
-            val nm = getSystemService(NotificationManager::class.java)
-            statusRow("Full-screen alarm over the lock screen", nm.canUseFullScreenIntent(), "Allow full-screen alarms") {
-                try {
-                    startActivity(
-                        Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.parse("package:$packageName"))
-                    )
-                } catch (_: Throwable) {
-                    toast("Open Settings > Apps > Calendar Alarm > Allow full-screen notifications")
-                }
-            }
-        }
-
-        val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
-        statusRow(
-            "Battery: not restricted", pm.isIgnoringBatteryOptimizations(packageName), "Turn off battery limits"
-        ) {
-            try {
-                startActivity(
-                    Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName"))
-                )
-            } catch (_: Throwable) {
-                toast("Open Settings > Apps > Calendar Alarm > Battery > Unrestricted")
-            }
+        for (item in Health.Item.entries) {
+            statusRow(item.label, Health.isOk(this, item), "Fix: " + item.label) { fix(item) }
         }
         body(
             "Samsung tip: also add this app to Never sleeping apps in Settings > Battery.",
@@ -210,17 +178,64 @@ class MainActivity : Activity() {
         )
     }
 
+    private fun fix(item: Health.Item) {
+        val pkg = Uri.parse("package:$packageName")
+        val appNotifications = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+            .putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+        when (item) {
+            Health.Item.CALENDAR -> requestPermissions(arrayOf(Manifest.permission.READ_CALENDAR), REQ_CAL)
+            Health.Item.NOTIFICATIONS ->
+                if (Build.VERSION.SDK_INT >= 33 &&
+                    checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED &&
+                    !prefs.askedNotifications
+                ) {
+                    prefs.askedNotifications = true
+                    requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQ_NOTIF)
+                } else {
+                    open(appNotifications)
+                }
+            Health.Item.ALARM_CHANNEL -> open(
+                Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+                    .putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+                    .putExtra(Settings.EXTRA_CHANNEL_ID, Notices.CHANNEL_ALARM)
+            )
+            Health.Item.FULL_SCREEN -> open(Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, pkg))
+            Health.Item.EXACT -> open(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, pkg))
+            Health.Item.BATTERY -> {
+                val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+                if (pm.isIgnoringBatteryOptimizations(packageName)) {
+                    open(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkg))
+                } else {
+                    open(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, pkg))
+                }
+            }
+            Health.Item.DND -> open(Intent("android.settings.ZEN_MODE_SETTINGS"))
+        }
+    }
+
+    private fun open(intent: Intent) {
+        try {
+            startActivity(intent)
+        } catch (_: Throwable) {
+            try {
+                startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
+            } catch (_: Throwable) {
+                toast("Open this app's page in your phone's Settings")
+            }
+        }
+    }
+
     private fun renderStatus() {
         section("2. Status")
         val last = prefs.lastRefresh
         val fmt = SimpleDateFormat("EEE MMM d, h:mm a", Locale.getDefault())
-        val lines = prefs.scheduleSummary.split('\n').count { it.isNotBlank() }
+        val waiting = AlarmEngine.all(this).count { !it.ringing }
         body(
             "Last checked: " + (if (last == 0L) "never" else fmt.format(Date(last))) +
-                "\nAlarms set: " + prefs.scheduledKeys.size
+                "\nAlarms set: " + waiting
         )
         if (prefs.lastError.isNotEmpty()) body("Problem: " + prefs.lastError, "#FFB4A8")
-        if (lines == 0 && prefs.lastError.isEmpty()) {
+        if (waiting == 0 && prefs.lastError.isEmpty()) {
             body("No upcoming alarms. Check that your Google calendar is selected below.", "#FFD9A0")
         }
         button("Check calendar now") {
@@ -228,7 +243,7 @@ class MainActivity : Activity() {
             toast("Checking...")
         }
         button("Ring a test alarm in 10 seconds") {
-            Scheduler.scheduleTest(this, 10)
+            AlarmEngine.scheduleTest(this, 10)
             toast("Test alarm in 10 seconds. You can lock the phone.")
         }
     }
@@ -366,25 +381,36 @@ class MainActivity : Activity() {
         button(if (previewPlayer != null) "Stop preview" else "Preview this sound") { togglePreview() }
         button("Import my own sound (mp4 or audio file)") { pickSound() }
         switchRow("Start quiet and get gradually louder", prefs.rampUp) { prefs.rampUp = it }
+        button("Alarm loudness: " + prefs.loudness + "%") {
+            askNumber("Alarm loudness (percent, 10 to 100)", prefs.loudness, 10, 100) { prefs.loudness = it }
+        }
+        switchRow("Extra loud boost", prefs.extraLoud) { prefs.extraLoud = it }
         switchRow("Vibrate", prefs.vibrate) { prefs.vibrate = it }
-        body("Alarms play at your phone's alarm volume. Raise it with the volume keys while a test alarm rings.", "#8FA0C8")
+        body(
+            "While an alarm rings, the phone's alarm volume is held at this loudness, then put back. " +
+                "It plays from the phone's own speaker, even with earbuds connected.",
+            "#8FA0C8"
+        )
     }
 
     private fun renderUpcoming() {
         section("7. Next alarms")
         val fmt = SimpleDateFormat("EEE MMM d, h:mm a", Locale.getDefault())
-        val lines = prefs.scheduleSummary.split('\n').filter { it.isNotBlank() }.take(25)
-        if (lines.isEmpty()) {
+        val waiting = AlarmEngine.all(this).filter { !it.ringing }.sortedBy { it.fireAt }
+        if (waiting.isEmpty()) {
             body("None yet.")
             return
         }
-        for (line in lines) {
-            val parts = line.split('\t')
-            if (parts.size < 3) continue
-            val at = parts[0].toLongOrNull() ?: continue
-            body(fmt.format(Date(at)) + "\n" + parts[1] + "  (" + parts[2] + ")")
-        }
-        body("Showing the next ${lines.size} of ${prefs.scheduledKeys.size}.", "#8FA0C8")
+        val shown = waiting.take(25)
+        for (a in shown) body(fmt.format(Date(a.fireAt)) + "\n" + a.title + "  (" + a.label + ")")
+        body("Showing the next ${shown.size} of ${waiting.size}.", "#8FA0C8")
+    }
+
+    private fun renderLog() {
+        section("8. Alarm log (newest first)")
+        val lines = AlarmLog.read(this, 40)
+        if (lines.isEmpty()) body("Nothing yet.")
+        for (line in lines) body(line, "#8FA0C8")
     }
 
     // ---------- actions ----------
@@ -394,7 +420,10 @@ class MainActivity : Activity() {
             if (Scheduler.hasCalendarPermission(this)) {
                 Scheduler.refresh(this)
                 CalendarJobService.arm(this)
+            } else {
+                AlarmEngine.sync(this)
             }
+            Notices.health(this)
             runOnUiThread { if (!isDestroyed) render() }
         }.start()
     }
@@ -495,21 +524,27 @@ class MainActivity : Activity() {
                 contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
                     if (it.moveToFirst()) name = it.getString(0) ?: name
                 }
-                val tmp = File(appContext.filesDir, "custom_sound.tmp")
+                val tmp = File(Storage.ctx(appContext).filesDir, "custom_sound.tmp")
                 contentResolver.openInputStream(uri)?.use { input ->
                     tmp.outputStream().use { out -> input.copyTo(out) }
+                }
+                val info = MediaMetadataRetriever()
+                val hasSound = try {
+                    info.setDataSource(tmp.absolutePath)
+                    info.extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO) == "yes"
+                } finally {
+                    info.release()
                 }
                 val mp = MediaPlayer()
                 try {
                     mp.setDataSource(tmp.absolutePath)
                     mp.prepare()
-                    ok = mp.duration > 0
+                    ok = hasSound && mp.duration > 0
                 } finally {
                     mp.release()
                 }
                 if (ok) {
                     val dest = Sounds.customFile(appContext)
-                    if (dest.exists()) dest.delete()
                     ok = tmp.renameTo(dest)
                 } else {
                     tmp.delete()
@@ -523,7 +558,7 @@ class MainActivity : Activity() {
                     prefs.soundKey = "custom"
                     toast("Imported: $name")
                 } else {
-                    toast("That file could not be played")
+                    toast("That file has no sound that can be played")
                 }
                 render()
             }

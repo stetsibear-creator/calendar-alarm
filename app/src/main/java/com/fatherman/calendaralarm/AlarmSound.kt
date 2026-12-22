@@ -1,0 +1,217 @@
+package com.fatherman.calendaralarm
+
+import android.content.Context
+import android.media.AudioAttributes
+import android.media.AudioDeviceInfo
+import android.media.AudioManager
+import android.media.MediaPlayer
+import android.media.RingtoneManager
+import android.media.audiofx.LoudnessEnhancer
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+
+/**
+ * Plays the alarm and keeps it playing. Every 2 seconds it checks that sound is really moving and
+ * that the phone's alarm volume is still high enough. If a sound fails, it moves on to the next one.
+ */
+class AlarmSound(private val ctx: Context) {
+    private val prefs = Prefs(ctx)
+    private val store = AlarmStore(ctx)
+    private val audio = ctx.getSystemService(AudioManager::class.java)
+    private val handler = Handler(Looper.getMainLooper())
+
+    private var player: MediaPlayer? = null
+    private var booster: LoudnessEnhancer? = null
+    private var sourceIndex = 0
+    private var active = false
+    private var startedAt = 0L
+    private var stalls = 0
+
+    private val sources: List<(MediaPlayer) -> Unit> = buildList {
+        if (prefs.soundKey == "custom" && Sounds.hasCustom(ctx)) {
+            add { it.setDataSource(Sounds.customFile(ctx).absolutePath) }
+        }
+        val first = Sounds.builtinFor(prefs.soundKey)
+        for (b in listOf(first) + Sounds.builtins.filter { it.key != first.key }) {
+            add { mp ->
+                ctx.resources.openRawResourceFd(b.resId).use { mp.setDataSource(it.fileDescriptor, it.startOffset, it.length) }
+            }
+        }
+        add { it.setDataSource(ctx, RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)) }
+    }
+
+    private val tick = object : Runnable {
+        override fun run() {
+            if (!active) return
+            keepVolumeUp()
+            applyRamp()
+            handler.postDelayed(this, if (rampLevel() < 1f) 500L else 2_000L)
+        }
+    }
+
+    private val watchdog = object : Runnable {
+        override fun run() {
+            if (!active) return
+            val before = position()
+            handler.postDelayed({ checkMoved(before) }, 300L)
+        }
+    }
+
+    private fun position(): Int = try {
+        val p = player
+        if (p != null && p.isPlaying) p.currentPosition else -1
+    } catch (_: Throwable) {
+        -1
+    }
+
+    private fun checkMoved(before: Int) {
+        if (!active) return
+        if (before >= 0 && position() != before) {
+            stalls = 0
+        } else {
+            stalls++
+            AlarmLog.add(ctx, "Sound stopped by itself, restarting it")
+            if (stalls >= 2) next() else {
+                release()
+                play()
+            }
+        }
+        handler.postDelayed(watchdog, 2_000L)
+    }
+
+    fun start() {
+        if (active) return
+        active = true
+        startedAt = SystemClock.elapsedRealtime()
+        keepVolumeUp()
+        play()
+        handler.post(tick)
+        handler.postDelayed(watchdog, 4_000L)
+    }
+
+    fun stop() {
+        active = false
+        handler.removeCallbacksAndMessages(null)
+        release()
+        restoreVolume()
+    }
+
+    private fun next() {
+        release()
+        sourceIndex = (sourceIndex + 1) % sources.size
+        play()
+    }
+
+    private fun play() {
+        // One pass over every sound; if all fail, the watchdog tries again in 2 seconds.
+        repeat(sources.size) {
+            val mp = MediaPlayer()
+            try {
+                mp.setAudioAttributes(
+                    AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_ALARM)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                        .build()
+                )
+                sources[sourceIndex](mp)
+                mp.isLooping = true
+                mp.prepare()
+                preferSpeaker(mp)
+                mp.setOnErrorListener { _, what, extra ->
+                    AlarmLog.add(ctx, "Sound error $what/$extra, switching sound")
+                    if (active) next()
+                    true
+                }
+                player = mp
+                applyRamp()
+                boost(mp)
+                mp.start()
+                return
+            } catch (t: Throwable) {
+                AlarmLog.add(ctx, "Could not play sound " + (sourceIndex + 1) + ": " + t.javaClass.simpleName)
+                player = null
+                mp.release()
+                sourceIndex = (sourceIndex + 1) % sources.size
+            }
+        }
+    }
+
+    private fun release() {
+        try {
+            booster?.release()
+        } catch (_: Throwable) {
+        }
+        booster = null
+        val p = player
+        player = null
+        if (p != null) {
+            p.setOnErrorListener(null)
+            try {
+                p.stop()
+            } catch (_: Throwable) {
+            }
+            p.release()
+        }
+    }
+
+    /** Full volume belongs in the room, not in someone's ears: use the phone's speaker, not earbuds. */
+    private fun preferSpeaker(mp: MediaPlayer) {
+        if (Build.VERSION.SDK_INT < 28) return
+        val speaker = audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
+            .firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER } ?: return
+        mp.setPreferredDevice(speaker)
+    }
+
+    private fun boost(mp: MediaPlayer) {
+        if (!prefs.extraLoud) return
+        try {
+            val e = LoudnessEnhancer(mp.audioSessionId)
+            e.setTargetGain(1_000) // +10 dB
+            e.enabled = true
+            booster = e
+        } catch (_: Throwable) {
+        }
+    }
+
+    private fun rampLevel(): Float {
+        if (!prefs.rampUp) return 1f
+        val seconds = (SystemClock.elapsedRealtime() - startedAt) / 1000f
+        return (0.1f + 0.9f * seconds / 20f).coerceIn(0.1f, 1f)
+    }
+
+    private fun applyRamp() {
+        // On a call the phone may be at someone's ear, so stay quiet for the first minute. Not longer:
+        // some apps leave the phone stuck in call mode, and that must not mute an alarm.
+        val onCall = audio.mode == AudioManager.MODE_IN_CALL || audio.mode == AudioManager.MODE_IN_COMMUNICATION
+        val firstMinute = SystemClock.elapsedRealtime() - startedAt < 60_000L
+        val v = if (onCall && firstMinute) 0.05f else rampLevel()
+        try {
+            player?.setVolume(v, v)
+        } catch (_: Throwable) {
+        }
+    }
+
+    private fun keepVolumeUp() {
+        try {
+            val target = AlarmLogic.volumeStep(audio.getStreamMaxVolume(AudioManager.STREAM_ALARM), prefs.loudness)
+            val now = audio.getStreamVolume(AudioManager.STREAM_ALARM)
+            if (now == target) return
+            if (store.savedVolume < 0) store.savedVolume = now
+            audio.setStreamVolume(AudioManager.STREAM_ALARM, target, 0)
+        } catch (_: Throwable) {
+            // Do Not Disturb can block volume changes; the sound still plays at the current volume.
+        }
+    }
+
+    private fun restoreVolume() {
+        val v = store.savedVolume
+        if (v < 0) return
+        try {
+            audio.setStreamVolume(AudioManager.STREAM_ALARM, v, 0)
+        } catch (_: Throwable) {
+        }
+        store.savedVolume = -1
+    }
+}

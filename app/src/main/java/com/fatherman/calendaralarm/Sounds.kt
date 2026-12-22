@@ -14,7 +14,7 @@ object Sounds {
         Builtin("calm_kalimba", "Calm Kalimba", R.raw.calm_kalimba)
     )
 
-    fun customFile(context: Context): File = File(context.filesDir, "custom_sound")
+    fun customFile(context: Context): File = File(Storage.ctx(context).filesDir, "custom_sound")
 
     fun hasCustom(context: Context): Boolean = customFile(context).let { it.exists() && it.length() > 0 }
 

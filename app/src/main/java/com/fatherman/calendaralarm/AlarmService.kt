@@ -1,307 +1,201 @@
 package com.fatherman.calendaralarm
 
-import android.app.AlarmManager
 import android.app.Notification
-import android.app.NotificationChannel
-import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.media.AudioAttributes
-import android.media.MediaPlayer
-import android.media.RingtoneManager
-import android.net.Uri
 import android.os.Build
-import android.os.Handler
 import android.os.IBinder
-import android.os.Looper
 import android.os.PowerManager
 import android.os.VibrationEffect
 import android.os.Vibrator
 
+/**
+ * Rings every alarm marked as ringing in the saved list, until Dismiss or Snooze.
+ * It holds no alarm data of its own, so if Android kills it, a restart carries on where it stopped.
+ */
 class AlarmService : Service() {
-
-    class Ring(
-        val title: String,
-        val label: String,
-        val start: Long,
-        val allDay: Boolean,
-        val snoozeCount: Int
-    )
 
     companion object {
         const val ACTION_RING = "com.fatherman.calendaralarm.RING"
         const val ACTION_DISMISS = "com.fatherman.calendaralarm.DISMISS"
         const val ACTION_SNOOZE = "com.fatherman.calendaralarm.SNOOZE"
+        const val ACTION_HEARTBEAT = "com.fatherman.calendaralarm.HEARTBEAT"
+        const val ACTION_SHOW = "com.fatherman.calendaralarm.SHOW"
         const val ACTION_UPDATE = "com.fatherman.calendaralarm.UPDATE"
+        const val EXTRA_ID = "id"
 
-        const val EXTRA_TITLE = "title"
-        const val EXTRA_LABEL = "label"
-        const val EXTRA_START = "start"
-        const val EXTRA_ALL_DAY = "allDay"
-        const val EXTRA_SNOOZE_COUNT = "snoozeCount"
-
-        private const val CHANNEL_ALARM = "alarms"
         private const val NOTIF_ID = 42
 
-        private val ringsLock = Any()
-        private val rings = ArrayList<Ring>()
-
-        fun snapshot(): List<Ring> = synchronized(ringsLock) { ArrayList(rings) }
+        /** True while sound is on. False after a crash or kill, because the process is new. */
+        @Volatile
+        var running = false
+            private set
     }
 
-    private var player: MediaPlayer? = null
+    private var sound: AlarmSound? = null
     private var wakeLock: PowerManager.WakeLock? = null
-    private val handler = Handler(Looper.getMainLooper())
-    private var rampStep = 0
-
-    private val ramp = object : Runnable {
-        override fun run() {
-            val p = player ?: return
-            rampStep++
-            val v = minOf(1f, 0.15f + rampStep * 0.0425f)
-            try {
-                p.setVolume(v, v)
-            } catch (_: Throwable) {
-            }
-            if (v < 1f) handler.postDelayed(this, 1000L)
-        }
-    }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
-    override fun onCreate() {
-        super.onCreate()
-        val nm = getSystemService(NotificationManager::class.java)
-        val alarmChannel = NotificationChannel(CHANNEL_ALARM, "Alarms", NotificationManager.IMPORTANCE_HIGH)
-        alarmChannel.description = "Rings when a calendar event is coming up"
-        alarmChannel.setSound(null, null)
-        alarmChannel.enableVibration(false)
-        alarmChannel.lockscreenVisibility = Notification.VISIBILITY_PUBLIC
-        alarmChannel.setBypassDnd(true)
-        nm.createNotificationChannel(alarmChannel)
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        try {
+            handle(intent)
+        } catch (t: Throwable) {
+            AlarmLog.add(this, "Error in alarm service: " + t.javaClass.simpleName + ": " + t.message)
+        }
+        // Android requires this within seconds of every start, whatever the reason was.
+        goForeground()
+        if (AlarmEngine.ringing(this).isEmpty()) {
+            finish(startId)
+            return START_NOT_STICKY
+        }
+        ring()
+        return START_STICKY
     }
 
-    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+    private fun handle(intent: Intent?) {
         when (intent?.action) {
-            ACTION_RING -> onRing(intent)
-            ACTION_DISMISS -> stopAll()
-            ACTION_SNOOZE -> snoozeAll()
-            else -> if (snapshot().isEmpty()) stopSelf()
+            ACTION_RING -> {
+                val id = intent.getStringExtra(EXTRA_ID)
+                if (id != null) AlarmEngine.startRinging(this, id)
+            }
+            ACTION_DISMISS -> AlarmEngine.dismissRinging(this)
+            ACTION_SNOOZE -> AlarmEngine.snoozeRinging(this)
+            ACTION_SHOW -> {}
+            else -> if (!running && AlarmEngine.ringing(this).isNotEmpty()) {
+                AlarmLog.add(this, "RESTARTED ringing after the app was stopped")
+            }
         }
-        return START_NOT_STICKY
+    }
+
+    private fun ring() {
+        val first = !running
+        running = true
+        acquireWake()
+        if (first) {
+            sound = AlarmSound(this).also { it.start() }
+            startVibration()
+        }
+        AlarmEngine.startHeartbeat(this)
+        announce()
+        Thread { AlarmEngine.sync(this) }.start()
+    }
+
+    private fun finish(startId: Int) {
+        silence()
+        AlarmEngine.stopHeartbeat(this)
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        announce()
+        val app = applicationContext
+        Thread { AlarmEngine.sync(app) }.start()
+        // With an id, a new alarm that arrived this instant is not cut off.
+        stopSelf(startId)
+    }
+
+    private fun silence() {
+        running = false
+        sound?.stop()
+        sound = null
+        getSystemService(Vibrator::class.java)?.cancel()
+        val wl = wakeLock
+        wakeLock = null
+        if (wl != null && wl.isHeld) wl.release()
     }
 
     override fun onDestroy() {
-        handler.removeCallbacksAndMessages(null)
-        stopSound()
-        stopVibration()
-        releaseWake()
+        val cutOff = running
+        silence()
+        if (cutOff) AlarmEngine.startHeartbeat(this, 2_000L)
         super.onDestroy()
     }
 
-    private fun onRing(intent: Intent) {
-        val ring = Ring(
-            intent.getStringExtra(EXTRA_TITLE) ?: "Event",
-            intent.getStringExtra(EXTRA_LABEL) ?: "",
-            intent.getLongExtra(EXTRA_START, System.currentTimeMillis()),
-            intent.getBooleanExtra(EXTRA_ALL_DAY, false),
-            intent.getIntExtra(EXTRA_SNOOZE_COUNT, 0)
-        )
-        synchronized(ringsLock) { rings.add(ring) }
-        showNotification()
-        acquireWake()
-        if (player == null) startSound()
-        startVibration()
-        sendBroadcast(Intent(ACTION_UPDATE).setPackage(packageName))
-    }
+    private fun announce() = sendBroadcast(Intent(ACTION_UPDATE).setPackage(packageName))
 
-    private fun canSnooze(list: List<Ring>): Boolean {
-        val max = Prefs(this).maxSnoozes
-        return max > 0 && list.any { it.snoozeCount < max }
-    }
+    private fun servicePending(code: Int, action: String): PendingIntent = PendingIntent.getForegroundService(
+        this, code, Intent(this, AlarmService::class.java).setAction(action),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+    )
 
-    private fun showNotification() {
-        val prefs = Prefs(this)
-        val list = snapshot()
-        val last = list.lastOrNull() ?: return
-        val title = if (list.size == 1) last.title else list.size.toString() + " alarms ringing"
-        val text = if (list.size == 1) last.label else list.joinToString(", ") { it.title }
-
-        val openIntent = Intent(this, AlarmActivity::class.java)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-        val openPi = PendingIntent.getActivity(
-            this, 1, openIntent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-        )
-        val dismissPi = PendingIntent.getService(
-            this, 2, Intent(this, AlarmService::class.java).setAction(ACTION_DISMISS),
+    private fun notification(): Notification {
+        val list = AlarmEngine.ringing(this)
+        val open = PendingIntent.getActivity(
+            this, 1,
+            Intent(this, AlarmActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
-        val snoozePi = PendingIntent.getService(
-            this, 3, Intent(this, AlarmService::class.java).setAction(ACTION_SNOOZE),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-        )
-
-        val b = Notification.Builder(this, CHANNEL_ALARM)
+        val b = Notification.Builder(this, Notices.CHANNEL_ALARM)
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
-            .setContentTitle(title)
-            .setContentText(text)
+            .setContentTitle(
+                when (list.size) {
+                    0 -> "Alarm"
+                    1 -> list[0].title
+                    else -> list.size.toString() + " alarms ringing"
+                }
+            )
+            .setContentText(if (list.size == 1) list[0].label else list.joinToString(", ") { it.title })
             .setCategory(Notification.CATEGORY_ALARM)
             .setOngoing(true)
             .setVisibility(Notification.VISIBILITY_PUBLIC)
-            .setFullScreenIntent(openPi, true)
-            .setContentIntent(openPi)
-            .addAction(Notification.Action.Builder(0, "Dismiss", dismissPi).build())
-        if (canSnooze(list)) {
+        if (list.isEmpty()) return b.build()
+        b.setFullScreenIntent(open, true)
+            .setContentIntent(open)
+            // Swiping the notification away brings it back; it does not stop the alarm.
+            .setDeleteIntent(servicePending(4, ACTION_SHOW))
+            .addAction(Notification.Action.Builder(null, "Dismiss", servicePending(2, ACTION_DISMISS)).build())
+        val prefs = Prefs(this)
+        if (AlarmLogic.canSnooze(list, prefs.maxSnoozes)) {
             b.addAction(
-                Notification.Action.Builder(0, "Snooze " + prefs.snoozeMinutes + " min", snoozePi).build()
+                Notification.Action.Builder(
+                    null, "Snooze " + prefs.snoozeMinutes + " min", servicePending(3, ACTION_SNOOZE)
+                ).build()
             )
         }
-        val n = b.build()
-        if (Build.VERSION.SDK_INT >= 29) {
-            startForeground(NOTIF_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
-        } else {
-            startForeground(NOTIF_ID, n)
-        }
+        return b.build()
     }
 
-    private fun alarmAttributes(): AudioAttributes =
-        AudioAttributes.Builder()
-            .setUsage(AudioAttributes.USAGE_ALARM)
-            .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
-            .build()
-
-    private fun createPlayer(prefs: Prefs): MediaPlayer {
-        val mp = MediaPlayer()
-        try {
-            mp.setAudioAttributes(alarmAttributes())
-            if (prefs.soundKey == "custom" && Sounds.hasCustom(this)) {
-                mp.setDataSource(Sounds.customFile(this).absolutePath)
-            } else {
-                val afd = resources.openRawResourceFd(Sounds.builtinFor(prefs.soundKey).resId)
-                mp.setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
-                afd.close()
-            }
-            mp.isLooping = true
-            mp.prepare()
-            return mp
-        } catch (t: Throwable) {
-            mp.release()
-            throw t
+    private fun goForeground() {
+        Notices.createChannels(this)
+        val n = notification()
+        // "System exempted" is the type Android reserves for alarm apps. The others are fallbacks.
+        val types = buildList {
+            if (Build.VERSION.SDK_INT >= 34) add(ServiceInfo.FOREGROUND_SERVICE_TYPE_SYSTEM_EXEMPTED)
+            if (Build.VERSION.SDK_INT >= 29) add(ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
         }
-    }
-
-    private fun startSound() {
-        val prefs = Prefs(this)
-        var mp: MediaPlayer? = try {
-            createPlayer(prefs)
-        } catch (_: Throwable) {
-            null
-        }
-        if (mp == null) {
-            // Fallback: the phone's own alarm sound.
-            mp = try {
-                val m = MediaPlayer()
-                m.setAudioAttributes(alarmAttributes())
-                m.setDataSource(this, RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM))
-                m.isLooping = true
-                m.prepare()
-                m
-            } catch (_: Throwable) {
-                null
-            }
-        }
-        player = mp
-        if (mp == null) return
-        rampStep = 0
-        val startVolume = if (prefs.rampUp) 0.15f else 1f
-        mp.setVolume(startVolume, startVolume)
-        mp.start()
-        if (prefs.rampUp) handler.postDelayed(ramp, 1000L)
-    }
-
-    private fun stopSound() {
-        handler.removeCallbacks(ramp)
-        val p = player
-        player = null
-        if (p != null) {
+        for (type in types) {
             try {
-                p.stop()
-            } catch (_: Throwable) {
+                startForeground(NOTIF_ID, n, type)
+                return
+            } catch (t: Throwable) {
+                AlarmLog.add(this, "Foreground type $type refused: " + t.javaClass.simpleName)
             }
-            p.release()
+        }
+        try {
+            startForeground(NOTIF_ID, n)
+        } catch (t: Throwable) {
+            AlarmLog.add(this, "Foreground start refused: " + t.javaClass.simpleName)
         }
     }
 
     private fun startVibration() {
         if (!Prefs(this).vibrate) return
         val v = getSystemService(Vibrator::class.java) ?: return
-        val pattern = longArrayOf(0, 500, 900, 500, 2500)
         val attrs = AudioAttributes.Builder()
             .setUsage(AudioAttributes.USAGE_ALARM)
             .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
             .build()
-        v.vibrate(VibrationEffect.createWaveform(pattern, 0), attrs)
+        @Suppress("DEPRECATION")
+        v.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 500, 900, 500, 2500), 0), attrs)
     }
 
-    private fun stopVibration() {
-        getSystemService(Vibrator::class.java)?.cancel()
-    }
-
+    @android.annotation.SuppressLint("WakelockTimeout")
     private fun acquireWake() {
         if (wakeLock?.isHeld == true) return
         val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
-        val wl = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "calendaralarm:ring")
-        wl.acquire() // held until Dismiss or Snooze
-        wakeLock = wl
-    }
-
-    private fun releaseWake() {
-        val wl = wakeLock
-        wakeLock = null
-        if (wl != null && wl.isHeld) wl.release()
-    }
-
-    private fun snoozeAll() {
-        val prefs = Prefs(this)
-        val list = snapshot()
-        val am = getSystemService(Context.ALARM_SERVICE) as AlarmManager
-        val at = System.currentTimeMillis() + prefs.snoozeMinutes * 60_000L
-        val showPi = PendingIntent.getActivity(
-            this, 0, Intent(this, MainActivity::class.java),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-        )
-        val max = prefs.maxSnoozes
-        for (r in list) {
-            if (max > 0 && r.snoozeCount < max) {
-                val next = r.snoozeCount + 1
-                val intent = Intent(this, AlarmService::class.java)
-                    .setAction(ACTION_RING)
-                    .setData(Uri.parse("calalarm://snooze/" + System.nanoTime()))
-                    .putExtra(EXTRA_TITLE, r.title)
-                    .putExtra(EXTRA_LABEL, "Snoozed " + next + " of " + max)
-                    .putExtra(EXTRA_START, r.start)
-                    .putExtra(EXTRA_ALL_DAY, r.allDay)
-                    .putExtra(EXTRA_SNOOZE_COUNT, next)
-                val pi = PendingIntent.getForegroundService(
-                    this, 0, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-                )
-                am.setAlarmClock(AlarmManager.AlarmClockInfo(at, showPi), pi)
-            }
-        }
-        stopAll()
-    }
-
-    private fun stopAll() {
-        synchronized(ringsLock) { rings.clear() }
-        handler.removeCallbacksAndMessages(null)
-        stopSound()
-        stopVibration()
-        releaseWake()
-        stopForeground(STOP_FOREGROUND_REMOVE)
-        sendBroadcast(Intent(ACTION_UPDATE).setPackage(packageName))
-        stopSelf()
+        wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "calendaralarm:ring").also { it.acquire() }
     }
 }
