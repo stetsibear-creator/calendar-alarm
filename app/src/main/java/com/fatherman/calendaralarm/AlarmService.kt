@@ -29,6 +29,8 @@ class AlarmService : Service() {
         const val EXTRA_ID = "id"
         /** Set only by the alarm screen after the puzzle. The service is private to this app. */
         const val EXTRA_SOLVED = "solved"
+        /** The alarms that were on screen when the button was tapped. */
+        const val EXTRA_SHOWN = "shown"
 
         private const val NOTIF_ID = 42
 
@@ -65,7 +67,9 @@ class AlarmService : Service() {
                 val id = intent.getStringExtra(EXTRA_ID)
                 if (id != null) AlarmEngine.startRinging(this, id)
             }
-            ACTION_DISMISS -> AlarmEngine.dismissRinging(this, intent.getBooleanExtra(EXTRA_SOLVED, false))
+            ACTION_DISMISS -> AlarmEngine.dismissRinging(
+                this, intent.getBooleanExtra(EXTRA_SOLVED, false), intent.getStringArrayExtra(EXTRA_SHOWN)?.toSet()
+            )
             ACTION_SNOOZE -> AlarmEngine.snoozeRinging(this)
             ACTION_SHOW -> {}
             else -> if (!running && AlarmEngine.ringing(this).isNotEmpty()) {
@@ -84,25 +88,30 @@ class AlarmService : Service() {
         }
         AlarmEngine.startHeartbeat(this)
         announce()
-        Thread { AlarmEngine.sync(this) }.start()
+        val app = applicationContext
+        Thread { AlarmEngine.syncSafely(app) }.start()
     }
 
     private fun finish(startId: Int) {
-        silence()
-        AlarmEngine.stopHeartbeat(this)
-        stopForeground(STOP_FOREGROUND_REMOVE)
+        quiet()
         announce()
-        val app = applicationContext
-        Thread { AlarmEngine.sync(app) }.start()
+        AlarmEngine.stopHeartbeat(this)
+        // A snooze must be handed to Android before the phone is allowed to sleep or stop this app.
+        AlarmEngine.syncSafely(this)
+        releaseWake()
+        stopForeground(STOP_FOREGROUND_REMOVE)
         // With an id, a new alarm that arrived this instant is not cut off.
         stopSelf(startId)
     }
 
-    private fun silence() {
+    private fun quiet() {
         running = false
         sound?.stop()
         sound = null
         getSystemService(Vibrator::class.java)?.cancel()
+    }
+
+    private fun releaseWake() {
         val wl = wakeLock
         wakeLock = null
         if (wl != null && wl.isHeld) wl.release()
@@ -110,15 +119,18 @@ class AlarmService : Service() {
 
     override fun onDestroy() {
         val cutOff = running
-        silence()
+        quiet()
+        releaseWake()
         if (cutOff) AlarmEngine.startHeartbeat(this, 2_000L)
         super.onDestroy()
     }
 
     private fun announce() = sendBroadcast(Intent(ACTION_UPDATE).setPackage(packageName))
 
-    private fun servicePending(code: Int, action: String): PendingIntent = PendingIntent.getForegroundService(
-        this, code, Intent(this, AlarmService::class.java).setAction(action),
+    private fun servicePending(code: Int, action: String, shown: List<Alarm>): PendingIntent = PendingIntent.getForegroundService(
+        this, code,
+        Intent(this, AlarmService::class.java).setAction(action)
+            .putExtra(EXTRA_SHOWN, shown.map { it.id }.toTypedArray()),
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
     )
 
@@ -147,10 +159,10 @@ class AlarmService : Service() {
         b.setFullScreenIntent(open, true)
             .setContentIntent(open)
             // Swiping the notification away brings it back; it does not stop the alarm.
-            .setDeleteIntent(servicePending(4, ACTION_SHOW))
+            .setDeleteIntent(servicePending(4, ACTION_SHOW, list))
         b.addAction(
             if (AlarmLogic.puzzleFor(list).isEmpty()) {
-                Notification.Action.Builder(null, "Dismiss", servicePending(2, ACTION_DISMISS)).build()
+                Notification.Action.Builder(null, "Dismiss", servicePending(2, ACTION_DISMISS, list)).build()
             } else {
                 Notification.Action.Builder(null, "Solve puzzle to turn off", open).build()
             }
@@ -159,7 +171,7 @@ class AlarmService : Service() {
         if (AlarmLogic.canSnooze(list, prefs.maxSnoozes)) {
             b.addAction(
                 Notification.Action.Builder(
-                    null, "Snooze " + prefs.snoozeMinutes + " min", servicePending(3, ACTION_SNOOZE)
+                    null, "Snooze " + prefs.snoozeMinutes + " min", servicePending(3, ACTION_SNOOZE, list)
                 ).build()
             )
         }

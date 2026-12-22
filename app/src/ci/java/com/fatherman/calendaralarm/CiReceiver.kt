@@ -12,7 +12,7 @@ class CiReceiver : BroadcastReceiver() {
                 val id = intent.getStringExtra("id") ?: "ci"
                 AlarmEngine.put(
                     context, Alarm(
-                        id, Alarm.SOURCE_TEST, id, "CI alarm", at, at,
+                        id, if (intent.hasExtra("repeat")) Alarm.SOURCE_REMINDER else Alarm.SOURCE_TEST, id, "CI alarm", at, at,
                         puzzle = intent.getStringExtra("puzzle") ?: "",
                         repeatDays = intent.getIntExtra("repeat", 0)
                     )
@@ -55,6 +55,7 @@ class CiReceiver : BroadcastReceiver() {
             "dismiss" -> context.startService(
                 Intent(context, AlarmService::class.java).setAction(AlarmService.ACTION_DISMISS)
                     .putExtra(AlarmService.EXTRA_SOLVED, intent.getBooleanExtra("cheat", false))
+                    .putExtra(AlarmService.EXTRA_SHOWN, intent.getStringExtra("only")?.let { arrayOf(it) })
             )
             "snooze" -> {
                 Prefs(context).snoozeMinutes = 1
@@ -74,6 +75,7 @@ class CiReceiver : BroadcastReceiver() {
                 Sounds.customFile(context).writeText("not a sound")
                 Prefs(context).soundKey = "custom"
             }
+            "health" -> AlarmLog.add(context, "CI HEALTH [" + Health.problems(context).joinToString { it.name } + "]")
             "goodsound" -> Prefs(context).soundKey = "soft_chimes"
         }
     }

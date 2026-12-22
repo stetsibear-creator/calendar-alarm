@@ -22,6 +22,7 @@ class AlarmActivity : Activity() {
     private lateinit var top: LinearLayout
     private lateinit var bottom: LinearLayout
     private var shownPuzzle: String? = null
+    private var shownIds: Array<String> = emptyArray()
     private var puzzleViews: PuzzleViews? = null
 
     private val updateReceiver = object : BroadcastReceiver() {
@@ -112,9 +113,12 @@ class AlarmActivity : Activity() {
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
 
     private fun turnOff() {
+        // If another alarm is still ringing afterwards, it gets a fresh puzzle.
+        shownPuzzle = null
         startService(
             Intent(this, AlarmService::class.java).setAction(AlarmService.ACTION_DISMISS)
                 .putExtra(AlarmService.EXTRA_SOLVED, true)
+                .putExtra(AlarmService.EXTRA_SHOWN, shownIds)
         )
     }
 
@@ -125,6 +129,7 @@ class AlarmActivity : Activity() {
             finish()
             return
         }
+        shownIds = list.map { it.id }.toTypedArray()
         val prefs = Prefs(this)
         val ui = Ui(this, top)
         top.removeAllViews()

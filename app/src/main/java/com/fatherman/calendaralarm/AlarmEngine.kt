@@ -5,6 +5,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import java.util.TimeZone
 
 /**
  * Keeps Android's alarm clock matched to the saved list. Three layers:
@@ -35,7 +36,25 @@ object AlarmEngine {
 
     private fun clock(ctx: Context, at: Long, pi: PendingIntent) {
         val show = PendingIntent.getActivity(ctx, 0, Intent(ctx, MainActivity::class.java), UPDATE)
-        am(ctx).setAlarmClock(AlarmManager.AlarmClockInfo(at, show), pi)
+        try {
+            am(ctx).setAlarmClock(AlarmManager.AlarmClockInfo(at, show), pi)
+        } catch (t: Throwable) {
+            // One refused alarm must not stop the rest from being set.
+            AlarmLog.add(ctx, "Android refused an alarm: " + t.javaClass.simpleName)
+            try {
+                am(ctx).setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
+            } catch (_: Throwable) {
+            }
+        }
+    }
+
+    /** Starts an overdue alarm without going through Android's alarm list. For the backup only. */
+    fun ringDirectly(ctx: Context, id: String) {
+        try {
+            ctx.startForegroundService(ringIntent(ctx, id))
+        } catch (t: Throwable) {
+            AlarmLog.add(ctx, "Backup start refused: " + t.javaClass.simpleName)
+        }
     }
 
     // ---------- reading ----------
@@ -109,10 +128,15 @@ object AlarmEngine {
         true
     }
 
-    /** Returns false, changing nothing, if a puzzle is needed and was not solved. */
-    fun dismissRinging(ctx: Context, solved: Boolean): Boolean = synchronized(lock) {
+    /**
+     * Turns off the ringing alarms in [ids], or all of them if null. An alarm that started after the
+     * button was drawn is not in [ids], so it keeps ringing.
+     * Returns false, changing nothing, if a puzzle is needed and was not solved.
+     */
+    fun dismissRinging(ctx: Context, solved: Boolean, ids: Set<String>? = null): Boolean = synchronized(lock) {
         val s = AlarmStore(ctx)
-        val (ringing, rest) = s.load().partition { it.ringing }
+        val (ringing, rest) = s.load().partition { it.ringing && (ids == null || it.id in ids) }
+        if (ringing.isEmpty()) return false
         if (!solved && AlarmLogic.puzzleFor(ringing).isNotEmpty()) {
             AlarmLog.add(ctx, "Not turned off: solve the puzzle first")
             return false
@@ -148,6 +172,7 @@ object AlarmEngine {
         synchronized(lock) {
             val s = AlarmStore(ctx)
             val now = System.currentTimeMillis()
+            followTimeZone(ctx, s)
             val split = AlarmLogic.splitMissed(s.load(), now, AlarmService.running)
             missed = split.missed
             var keep = split.keep
@@ -184,6 +209,27 @@ object AlarmEngine {
         }
         for (a in missed) AlarmLog.add(ctx, "MISSED (phone was off or app was stopped): " + a.title)
         if (missed.isNotEmpty()) Notices.missed(ctx, missed)
+    }
+
+    private fun followTimeZone(ctx: Context, s: AlarmStore) {
+        val here = TimeZone.getDefault()
+        val before = s.zone
+        if (before == here.id) return
+        if (before.isEmpty()) {
+            s.save(s.load(), here.id)
+            return
+        }
+        s.save(AlarmLogic.rezone(s.load(), TimeZone.getTimeZone(before), here), here.id)
+        AlarmLog.add(ctx, "Time zone changed to " + here.id + ", alarms keep their clock times")
+    }
+
+    /** For background threads: a problem here is logged, never a crash that could cut off an alarm. */
+    fun syncSafely(ctx: Context) {
+        try {
+            sync(ctx)
+        } catch (t: Throwable) {
+            AlarmLog.add(ctx, "Error setting alarms: " + t.javaClass.simpleName + ": " + t.message)
+        }
     }
 
     fun startHeartbeat(ctx: Context, delay: Long = HEARTBEAT_MS) =

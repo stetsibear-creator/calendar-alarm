@@ -52,7 +52,7 @@ class CalendarJobService : JobService() {
         Thread {
             try {
                 Storage.migrate(ctx)
-                if (Scheduler.hasCalendarPermission(ctx)) Scheduler.refresh(ctx) else AlarmEngine.sync(ctx)
+                if (Scheduler.hasCalendarPermission(ctx)) Scheduler.refresh(ctx) else AlarmEngine.syncSafely(ctx)
                 Notices.health(ctx)
             } catch (_: Throwable) {
             }

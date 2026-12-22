@@ -17,6 +17,11 @@ class TonightScreen(private val app: MainActivity) {
         val day = SimpleDateFormat("EEE MMM d", Locale.getDefault())
         val time = SimpleDateFormat("EEE h:mm a", Locale.getDefault())
 
+        val saved = AlarmEngine.all(app)
+        val nextWake = saved.filter { it.role == Planner.WAKE_FINAL }.minOfOrNull { it.fireAt }
+        if (nextWake == null) ui.text("No wake-up alarm is set.", Theme.warn, 17f, true)
+        else ui.text("Last wake-up alarm: " + time.format(Date(nextWake)), Theme.good, 17f, true)
+
         ui.card {
             label("LOADOUT")
             chips(Loadouts.all(app).map { it.id to it.name }, l.id) {
@@ -78,7 +83,8 @@ class TonightScreen(private val app: MainActivity) {
         }
 
         val group = Planner.group(awake)
-        val already = AlarmEngine.all(app).count { it.group == group && !it.ringing }
+        val waiting = saved.filter { it.group == group && !it.ringing }
+        val already = waiting.size
         val future = plan.filter { it.at > now }
         val past = plan.filter { it.at <= now }
 
@@ -86,12 +92,17 @@ class TonightScreen(private val app: MainActivity) {
             val t = System.currentTimeMillis()
             val alarms = Planner.toAlarms(l, plan, awake, t)
             AlarmEngine.replaceGroup(app, group, alarms)
+            // Tomorrow is now set, so tonight's reminder to set it is not needed.
+            val nags = AlarmEngine.all(app).filter { it.role == Planner.TOMORROW && it.group != group && it.fireAt < awake }
+            if (nags.isNotEmpty()) AlarmEngine.remove(app, nags.map { it.id }.toSet())
             prefs.lastLoadout = l.id
             app.toast("${alarms.size} alarms set")
             app.render()
         }
         if (already > 0) {
-            ui.text("Set: $already alarms are waiting for ${day.format(Date(awake))}.", Theme.good)
+            val same = waiting.filter { it.snoozeCount == 0 }.map { it.fireAt }.toSet() == future.map { it.at }.toSet()
+            if (same) ui.text("Set: $already alarms are waiting for ${day.format(Date(awake))}.", Theme.good)
+            else ui.text("NOT saved yet: the alarms now set are different from this list. Tap Replace to use these times.", Theme.warn, 16f, true)
         }
 
         ui.card {

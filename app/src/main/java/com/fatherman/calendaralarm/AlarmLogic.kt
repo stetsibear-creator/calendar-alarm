@@ -27,7 +27,9 @@ data class Alarm(
     /** Shows a notification instead of ringing. */
     val quiet: Boolean = false,
     /** Days between repeats; 0 means once. */
-    val repeatDays: Int = 0
+    val repeatDays: Int = 0,
+    /** Clock time of a repeating alarm, in minutes after midnight; -1 means take it from eventStart. */
+    val repeatAt: Int = -1
 ) {
     companion object {
         const val SOURCE_CALENDAR = "calendar"
@@ -127,18 +129,39 @@ object AlarmLogic {
         if (a.repeatDays <= 0) return null
         val c = Calendar.getInstance(zone)
         c.timeInMillis = a.eventStart
-        val hour = c.get(Calendar.HOUR_OF_DAY)
-        val minute = c.get(Calendar.MINUTE)
+        // Kept separately: 2:30 AM does not exist on one night a year, and that must not move the series.
+        val clock = if (a.repeatAt >= 0) a.repeatAt else c.get(Calendar.HOUR_OF_DAY) * 60 + c.get(Calendar.MINUTE)
         do {
             c.add(Calendar.DAY_OF_MONTH, a.repeatDays)
-            c.set(Calendar.HOUR_OF_DAY, hour)
-            c.set(Calendar.MINUTE, minute)
+            c.set(Calendar.HOUR_OF_DAY, clock / 60)
+            c.set(Calendar.MINUTE, clock % 60)
         } while (c.timeInMillis <= now)
         val at = c.timeInMillis
         return a.copy(
             id = a.id.substringBefore('@') + "@" + at, fireAt = at, eventStart = at,
-            snoozeCount = 0, ringing = false, ringingSince = 0L, label = repeatLabel(a.repeatDays)
+            snoozeCount = 0, ringing = false, ringingSince = 0L, label = repeatLabel(a.repeatDays),
+            repeatAt = clock
         )
+    }
+
+    /** After a time zone change, planned alarms and reminders keep their clock time: 6:30 stays 6:30. */
+    fun rezone(alarms: List<Alarm>, from: TimeZone, to: TimeZone): List<Alarm> = alarms.map { a ->
+        val ours = a.source == Alarm.SOURCE_PLAN || a.source == Alarm.SOURCE_REMINDER
+        // A snooze is "5 minutes from now", so it does not move.
+        if (!ours || a.ringing || a.snoozeCount > 0) a
+        else a.copy(fireAt = sameClock(a.fireAt, from, to), eventStart = sameClock(a.eventStart, from, to))
+    }
+
+    private fun sameClock(at: Long, from: TimeZone, to: TimeZone): Long {
+        val old = Calendar.getInstance(from)
+        old.timeInMillis = at
+        val new = Calendar.getInstance(to)
+        new.clear()
+        new.set(
+            old.get(Calendar.YEAR), old.get(Calendar.MONTH), old.get(Calendar.DAY_OF_MONTH),
+            old.get(Calendar.HOUR_OF_DAY), old.get(Calendar.MINUTE), old.get(Calendar.SECOND)
+        )
+        return new.timeInMillis
     }
 
     fun repeatLabel(days: Int): String = when (days) {

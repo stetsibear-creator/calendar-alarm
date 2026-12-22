@@ -39,12 +39,12 @@ object Notices {
         post(
             ctx, ID_MISSED,
             if (alarms.size == 1) "Missed alarm" else alarms.size.toString() + " missed alarms",
-            alarms.joinToString("\n") { fmt.format(Date(it.fireAt)) + " - " + it.title }
+            alarms.joinToString("\n") { fmt.format(Date(it.fireAt)) + " - " + it.title }, alertOnce = false
         )
     }
 
     /** A normal notification with the phone's notification sound, not a ringing alarm. */
-    fun headsUp(ctx: Context, a: Alarm) = post(ctx, 1000 + (a.role.hashCode() and 0xff), a.title, a.label, CHANNEL_HEADS_UP)
+    fun headsUp(ctx: Context, a: Alarm) = post(ctx, 1000 + (a.role.hashCode() and 0xff), a.title, a.label, CHANNEL_HEADS_UP, false)
 
     /** Warns as soon as a phone setting could stop alarms, and clears itself once fixed. */
     fun health(ctx: Context) {
@@ -56,7 +56,7 @@ object Notices {
         post(ctx, ID_HEALTH, "Alarms may not ring", "Tap to fix: " + bad.joinToString(", ") { it.label })
     }
 
-    private fun post(ctx: Context, id: Int, title: String, text: String, channel: String = CHANNEL_NOTICE) {
+    private fun post(ctx: Context, id: Int, title: String, text: String, channel: String = CHANNEL_NOTICE, alertOnce: Boolean = true) {
         try {
             createChannels(ctx)
             val open = PendingIntent.getActivity(
@@ -71,7 +71,7 @@ object Notices {
                     .setStyle(Notification.BigTextStyle().bigText(text))
                     .setContentIntent(open)
                     .setAutoCancel(true)
-                    .setOnlyAlertOnce(true)
+                    .setOnlyAlertOnce(alertOnce)
                     .build()
             )
         } catch (_: Throwable) {

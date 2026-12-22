@@ -3,6 +3,7 @@ package com.fatherman.calendaralarm
 import android.content.Context
 import android.media.AudioAttributes
 import android.media.AudioDeviceInfo
+import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.media.MediaPlayer
 import android.media.RingtoneManager
@@ -28,6 +29,7 @@ class AlarmSound(private val ctx: Context) {
     private var active = false
     private var startedAt = 0L
     private var stalls = 0
+    private var focus: AudioFocusRequest? = null
 
     private val sources: List<(MediaPlayer) -> Unit> = buildList {
         val mine = Sounds.fileFor(ctx, prefs.soundKey)
@@ -84,6 +86,7 @@ class AlarmSound(private val ctx: Context) {
         if (active) return
         active = true
         startedAt = SystemClock.elapsedRealtime()
+        pauseOthers()
         keepVolumeUp()
         play()
         handler.post(tick)
@@ -95,6 +98,22 @@ class AlarmSound(private val ctx: Context) {
         handler.removeCallbacksAndMessages(null)
         release()
         restoreVolume()
+        val f = focus
+        focus = null
+        if (f != null) audio.abandonAudioFocusRequest(f)
+    }
+
+    /** Pauses a video or music still playing in bed. The alarm rings whether or not Android agrees. */
+    private fun pauseOthers() {
+        try {
+            val f = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
+                .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build())
+                .setOnAudioFocusChangeListener { }
+                .build()
+            audio.requestAudioFocus(f)
+            focus = f
+        } catch (_: Throwable) {
+        }
     }
 
     private fun next() {

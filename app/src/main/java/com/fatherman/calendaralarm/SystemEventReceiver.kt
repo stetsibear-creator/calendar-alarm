@@ -16,7 +16,7 @@ class SystemEventReceiver : BroadcastReceiver() {
                     Intent.ACTION_MY_PACKAGE_REPLACED -> AlarmLog.add(appContext, "App updated, alarms set again")
                 }
                 // Saved alarms first: this works even before the first unlock after a restart.
-                AlarmEngine.sync(appContext)
+                AlarmEngine.syncSafely(appContext)
                 if (Storage.isUnlocked(appContext)) {
                     Storage.migrate(appContext)
                     CalendarJobService.arm(appContext)

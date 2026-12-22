@@ -127,7 +127,18 @@ ci --es do dismiss; sleep 2
 # --- Do Not Disturb on
 adb shell cmd notification set_dnd priority; ci --es do add --es id dnd --ei s 5
 check "rings with Do Not Disturb on" 'waitlog "RANG: dnd (on time)" 20 && waitsound 10 && audible'
-ci --es do dismiss; adb shell cmd notification set_dnd off; sleep 2
+ci --es do dismiss; ci --es do health; sleep 2
+check "no false warning for a normal Do Not Disturb" 'alog | grep "CI HEALTH" | tail -1 | grep -vq DND'
+adb shell cmd notification set_dnd none; sleep 1; ci --es do health; sleep 2
+check "warns when Do Not Disturb would silence alarms" 'alog | grep "CI HEALTH" | tail -1 | grep -q DND'
+adb shell cmd notification set_dnd off; sleep 2
+
+# --- a second alarm starts just as Dismiss is tapped for the first
+ci --es do add --es id early --ei s 5; ci --es do add --es id late --ei s 7 --es puzzle math
+waitlog "RANG: late" 20
+ci --es do dismiss --ez cheat true --es only early
+check "turning off one alarm leaves one that just started ringing" 'waitlog "DISMISSED: early" 5 && sleep 2 && sounding && ! alog | grep -q "DISMISSED: late"'
+ci --es do dismiss --ez cheat true; sleep 2
 
 # --- calendar event
 adb shell "content insert --uri 'content://com.android.calendar/calendars?caller_is_syncadapter=true&account_name=ci@example.com&account_type=com.google' --bind account_name:s:ci@example.com --bind account_type:s:com.google --bind name:s:ci --bind calendar_displayName:s:ci@example.com --bind calendar_access_level:i:700 --bind ownerAccount:s:ci@example.com --bind visible:i:1 --bind sync_events:i:1"
@@ -168,6 +179,15 @@ done
 ci --es do add --es id daily --ei s 5 --ei repeat 1
 waitlog "RANG: daily" 20; ci --es do dismiss; sleep 3
 check "daily reminder has tomorrow's alarm waiting" 'have | grep -E "daily \| +\| daily@" | grep -qE "\| 23$"'
+
+# --- time zone change: the clock time stays, so the wait grows by 2 hours
+daily() { have | grep "| daily@" | tail -1 | sed 's/.*| //'; }
+Z=$(adb shell getprop persist.sys.timezone | tr -d '\r'); H1=$(daily)
+adb shell cmd alarm set-timezone Etc/GMT+2 > /dev/null; sleep 4; H2=$(daily)
+echo "zone was '$Z', hours before $H1, after $H2" | tee -a $R
+check "reminder keeps its clock time in a new time zone" 'waitlog "Time zone changed to Etc/GMT+2" 5 && [ "$Z" = GMT -o "$Z" = UTC -o "$Z" = Etc/UTC ] && [ $H2 = $((H1+2)) ]'
+adb shell cmd alarm set-timezone "${Z:-GMT}" > /dev/null; sleep 4
+check "and moves back with the phone" '[ "$(daily)" = "$H1" ]'
 
 # --- a whole planned morning
 ci --es do plan

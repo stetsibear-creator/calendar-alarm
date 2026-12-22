@@ -122,7 +122,7 @@ class MainActivity : Activity() {
                 Scheduler.refresh(this)
                 CalendarJobService.arm(this)
             } else {
-                AlarmEngine.sync(this)
+                AlarmEngine.syncSafely(this)
             }
             Notices.health(this)
             // Screens with something half typed or half picked are not redrawn under his thumb.

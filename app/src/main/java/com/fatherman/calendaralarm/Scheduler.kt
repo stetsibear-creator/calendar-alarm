@@ -26,6 +26,8 @@ object Scheduler {
                 prefs.lastError = ""
             } catch (t: Throwable) {
                 prefs.lastError = (t.javaClass.simpleName + ": " + (t.message ?: ""))
+                // A calendar problem must not cost the other alarms their regular re-check.
+                AlarmEngine.syncSafely(ctx)
             }
             prefs.lastRefresh = System.currentTimeMillis()
         }

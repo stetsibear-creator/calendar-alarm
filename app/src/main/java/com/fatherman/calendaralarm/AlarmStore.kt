@@ -8,6 +8,7 @@ import org.json.JSONObject
 /** The saved list of alarms. Every change is on disk before the call returns. */
 @SuppressLint("ApplySharedPref")
 class AlarmStore(context: Context) {
+    private val ctx = context
     private val sp = Storage.ctx(context).getSharedPreferences("alarms", Context.MODE_PRIVATE)
 
     fun load(): List<Alarm> {
@@ -27,10 +28,13 @@ class AlarmStore(context: Context) {
         return out
     }
 
-    fun save(alarms: List<Alarm>) {
+    fun save(alarms: List<Alarm>, zone: String? = null) {
         val arr = JSONArray()
         for (a in alarms) arr.put(toJson(a))
-        sp.edit().putString("list", arr.toString()).commit()
+        val e = sp.edit().putString("list", arr.toString())
+        // Same write as the alarms, so a crash in between cannot shift them twice.
+        if (zone != null) e.putString("zone", zone)
+        if (!e.commit()) AlarmLog.add(ctx, "Could not save alarms: phone storage may be full")
     }
 
     fun doneIds(): Set<String> = done().keys
@@ -56,6 +60,9 @@ class AlarmStore(context: Context) {
         get() = sp.getStringSet("registered", emptySet())?.toSet() ?: emptySet()
         set(v) { sp.edit().putStringSet("registered", HashSet(v)).commit() }
 
+    /** The time zone the saved alarms were set in, or "". */
+    val zone: String get() = sp.getString("zone", "") ?: ""
+
     /** The phone's alarm volume before we raised it, or -1. */
     var savedVolume: Int
         get() = sp.getInt("savedVolume", -1)
@@ -66,13 +73,13 @@ class AlarmStore(context: Context) {
         .put("fireAt", a.fireAt).put("eventStart", a.eventStart).put("allDay", a.allDay)
         .put("snoozeCount", a.snoozeCount).put("ringing", a.ringing).put("ringingSince", a.ringingSince)
         .put("puzzle", a.puzzle).put("snoozeMax", a.snoozeMax).put("group", a.group)
-        .put("role", a.role).put("quiet", a.quiet).put("repeatDays", a.repeatDays)
+        .put("role", a.role).put("quiet", a.quiet).put("repeatDays", a.repeatDays).put("repeatAt", a.repeatAt)
 
     private fun fromJson(o: JSONObject) = Alarm(
         o.getString("id"), o.getString("source"), o.getString("title"), o.optString("label"),
         o.getLong("fireAt"), o.optLong("eventStart"), o.optBoolean("allDay"),
         o.optInt("snoozeCount"), o.optBoolean("ringing"), o.optLong("ringingSince"),
         o.optString("puzzle"), o.optInt("snoozeMax", -1), o.optString("group"),
-        o.optString("role"), o.optBoolean("quiet"), o.optInt("repeatDays")
+        o.optString("role"), o.optBoolean("quiet"), o.optInt("repeatDays"), o.optInt("repeatAt", -1)
     )
 }

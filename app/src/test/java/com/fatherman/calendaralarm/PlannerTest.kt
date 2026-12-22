@@ -88,6 +88,29 @@ class PlannerTest {
         assertNull(AlarmLogic.nextRepeat(a.copy(repeatDays = 0), 0L, zone))
     }
 
+    @Test fun aTimeThatDoesNotExistOneNightDoesNotMoveTheSeries() {
+        var a = Alarm("rem:x@1", Alarm.SOURCE_REMINDER, "Pill", "", at(3, 12, 2, 30), at(3, 12, 2, 30), repeatDays = 1)
+        a = AlarmLogic.nextRepeat(a, a.fireAt, zone)!!
+        assertEquals(at(3, 13, 2, 30), a.fireAt)
+        a = AlarmLogic.nextRepeat(a, a.fireAt, zone)!! // 2:30 AM is skipped on March 14, 2027
+        a = AlarmLogic.nextRepeat(a, a.fireAt, zone)!!
+        assertEquals(at(3, 15, 2, 30), a.fireAt)
+    }
+
+    @Test fun clockTimesStayPutInANewTimeZone() {
+        val denver = TimeZone.getTimeZone("America/Denver")
+        val t = at(1, 12, 6, 30)
+        val plan = Alarm("p", Alarm.SOURCE_PLAN, "Wake", "", t, t)
+        val hour = AlarmLogic.HOUR
+        assertEquals(t + hour, AlarmLogic.rezone(listOf(plan), zone, denver)[0].fireAt)
+        assertEquals(t, AlarmLogic.rezone(AlarmLogic.rezone(listOf(plan), zone, denver), denver, zone)[0].fireAt)
+        val fixed = listOf(
+            plan.copy(source = Alarm.SOURCE_CALENDAR), plan.copy(snoozeCount = 1), plan.copy(ringing = true)
+        )
+        assertEquals(fixed, AlarmLogic.rezone(fixed, zone, denver))
+        assertEquals(listOf(plan), AlarmLogic.rezone(listOf(plan), zone, TimeZone.getTimeZone("US/Central")))
+    }
+
     @Test fun slidingPuzzleCanAlwaysBeSolved() {
         for (seed in 0 until 200) {
             val b = Puzzles.shuffled(Random(seed))

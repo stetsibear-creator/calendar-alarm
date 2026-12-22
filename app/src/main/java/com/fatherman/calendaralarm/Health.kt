@@ -39,10 +39,22 @@ object Health {
                     ctx.getSystemService(ActivityManager::class.java).isBackgroundRestricted
                 pm.isIgnoringBatteryOptimizations(ctx.packageName) && !restricted
             }
-            Item.DND -> nm.currentInterruptionFilter != NotificationManager.INTERRUPTION_FILTER_NONE
+            Item.DND -> !silencesAlarms(nm)
             Item.CALENDAR ->
                 ctx.checkSelfPermission(Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED
         }
+    }
+
+    /** Total silence, or a Do Not Disturb or Sleep mode in which "Alarms" is switched off. */
+    private fun silencesAlarms(nm: NotificationManager): Boolean = when (nm.currentInterruptionFilter) {
+        NotificationManager.INTERRUPTION_FILTER_NONE -> true
+        NotificationManager.INTERRUPTION_FILTER_PRIORITY -> try {
+            Build.VERSION.SDK_INT >= 30 && nm.consolidatedNotificationPolicy.priorityCategories and
+                NotificationManager.Policy.PRIORITY_CATEGORY_ALARMS == 0
+        } catch (_: Throwable) {
+            false
+        }
+        else -> false
     }
 
     fun problems(ctx: Context): List<Item> = Item.entries.filter { !isOk(ctx, it) }
