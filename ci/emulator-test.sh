@@ -14,6 +14,8 @@ vol() { adb shell cmd media_session volume --stream 4 --get | tr -d '\r' | sed -
 setvol() { adb shell cmd media_session volume --stream 4 --set "$1" > /dev/null; }
 maxvol() { adb shell cmd media_session volume --stream 4 --get | tr -d '\r' | sed -n 's/.*\.\.\([0-9]*\)\].*/\1/p'; }
 sounding() { adb shell dumpsys audio | tr -d '\r' | grep 'AudioPlaybackConfiguration' | grep 'USAGE_ALARM' | grep -q 'state:started'; }
+# started AND not silenced by Android
+audible() { adb shell dumpsys audio | tr -d '\r' | grep 'AudioPlaybackConfiguration' | grep 'USAGE_ALARM' | grep 'state:started' | tee -a $OUT/players.txt | grep -qvE 'mutedState:.*(op|Op|master|stream|volume|vol|Shaper|port)' ; }
 waitsound() { for _ in $(seq 1 "$1"); do sounding && return 0; sleep 1; done; return 1; }
 silent() { for _ in 1 2 3 4 5; do sounding || return 0; sleep 1; done; return 1; }
 pid() { adb shell pidof $PKG | tr -d '\r'; }
@@ -47,9 +49,11 @@ shot main
 MAX=$(maxvol); setvol 1; V0=$(vol)
 adb shell input keyevent HOME
 adb shell dumpsys battery unplug > /dev/null
-ci --es do add --es id doze --ei s 40
 adb shell input keyevent SLEEP; sleep 2
 adb shell dumpsys deviceidle force-idle | tee $OUT/idle.txt
+ci --es do add --es id doze --ei s 40
+adb shell dumpsys deviceidle get deep | tee -a $OUT/idle.txt
+check "test phone really is in deep sleep" 'grep -q "^IDLE" $OUT/idle.txt'
 check "rings on time in deep sleep" 'waitlog "RANG: doze (on time)" 75'
 check "sound is really playing" 'waitsound 15'
 sleep 2
@@ -59,7 +63,7 @@ shot ringing
 adb shell input keyevent VOLUME_DOWN; adb shell input keyevent VOLUME_DOWN; adb shell input keyevent BACK; sleep 3
 check "volume keys and Back do not quiet or hide it" '[ "$(vol)" = "$MAX" ] && adb shell dumpsys activity activities | grep -E "ResumedActivity" | grep -q AlarmActivity'
 adb shell dumpsys audio | grep -i hardening | grep $PKG > $OUT/hardening.txt
-check "Android did not mute the alarm sound" '[ ! -s $OUT/hardening.txt ]'
+check "Android did not mute the alarm sound" 'audible && ! grep -v "would be" $OUT/hardening.txt | grep -q .'
 adb shell dumpsys deviceidle unforce > /dev/null; adb shell dumpsys battery reset > /dev/null
 
 # --- kill the app in the middle of ringing
@@ -83,6 +87,16 @@ check "stays off after dismiss" '! sounding && [ $(alog | grep -c "RANG: doze") 
 ci --es do badsound; ci --es do add --es id badsound --ei s 5
 check "broken sound file: another sound plays" 'waitlog "RANG: badsound" 20 && waitsound 10'
 ci --es do dismiss; ci --es do goodsound; sleep 2
+
+# --- the real alarm never arrives, only the backup is left
+ci --es do addlost --es id lost --ei s 10
+check "real alarm lost: the backup rings it" 'waitlog "BACKUP used, first try did not ring: lost" 60 && waitlog "RANG: lost" 10 && waitsound 10'
+ci --es do dismiss; sleep 2
+
+# --- Do Not Disturb on
+adb shell cmd notification set_dnd priority; ci --es do add --es id dnd --ei s 5
+check "rings with Do Not Disturb on" 'waitlog "RANG: dnd (on time)" 20 && waitsound 10 && audible'
+ci --es do dismiss; adb shell cmd notification set_dnd off; sleep 2
 
 # --- calendar event
 adb shell "content insert --uri 'content://com.android.calendar/calendars?caller_is_syncadapter=true&account_name=ci@example.com&account_type=com.google' --bind account_name:s:ci@example.com --bind account_type:s:com.google --bind name:s:ci --bind calendar_displayName:s:ci@example.com --bind calendar_access_level:i:700 --bind ownerAccount:s:ci@example.com --bind visible:i:1 --bind sync_events:i:1"
