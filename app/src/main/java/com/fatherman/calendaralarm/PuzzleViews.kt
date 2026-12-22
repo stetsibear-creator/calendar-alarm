@@ -42,7 +42,7 @@ class PuzzleViews(private val act: Activity, private val box: LinearLayout, priv
         g.columnCount = columns
         val lp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT)
         lp.gravity = Gravity.CENTER_HORIZONTAL
-        lp.topMargin = ui.dp(10)
+        lp.topMargin = ui.dp(4)
         box.addView(g, lp)
         return g
     }
@@ -68,9 +68,9 @@ class PuzzleViews(private val act: Activity, private val box: LinearLayout, priv
         var q = Puzzles.math()
         var typed = ""
         val head = title("")
-        val question = ui.text("", Theme.text, 34f, true)
+        val question = ui.text("", Theme.text, 30f, true)
         question.gravity = Gravity.CENTER
-        val answer = ui.text("", Theme.accent, 30f, true)
+        val answer = ui.text("", Theme.accent, 24f, true)
         answer.gravity = Gravity.CENTER
         fun draw() {
             head.text = "Math ${done + 1} of 3"
@@ -79,7 +79,7 @@ class PuzzleViews(private val act: Activity, private val box: LinearLayout, priv
         }
         val g = grid(3)
         for (key in listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "DEL", "0", "OK")) {
-            square(g, 88, 56, key).setOnClickListener {
+            square(g, 88, 50, key).setOnClickListener {
                 when (key) {
                     "DEL" -> typed = typed.dropLast(1)
                     "OK" -> {
@@ -106,7 +106,7 @@ class PuzzleViews(private val act: Activity, private val box: LinearLayout, priv
         var showing = true
         val head = title("")
         val g = grid(4)
-        val cells = (0 until 16).map { square(g, 68, 68, "") }
+        val cells = (0 until 16).map { square(g, 66, 66, "") }
         fun paint() {
             cells.forEachIndexed { i, b ->
                 val lit = if (showing) i in target else i in picked
@@ -152,7 +152,7 @@ class PuzzleViews(private val act: Activity, private val box: LinearLayout, priv
         var done = false
         title("Put 1 to 8 in order, gap last")
         val g = grid(3)
-        val cells = (0 until 9).map { square(g, 88, 88, "") }
+        val cells = (0 until 9).map { square(g, 82, 82, "") }
         fun paint() {
             cells.forEachIndexed { i, b ->
                 b.text = if (board[i] == 0) "" else board[i].toString()

@@ -145,7 +145,7 @@ check "puzzle alarm rings" 'waitlog "RANG: mathp" 20 && waitsound 10'
 ci --es do dismiss
 check "a plain Dismiss is refused for a puzzle alarm" 'waitlog "Not turned off" 5 && sounding'
 # phone in use: the alarm is a banner, and its button opens the puzzle
-check "the banner button opens the puzzle screen" 'tap "Solve puzzle to turn off" && sleep 3 && dump | grep -q "Math 1 of 3"'
+check "the banner button opens the puzzle screen" 'adb shell cmd statusbar expand-notifications && sleep 2 && tap "Solve puzzle to turn off" && sleep 3 && dump | grep -q "Math 1 of 3"'
 shot puzzle_math
 check "solving the math puzzle on screen turns it off" 'solvemath && waitlog "DISMISSED: mathp" 8 && silent'
 

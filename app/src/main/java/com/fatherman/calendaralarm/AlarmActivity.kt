@@ -48,12 +48,12 @@ class AlarmActivity : Activity() {
         scroll.setBackgroundColor(Theme.bg)
         val root = LinearLayout(this)
         root.orientation = LinearLayout.VERTICAL
-        root.setPadding(dp(24), dp(40), dp(24), dp(48))
+        root.setPadding(dp(20), dp(16), dp(20), dp(24))
         top = LinearLayout(this)
         top.orientation = LinearLayout.VERTICAL
         bottom = LinearLayout(this)
         bottom.orientation = LinearLayout.VERTICAL
-        bottom.setPadding(0, dp(12), 0, 0)
+        bottom.setPadding(0, dp(6), 0, 0)
         root.addView(top)
         root.addView(bottom)
         scroll.addView(
@@ -129,22 +129,24 @@ class AlarmActivity : Activity() {
         val ui = Ui(this, top)
         top.removeAllViews()
 
-        ui.text(if (list.size == 1) "Alarm" else list.size.toString() + " alarms", Theme.dim, 16f)
-            .gravity = Gravity.CENTER
-
+        // Kept short so the snooze button and a whole puzzle fit on one screen.
         val timeFmt = DateFormat.getTimeInstance(DateFormat.SHORT)
-        val dateFmt = DateFormat.getDateInstance(DateFormat.FULL)
-        for (r in list.reversed()) {
-            val title = ui.text(r.title, Color.WHITE, 30f, true)
-            title.gravity = Gravity.CENTER
-            title.setPadding(0, dp(14), 0, dp(4))
-            val whenText = if (r.allDay) {
-                "All day - " + dateFmt.format(Date(r.eventStart))
-            } else {
-                dateFmt.format(Date(r.eventStart)) + " at " + timeFmt.format(Date(r.eventStart))
-            }
-            ui.text(if (r.label.isNotEmpty()) r.label + "\n" + whenText else whenText, Theme.text, 16f)
-                .gravity = Gravity.CENTER
+        val dateFmt = DateFormat.getDateInstance(DateFormat.MEDIUM)
+        val r = list.last()
+        val title = ui.text(r.title, Color.WHITE, 28f, true)
+        title.gravity = Gravity.CENTER
+        val whenText = if (r.allDay) {
+            "All day - " + dateFmt.format(Date(r.eventStart))
+        } else {
+            timeFmt.format(Date(r.eventStart)) + ", " + dateFmt.format(Date(r.eventStart))
+        }
+        ui.text(if (r.label.isNotEmpty()) r.label + "  -  " + whenText else whenText, Theme.text, 15f)
+            .gravity = Gravity.CENTER
+        if (list.size > 1) {
+            val others = list.dropLast(1).joinToString(", ") { it.title }
+            val more = ui.note("Also ringing: " + others)
+            more.gravity = Gravity.CENTER
+            more.maxLines = 2
         }
 
         // One big snooze button, gone on the last wake-up alarm.
@@ -154,8 +156,8 @@ class AlarmActivity : Activity() {
             }
             snooze.textSize = 30f
             snooze.layoutParams = (snooze.layoutParams as LinearLayout.LayoutParams).also {
-                it.height = dp(170)
-                it.topMargin = dp(24)
+                it.height = dp(120)
+                it.topMargin = dp(12)
             }
         }
 
