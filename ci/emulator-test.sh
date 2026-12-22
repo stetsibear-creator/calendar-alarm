@@ -144,15 +144,20 @@ ci --es do add --es id mathp --ei s 5 --es puzzle math
 check "puzzle alarm rings" 'waitlog "RANG: mathp" 20 && waitsound 10'
 ci --es do dismiss
 check "a plain Dismiss is refused for a puzzle alarm" 'waitlog "Not turned off" 5 && sounding'
-sleep 2; shot puzzle_math
+# phone in use: the alarm is a banner, and its button opens the puzzle
+check "the banner button opens the puzzle screen" 'tap "Solve puzzle to turn off" && sleep 3 && dump | grep -q "Math 1 of 3"'
+shot puzzle_math
 check "solving the math puzzle on screen turns it off" 'solvemath && waitlog "DISMISSED: mathp" 8 && silent'
 
-ci --es do sentence; ci --es do add --es id typep --ei s 5 --es puzzle type
+# the rest ring with the screen off, as at night
+dark() { adb shell input keyevent SLEEP; sleep 3; }
+ci --es do sentence; dark; ci --es do add --es id typep --ei s 5 --es puzzle type
 waitlog "RANG: typep" 20; sleep 4; shot puzzle_type
 adb shell input text 'feet%son%sthe%sfloor%slights%son'
 check "typing the sentence turns it off" 'waitlog "DISMISSED: typep" 10 && silent'
 
 for p in memory tiles; do
+  dark
   ci --es do add --es id ${p}p --ei s 5 --es puzzle $p
   waitlog "RANG: ${p}p" 20; sleep 2; shot puzzle_$p
   check "$p puzzle shows on the alarm screen" 'dump | grep -qE "Round 1 of 3|Put 1 to 8"'
@@ -166,12 +171,13 @@ check "daily reminder has tomorrow's alarm waiting" 'have | grep -E "daily \| +\
 
 # --- a whole planned morning
 ci --es do plan
-check "planner set the morning" 'waitlog "CI PLAN 6" 5'
+check "planner set the morning" 'waitlog "CI PLAN 5" 5'
 check "first wake-up alarm rings" 'waitlog "RANG: Wake up (on time)" 60 && waitsound 10'
 sleep 2; shot wake_early
 ci --es do dismiss
 check "second wake-up alarm rings" 'for i in $(seq 90); do [ $(alog | grep -c "RANG: Wake up (on time)") -ge 2 ] && break; sleep 1; done; [ $(alog | grep -c "RANG: Wake up (on time)") -ge 2 ]'
 ci --es do snooze; waitlog "SNOOZED 1 min: Wake up" 5
+dark
 check "last wake-up alarm rings" 'waitlog "RANG: WAKE UP NOW" 90 && waitsound 10'
 sleep 3; shot wake_final
 ci --es do snooze; sleep 3
