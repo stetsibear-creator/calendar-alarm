@@ -178,8 +178,13 @@ ci --es do dismiss
 check "second wake-up alarm rings" 'for i in $(seq 90); do [ $(alog | grep -c "RANG: Wake up (on time)") -ge 2 ] && break; sleep 1; done; [ $(alog | grep -c "RANG: Wake up (on time)") -ge 2 ]'
 ci --es do snooze; waitlog "SNOOZED 1 min: Wake up" 5
 dark
+# record what the screen was doing just before and after it rang
+state() { echo "== $1"; adb shell dumpsys power | grep -m1 'mWakefulness='; adb shell dumpsys window | grep -E 'mCurrentFocus|KeyguardShowing|mDreamingLockscreen' | head -4; }
+sleep 30; state before >> $OUT/wake_state.txt
 check "last wake-up alarm rings" 'waitlog "RANG: WAKE UP NOW" 90 && waitsound 10'
-sleep 3; shot wake_final
+sleep 3; state after >> $OUT/wake_state.txt; shot wake_final
+adb shell dumpsys notification --noredact | grep -iE "fullscreen|flags=|pkg=com.fatherman" | head -12 >> $OUT/wake_state.txt
+check "last wake-up alarm fills the dark screen" 'dump | grep -q "Math 1 of 3"'
 ci --es do snooze; sleep 3
 check "no snooze on the last wake-up alarm" '! alog | grep -q "SNOOZED 1 min: WAKE UP NOW" && sounding'
 check "solving turns the last alarm off" '(solvemath || solvemath) && waitlog "DISMISSED: WAKE UP NOW" 8 && silent'
