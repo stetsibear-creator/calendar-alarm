@@ -26,6 +26,36 @@ waitboot() {
   adb root > /dev/null; sleep 2; adb wait-for-device
 }
 
+# ---------- screen reading ----------
+dump() { adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1; adb shell cat /sdcard/ui.xml | tr '>' '\n'; }
+# taps the first on-screen item whose text matches the regex $1
+tap() {
+  local xy=$(dump | grep -E "text=\"$1\"" | head -1 | sed -n 's/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p')
+  [ -n "$xy" ] || return 1
+  set -- $xy
+  adb shell input tap $(( ($1+$3)/2 )) $(( ($2+$4)/2 ))
+}
+solvemath() {
+  local q a i ch
+  for round in 1 2 3; do
+    q=$(dump | grep -oE 'text="[0-9]+ x [0-9]+ \+ [0-9]+ = \?"' | head -1 | grep -oE '[0-9]+' | tr '\n' ' ')
+    [ -n "$q" ] || return 1
+    set -- $q; a=$(( $1*$2+$3 ))
+    local page=$(dump)
+    for (( i=0; i<${#a}; i++ )); do taptext "$page" "${a:$i:1}"; done
+    taptext "$page" OK
+    sleep 1
+  done
+}
+taptext() {
+  local xy=$(echo "$1" | grep -F "text=\"$2\"" | head -1 | sed -n 's/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p')
+  [ -n "$xy" ] || return 1
+  set -- $xy
+  adb shell input tap $(( ($1+$3)/2 )) $(( ($2+$4)/2 ))
+}
+tab() { adb shell am start -W -f 0x10008000 -n $PKG/.MainActivity --es tab "$1" > /dev/null; sleep 3; }
+have() { ci --es do list; sleep 3; alog | grep "CI HAVE" ; }
+
 adb root > /dev/null; sleep 2; adb wait-for-device
 adb shell getprop ro.build.version.release_or_codename | tee $OUT/android.txt
 
@@ -107,6 +137,57 @@ adb shell "content insert --uri content://com.android.calendar/events --bind cal
 check "new calendar event rings by itself, app closed" 'waitlog "RANG: calevent (on time)" 88 && waitsound 10'
 ci --es do refresh; waitlog "CI LIST END" 10; alog | grep "CI LIST" > $OUT/list.txt
 ci --es do dismiss; sleep 2
+
+# --- puzzle alarm cannot be turned off without solving it
+adb shell input keyevent WAKEUP; adb shell wm dismiss-keyguard; sleep 1
+ci --es do add --es id mathp --ei s 5 --es puzzle math
+check "puzzle alarm rings" 'waitlog "RANG: mathp" 20 && waitsound 10'
+ci --es do dismiss
+check "a plain Dismiss is refused for a puzzle alarm" 'waitlog "Not turned off" 5 && sounding'
+sleep 2; shot puzzle_math
+check "solving the math puzzle on screen turns it off" 'solvemath && waitlog "DISMISSED: mathp" 8 && silent'
+
+ci --es do sentence; ci --es do add --es id typep --ei s 5 --es puzzle type
+waitlog "RANG: typep" 20; sleep 4; shot puzzle_type
+adb shell input text 'feet%son%sthe%sfloor%slights%son'
+check "typing the sentence turns it off" 'waitlog "DISMISSED: typep" 10 && silent'
+
+for p in memory tiles; do
+  ci --es do add --es id ${p}p --ei s 5 --es puzzle $p
+  waitlog "RANG: ${p}p" 20; sleep 2; shot puzzle_$p
+  check "$p puzzle shows on the alarm screen" 'dump | grep -qE "Round 1 of 3|Put 1 to 8"'
+  ci --es do dismiss --ez cheat true; silent; sleep 1
+done
+
+# --- a repeating reminder sets the next one as soon as it rings
+ci --es do add --es id daily --ei s 5 --ei repeat 1
+waitlog "RANG: daily" 20; ci --es do dismiss; sleep 3
+check "daily reminder has tomorrow's alarm waiting" 'have | grep -E "daily \| +\| daily@" | grep -qE "\| 23$"'
+
+# --- a whole planned morning
+ci --es do plan
+check "planner set the morning" 'waitlog "CI PLAN 6" 5'
+check "first wake-up alarm rings" 'waitlog "RANG: Wake up (on time)" 60 && waitsound 10'
+sleep 2; shot wake_early
+ci --es do dismiss
+check "second wake-up alarm rings" 'for i in $(seq 90); do [ $(alog | grep -c "RANG: Wake up (on time)") -ge 2 ] && break; sleep 1; done; [ $(alog | grep -c "RANG: Wake up (on time)") -ge 2 ]'
+ci --es do snooze; waitlog "SNOOZED 1 min: Wake up" 5
+check "last wake-up alarm rings" 'waitlog "RANG: WAKE UP NOW" 90 && waitsound 10'
+sleep 3; shot wake_final
+ci --es do snooze; sleep 3
+check "no snooze on the last wake-up alarm" '! alog | grep -q "SNOOZED 1 min: WAKE UP NOW" && sounding'
+check "solving turns the last alarm off" '(solvemath || solvemath) && waitlog "DISMISSED: WAKE UP NOW" 8 && silent'
+check "snoozed early alarm is dropped after the last one" '! have | grep -q "| wake |"'
+check "heads-up before leaving is a notification" 'waitlog "NOTIFIED: Almost time to leave" 100 && ! sounding'
+check "leave alarm is waiting" 'have | grep -q "| leave |"'
+
+# --- screens
+tab Tonight; shot tab_tonight
+check "Tonight screen sets alarms from its button" 'tap "Set these [0-9]+ alarms" && sleep 3 && have | grep -q "| bedtime |\|| wake_final |"'
+shot tab_tonight_set
+for t in Alarms Loadouts Settings; do tab $t; shot tab_$t; done
+check "app did not crash on any screen" '! adb logcat -d | grep -A3 "FATAL EXCEPTION" | grep -v "CI crash" | grep -q "fatherman.calendaralarm\.[A-Z][a-zA-Z]*Screen\|Puzzle"'
+adb logcat -d | grep -B2 -A20 "FATAL EXCEPTION" > $OUT/fatal.txt
 
 # --- phone restarts and stays locked; alarm is due while locked
 adb shell locksettings set-pin 1234 > /dev/null

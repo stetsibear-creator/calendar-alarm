@@ -1,5 +1,8 @@
 package com.fatherman.calendaralarm
 
+import java.util.Calendar
+import java.util.TimeZone
+
 /** One alarm. Saved to disk, so it survives a crash, an app update and a phone restart. */
 data class Alarm(
     val id: String,
@@ -13,11 +16,24 @@ data class Alarm(
     val allDay: Boolean = false,
     val snoozeCount: Int = 0,
     val ringing: Boolean = false,
-    val ringingSince: Long = 0L
+    val ringingSince: Long = 0L,
+    /** Puzzle needed to turn it off (see Puzzles), or "". */
+    val puzzle: String = "",
+    /** Snoozes allowed; -1 means use the app setting. */
+    val snoozeMax: Int = -1,
+    /** Alarms set together (one night's plan) share this. */
+    val group: String = "",
+    val role: String = "",
+    /** Shows a notification instead of ringing. */
+    val quiet: Boolean = false,
+    /** Days between repeats; 0 means once. */
+    val repeatDays: Int = 0
 ) {
     companion object {
         const val SOURCE_CALENDAR = "calendar"
         const val SOURCE_TEST = "test"
+        const val SOURCE_PLAN = "plan"
+        const val SOURCE_REMINDER = "reminder"
     }
 }
 
@@ -83,15 +99,54 @@ object AlarmLogic {
 
     /** Snooze is offered only when every ringing alarm can be snoozed, so none is dropped. */
     fun canSnooze(ringing: List<Alarm>, maxSnoozes: Int): Boolean =
-        maxSnoozes > 0 && ringing.isNotEmpty() && ringing.all { it.snoozeCount < maxSnoozes }
+        ringing.isNotEmpty() && ringing.all { it.snoozeCount < limit(it, maxSnoozes) }
+
+    fun limit(a: Alarm, globalMax: Int): Int = if (a.snoozeMax >= 0) a.snoozeMax else globalMax
 
     fun snooze(a: Alarm, now: Long, minutes: Int, max: Int): Alarm = a.copy(
         fireAt = now + minutes * MINUTE,
         snoozeCount = a.snoozeCount + 1,
-        label = "Snoozed " + (a.snoozeCount + 1) + " of " + max,
+        label = "Snoozed " + (a.snoozeCount + 1) + " of " + limit(a, max),
         ringing = false,
         ringingSince = 0L
     )
+
+    /** The puzzle to solve when several alarms ring at once: the last wake-up's if it is there. */
+    fun puzzleFor(ringing: List<Alarm>): String =
+        (ringing.firstOrNull { it.role == Planner.WAKE_FINAL && it.puzzle.isNotEmpty() }
+            ?: ringing.firstOrNull { it.puzzle.isNotEmpty() })?.puzzle ?: ""
+
+    /** After the last wake-up is turned off, snoozed earlier ones of that morning are dropped. */
+    fun leftoverWakes(remaining: List<Alarm>, dismissed: List<Alarm>): Set<String> {
+        val done = dismissed.filter { it.role == Planner.WAKE_FINAL }.map { it.group }.toSet()
+        return remaining.filter { it.role == Planner.WAKE && it.group in done }.map { it.id }.toSet()
+    }
+
+    /** The next one in a repeating series, at the same clock time, or null if it does not repeat. */
+    fun nextRepeat(a: Alarm, now: Long, zone: TimeZone = TimeZone.getDefault()): Alarm? {
+        if (a.repeatDays <= 0) return null
+        val c = Calendar.getInstance(zone)
+        c.timeInMillis = a.eventStart
+        val hour = c.get(Calendar.HOUR_OF_DAY)
+        val minute = c.get(Calendar.MINUTE)
+        do {
+            c.add(Calendar.DAY_OF_MONTH, a.repeatDays)
+            c.set(Calendar.HOUR_OF_DAY, hour)
+            c.set(Calendar.MINUTE, minute)
+        } while (c.timeInMillis <= now)
+        val at = c.timeInMillis
+        return a.copy(
+            id = a.id.substringBefore('@') + "@" + at, fireAt = at, eventStart = at,
+            snoozeCount = 0, ringing = false, ringingSince = 0L, label = repeatLabel(a.repeatDays)
+        )
+    }
+
+    fun repeatLabel(days: Int): String = when (days) {
+        0 -> "Reminder"
+        1 -> "Every day"
+        7 -> "Every week"
+        else -> "Every $days days"
+    }
 
     /** Alarms waiting to ring, soonest first, limited to what Android accepts. */
     fun toRegister(alarms: List<Alarm>): List<Alarm> =

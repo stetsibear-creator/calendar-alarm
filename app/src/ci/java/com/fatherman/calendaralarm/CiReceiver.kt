@@ -10,9 +10,33 @@ class CiReceiver : BroadcastReceiver() {
             "add" -> {
                 val at = System.currentTimeMillis() + intent.getIntExtra("s", 10) * 1000L
                 val id = intent.getStringExtra("id") ?: "ci"
-                AlarmEngine.put(context, Alarm(id, Alarm.SOURCE_TEST, id, "CI alarm", at, at))
+                AlarmEngine.put(
+                    context, Alarm(
+                        id, Alarm.SOURCE_TEST, id, "CI alarm", at, at,
+                        puzzle = intent.getStringExtra("puzzle") ?: "",
+                        repeatDays = intent.getIntExtra("repeat", 0)
+                    )
+                )
             }
-            "addlost" -> {
+            // A whole morning squeezed into minutes, built by the real planner.
+            "plan" -> {
+                val awake = System.currentTimeMillis() + 150_000L
+                val l = Loadout(
+                    "ci", "ci", outOfBed = 2, wakeCount = 3, sleep = 60, wind = 0, windWarn = 0,
+                    getReady = 0, travel = 0, early = 0, leaveWarn = 9, doneAt = -1, tomorrowAt = -1
+                )
+                val plan = Planner.build(l, awake, awake + 10 * AlarmLogic.MINUTE)
+                val alarms = Planner.toAlarms(l, plan, awake, System.currentTimeMillis())
+                AlarmEngine.replaceGroup(context, Planner.group(awake), alarms)
+                AlarmLog.add(context, "CI PLAN " + alarms.size)
+            }
+            "list" -> {
+                for (a in AlarmEngine.all(context)) {
+                    AlarmLog.add(context, "CI HAVE " + a.title + " | " + a.role + " | " + a.id + " | " + (a.fireAt - System.currentTimeMillis()) / 3_600_000)
+                }
+                AlarmLog.add(context, "CI HAVE END")
+            }
+            "sentence" -> Prefs(context).sentences = listOf("Feet on the floor, lights on.") -> {
                 val at = System.currentTimeMillis() + intent.getIntExtra("s", 10) * 1000L
                 val id = intent.getStringExtra("id") ?: "ci"
                 AlarmEngine.put(context, Alarm(id, Alarm.SOURCE_TEST, id, "CI alarm", at, at))
@@ -26,8 +50,10 @@ class CiReceiver : BroadcastReceiver() {
                 checkNotNull(real) { "real alarm was not registered" }
                 context.getSystemService(android.app.AlarmManager::class.java).cancel(real)
             }
+            // "cheat" is what the alarm screen sends after a solved puzzle.
             "dismiss" -> context.startService(
                 Intent(context, AlarmService::class.java).setAction(AlarmService.ACTION_DISMISS)
+                    .putExtra(AlarmService.EXTRA_SOLVED, intent.getBooleanExtra("cheat", false))
             )
             "snooze" -> {
                 Prefs(context).snoozeMinutes = 1

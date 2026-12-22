@@ -30,9 +30,8 @@ class AlarmSound(private val ctx: Context) {
     private var stalls = 0
 
     private val sources: List<(MediaPlayer) -> Unit> = buildList {
-        if (prefs.soundKey == "custom" && Sounds.hasCustom(ctx)) {
-            add { it.setDataSource(Sounds.customFile(ctx).absolutePath) }
-        }
+        val mine = Sounds.fileFor(ctx, prefs.soundKey)
+        if (mine != null) add { it.setDataSource(mine.absolutePath) }
         val first = Sounds.builtinFor(prefs.soundKey)
         for (b in listOf(first) + Sounds.builtins.filter { it.key != first.key }) {
             add { mp ->

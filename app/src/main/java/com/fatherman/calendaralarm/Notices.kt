@@ -15,6 +15,7 @@ object Notices {
     private const val CHANNEL_NOTICE = "notices"
     private const val ID_MISSED = 43
     private const val ID_HEALTH = 44
+    private const val CHANNEL_HEADS_UP = "headsup"
 
     fun createChannels(ctx: Context) {
         val nm = ctx.getSystemService(NotificationManager::class.java)
@@ -25,6 +26,9 @@ object Notices {
         alarm.lockscreenVisibility = Notification.VISIBILITY_PUBLIC
         alarm.setBypassDnd(true)
         nm.createNotificationChannel(alarm)
+        nm.createNotificationChannel(
+            NotificationChannel(CHANNEL_HEADS_UP, "Heads-up before leaving", NotificationManager.IMPORTANCE_HIGH)
+        )
         nm.createNotificationChannel(
             NotificationChannel(CHANNEL_NOTICE, "Missed alarms and problems", NotificationManager.IMPORTANCE_DEFAULT)
         )
@@ -39,6 +43,9 @@ object Notices {
         )
     }
 
+    /** A normal notification with the phone's notification sound, not a ringing alarm. */
+    fun headsUp(ctx: Context, a: Alarm) = post(ctx, 1000 + (a.role.hashCode() and 0xff), a.title, a.label, CHANNEL_HEADS_UP)
+
     /** Warns as soon as a phone setting could stop alarms, and clears itself once fixed. */
     fun health(ctx: Context) {
         val bad = Health.problems(ctx)
@@ -49,7 +56,7 @@ object Notices {
         post(ctx, ID_HEALTH, "Alarms may not ring", "Tap to fix: " + bad.joinToString(", ") { it.label })
     }
 
-    private fun post(ctx: Context, id: Int, title: String, text: String) {
+    private fun post(ctx: Context, id: Int, title: String, text: String, channel: String = CHANNEL_NOTICE) {
         try {
             createChannels(ctx)
             val open = PendingIntent.getActivity(
@@ -57,7 +64,7 @@ object Notices {
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
             )
             ctx.getSystemService(NotificationManager::class.java).notify(
-                id, Notification.Builder(ctx, CHANNEL_NOTICE)
+                id, Notification.Builder(ctx, channel)
                     .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
                     .setContentTitle(title)
                     .setContentText(text)

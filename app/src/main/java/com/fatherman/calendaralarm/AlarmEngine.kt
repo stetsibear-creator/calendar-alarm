@@ -54,6 +54,27 @@ object AlarmEngine {
         sync(ctx)
     }
 
+    /** Swaps one night's plan for a new one. A ringing alarm is left alone. */
+    fun replaceGroup(ctx: Context, group: String, alarms: List<Alarm>) {
+        synchronized(lock) {
+            val s = AlarmStore(ctx)
+            s.save(s.load().filter { it.group != group || it.ringing } + alarms)
+        }
+        sync(ctx)
+    }
+
+    /** Deletes waiting alarms. A ringing one can only be turned off from the alarm screen. */
+    fun remove(ctx: Context, ids: Set<String>) {
+        synchronized(lock) {
+            val s = AlarmStore(ctx)
+            val (gone, keep) = s.load().partition { it.id in ids && !it.ringing }
+            s.save(keep)
+            s.addDone(gone.map { it.id }, System.currentTimeMillis())
+            for (a in gone) AlarmLog.add(ctx, "DELETED: " + a.title)
+        }
+        sync(ctx)
+    }
+
     fun replaceCalendar(ctx: Context, fresh: List<Alarm>) {
         synchronized(lock) {
             val s = AlarmStore(ctx)
@@ -70,7 +91,17 @@ object AlarmEngine {
         val a = list.firstOrNull { it.id == id }
         if (a == null || !AlarmLogic.canStartRinging(a, now)) return false
         val lateMs = now - a.fireAt
-        s.save(list.map { if (it.id == id) it.copy(ringing = true, ringingSince = now) else it })
+        // The next repeat is set now, so the series never depends on this one being turned off.
+        val next = AlarmLogic.nextRepeat(a, now)
+        val rest = list.filter { it.id != id } + listOfNotNull(next)
+        if (a.quiet) {
+            s.addDone(listOf(id), now)
+            s.save(rest)
+            AlarmLog.add(ctx, "NOTIFIED: " + a.title)
+            Notices.headsUp(ctx, a)
+            return false
+        }
+        s.save(rest + a.copy(ringing = true, ringingSince = now, repeatDays = 0))
         AlarmLog.add(
             ctx, "RANG: " + a.title +
                 (if (lateMs > 5_000) " (" + lateMs / 1000 + " seconds late)" else " (on time)")
@@ -78,14 +109,19 @@ object AlarmEngine {
         true
     }
 
-    fun dismissRinging(ctx: Context) {
-        synchronized(lock) {
-            val s = AlarmStore(ctx)
-            val (ringing, rest) = s.load().partition { it.ringing }
-            s.addDone(ringing.map { it.id }, System.currentTimeMillis())
-            s.save(rest)
-            for (a in ringing) AlarmLog.add(ctx, "DISMISSED: " + a.title)
+    /** Returns false, changing nothing, if a puzzle is needed and was not solved. */
+    fun dismissRinging(ctx: Context, solved: Boolean): Boolean = synchronized(lock) {
+        val s = AlarmStore(ctx)
+        val (ringing, rest) = s.load().partition { it.ringing }
+        if (!solved && AlarmLogic.puzzleFor(ringing).isNotEmpty()) {
+            AlarmLog.add(ctx, "Not turned off: solve the puzzle first")
+            return false
         }
+        val extra = AlarmLogic.leftoverWakes(rest, ringing)
+        s.addDone(ringing.map { it.id } + extra, System.currentTimeMillis())
+        s.save(rest.filter { it.id !in extra })
+        for (a in ringing) AlarmLog.add(ctx, "DISMISSED: " + a.title)
+        true
     }
 
     /** Returns false, changing nothing, when snooze is not allowed. */
@@ -114,12 +150,14 @@ object AlarmEngine {
             val now = System.currentTimeMillis()
             val split = AlarmLogic.splitMissed(s.load(), now, AlarmService.running)
             missed = split.missed
+            var keep = split.keep
             if (missed.isNotEmpty()) {
-                s.save(split.keep)
+                keep = keep + missed.mapNotNull { AlarmLogic.nextRepeat(it, now) }
+                s.save(keep)
                 s.addDone(missed.map { it.id }, now)
             }
 
-            val wanted = AlarmLogic.toRegister(split.keep)
+            val wanted = AlarmLogic.toRegister(keep)
             val wantedIds = wanted.mapTo(HashSet()) { it.id }
             for (id in s.registered) {
                 if (id in wantedIds) continue
@@ -138,11 +176,11 @@ object AlarmEngine {
                 clock(ctx, a.fireAt, PendingIntent.getForegroundService(ctx, 0, ringIntent(ctx, a.id), UPDATE))
             }
 
-            val guard = AlarmLogic.guardTime(split.keep, now)
+            val guard = AlarmLogic.guardTime(keep, now)
             if (guard != null) clock(ctx, guard, guardPending(ctx)) else am(ctx).cancel(guardPending(ctx))
 
             // An alarm was ringing when the phone or app died: start it again.
-            if (split.keep.any { it.ringing } && !AlarmService.running) startHeartbeat(ctx, 1_000L)
+            if (keep.any { it.ringing } && !AlarmService.running) startHeartbeat(ctx, 1_000L)
         }
         for (a in missed) AlarmLog.add(ctx, "MISSED (phone was off or app was stopped): " + a.title)
         if (missed.isNotEmpty()) Notices.missed(ctx, missed)

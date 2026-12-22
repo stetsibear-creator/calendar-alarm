@@ -27,6 +27,8 @@ class AlarmService : Service() {
         const val ACTION_SHOW = "com.fatherman.calendaralarm.SHOW"
         const val ACTION_UPDATE = "com.fatherman.calendaralarm.UPDATE"
         const val EXTRA_ID = "id"
+        /** Set only by the alarm screen after the puzzle. The service is private to this app. */
+        const val EXTRA_SOLVED = "solved"
 
         private const val NOTIF_ID = 42
 
@@ -63,7 +65,7 @@ class AlarmService : Service() {
                 val id = intent.getStringExtra(EXTRA_ID)
                 if (id != null) AlarmEngine.startRinging(this, id)
             }
-            ACTION_DISMISS -> AlarmEngine.dismissRinging(this)
+            ACTION_DISMISS -> AlarmEngine.dismissRinging(this, intent.getBooleanExtra(EXTRA_SOLVED, false))
             ACTION_SNOOZE -> AlarmEngine.snoozeRinging(this)
             ACTION_SHOW -> {}
             else -> if (!running && AlarmEngine.ringing(this).isNotEmpty()) {
@@ -146,7 +148,13 @@ class AlarmService : Service() {
             .setContentIntent(open)
             // Swiping the notification away brings it back; it does not stop the alarm.
             .setDeleteIntent(servicePending(4, ACTION_SHOW))
-            .addAction(Notification.Action.Builder(null, "Dismiss", servicePending(2, ACTION_DISMISS)).build())
+        b.addAction(
+            if (AlarmLogic.puzzleFor(list).isEmpty()) {
+                Notification.Action.Builder(null, "Dismiss", servicePending(2, ACTION_DISMISS)).build()
+            } else {
+                Notification.Action.Builder(null, "Solve puzzle to turn off", open).build()
+            }
+        )
         val prefs = Prefs(this)
         if (AlarmLogic.canSnooze(list, prefs.maxSnoozes)) {
             b.addAction(

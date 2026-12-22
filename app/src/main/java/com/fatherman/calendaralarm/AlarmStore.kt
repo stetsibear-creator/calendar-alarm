@@ -65,10 +65,14 @@ class AlarmStore(context: Context) {
         .put("id", a.id).put("source", a.source).put("title", a.title).put("label", a.label)
         .put("fireAt", a.fireAt).put("eventStart", a.eventStart).put("allDay", a.allDay)
         .put("snoozeCount", a.snoozeCount).put("ringing", a.ringing).put("ringingSince", a.ringingSince)
+        .put("puzzle", a.puzzle).put("snoozeMax", a.snoozeMax).put("group", a.group)
+        .put("role", a.role).put("quiet", a.quiet).put("repeatDays", a.repeatDays)
 
     private fun fromJson(o: JSONObject) = Alarm(
         o.getString("id"), o.getString("source"), o.getString("title"), o.optString("label"),
         o.getLong("fireAt"), o.optLong("eventStart"), o.optBoolean("allDay"),
-        o.optInt("snoozeCount"), o.optBoolean("ringing"), o.optLong("ringingSince")
+        o.optInt("snoozeCount"), o.optBoolean("ringing"), o.optLong("ringingSince"),
+        o.optString("puzzle"), o.optInt("snoozeMax", -1), o.optString("group"),
+        o.optString("role"), o.optBoolean("quiet"), o.optInt("repeatDays")
     )
 }

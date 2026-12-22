@@ -6,25 +6,23 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.graphics.Color
-import android.graphics.Typeface
-import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Bundle
 import android.view.Gravity
 import android.view.KeyEvent
-import android.view.View
 import android.view.WindowManager
-import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
-import android.widget.TextView
 import java.text.DateFormat
 import java.util.Date
 
 class AlarmActivity : Activity() {
 
-    private lateinit var root: LinearLayout
+    private lateinit var top: LinearLayout
+    private lateinit var bottom: LinearLayout
+    private var shownPuzzle: String? = null
+    private var puzzleViews: PuzzleViews? = null
 
     private val updateReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -47,11 +45,17 @@ class AlarmActivity : Activity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
         val scroll = ScrollView(this)
-        scroll.setBackgroundColor(Color.parseColor("#1B2440"))
-        root = LinearLayout(this)
+        scroll.setBackgroundColor(Theme.bg)
+        val root = LinearLayout(this)
         root.orientation = LinearLayout.VERTICAL
-        root.gravity = Gravity.CENTER_HORIZONTAL
-        root.setPadding(dp(24), dp(72), dp(24), dp(48))
+        root.setPadding(dp(24), dp(40), dp(24), dp(48))
+        top = LinearLayout(this)
+        top.orientation = LinearLayout.VERTICAL
+        bottom = LinearLayout(this)
+        bottom.orientation = LinearLayout.VERTICAL
+        bottom.setPadding(0, dp(12), 0, 0)
+        root.addView(top)
+        root.addView(bottom)
         scroll.addView(
             root,
             FrameLayout.LayoutParams(
@@ -73,6 +77,11 @@ class AlarmActivity : Activity() {
             registerReceiver(updateReceiver, filter)
         }
         render()
+    }
+
+    override fun onDestroy() {
+        puzzleViews?.stop()
+        super.onDestroy()
     }
 
     override fun onStop() {
@@ -102,86 +111,81 @@ class AlarmActivity : Activity() {
 
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
 
+    private fun turnOff() {
+        startService(
+            Intent(this, AlarmService::class.java).setAction(AlarmService.ACTION_DISMISS)
+                .putExtra(AlarmService.EXTRA_SOLVED, true)
+        )
+    }
+
     private fun render() {
         val list = AlarmEngine.ringing(this)
         if (list.isEmpty()) {
+            puzzleViews?.stop()
             finish()
             return
         }
         val prefs = Prefs(this)
-        root.removeAllViews()
+        val ui = Ui(this, top)
+        top.removeAllViews()
 
-        val header = TextView(this)
-        header.text = if (list.size == 1) "Alarm" else list.size.toString() + " alarms"
-        header.setTextColor(Color.parseColor("#9FB3E6"))
-        header.textSize = 16f
-        header.gravity = Gravity.CENTER
-        root.addView(header)
+        ui.text(if (list.size == 1) "Alarm" else list.size.toString() + " alarms", Theme.dim, 16f)
+            .gravity = Gravity.CENTER
 
         val timeFmt = DateFormat.getTimeInstance(DateFormat.SHORT)
         val dateFmt = DateFormat.getDateInstance(DateFormat.FULL)
-
         for (r in list.reversed()) {
-            val title = TextView(this)
-            title.text = r.title
-            title.setTextColor(Color.WHITE)
-            title.textSize = 30f
-            title.setTypeface(Typeface.DEFAULT, Typeface.BOLD)
+            val title = ui.text(r.title, Color.WHITE, 30f, true)
             title.gravity = Gravity.CENTER
-            title.setPadding(0, dp(28), 0, dp(6))
-            root.addView(title)
-
+            title.setPadding(0, dp(14), 0, dp(4))
             val whenText = if (r.allDay) {
                 "All day - " + dateFmt.format(Date(r.eventStart))
             } else {
                 dateFmt.format(Date(r.eventStart)) + " at " + timeFmt.format(Date(r.eventStart))
             }
-            val sub = TextView(this)
-            sub.text = if (r.label.isNotEmpty()) r.label + "\n" + whenText else whenText
-            sub.setTextColor(Color.parseColor("#D7E0F7"))
-            sub.textSize = 17f
-            sub.gravity = Gravity.CENTER
-            root.addView(sub)
+            ui.text(if (r.label.isNotEmpty()) r.label + "\n" + whenText else whenText, Theme.text, 16f)
+                .gravity = Gravity.CENTER
         }
 
-        val canSnooze = AlarmLogic.canSnooze(list, prefs.maxSnoozes)
-
-        val spacer = View(this)
-        root.addView(spacer, LinearLayout.LayoutParams(1, dp(56)))
-
-        if (canSnooze) {
-            val snooze = pillButton("Snooze " + prefs.snoozeMinutes + " min", "#3B4F8A", Color.WHITE)
-            snooze.setOnClickListener {
+        // One big snooze button, gone on the last wake-up alarm.
+        if (AlarmLogic.canSnooze(list, prefs.maxSnoozes)) {
+            val snooze = ui.button("SNOOZE " + prefs.snoozeMinutes + " MIN", true) {
                 startService(Intent(this, AlarmService::class.java).setAction(AlarmService.ACTION_SNOOZE))
             }
-            root.addView(snooze, buttonParams())
+            snooze.textSize = 30f
+            snooze.layoutParams = (snooze.layoutParams as LinearLayout.LayoutParams).also {
+                it.height = dp(170)
+                it.topMargin = dp(24)
+            }
         }
 
-        val dismiss = pillButton("Dismiss", "#E8EEFF", Color.parseColor("#1B2440"))
-        dismiss.setOnClickListener {
-            startService(Intent(this, AlarmService::class.java).setAction(AlarmService.ACTION_DISMISS))
+        val wanted = AlarmLogic.puzzleFor(list)
+        if (wanted == shownPuzzle) return
+        // Only rebuilt when the puzzle type changes, so a new alarm does not reset progress.
+        shownPuzzle = wanted
+        puzzleViews?.stop()
+        puzzleViews = null
+        bottom.removeAllViews()
+        if (wanted.isEmpty()) {
+            plainDismiss()
+            return
         }
-        root.addView(dismiss, buttonParams())
+        try {
+            puzzleViews = PuzzleViews(this, bottom) { turnOff() }.also { it.show(wanted) }
+        } catch (t: Throwable) {
+            // A broken puzzle must never leave an alarm that cannot be turned off.
+            AlarmLog.add(this, "Puzzle failed: " + t.javaClass.simpleName)
+            bottom.removeAllViews()
+            plainDismiss()
+        }
     }
 
-    private fun buttonParams(): LinearLayout.LayoutParams {
-        val lp = LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, dp(64)
-        )
-        lp.topMargin = dp(16)
-        return lp
-    }
-
-    private fun pillButton(text: String, bg: String, fg: Int): Button {
-        val b = Button(this)
-        b.text = text
-        b.isAllCaps = false
+    private fun plainDismiss() {
+        val b = Ui(this, bottom).button("Dismiss") { turnOff() }
         b.textSize = 20f
-        b.setTextColor(fg)
-        val shape = GradientDrawable()
-        shape.cornerRadius = dp(32).toFloat()
-        shape.setColor(Color.parseColor(bg))
-        b.background = shape
-        return b
+        b.layoutParams = (b.layoutParams as LinearLayout.LayoutParams).also {
+            it.height = dp(64)
+            it.topMargin = dp(20)
+        }
     }
 }

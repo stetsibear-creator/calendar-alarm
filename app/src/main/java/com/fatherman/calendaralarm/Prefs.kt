@@ -95,4 +95,43 @@ class Prefs(context: Context) {
     var lastError: String
         get() = sp.getString("lastError", "") ?: ""
         set(v) { sp.edit().putString("lastError", v).apply() }
+
+    var favoriteSounds: Set<String>
+        get() = sp.getStringSet("favoriteSounds", emptySet())?.toSet() ?: emptySet()
+        set(v) { sp.edit().putStringSet("favoriteSounds", HashSet(v)).apply() }
+
+    /** Puzzle for calendar alarms, "" for none. */
+    var calendarPuzzle: String
+        get() = sp.getString("calendarPuzzle", "") ?: ""
+        set(v) { sp.edit().putString("calendarPuzzle", v).apply() }
+
+    /** The sentences the typing puzzle picks from, one per line. */
+    var sentences: List<String>
+        get() = (sp.getString("sentences", null) ?: "").split('\n').filter { Puzzles.normalize(it).isNotEmpty() }
+            .ifEmpty { Puzzles.DEFAULT_SENTENCES }
+        set(v) { sp.edit().putString("sentences", v.joinToString("\n")).apply() }
+
+    /** Saved choices for "minutes from first alarm to out of bed". */
+    var outOfBedOptions: List<Int>
+        get() = (sp.getString("outOfBedOptions", "15,30,45,60") ?: "").split(',')
+            .mapNotNull { it.trim().toIntOrNull() }.sorted()
+        set(v) { sp.edit().putString("outOfBedOptions", v.distinct().joinToString(",")).apply() }
+
+    var loadoutsJson: String
+        get() = sp.getString("loadouts", "") ?: ""
+        set(v) { sp.edit().putString("loadouts", v).apply() }
+
+    var lastLoadout: String
+        get() = sp.getString("lastLoadout", "") ?: ""
+        set(v) { sp.edit().putString("lastLoadout", v).apply() }
+
+    /** Last "awake by" time, minutes after midnight. */
+    var awakeMinutes: Int
+        get() = sp.getInt("awakeMinutes", 6 * 60 + 30)
+        set(v) { sp.edit().putInt("awakeMinutes", v).apply() }
+
+    /** Last "be there at" time, or -1 when not going anywhere. */
+    var arriveMinutes: Int
+        get() = sp.getInt("arriveMinutes", -1)
+        set(v) { sp.edit().putInt("arriveMinutes", v).apply() }
 }

@@ -14,17 +14,29 @@ object Sounds {
         Builtin("calm_kalimba", "Calm Kalimba", R.raw.calm_kalimba)
     )
 
+    /** Where the sound imported with builds 1-6 lives. Still works as key "custom". */
     fun customFile(context: Context): File = File(Storage.ctx(context).filesDir, "custom_sound")
 
     fun hasCustom(context: Context): Boolean = customFile(context).let { it.exists() && it.length() > 0 }
 
+    /** Imported sounds. Files are named "<time>~<original name>". */
+    fun dir(context: Context): File = File(Storage.ctx(context).filesDir, "sounds").apply { mkdirs() }
+
+    fun imported(context: Context): List<String> =
+        (if (hasCustom(context)) listOf("custom") else emptyList()) +
+            (dir(context).listFiles()?.filter { it.length() > 0 }?.map { "file:" + it.name }?.sorted() ?: emptyList())
+
+    fun fileFor(context: Context, key: String): File? = when {
+        key == "custom" -> customFile(context)
+        key.startsWith("file:") -> File(dir(context), key.removePrefix("file:"))
+        else -> null
+    }?.takeIf { it.exists() && it.length() > 0 }
+
     fun builtinFor(key: String): Builtin = builtins.firstOrNull { it.key == key } ?: builtins[0]
 
-    fun labelFor(context: Context, prefs: Prefs): String {
-        return if (prefs.soundKey == "custom" && hasCustom(context)) {
-            "Imported: " + (prefs.customSoundName ?: "my sound")
-        } else {
-            builtinFor(prefs.soundKey).label
-        }
+    fun label(context: Context, prefs: Prefs, key: String): String = when {
+        key == "custom" -> prefs.customSoundName ?: "my sound"
+        key.startsWith("file:") -> key.substringAfter('~')
+        else -> builtinFor(key).label
     }
 }
