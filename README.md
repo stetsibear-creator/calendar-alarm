@@ -7,6 +7,8 @@ Android app that turns calendar events (including Google Calendar events synced 
 - Full-screen alarm over the lock screen, with Dismiss and Snooze (length and count adjustable).
 - 5 built-in calm sounds, or import your own audio or mp4 file.
 - Follows the phone's time zone and re-plans alarms when it changes.
+- Alarms are saved on the phone and keep ringing until Dismiss or Snooze, even if Android stops the app or the phone restarts.
+- Raises the phone's alarm volume while ringing, then puts it back.
 - New events get alarms within seconds of syncing, plus a check about every 30 minutes.
 
 ## Install
