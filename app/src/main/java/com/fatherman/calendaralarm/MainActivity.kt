@@ -72,6 +72,8 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        // However he gets here, a ringing alarm comes first.
+        if (AlarmEngine.ringing(this).isNotEmpty()) startActivity(Intent(this, AlarmActivity::class.java))
         render()
         refreshAsync()
     }

@@ -165,7 +165,12 @@ adb shell input keyevent HOME; sleep 1
 ci --es do add --es id power --ei s 5 --es puzzle math; waitlog "RANG: power" 20; sleep 4
 adb shell input keyevent POWER; sleep 6; shot power_button
 check "power button does not stop a ringing alarm" 'sounding'
-check "power button brings up the full alarm screen" 'dump | grep -q "Math 1 of 3"'
+# Android 14 itself leaves it in the notification list here; newer versions open the screen.
+if [ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" -ge 35 ]; then
+  check "power button brings up the full alarm screen" 'dump | grep -q "Math 1 of 3"'
+fi
+adb shell input keyevent WAKEUP; adb shell input keyevent HOME; sleep 2; tab Tonight
+check "opening the app while an alarm rings shows the alarm screen" 'dump | grep -q "Math 1 of 3"'
 ci --es do dismiss --ez cheat true; silent; sleep 3
 
 # the rest ring with the screen off, as at night
