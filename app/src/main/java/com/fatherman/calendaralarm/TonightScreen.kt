@@ -113,7 +113,7 @@ class TonightScreen(private val app: MainActivity) {
         }
         if (already > 0) {
             ui.button("Cancel the alarms for ${day.format(Date(awake))}") {
-                confirm("Delete the $already alarms for ${day.format(Date(awake))}?", "Delete") {
+                ui.confirm("Delete the $already alarms for ${day.format(Date(awake))}?", "Delete") {
                     AlarmEngine.remove(app, AlarmEngine.all(app).filter { it.group == group }.map { it.id }.toSet())
                     app.render()
                 }

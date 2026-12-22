@@ -36,7 +36,8 @@ class CiReceiver : BroadcastReceiver() {
                 }
                 AlarmLog.add(context, "CI HAVE END")
             }
-            "sentence" -> Prefs(context).sentences = listOf("Feet on the floor, lights on.") -> {
+            "sentence" -> Prefs(context).sentences = listOf("Feet on the floor, lights on.")
+            "addlost" -> {
                 val at = System.currentTimeMillis() + intent.getIntExtra("s", 10) * 1000L
                 val id = intent.getStringExtra("id") ?: "ci"
                 AlarmEngine.put(context, Alarm(id, Alarm.SOURCE_TEST, id, "CI alarm", at, at))
