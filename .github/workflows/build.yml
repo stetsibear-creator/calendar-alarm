@@ -38,5 +38,5 @@ jobs:
           gh release create latest CalendarAlarm.apk \
             --target "${{ github.sha }}" \
             --latest \
-            --title "Calendar Alarm - build ${{ github.run_number }}" \
+            --title "Alarm App - build ${{ github.run_number }}" \
             --notes "Newest build. On your phone, download CalendarAlarm.apk and open it."
