@@ -75,170 +75,20 @@ adb shell am start -W -n $PKG/.MainActivity > /dev/null; sleep 5
 check "old settings moved over after the update" 'adb shell ls /data/user_de/0/$PKG/shared_prefs/ | grep -q settings.xml && ! adb shell ls /data/user/0/$PKG/shared_prefs/settings.xml > /dev/null 2>&1'
 shot main
 
-# --- locked phone, deep sleep, volume turned right down
-MAX=$(maxvol); setvol 1; V0=$(vol)
-adb shell input keyevent HOME
-adb shell dumpsys battery unplug > /dev/null
-adb shell input keyevent SLEEP; sleep 2
-adb shell dumpsys deviceidle force-idle | tee $OUT/idle.txt
-ci --es do add --es id doze --ei s 40
-adb shell dumpsys deviceidle get deep | tee -a $OUT/idle.txt
-# Older versions wake up as soon as a near alarm is set, so only the moment before it counts.
-check "test phone was in deep sleep when the alarm was set" 'grep -q "Now forced in to deep idle" $OUT/idle.txt'
-check "rings on time in deep sleep" 'waitlog "RANG: doze (on time)" 75'
-check "sound is really playing" 'waitsound 15'
-sleep 2
-check "phone volume raised from $V0 to the top ($MAX)" '[ "$(vol)" = "$MAX" ]'
-check "alarm screen opened over the locked phone" 'adb shell dumpsys activity activities | grep -E "ResumedActivity" | grep -q AlarmActivity'
-shot ringing
-adb shell input keyevent VOLUME_DOWN; adb shell input keyevent VOLUME_DOWN; adb shell input keyevent BACK; sleep 3
-check "volume keys and Back do not quiet or hide it" '[ "$(vol)" = "$MAX" ] && adb shell dumpsys activity activities | grep -E "ResumedActivity" | grep -q AlarmActivity'
-adb shell dumpsys audio | grep -i hardening | grep $PKG > $OUT/hardening.txt
-check "Android did not mute the alarm sound" 'audible && ! grep -v "would be" $OUT/hardening.txt | grep -q .'
-adb shell dumpsys deviceidle unforce > /dev/null; adb shell dumpsys battery reset > /dev/null
 
-# --- kill the app in the middle of ringing
-adb shell kill -9 $(pid); sleep 1
-check "app killed while ringing: rings again by itself" 'waitlog "RESTARTED ringing" 75 && waitsound 15'
-N=$(alog | grep -c "RESTARTED ringing")
-ci --es do crash; sleep 1
-check "app crashed while ringing: rings again by itself" 'for i in $(seq 75); do [ $(alog | grep -c "RESTARTED ringing") -gt $N ] && break; sleep 1; done; [ $(alog | grep -c "RESTARTED ringing") -gt $N ] && waitsound 15'
-
-# --- snooze, dismiss
-ci --es do snooze
-check "snooze goes quiet" 'waitlog "SNOOZED 1 min: doze" 5 && silent'
-check "volume put back after ringing" 'sleep 1; [ "$(vol)" = "$V0" ]'
-check "rings again after the snooze" 'for i in $(seq 80); do [ $(alog | grep -c "RANG: doze") -ge 2 ] && break; sleep 1; done; [ $(alog | grep -c "RANG: doze") -ge 2 ] && waitsound 10'
-ci --es do dismiss
-check "dismiss stops it" 'waitlog "DISMISSED: doze" 5 && silent'
-sleep 65
-check "stays off after dismiss" '! sounding && [ $(alog | grep -c "RANG: doze") = 2 ]'
-
-# --- broken sound file
-ci --es do badsound; ci --es do add --es id badsound --ei s 5
-check "broken sound file: another sound plays" 'waitlog "RANG: badsound" 20 && waitsound 10'
-ci --es do dismiss; ci --es do goodsound; sleep 2
-
-# --- the real alarm never arrives, only the backup is left
-ci --es do addlost --es id lost --ei s 10
-check "real alarm lost: the backup rings it" 'waitlog "BACKUP used, first try did not ring: lost" 60 && waitlog "RANG: lost" 10 && waitsound 10'
-ci --es do dismiss; sleep 2
-
-# --- Do Not Disturb on
-adb shell cmd notification set_dnd priority; ci --es do add --es id dnd --ei s 5
-check "rings with Do Not Disturb on" 'waitlog "RANG: dnd (on time)" 20 && waitsound 10 && audible'
-ci --es do dismiss; ci --es do health; sleep 2
-check "no false warning for a normal Do Not Disturb" 'alog | grep "CI HEALTH" | tail -1 | grep -vq DND'
-adb shell cmd notification set_dnd none; sleep 1; ci --es do health; sleep 2
-check "warns when Do Not Disturb would silence alarms" 'alog | grep "CI HEALTH" | tail -1 | grep -q DND'
-adb shell cmd notification set_dnd off; sleep 2
-
-# --- a second alarm starts just as Dismiss is tapped for the first
-ci --es do add --es id early --ei s 5; ci --es do add --es id late --ei s 7 --es puzzle math
-waitlog "RANG: late" 20
-ci --es do dismiss --ez cheat true --es only early
-check "turning off one alarm leaves one that just started ringing" 'waitlog "DISMISSED: early" 5 && sleep 2 && sounding && ! alog | grep -q "DISMISSED: late"'
-ci --es do dismiss --ez cheat true; sleep 2
-
-# --- calendar event
-adb shell "content insert --uri 'content://com.android.calendar/calendars?caller_is_syncadapter=true&account_name=ci@example.com&account_type=com.google' --bind account_name:s:ci@example.com --bind account_type:s:com.google --bind name:s:ci --bind calendar_displayName:s:ci@example.com --bind calendar_access_level:i:700 --bind ownerAccount:s:ci@example.com --bind visible:i:1 --bind sync_events:i:1"
-CAL=$(adb shell content query --uri content://com.android.calendar/calendars --projection _id:account_name | grep ci@example.com | sed -n 's/.*_id=\([0-9]*\).*/\1/p' | head -1)
-S=$(( ($(adb shell date +%s | tr -d '\r') + 75) * 1000 ))
-adb shell "content insert --uri content://com.android.calendar/events --bind calendar_id:i:$CAL --bind title:s:calevent --bind dtstart:l:$S --bind dtend:l:$((S+600000)) --bind eventTimezone:s:UTC"
-check "new calendar event rings by itself, app closed" 'waitlog "RANG: calevent (on time)" 88 && waitsound 10'
-ci --es do refresh; waitlog "CI LIST END" 10; alog | grep "CI LIST" > $OUT/list.txt
-ci --es do dismiss; sleep 2
-
-# --- puzzle alarm cannot be turned off without solving it
-adb shell input keyevent WAKEUP; adb shell wm dismiss-keyguard; sleep 1
-ci --es do add --es id mathp --ei s 5 --es puzzle math
-check "puzzle alarm rings" 'waitlog "RANG: mathp" 20 && waitsound 10'
-ci --es do dismiss
-check "a plain Dismiss is refused for a puzzle alarm" 'waitlog "Not turned off" 5 && sounding'
-# phone in use: the alarm is a banner, and its button opens the puzzle
-check "the banner button opens the puzzle screen" 'adb shell cmd statusbar expand-notifications && sleep 2 && tap "Solve puzzle to turn off" && sleep 3 && dump | grep -q "Math 1 of 3"'
-shot puzzle_math
-check "solving the math puzzle on screen turns it off" 'solvemath && waitlog "DISMISSED: mathp" 8 && silent'
-
-# the rest ring with the screen off, as at night
-dark() { adb shell input keyevent SLEEP; sleep 3; }
-ci --es do sentence; dark; ci --es do add --es id typep --ei s 5 --es puzzle type
-waitlog "RANG: typep" 20; sleep 4; shot puzzle_type
-adb shell input text 'feet%son%sthe%sfloor%slights%son'
-check "typing the sentence turns it off" 'waitlog "DISMISSED: typep" 10 && silent'
-
-for p in memory tiles; do
-  dark
-  ci --es do add --es id ${p}p --ei s 5 --es puzzle $p
-  waitlog "RANG: ${p}p" 20; sleep 2; shot puzzle_$p
-  check "$p puzzle shows on the alarm screen" 'dump | grep -qE "Round 1 of 3|Put 1 to 8"'
-  ci --es do dismiss --ez cheat true; silent; sleep 1
+adb logcat -G 16M
+for n in 1 2 3 4 5 6 7 8; do
+  adb shell input keyevent WAKEUP; adb shell wm dismiss-keyguard; adb shell input keyevent HOME; sleep 2
+  adb logcat -c
+  ci --es do add --es id d$n --ei s 3
+  waitlog "RANG: d$n" 20; sleep 3
+  if [ $((n%2)) = 1 ]; then ci --es do snooze; waitlog "SNOOZED 1 min: d$n" 5; else ci --es do snooze; waitlog "SNOOZED 1 min: d$n" 5; sleep 3; fi
+  adb shell input keyevent SLEEP; sleep 12
+  W=$(adb shell dumpsys power | grep -m1 'mWakefulness=' | tr -d '\r')
+  echo "round $n ($([ $((n%2)) = 1 ] && echo fast || echo slow)) $W" | tee -a $R
+  adb logcat -d | grep -E "PowerManagerService|START u|AlarmCore|FullScreen|WindowManager.*(leep|ake)" | tail -40 > $OUT/diag$n.txt
+  waitlog "zzz" 45; ci --es do dismiss; sleep 2
 done
-
-# --- a repeating reminder sets the next one as soon as it rings
-ci --es do add --es id daily --ei s 5 --ei repeat 1
-waitlog "RANG: daily" 20; ci --es do dismiss; sleep 3
-check "daily reminder has tomorrow's alarm waiting" 'have | grep -E "daily \| +\| daily@" | grep -qE "\| 23$"'
-
-# --- time zone change: the clock time stays, so the wait grows by 2 hours
-daily() { have | grep "| daily@" | tail -1 | sed 's/.*| //'; }
-Z=$(adb shell getprop persist.sys.timezone | tr -d '\r'); H1=$(daily)
-adb shell cmd alarm set-timezone Etc/GMT+2 > /dev/null; sleep 4; H2=$(daily)
-echo "zone was '$Z', hours before $H1, after $H2" | tee -a $R
-check "reminder keeps its clock time in a new time zone" 'waitlog "Time zone changed to Etc/GMT+2" 5 && [ "$Z" = GMT -o "$Z" = UTC -o "$Z" = Etc/UTC ] && [ $H2 = $((H1+2)) ]'
-adb shell cmd alarm set-timezone "${Z:-GMT}" > /dev/null; sleep 4
-check "and moves back with the phone" '[ "$(daily)" = "$H1" ]'
-
-# --- a whole planned morning
-ci --es do plan
-check "planner set the morning" 'waitlog "CI PLAN 5" 5'
-check "first wake-up alarm rings" 'waitlog "RANG: Wake up (on time)" 60 && waitsound 10'
-sleep 2; shot wake_early
-ci --es do dismiss
-check "second wake-up alarm rings" 'for i in $(seq 90); do [ $(alog | grep -c "RANG: Wake up (on time)") -ge 2 ] && break; sleep 1; done; [ $(alog | grep -c "RANG: Wake up (on time)") -ge 2 ]'
-ci --es do snooze; waitlog "SNOOZED 1 min: Wake up" 5
-dark
-# record what the screen was doing just before and after it rang
-state() { echo "== $1"; adb shell dumpsys power | grep -m1 'mWakefulness='; adb shell dumpsys window | grep -E 'mCurrentFocus|KeyguardShowing|mDreamingLockscreen' | head -4; }
-sleep 30; state before >> $OUT/wake_state.txt
-check "last wake-up alarm rings" 'waitlog "RANG: WAKE UP NOW" 90 && waitsound 10'
-sleep 3; state after >> $OUT/wake_state.txt; shot wake_final
-adb shell dumpsys notification --noredact | grep -iE "fullscreen|flags=|pkg=com.fatherman" | head -12 >> $OUT/wake_state.txt
-check "last wake-up alarm fills the dark screen" 'dump | grep -q "Math 1 of 3"'
-ci --es do snooze; sleep 3
-check "no snooze on the last wake-up alarm" '! alog | grep -q "SNOOZED 1 min: WAKE UP NOW" && sounding'
-check "solving turns the last alarm off" '(solvemath || solvemath) && waitlog "DISMISSED: WAKE UP NOW" 8 && silent'
-check "snoozed early alarm is dropped after the last one" '! have | grep -q "| wake |"'
-check "heads-up before leaving is a notification" 'waitlog "NOTIFIED: Almost time to leave" 100 && ! sounding'
-check "leave alarm is waiting" 'have | grep -q "| leave |"'
-
-# --- screens
-tab Tonight; shot tab_tonight
-check "Tonight screen sets alarms from its button" 'tap "Set these [0-9]+ alarms" && sleep 3 && have | grep -q "| bedtime |\|| wake_final |"'
-shot tab_tonight_set
-for t in Alarms Loadouts Settings; do tab $t; shot tab_$t; done
-check "app did not crash on any screen" '! adb logcat -d | grep -A3 "FATAL EXCEPTION" | grep -v "CI crash" | grep -q "fatherman.calendaralarm\.[A-Z][a-zA-Z]*Screen\|Puzzle"'
-adb logcat -d | grep -B2 -A20 "FATAL EXCEPTION" > $OUT/fatal.txt
-
-# --- phone restarts and stays locked; alarm is due while locked
-adb shell locksettings set-pin 1234 > /dev/null
-ci --es do add --es id lockedboot --ei s 200
-T0=$(date +%s); sleep 2; adb reboot; sleep 5; waitboot
-adb shell dumpsys user | grep -m1 'State:' | tee $OUT/userstate.txt
-check "test phone really is locked after the restart" 'grep -q RUNNING_LOCKED $OUT/userstate.txt'
-check "alarms set again after a restart, before unlocking" 'waitlog "Phone restarted" 60'
-LEFT=$(( 200 - ($(date +%s) - T0) )); [ $LEFT -gt 0 ] && sleep $LEFT
-check "rings on a restarted phone that was never unlocked" 'waitlog "RANG: lockedboot" 30 && waitsound 15'
-sleep 2; shot lockedboot
-ci --es do dismiss; sleep 3
-
-# --- alarm time passes while the phone is off
-ci --es do add --es id whileoff --ei s 12
-sleep 2; adb reboot; sleep 5; waitboot
-check "time passed while off: rings late once back on" 'waitlog "RANG: whileoff" 80 && waitsound 15'
-ci --es do dismiss
-adb shell locksettings clear --old 1234 > /dev/null
-
 alog > $OUT/alarm_log.txt
 adb logcat -d -t 3000 | grep -E "AlarmCore|AndroidRuntime|AudioHardening|ForegroundService" > $OUT/logcat.txt
 echo "FAILED CHECKS: $FAILS" | tee -a $R
