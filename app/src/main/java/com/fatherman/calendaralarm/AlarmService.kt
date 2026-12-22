@@ -44,10 +44,7 @@ class AlarmService : Service() {
         const val EXTRA_SNOOZE_COUNT = "snoozeCount"
 
         private const val CHANNEL_ALARM = "alarms"
-        private const val CHANNEL_MISSED = "missed"
         private const val NOTIF_ID = 42
-        private const val MISSED_ID = 43
-        private const val AUTO_STOP_MS = 15L * 60L * 1000L
 
         private val ringsLock = Any()
         private val rings = ArrayList<Ring>()
@@ -59,8 +56,6 @@ class AlarmService : Service() {
     private var wakeLock: PowerManager.WakeLock? = null
     private val handler = Handler(Looper.getMainLooper())
     private var rampStep = 0
-
-    private val autoStop = Runnable { stopAll(true) }
 
     private val ramp = object : Runnable {
         override fun run() {
@@ -87,14 +82,12 @@ class AlarmService : Service() {
         alarmChannel.lockscreenVisibility = Notification.VISIBILITY_PUBLIC
         alarmChannel.setBypassDnd(true)
         nm.createNotificationChannel(alarmChannel)
-        val missedChannel = NotificationChannel(CHANNEL_MISSED, "Missed alarms", NotificationManager.IMPORTANCE_DEFAULT)
-        nm.createNotificationChannel(missedChannel)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_RING -> onRing(intent)
-            ACTION_DISMISS -> stopAll(false)
+            ACTION_DISMISS -> stopAll()
             ACTION_SNOOZE -> snoozeAll()
             else -> if (snapshot().isEmpty()) stopSelf()
         }
@@ -122,8 +115,6 @@ class AlarmService : Service() {
         acquireWake()
         if (player == null) startSound()
         startVibration()
-        handler.removeCallbacks(autoStop)
-        handler.postDelayed(autoStop, AUTO_STOP_MS)
         sendBroadcast(Intent(ACTION_UPDATE).setPackage(packageName))
     }
 
@@ -263,7 +254,7 @@ class AlarmService : Service() {
         if (wakeLock?.isHeld == true) return
         val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
         val wl = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "calendaralarm:ring")
-        wl.acquire(AUTO_STOP_MS + 60_000L)
+        wl.acquire() // held until Dismiss or Snooze
         wakeLock = wl
     }
 
@@ -300,38 +291,17 @@ class AlarmService : Service() {
                 am.setAlarmClock(AlarmManager.AlarmClockInfo(at, showPi), pi)
             }
         }
-        stopAll(false)
+        stopAll()
     }
 
-    private fun stopAll(missed: Boolean) {
-        val list: List<Ring> = synchronized(ringsLock) {
-            val copy = ArrayList(rings)
-            rings.clear()
-            copy
-        }
+    private fun stopAll() {
+        synchronized(ringsLock) { rings.clear() }
         handler.removeCallbacksAndMessages(null)
         stopSound()
         stopVibration()
         releaseWake()
         stopForeground(STOP_FOREGROUND_REMOVE)
-        if (missed && list.isNotEmpty()) postMissed(list)
         sendBroadcast(Intent(ACTION_UPDATE).setPackage(packageName))
         stopSelf()
-    }
-
-    private fun postMissed(list: List<Ring>) {
-        val nm = getSystemService(NotificationManager::class.java)
-        val openPi = PendingIntent.getActivity(
-            this, 4, Intent(this, MainActivity::class.java),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-        )
-        val n = Notification.Builder(this, CHANNEL_MISSED)
-            .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
-            .setContentTitle("Missed alarm")
-            .setContentText(list.joinToString(", ") { it.title })
-            .setContentIntent(openPi)
-            .setAutoCancel(true)
-            .build()
-        nm.notify(MISSED_ID, n)
     }
 }
