@@ -151,6 +151,7 @@ adb shell pm grant $PKG android.permission.READ_CALENDAR
 
 adb shell "content delete --uri content://com.android.calendar/events --where \"title='hookup' or title='notmine'\""
 tab Tonight; ci --es do clear; sleep 3
+check "the app is named Alarms" '"$(ls $ANDROID_HOME/build-tools/*/aapt | tail -1)" dump badging app/build/outputs/apk/ci/app-ci.apk | grep -q "^application-label:.Alarms.$"'
 if [[ "$GITHUB_REF_NAME" == quick* ]]; then
   alog > $OUT/alarm_log.txt; echo "FAILED CHECKS: $FAILS" | tee -a $R; exit 0
 fi

@@ -1,4 +1,4 @@
-# Alarm App
+# Alarms
 
 Android app that turns calendar events (including Google Calendar events synced to the phone) into real, persistent alarms.
 
