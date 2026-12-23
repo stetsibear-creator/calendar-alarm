@@ -152,9 +152,8 @@ adb shell pm grant $PKG android.permission.READ_CALENDAR
 adb shell "content delete --uri content://com.android.calendar/events --where \"title='hookup' or title='notmine'\""
 tab Tonight; ci --es do clear; ci --es do notomorrow; sleep 3
 check "the app is named Alarms" '"$(ls $ANDROID_HOME/build-tools/*/aapt | tail -1)" dump badging app/build/outputs/apk/ci/app-ci.apk | grep -q "^application-label:.Alarms.$"'
-if [[ "$GITHUB_REF_NAME" == quick* ]]; then
-  alog > $OUT/alarm_log.txt; echo "FAILED CHECKS: $FAILS" | tee -a $R; exit 0
-fi
+QUICK=0; [[ "$GITHUB_REF_NAME" == quick* ]] && QUICK=1
+if [ $QUICK = 0 ]; then
 
 # --- locked phone, deep sleep, volume turned right down
 MAX=$(maxvol); setvol 1; V0=$(vol)
@@ -307,6 +306,13 @@ check "snoozed early alarm is dropped after the last one" '! have | grep -q "| w
 check "heads-up before leaving is a notification" 'waitlog "NOTIFIED: Almost time to leave" 100 && ! sounding'
 check "leave alarm is waiting" 'have | grep -q "| leave |"'
 
+fi
+if [ $QUICK = 1 ]; then
+  CAL=$(adb shell content query --uri content://com.android.calendar/calendars --projection _id:account_name | grep ci@example.com | sed -n 's/.*_id=\([0-9]*\).*/\1/p' | head -1)
+fi
+# what is on screen, for when a tap finds nothing
+why() { { echo "== $1"; adb shell uiautomator dump /sdcard/why.xml; adb shell dumpsys window | grep -E "mCurrentFocus|mFocusedApp"; adb shell cat /sdcard/why.xml | grep -oE 'text="[^"]+"'; } >> $OUT/why.txt 2>&1; shot why_$1; }
+
 # --- must-read reminders, the quiet button, first and last word
 ci --es do clear; sleep 2; dark
 ci --es do read --ei s 5
@@ -315,7 +321,7 @@ adb shell input keyevent WAKEUP; sleep 3; shot read_screen
 check "reading screen shows the list and the quiet button" 'dump > $OUT/read_ui.txt; grep -q "Take out the trash" $OUT/read_ui.txt && grep -q "Breathe slowly" $OUT/read_ui.txt && grep -q "QUIET FOR 15 s" $OUT/read_ui.txt'
 ci --es do dismiss; sleep 1
 check "a must-read alarm cannot be dismissed without reading" 'waitlog "Not turned off" 5 && sounding && ! alog | grep -q "DISMISSED: readme"'
-tap "QUIET FOR 15 s"; sleep 2; shot read_quiet
+tap "QUIET FOR 15 s"; sleep 2; shot read_quiet; why quiet
 check "quiet button counts down" 'waitlog "QUIET 15 s" 5 && dump | grep -q "QUIET: "'
 sleep 17
 check "sound comes back after the quiet time" 'sounding && dump | grep -q "QUIET FOR 15 s"'
@@ -328,6 +334,7 @@ adb shell input keyevent HOME; sleep 1
 dark; ci --es do ask --ei s 5
 check "tomorrow question rings" 'waitlog "RANG: Set tomorrow" 20 && waitsound 10'
 adb shell input keyevent WAKEUP; sleep 3; shot ask_screen
+why ask
 check "it can be put off" 'tap "Ask me again in 1 min" && waitlog "DISMISSED: Set tomorrow" 8 && silent'
 adb shell input keyevent HOME
 check "and asks again by itself" 'for i in $(seq 90); do [ $(alog | grep -c "RANG: Set tomorrow") -ge 2 ] && break; sleep 1; done; [ $(alog | grep -c "RANG: Set tomorrow") -ge 2 ] && waitsound 10'
@@ -365,6 +372,10 @@ adb shell input keyevent HOME; sleep 1; adb shell input swipe 500 1800 500 300 2
 ci --es do icon --ei i 0; sleep 2
 check "app did not crash on any screen" '! adb logcat -d | grep -A3 "FATAL EXCEPTION" | grep -v "CI crash" | grep -q "fatherman.calendaralarm\.[A-Z][a-zA-Z]*Screen\|Puzzle"'
 adb logcat -d | grep -B2 -A20 "FATAL EXCEPTION" > $OUT/fatal.txt
+
+if [ $QUICK = 1 ]; then
+  alog > $OUT/alarm_log.txt; echo "FAILED CHECKS: $FAILS" | tee -a $R; exit 0
+fi
 
 # --- phone restarts and stays locked; alarm is due while locked
 adb shell locksettings set-pin 1234 > /dev/null
