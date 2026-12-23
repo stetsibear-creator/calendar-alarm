@@ -178,34 +178,7 @@ class SettingsScreen(private val app: MainActivity) {
     }
 
     private fun colors(ui: Ui) = ui.section(COLORS, app.open, app::render) {
-        fun apply() = app.recreate()
-        label("THEME")
-        for (pair in Theme.schemes.chunked(3)) {
-            row(*pair.map { s ->
-                ((if ((prefs.scheme.ifEmpty { "Midnight" }) == s.name) "✓ " else "") + s.name) to {
-                    prefs.scheme = s.name
-                    for ((part, _) in Theme.parts) prefs.setColorOverride(part, "")
-                    apply()
-                }
-            }.toTypedArray())
-        }
-        label("OR CHANGE ONE COLOR")
-        for ((part, name) in Theme.parts) {
-            button(name) {
-                sheet("$name color") { d, _ ->
-                    for (four in Theme.swatches.chunked(4)) swatchRow(four) { hex ->
-                        d.dismiss()
-                        prefs.setColorOverride(part, hex)
-                        apply()
-                    }
-                    button("Back to the theme's color") {
-                        d.dismiss()
-                        prefs.setColorOverride(part, "")
-                        apply()
-                    }
-                }
-            }
-        }
+        button("Pick colors") { colorSheet(app) }
         label("APP ICON")
         for (three in AppIcon.names.indices.chunked(3)) {
             row(*three.map { i ->
@@ -413,17 +386,4 @@ class SettingsScreen(private val app: MainActivity) {
             app.toast("Open Settings > Accounts and backup > Manage accounts > Add account > Google")
         }
     }
-}
-
-/** A line of color squares to tap. */
-private fun Ui.swatchRow(colors: List<String>, onPick: (String) -> Unit) {
-    val r = android.widget.LinearLayout(act)
-    for (hex in colors) {
-        val v = android.view.View(act)
-        v.background = rounded(android.graphics.Color.parseColor(hex), 10).also { it.setStroke(dp(1), Theme.dim) }
-        v.contentDescription = "Color $hex"
-        v.setOnClickListener { onPick(hex) }
-        r.addView(v, android.widget.LinearLayout.LayoutParams(0, dp(52), 1f).also { it.setMargins(dp(4), dp(4), dp(4), dp(4)) })
-    }
-    box.addView(r)
 }

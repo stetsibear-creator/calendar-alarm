@@ -2,10 +2,12 @@ package com.fatherman.calendaralarm
 
 import android.app.Activity
 import android.app.Dialog
+import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
+import android.os.Build
 import android.text.InputType
 import android.view.Gravity
 import android.view.View
@@ -19,9 +21,12 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.Switch
 import android.widget.TextView
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Locale
 
 /** Building blocks shared by every screen, in the style of his "Dream alarm" page. */
-class Ui(val act: Activity, val box: LinearLayout) {
+class Ui(val act: Activity, val box: LinearLayout, val back: Int = Theme.bg) {
 
     fun dp(v: Int): Int = (v * act.resources.displayMetrics.density).toInt()
 
@@ -38,10 +43,10 @@ class Ui(val act: Activity, val box: LinearLayout) {
     fun card(build: Ui.() -> Unit) {
         val inner = LinearLayout(act)
         inner.orientation = LinearLayout.VERTICAL
-        inner.background = rounded(Theme.surface, 18)
+        inner.background = rounded(Theme.surface, 18).also { it.setStroke(dp(1), Theme.raised) }
         inner.setPadding(dp(14), dp(12), dp(14), dp(14))
         box.addView(inner, full(12))
-        Ui(act, inner).build()
+        Ui(act, inner, Theme.surface).build()
     }
 
     /** A panel that opens and closes when its title is tapped. */
@@ -59,7 +64,7 @@ class Ui(val act: Activity, val box: LinearLayout) {
     fun text(s: String, color: Int = Theme.text, size: Float = 15f, bold: Boolean = false): TextView {
         val t = TextView(act)
         t.text = s
-        t.setTextColor(color)
+        t.setTextColor(Theme.fit(color, back))
         t.textSize = size
         if (bold) t.setTypeface(Typeface.DEFAULT, Typeface.BOLD)
         t.setPadding(0, dp(3), 0, dp(3))
@@ -83,7 +88,7 @@ class Ui(val act: Activity, val box: LinearLayout) {
         b.text = s
         b.isAllCaps = false
         b.textSize = if (main) 18f else 15f
-        b.setTextColor(if (main) Theme.onAccent else Theme.text)
+        b.setTextColor(if (main) Theme.onAccent else Theme.ink(Theme.raised))
         b.background = rounded(if (main) Theme.accent else Theme.raised)
         b.stateListAnimator = null
         b.minHeight = dp(if (main) 56 else 46)
@@ -152,9 +157,11 @@ class Ui(val act: Activity, val box: LinearLayout) {
     fun switch(s: String, checked: Boolean, onChange: (Boolean) -> Unit) {
         val w = Switch(act)
         w.text = s
-        w.setTextColor(Theme.text)
+        w.setTextColor(Theme.fit(Theme.text, back))
         w.textSize = 15f
         w.isChecked = checked
+        w.thumbTintList = states(Theme.accent, Theme.fit(Theme.dim, back))
+        w.trackTintList = states(Theme.accent, Theme.raised)
         w.setPadding(0, dp(8), 0, dp(8))
         w.setOnCheckedChangeListener { _, v -> onChange(v) }
         box.addView(w, full())
@@ -163,12 +170,17 @@ class Ui(val act: Activity, val box: LinearLayout) {
     fun check(s: String, checked: Boolean, onChange: (Boolean) -> Unit): CheckBox {
         val w = CheckBox(act)
         w.text = s
-        w.setTextColor(Theme.text)
+        w.setTextColor(Theme.fit(Theme.text, back))
+        w.buttonTintList = states(Theme.fit(Theme.accent, back), Theme.fit(Theme.dim, back))
         w.isChecked = checked
         w.setOnCheckedChangeListener { _, v -> onChange(v) }
         box.addView(w, full())
         return w
     }
+
+    private fun states(on: Int, off: Int) = ColorStateList(
+        arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()), intArrayOf(on, off)
+    )
 
     fun space(h: Int) = box.addView(View(act), LinearLayout.LayoutParams(1, dp(h)))
 
@@ -180,11 +192,11 @@ class Ui(val act: Activity, val box: LinearLayout) {
         inner.orientation = LinearLayout.VERTICAL
         inner.setPadding(dp(20), dp(16), dp(20), dp(20))
         val scroll = ScrollView(act)
-        scroll.background = rounded(Theme.surface, 24)
         scroll.addView(inner)
         fun redraw() {
             inner.removeAllViews()
-            val ui = Ui(act, inner)
+            scroll.background = rounded(Theme.surface, 24).also { it.setStroke(dp(1), Theme.raised) }
+            val ui = Ui(act, inner, Theme.surface)
             ui.text(title, Theme.text, 19f, true).gravity = Gravity.CENTER
             ui.build(d) { redraw() }
         }
@@ -205,8 +217,10 @@ class Ui(val act: Activity, val box: LinearLayout) {
         input.setText(current)
         input.setSelection(input.text.length)
         input.hint = hint
-        input.setTextColor(Theme.text)
-        input.setHintTextColor(Theme.dim)
+        input.setTextColor(Theme.ink(Theme.raised))
+        input.setHintTextColor(Theme.fit(Theme.dim, Theme.raised))
+        input.highlightColor = Theme.accent and 0x66FFFFFF
+        if (Build.VERSION.SDK_INT >= 29) input.textCursorDrawable?.setTint(Theme.ink(Theme.raised))
         input.background = rounded(Theme.raised, 12)
         input.setPadding(dp(14), dp(12), dp(14), dp(12))
         box.addView(input, full(10))
@@ -242,7 +256,7 @@ class Ui(val act: Activity, val box: LinearLayout) {
         step("+", "More", up)
         val t = TextView(act)
         t.text = value
-        t.setTextColor(Theme.text)
+        t.setTextColor(Theme.fit(Theme.text, back))
         t.textSize = 40f
         t.gravity = Gravity.CENTER
         t.setPadding(0, dp(8), 0, dp(8))
@@ -304,6 +318,48 @@ class Ui(val act: Activity, val box: LinearLayout) {
             wheel(r, if (h >= 12) "PM" else "AM", { h = (h + 12) % 24; redraw() }, { h = (h + 12) % 24; redraw() }, "half of day")
             note("Tap a big number to type it.").gravity = Gravity.CENTER
             buttonsUnder(d, "Set time") { onOk(h * 60 + m) }
+        }
+    }
+
+    /** A month at a time, in the app's colors. */
+    fun askDate(current: Long, onOk: (Long) -> Unit) {
+        val chosen = Calendar.getInstance().also { it.timeInMillis = current }
+        val month = (chosen.clone() as Calendar).also { it.set(Calendar.DAY_OF_MONTH, 1) }
+        sheet("Pick a date") { d, redraw ->
+            row(
+                "\u2039" to { month.add(Calendar.MONTH, -1); redraw() },
+                "\u203A" to { month.add(Calendar.MONTH, 1); redraw() }
+            )
+            text(SimpleDateFormat("MMMM yyyy", Locale.getDefault()).format(month.time), Theme.text, 17f, true)
+                .gravity = Gravity.CENTER
+            val blank = month.get(Calendar.DAY_OF_WEEK) - 1
+            val days = month.getActualMaximum(Calendar.DAY_OF_MONTH)
+            val cells = listOf("S", "M", "T", "W", "T", "F", "S") + List(blank) { "" } + (1..days).map { it.toString() }
+            for (week in cells.chunked(7)) {
+                val r = LinearLayout(act)
+                for (i in 0 until 7) {
+                    val s = week.getOrElse(i) { "" }
+                    val t = TextView(act)
+                    t.text = s
+                    t.textSize = 16f
+                    t.gravity = Gravity.CENTER
+                    val day = s.toIntOrNull()
+                    val picked = day != null && day == chosen.get(Calendar.DAY_OF_MONTH) &&
+                        month.get(Calendar.MONTH) == chosen.get(Calendar.MONTH) &&
+                        month.get(Calendar.YEAR) == chosen.get(Calendar.YEAR)
+                    t.setTextColor(if (picked) Theme.onAccent else Theme.fit(if (day == null) Theme.dim else Theme.text, back))
+                    if (picked) t.background = rounded(Theme.accent, 12)
+                    if (day != null) t.setOnClickListener {
+                        val c = month.clone() as Calendar
+                        c.set(Calendar.DAY_OF_MONTH, day)
+                        d.dismiss()
+                        onOk(c.timeInMillis)
+                    }
+                    r.addView(t, LinearLayout.LayoutParams(0, dp(44), 1f))
+                }
+                box.addView(r, full())
+            }
+            button("Cancel") { d.dismiss() }
         }
     }
 

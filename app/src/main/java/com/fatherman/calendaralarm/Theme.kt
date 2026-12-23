@@ -4,32 +4,37 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.Color
+import android.view.View
+import android.view.Window
 
 /** The app's colors. He can change them under Color schematics; they are read once per screen. */
 object Theme {
-    class Scheme(val name: String, val bg: String, val surface: String, val raised: String, val accent: String, val text: String)
+    private class Scheme(val name: String, val bg: String, val surface: String, val raised: String, val accent: String)
 
-    val schemes = listOf(
-        Scheme("Midnight", "#0B1020", "#141B33", "#222C50", "#7F8CFF", "#E8ECFF"),
-        Scheme("Black", "#000000", "#121212", "#262626", "#9DB4FF", "#F2F2F2"),
-        Scheme("Forest", "#08140F", "#10231B", "#1D3A2D", "#6FD6A0", "#E6F5EC"),
-        Scheme("Ember", "#160C0A", "#261412", "#42221D", "#FF9466", "#FFEDE6"),
-        Scheme("Plum", "#130B1C", "#21142F", "#38224D", "#C79BFF", "#F3EAFF"),
-        Scheme("Daylight", "#F2F4FA", "#FFFFFF", "#DFE4F5", "#3D4BC7", "#151A2E")
+    /** The old ready-made themes, kept only so a theme he had picked stays until he changes a color. */
+    private val schemes = listOf(
+        Scheme("Midnight", "#0B1020", "#141B33", "#222C50", "#7F8CFF"),
+        Scheme("Black", "#000000", "#121212", "#262626", "#9DB4FF"),
+        Scheme("Forest", "#08140F", "#10231B", "#1D3A2D", "#6FD6A0"),
+        Scheme("Ember", "#160C0A", "#261412", "#42221D", "#FF9466"),
+        Scheme("Plum", "#130B1C", "#21142F", "#38224D", "#C79BFF"),
+        Scheme("Daylight", "#F2F4FA", "#FFFFFF", "#DFE4F5", "#3D4BC7")
     )
 
-    val parts = listOf("bg" to "Background", "surface" to "Cards", "raised" to "Buttons", "accent" to "Accent", "text" to "Text")
+    class Part(val key: String, val name: String, val use: String)
 
-    val swatches = listOf(
-        "#000000", "#0B1020", "#141B33", "#222C50", "#08140F", "#10231B", "#160C0A", "#261412", "#130B1C", "#38224D",
-        "#3A3A3A", "#808080", "#FFFFFF", "#F2F4FA", "#7F8CFF", "#3D4BC7", "#4FC3F7", "#6FD6A0", "#C5E17A",
-        "#FFD166", "#FF9466", "#FF6B6B", "#FF7FB6", "#C79BFF"
+    val parts = listOf(
+        Part("bg", "Primary", "Page background"),
+        Part("surface", "Secondary", "Panels and boxes"),
+        Part("raised", "Tertiary", "Button fills, borders, sliders"),
+        Part("accent", "Accent", "Selected things and highlights")
     )
 
     var bg = 0
     var surface = 0
     var raised = 0
     var accent = 0
+    /** The names below stand for "readable text of this kind"; [fit] turns them into the real color. */
     var text = 0
     var dim = 0
     var good = 0
@@ -40,28 +45,71 @@ object Theme {
     val alert = Color.parseColor("#8E1524")
     val alertText = Color.parseColor("#FFD6DA")
 
-    fun load(ctx: Context) {
-        val p = Prefs(ctx)
-        val s = schemes.firstOrNull { it.name == p.scheme } ?: schemes[0]
-        fun pick(part: String, fallback: String) = try {
-            Color.parseColor(p.colorOverride(part).ifEmpty { fallback })
-        } catch (_: Throwable) {
-            Color.parseColor(fallback)
-        }
-        bg = pick("bg", s.bg)
-        surface = pick("surface", s.surface)
-        raised = pick("raised", s.raised)
-        accent = pick("accent", s.accent)
-        text = pick("text", s.text)
-        dim = mix(text, surface, 0.62f)
-        val light = bright(surface)
-        good = Color.parseColor(if (light) "#1B7A45" else "#8FE3B0")
-        warn = Color.parseColor(if (light) "#9A5B00" else "#FFC98A")
-        bad = Color.parseColor(if (light) "#B3261E" else "#FF9E94")
-        onAccent = if (bright(accent)) Color.parseColor("#0B1020") else Color.WHITE
+    private fun scheme(p: Prefs) = schemes.firstOrNull { it.name == p.scheme } ?: schemes[0]
+
+    fun defaultOf(ctx: Context, key: String): Int {
+        val s = scheme(Prefs(ctx))
+        return Color.parseColor(
+            when (key) {
+                "bg" -> s.bg
+                "surface" -> s.surface
+                "raised" -> s.raised
+                else -> s.accent
+            }
+        )
     }
 
-    private fun bright(c: Int) = (Color.red(c) * 299 + Color.green(c) * 587 + Color.blue(c) * 114) / 1000 > 140
+    fun colorOf(ctx: Context, key: String): Int = try {
+        val own = Prefs(ctx).colorOverride(key)
+        if (own.isEmpty()) defaultOf(ctx, key) else Color.parseColor(own)
+    } catch (_: Throwable) {
+        defaultOf(ctx, key)
+    }
+
+    fun load(ctx: Context) {
+        bg = colorOf(ctx, "bg")
+        surface = colorOf(ctx, "surface")
+        raised = colorOf(ctx, "raised")
+        accent = colorOf(ctx, "accent")
+        text = ink(surface)
+        dim = mix(text, surface, 0.66f)
+        good = status(surface, "#1B7A45", "#8FE3B0")
+        warn = status(surface, "#9A5B00", "#FFC98A")
+        bad = status(surface, "#B3261E", "#FF9E94")
+        onAccent = ink(accent)
+    }
+
+    /** White or black, whichever reads better on [back]. */
+    fun ink(back: Int): Int = if (bright(back)) Color.parseColor("#101014") else Color.WHITE
+
+    /** The color to really use for text of kind [color] that sits on [back]. */
+    fun fit(color: Int, back: Int): Int = when (color) {
+        text -> ink(back)
+        dim -> mix(ink(back), back, 0.66f)
+        good -> status(back, "#1B7A45", "#8FE3B0")
+        warn -> status(back, "#9A5B00", "#FFC98A")
+        bad -> status(back, "#B3261E", "#FF9E94")
+        accent -> if (kotlin.math.abs(luma(accent) - luma(back)) < 70) ink(back) else accent
+        else -> color
+    }
+
+    /** Status and navigation bar in the background color, with icons that stay visible. */
+    @Suppress("DEPRECATION")
+    fun bars(window: Window) {
+        window.statusBarColor = bg
+        window.navigationBarColor = bg
+        val dark = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+        val view = window.decorView
+        view.systemUiVisibility =
+            if (bright(bg)) view.systemUiVisibility or dark else view.systemUiVisibility and dark.inv()
+    }
+
+    private fun status(back: Int, onLight: String, onDark: String) =
+        Color.parseColor(if (bright(back)) onLight else onDark)
+
+    private fun luma(c: Int) = (Color.red(c) * 299 + Color.green(c) * 587 + Color.blue(c) * 114) / 1000
+
+    private fun bright(c: Int) = luma(c) > 140
 
     private fun mix(a: Int, b: Int, share: Float) = Color.rgb(
         (Color.red(a) * share + Color.red(b) * (1 - share)).toInt(),

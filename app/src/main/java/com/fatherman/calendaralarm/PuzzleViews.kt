@@ -184,8 +184,9 @@ class PuzzleViews(private val act: Activity, private val box: LinearLayout, priv
         val target = ui.text(sentence, Theme.accent, 22f, true)
         target.gravity = Gravity.CENTER
         val input = EditText(act)
-        input.setTextColor(Theme.text)
-        input.setHintTextColor(Theme.dim)
+        input.setTextColor(Theme.ink(Theme.bg))
+        input.setHintTextColor(Theme.fit(Theme.dim, Theme.bg))
+        input.backgroundTintList = android.content.res.ColorStateList.valueOf(Theme.fit(Theme.accent, Theme.bg))
         input.hint = "Type here"
         input.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or
             InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
@@ -209,7 +210,7 @@ class PuzzleViews(private val act: Activity, private val box: LinearLayout, priv
                 }
                 val ok = Puzzles.normalize(sentence).startsWith(Puzzles.normalize(typed))
                 status.text = if (ok) "Capitals and punctuation do not matter." else "Something is wrong, check your typing."
-                status.setTextColor(if (ok) Theme.dim else Theme.warn)
+                status.setTextColor(Theme.fit(if (ok) Theme.dim else Theme.warn, Theme.bg))
             }
         })
         input.requestFocus()

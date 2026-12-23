@@ -1,6 +1,5 @@
 package com.fatherman.calendaralarm
 
-import android.app.DatePickerDialog
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -141,13 +140,10 @@ class AlarmsScreen(private val app: MainActivity) {
             }
             if (repeat == "once" || repeat == "weekly") {
                 button("Date: " + day.format(Date(date))) {
-                    val pick = Calendar.getInstance()
-                    pick.timeInMillis = date
-                    DatePickerDialog(app, { _, y, m, dayOfMonth ->
-                        pick.set(y, m, dayOfMonth)
-                        date = pick.timeInMillis
+                    askDate(date) {
+                        date = it
                         redraw()
-                    }, pick.get(Calendar.YEAR), pick.get(Calendar.MONTH), pick.get(Calendar.DAY_OF_MONTH)).show()
+                    }
                 }
             }
             puzzleButton("Puzzle to turn it off", puzzle) {

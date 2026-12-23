@@ -58,6 +58,7 @@ class AlarmActivity : Activity() {
         }
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         Theme.load(this)
+        Theme.bars(window)
 
         val scroll = ScrollView(this)
         scroll.setBackgroundColor(Theme.bg)

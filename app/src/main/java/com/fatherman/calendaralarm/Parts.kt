@@ -17,7 +17,7 @@ fun Ui.line(left: String, right: String, under: String = "", onClick: (() -> Uni
     val t = TextView(act)
     t.text = left
     t.textSize = 16f
-    t.setTextColor(Theme.accent)
+    t.setTextColor(Theme.fit(Theme.accent, back))
     t.setTypeface(Typeface.DEFAULT, Typeface.BOLD)
     r.addView(t, LinearLayout.LayoutParams(dp(92), LinearLayout.LayoutParams.WRAP_CONTENT))
     val col = LinearLayout(act)
@@ -25,13 +25,13 @@ fun Ui.line(left: String, right: String, under: String = "", onClick: (() -> Uni
     val main = TextView(act)
     main.text = right
     main.textSize = 16f
-    main.setTextColor(Theme.text)
+    main.setTextColor(Theme.fit(Theme.text, back))
     col.addView(main)
     if (under.isNotEmpty()) {
         val small = TextView(act)
         small.text = under
         small.textSize = 13f
-        small.setTextColor(Theme.dim)
+        small.setTextColor(Theme.fit(Theme.dim, back))
         col.addView(small)
     }
     r.addView(col, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))

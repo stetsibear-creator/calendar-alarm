@@ -50,8 +50,7 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         prefs = Prefs(this)
         Theme.load(this)
-        window.statusBarColor = Theme.bg
-        window.navigationBarColor = Theme.bg
+        Theme.bars(window)
         savedInstanceState?.getStringArrayList("open")?.let { open.addAll(it) }
         tab = savedInstanceState?.getString(EXTRA_TAB) ?: intent.getStringExtra(EXTRA_TAB) ?: TONIGHT
         val root = LinearLayout(this)
@@ -127,7 +126,7 @@ class MainActivity : Activity() {
         val title = android.widget.TextView(this)
         title.text = tab
         title.textSize = 28f
-        title.setTextColor(Theme.text)
+        title.setTextColor(Theme.ink(Theme.bg))
         title.setTypeface(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD)
         r.addView(title, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         val gear = ui.plainButton(if (tab == SETTINGS) "\u2715" else "\u2699", false)
@@ -162,7 +161,7 @@ class MainActivity : Activity() {
         val problems = Health.problems(this)
         banner.visibility = if (problems.isEmpty()) View.GONE else View.VISIBLE
         if (problems.isEmpty()) return
-        val ui = Ui(this, banner)
+        val ui = Ui(this, banner, Theme.alert)
         ui.text("Alarms may not work right", Color.WHITE, 17f, true)
         // The rest move up as these are fixed, so the banner never covers the whole screen.
         for (item in problems.take(3)) ui.fixRow(item.problem) { SettingsScreen(this).fix(item) }
