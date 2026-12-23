@@ -32,6 +32,7 @@ class MainActivity : Activity() {
     private lateinit var scroll: ScrollView
     private lateinit var content: LinearLayout
     private lateinit var tabs: LinearLayout
+    private lateinit var banner: LinearLayout
     lateinit var prefs: Prefs
         private set
     private var tab = TONIGHT
@@ -56,6 +57,11 @@ class MainActivity : Activity() {
         val pad = (16 * resources.displayMetrics.density).toInt()
         content.setPadding(pad, pad, pad, pad * 2)
         scroll.addView(content)
+        banner = LinearLayout(this)
+        banner.orientation = LinearLayout.VERTICAL
+        banner.setBackgroundColor(Theme.alert)
+        banner.setPadding(pad, pad / 2, pad, pad / 2)
+        root.addView(banner)
         root.addView(scroll, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
         tabs = LinearLayout(this)
         tabs.orientation = LinearLayout.VERTICAL
@@ -96,17 +102,7 @@ class MainActivity : Activity() {
         content.removeAllViews()
         val ui = Ui(this, content)
         ui.text(tab, Color.WHITE, 28f, true)
-        val problems = Health.problems(this)
-        if (problems.isNotEmpty() && tab != SETTINGS) {
-            ui.card {
-                text("Alarms may not ring", Theme.bad, 17f, true)
-                text(problems.joinToString(", ") { it.label }, Theme.bad)
-                button("Fix in Settings", true) {
-                    open.add(SettingsScreen.SETUP)
-                    show(SETTINGS)
-                }
-            }
-        }
+        renderBanner()
         when (tab) {
             ALARMS -> AlarmsScreen(this).render(ui)
             LOADOUTS -> LoadoutScreen(this).render(ui)
@@ -116,6 +112,19 @@ class MainActivity : Activity() {
         tabs.removeAllViews()
         Ui(this, tabs).chips(listOf(TONIGHT, ALARMS, LOADOUTS, SETTINGS).map { it to it }, tab) { show(it) }
         scroll.post { scroll.scrollTo(0, y) }
+    }
+
+    /** Red and pinned above every tab while any phone setting could stop an alarm. */
+    private fun renderBanner() {
+        banner.removeAllViews()
+        val problems = Health.problems(this)
+        banner.visibility = if (problems.isEmpty()) View.GONE else View.VISIBLE
+        if (problems.isEmpty()) return
+        val ui = Ui(this, banner)
+        ui.text("Alarms may not work right", Color.WHITE, 17f, true)
+        // The rest move up as these are fixed, so the banner never covers the whole screen.
+        for (item in problems.take(3)) ui.fixRow(item.problem) { SettingsScreen(this).fix(item) }
+        if (problems.size > 3) ui.text("${problems.size - 3} more after these", Theme.alertText, 13f)
     }
 
     fun refreshAsync() {
@@ -128,7 +137,10 @@ class MainActivity : Activity() {
             }
             Notices.health(this)
             // Screens with something half typed or half picked are not redrawn under his thumb.
-            runOnUiThread { if (!isDestroyed && (tab == ALARMS || tab == SETTINGS)) render() }
+            runOnUiThread {
+                if (isDestroyed) return@runOnUiThread
+                if (tab == ALARMS || tab == SETTINGS) render() else renderBanner()
+            }
         }.start()
     }
 

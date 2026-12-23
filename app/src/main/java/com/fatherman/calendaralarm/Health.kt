@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.ActivityManager
 import android.app.AlarmManager
 import android.app.NotificationManager
+import android.content.ContentResolver
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
@@ -11,14 +12,17 @@ import android.os.PowerManager
 
 /** Phone settings that can stop an alarm. */
 object Health {
-    enum class Item(val label: String) {
-        NOTIFICATIONS("Notifications"),
-        ALARM_CHANNEL("\"Alarms\" notifications can pop up"),
-        FULL_SCREEN("Full-screen alarm over the lock screen"),
-        EXACT("Exact alarm times"),
-        BATTERY("Battery: not restricted"),
-        DND("Do Not Disturb is not silencing alarms"),
-        CALENDAR("Calendar access")
+    /** [label] is shown when it is fine, [problem] in the red banner when it is not. */
+    enum class Item(val label: String, val problem: String) {
+        NOTIFICATIONS("Notifications", "Notifications are off"),
+        ALARM_CHANNEL("\"Alarms\" notifications can pop up", "Alarm pop-ups are off"),
+        FULL_SCREEN("Full-screen alarm over the lock screen", "Full-screen alarms are off"),
+        EXACT("Exact alarm times", "Exact alarm times are off"),
+        BATTERY("Battery: not restricted", "Battery saving can stop alarms"),
+        DND("Do Not Disturb is not silencing alarms", "Do Not Disturb is silencing alarms"),
+        CALENDAR("Calendar access", "Calendar access is off"),
+        CALENDAR_FOUND("Your calendar is on this phone", "Your calendar was not found"),
+        SYNC("Account sync", "Account sync is off, so new calendar events will not arrive")
     }
 
     fun isOk(ctx: Context, item: Item): Boolean {
@@ -42,7 +46,26 @@ object Health {
             Item.DND -> !silencesAlarms(nm)
             Item.CALENDAR ->
                 ctx.checkSelfPermission(Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED
+            Item.CALENDAR_FOUND -> calendarFound(ctx)
+            Item.SYNC -> ContentResolver.getMasterSyncAutomatically()
         }
+    }
+
+    /** False if there is no calendar, or every calendar he ticked is gone (an account was removed and added again). */
+    private fun calendarFound(ctx: Context): Boolean = try {
+        // Without access, or before the first unlock, nothing can be said about it.
+        if (!Scheduler.hasCalendarPermission(ctx) || !Storage.isUnlocked(ctx)) true
+        else {
+            val here = CalendarList.load(ctx)
+            val ticked = Prefs(ctx).calendarIds
+            when {
+                ticked == null -> here.any { it.defaultOn }
+                ticked.isEmpty() -> true // he turned them all off himself
+                else -> here.any { it.id in ticked }
+            }
+        }
+    } catch (_: Throwable) {
+        true
     }
 
     /** Total silence, or a Do Not Disturb or Sleep mode in which "Alarms" is switched off. */

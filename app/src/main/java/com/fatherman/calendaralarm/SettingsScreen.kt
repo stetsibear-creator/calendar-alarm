@@ -17,6 +17,7 @@ import java.util.TimeZone
 class SettingsScreen(private val app: MainActivity) {
     companion object {
         const val SETUP = "Phone setup"
+        const val CALENDAR = "Google Calendar alarms"
     }
 
     private val prefs = app.prefs
@@ -128,7 +129,7 @@ class SettingsScreen(private val app: MainActivity) {
         note("While an alarm rings, the phone's alarm volume is held at this loudness, then put back. It plays from the phone's own speaker, even with earbuds connected.")
     }
 
-    private fun calendar(ui: Ui) = ui.section("Google Calendar alarms", app.open, app::render) {
+    private fun calendar(ui: Ui) = ui.section(CALENDAR, app.open, app::render) {
         val last = prefs.lastRefresh
         val fmt = SimpleDateFormat("EEE MMM d, h:mm a", Locale.getDefault())
         note("Last checked: " + if (last == 0L) "never" else fmt.format(Date(last)))
@@ -170,12 +171,29 @@ class SettingsScreen(private val app: MainActivity) {
         calendars(this)
     }
 
-    private fun fix(item: Health.Item) {
+    /** Opens the exact phone setting, or permission question, for one problem. */
+    fun fix(item: Health.Item) {
         val pkg = Uri.parse("package:" + app.packageName)
         val appNotifications = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
             .putExtra(Settings.EXTRA_APP_PACKAGE, app.packageName)
         when (item) {
-            Health.Item.CALENDAR -> app.requestPermissions(arrayOf(Manifest.permission.READ_CALENDAR), MainActivity.REQ_CAL)
+            Health.Item.CALENDAR ->
+                // After two refusals Android ignores the question, so only the settings page helps.
+                if (prefs.askedCalendar && !app.shouldShowRequestPermissionRationale(Manifest.permission.READ_CALENDAR)) {
+                    open(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkg))
+                    app.toast("Tap Permissions, then Calendar, then Allow")
+                } else {
+                    prefs.askedCalendar = true
+                    app.requestPermissions(arrayOf(Manifest.permission.READ_CALENDAR), MainActivity.REQ_CAL)
+                }
+            Health.Item.CALENDAR_FOUND ->
+                if (CalendarList.load(app).none { it.defaultOn }) addGoogleAccount()
+                else {
+                    app.open.add(CALENDAR)
+                    app.show(MainActivity.SETTINGS)
+                    app.toast("Tick your calendar again under $CALENDAR")
+                }
+            Health.Item.SYNC -> open(Intent(Settings.ACTION_SYNC_SETTINGS))
             Health.Item.NOTIFICATIONS ->
                 if (Build.VERSION.SDK_INT >= 33 &&
                     app.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED &&

@@ -28,6 +28,8 @@ object Theme {
     val good = Color.parseColor("#8FE3B0")
     val warn = Color.parseColor("#FFC98A")
     val bad = Color.parseColor("#FF9E94")
+    val alert = Color.parseColor("#8E1524")
+    val alertText = Color.parseColor("#FFD6DA")
 }
 
 class Ui(val act: Activity, val box: LinearLayout) {
@@ -113,6 +115,26 @@ class Ui(val act: Activity, val box: LinearLayout) {
             })
         }
         box.addView(r, full(8))
+    }
+
+    /** A problem on the left, its Fix button on the right. */
+    fun fixRow(s: String, onClick: () -> Unit) {
+        val r = LinearLayout(act)
+        r.orientation = LinearLayout.HORIZONTAL
+        r.gravity = Gravity.CENTER_VERTICAL
+        val t = TextView(act)
+        t.text = s
+        t.setTextColor(Theme.alertText)
+        t.textSize = 15f
+        r.addView(t, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        val b = plainButton("Fix", false)
+        b.background = rounded(Color.WHITE)
+        b.setTextColor(Theme.alert)
+        b.setTypeface(Typeface.DEFAULT, Typeface.BOLD)
+        b.contentDescription = "Fix: $s"
+        b.setOnClickListener { onClick() }
+        r.addView(b, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        box.addView(r, full(6))
     }
 
     /** One choice out of a few; the list scrolls sideways if it does not fit. */

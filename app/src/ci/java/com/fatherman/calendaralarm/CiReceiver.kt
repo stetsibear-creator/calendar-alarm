@@ -76,6 +76,11 @@ class CiReceiver : BroadcastReceiver() {
                 Prefs(context).soundKey = "custom"
             }
             "health" -> AlarmLog.add(context, "CI HEALTH [" + Health.problems(context).joinToString { it.name } + "]")
+            "clear" -> {
+                Prefs(context).calendarIds = null
+                AlarmEngine.remove(context, AlarmEngine.all(context).map { it.id }.toSet())
+            }
+            "sync" -> android.content.ContentResolver.setMasterSyncAutomatically(intent.getBooleanExtra("on", true))
             "goodsound" -> Prefs(context).soundKey = "soft_chimes"
         }
     }
