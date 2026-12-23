@@ -17,7 +17,8 @@ class AlarmsScreen(private val app: MainActivity) {
         val waiting = AlarmEngine.all(app).filter { !it.ringing }.sortedBy { it.fireAt }
         tomorrow(ui, waiting)
 
-        val mine = waiting.filter { it.source != Alarm.SOURCE_CALENDAR && it.source != Alarm.SOURCE_PLAN && it.role != Planner.TOMORROW }
+        val mine = waiting.filter { it.source != Alarm.SOURCE_CALENDAR && it.source != Alarm.SOURCE_PLAN &&
+            it.source != Alarm.SOURCE_TIMER && it.role != Planner.TOMORROW }
         ui.card {
             text("My alarms", Theme.accent, 17f, true)
             if (mine.isEmpty()) note("None yet.")

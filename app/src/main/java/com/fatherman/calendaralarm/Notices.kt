@@ -16,6 +16,36 @@ object Notices {
     private const val ID_MISSED = 43
     private const val ID_HEALTH = 44
     private const val CHANNEL_HEADS_UP = "headsup"
+    private const val CHANNEL_TIMER = "timer"
+
+    /** A quiet countdown in the notification shade while a timer runs. */
+    fun timer(ctx: Context, id: String, name: String, endsAt: Long) {
+        try {
+            val nm = ctx.getSystemService(NotificationManager::class.java)
+            nm.createNotificationChannel(NotificationChannel(CHANNEL_TIMER, "Running timers", NotificationManager.IMPORTANCE_LOW))
+            val open = PendingIntent.getActivity(
+                ctx, 5, Intent(ctx, MainActivity::class.java).putExtra(MainActivity.EXTRA_TAB, MainActivity.TIMER)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+            )
+            nm.notify(
+                id, 0, Notification.Builder(ctx, CHANNEL_TIMER)
+                    .setSmallIcon(R.drawable.ic_stat)
+                    .setContentTitle(name)
+                    .setContentIntent(open)
+                    .setWhen(endsAt)
+                    .setShowWhen(true)
+                    .setUsesChronometer(true)
+                    .setChronometerCountDown(true)
+                    .setOngoing(true)
+                    .setTimeoutAfter(maxOf(endsAt - System.currentTimeMillis(), 1L))
+                    .build()
+            )
+        } catch (_: Throwable) {
+        }
+    }
+
+    fun clearTimer(ctx: Context, id: String) = ctx.getSystemService(NotificationManager::class.java).cancel(id, 0)
 
     fun createChannels(ctx: Context) {
         val nm = ctx.getSystemService(NotificationManager::class.java)

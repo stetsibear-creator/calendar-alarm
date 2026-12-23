@@ -25,6 +25,8 @@ class MainActivity : Activity() {
         const val CALENDAR = "Calendar"
         const val LOADOUTS = "Loadouts"
         const val SETTINGS = "Settings"
+        const val TIMER = "Timer"
+        const val STOPWATCH = "Stopwatch"
         const val REQ_CAL = 1
         const val REQ_NOTIF = 2
         private const val REQ_PICK = 3
@@ -39,6 +41,8 @@ class MainActivity : Activity() {
     private var tab = TONIGHT
     /** The tab to go back to from settings. */
     private var before = TONIGHT
+    /** What has been typed on the timer keypad. */
+    var timerDigits = ""
     private var previewPlayer: MediaPlayer? = null
     var previewKey: String? = null
         private set
@@ -148,10 +152,27 @@ class MainActivity : Activity() {
             CALENDAR -> CalendarScreen(this).render(ui)
             LOADOUTS -> LoadoutScreen(this).render(ui)
             SETTINGS -> SettingsScreen(this).render(ui)
+            TIMER -> TimerScreen(this).render(ui)
+            STOPWATCH -> StopwatchScreen(this).render(ui)
             else -> TonightScreen(this).render(ui)
         }
         tabs.removeAllViews()
-        Ui(this, tabs).chips(listOf(TONIGHT, ALARMS, CALENDAR, LOADOUTS).map { it to it }, tab) { show(it) }
+        val bar = Ui(this, tabs)
+        for (three in listOf(TONIGHT, ALARMS, CALENDAR, LOADOUTS, TIMER, STOPWATCH).chunked(3)) {
+            val r = LinearLayout(this)
+            three.forEachIndexed { i, name ->
+                val b = bar.plainButton(name, false)
+                if (name == tab) {
+                    b.background = bar.rounded(Theme.accent)
+                    b.setTextColor(Theme.onAccent)
+                }
+                b.setOnClickListener { show(name) }
+                r.addView(b, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).also {
+                    if (i > 0) it.marginStart = bar.dp(6)
+                })
+            }
+            tabs.addView(r, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = bar.dp(6) })
+        }
         scroll.post { scroll.scrollTo(0, y) }
     }
 

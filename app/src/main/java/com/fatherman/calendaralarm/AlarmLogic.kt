@@ -40,6 +40,7 @@ data class Alarm(
         const val SOURCE_TEST = "test"
         const val SOURCE_PLAN = "plan"
         const val SOURCE_REMINDER = "reminder"
+        const val SOURCE_TIMER = "timer"
     }
 }
 
