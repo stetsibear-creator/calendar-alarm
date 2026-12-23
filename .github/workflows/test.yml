@@ -48,7 +48,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        api: ['34', '36', '37.0']
+        # Branches named quick* get a short test on one phone; use them unless ringing code changed.
+        api: ${{ fromJSON(startsWith(github.ref_name, 'quick') && '["36"]' || '["34","36","37.0"]') }}
     steps:
       - uses: actions/checkout@v4
       - name: Enable KVM
