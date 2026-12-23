@@ -8,6 +8,7 @@ fail() { echo "FAIL  $1" | tee -a $R; FAILS=$((FAILS+1)); }
 check() { if eval "$2"; then pass "$1"; else fail "$1"; fi; }
 ci() { adb shell am broadcast --receiver-foreground -n $PKG/.CiReceiver "$@" > /dev/null; }
 alog() { adb shell cat /data/user_de/0/$PKG/files/alarm_log.txt 2>/dev/null | tr -d '\r'; }
+dark() { sleep 4; adb shell input keyevent SLEEP; sleep 3; }
 # waits up to $2 seconds for text $1 to show up in the alarm log
 waitlog() { for _ in $(seq 1 "$2"); do alog | grep -qF "$1" && return 0; sleep 1; done; return 1; }
 vol() { adb shell cmd media_session volume --stream 4 --get | tr -d '\r' | sed -n 's/.*volume is \([0-9]*\) in range.*/\1/p'; }
@@ -255,7 +256,6 @@ ci --es do dismiss --ez cheat true; silent; sleep 3
 
 # the rest ring with the screen off, as at night
 # (a banner that is still closing would light the screen again, so give it time to go)
-dark() { sleep 4; adb shell input keyevent SLEEP; sleep 3; }
 ci --es do sentence; dark; ci --es do add --es id typep --ei s 5 --es puzzle type
 waitlog "RANG: typep" 20; sleep 4; shot puzzle_type
 adb shell input text 'feet%son%sthe%sfloor%slights%son'

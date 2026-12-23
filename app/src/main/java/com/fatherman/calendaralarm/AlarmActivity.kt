@@ -78,7 +78,8 @@ class AlarmActivity : Activity() {
                 FrameLayout.LayoutParams.WRAP_CONTENT
             )
         )
-        // The quiet button stays put above the scrolling part, even with the keyboard open.
+        // The quiet button stays put below the scrolling part, even with the keyboard open.
+        // At the top, the alarm's own pop-down notification would cover it.
         val frame = LinearLayout(this)
         frame.orientation = LinearLayout.VERTICAL
         frame.setBackgroundColor(Theme.bg)
@@ -86,8 +87,8 @@ class AlarmActivity : Activity() {
         pinned = LinearLayout(this)
         pinned.orientation = LinearLayout.VERTICAL
         pinned.setPadding(dp(20), dp(8), dp(20), dp(4))
-        frame.addView(pinned)
         frame.addView(scroll, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
+        frame.addView(pinned)
         setContentView(frame)
         render()
     }
