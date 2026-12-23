@@ -8,7 +8,8 @@ class App : Application() {
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, error ->
             try {
-                AlarmLog.add(this, "APP CRASHED: " + error.javaClass.simpleName + ": " + error.message)
+                AlarmLog.add(this, "APP CRASHED: " + error.javaClass.simpleName + ": " + error.message +
+                    " at " + error.stackTrace.firstOrNull { it.className.startsWith("com.fatherman") })
                 if (AlarmEngine.ringing(this).isNotEmpty()) AlarmEngine.startHeartbeat(this, 2_000L)
             } catch (_: Throwable) {
             }

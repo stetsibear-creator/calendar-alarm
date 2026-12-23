@@ -178,14 +178,14 @@ class SettingsScreen(private val app: MainActivity) {
     }
 
     private fun colors(ui: Ui) = ui.section(COLORS, app.open, app::render) {
-        button("Pick colors") { colorSheet(app) }
-        label("APP ICON")
+        button("Open color wheel (colors the whole app)", true) { colorSheet(app) }
+        label("HOME SCREEN ICON ONLY")
+        ui.note("Android only allows ready-made icons. These do not change the app's colors. A new icon shows after you leave the app.")
         for (three in AppIcon.names.indices.chunked(3)) {
             row(*three.map { i ->
                 ((if (prefs.iconIndex == i) "✓ " else "") + AppIcon.names[i]) to {
                     prefs.iconIndex = i
-                    AppIcon.set(app, i)
-                    app.toast("Icon changed. Your home screen may take a moment to show it.")
+                    app.toast("Icon will change after you leave the app.")
                     app.render()
                 }
             }.toTypedArray())

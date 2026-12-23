@@ -69,7 +69,8 @@ fun Ui.colorSheet(app: MainActivity) {
             bar.invalidate()
             if (done) {
                 Theme.load(act)
-                redraw()
+                // Rebuilt after the touch is finished, not in the middle of it.
+                box.post { redraw() }
             }
         }
         wheel.onChange = { changed(it) }

@@ -87,8 +87,25 @@ class MainActivity : Activity() {
         super.onSaveInstanceState(outState)
     }
 
+    /** True while a screen this app opened (file picker, phone settings) is on top. */
+    private var openedOther = false
+
+    override fun startActivityForResult(intent: Intent, requestCode: Int, options: Bundle?) {
+        openedOther = true
+        super.startActivityForResult(intent, requestCode, options)
+    }
+
+    override fun onStop() {
+        super.onStop()
+        val screenOn = getSystemService(android.os.PowerManager::class.java).isInteractive
+        if (!openedOther && !isChangingConfigurations && screenOn && AlarmEngine.ringing(this).isEmpty()) {
+            AppIcon.apply(this)
+        }
+    }
+
     override fun onResume() {
         super.onResume()
+        openedOther = false
         // However he gets here, a ringing alarm comes first.
         if (AlarmEngine.ringing(this).isNotEmpty()) startActivity(Intent(this, AlarmActivity::class.java))
         render()

@@ -122,9 +122,18 @@ object Theme {
 object AppIcon {
     val names = listOf("Indigo", "Black", "Forest", "Ember", "Plum")
 
-    fun set(ctx: Context, index: Int) {
+    /**
+     * Android closes the app when the entry it was opened from is switched off, so this is only
+     * called once he has left the app.
+     */
+    fun apply(ctx: Context) {
+        val index = Prefs(ctx).iconIndex
         val pm = ctx.packageManager
         fun component(i: Int) = ComponentName(ctx.packageName, "com.fatherman.calendaralarm.Icon$i")
+        val state = pm.getComponentEnabledSetting(component(index))
+        if (state == PackageManager.COMPONENT_ENABLED_STATE_ENABLED) return
+        // Untouched since install: the first icon is already the one showing.
+        if (index == 0 && state == PackageManager.COMPONENT_ENABLED_STATE_DEFAULT) return
         // The new one is switched on first, so there is never a moment with no icon at all.
         pm.setComponentEnabledSetting(component(index), PackageManager.COMPONENT_ENABLED_STATE_ENABLED, PackageManager.DONT_KILL_APP)
         for (i in names.indices) {
