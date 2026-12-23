@@ -53,7 +53,10 @@ class CiReceiver : BroadcastReceiver() {
                 Prefs(context).tomorrowAt = -1
                 AlarmEngine.ensureTomorrow(context)
             }
-            "icon" -> AppIcon.set(context, intent.getIntExtra("i", 0))
+            "icon" -> {
+                Prefs(context).iconIndex = intent.getIntExtra("i", 0)
+                AppIcon.apply(context)
+            }
             "list" -> {
                 for (a in AlarmEngine.all(context)) {
                     AlarmLog.add(context, "CI HAVE " + a.title + " | " + a.role + " | " + a.id + " | " + (a.fireAt - System.currentTimeMillis()) / 3_600_000)
