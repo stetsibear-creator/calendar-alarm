@@ -115,12 +115,6 @@ class Prefs(context: Context) {
             .ifEmpty { Puzzles.DEFAULT_SENTENCES }
         set(v) { sp.edit().putString("sentences", v.joinToString("\n")).apply() }
 
-    /** Saved choices for "minutes from first alarm to out of bed". */
-    var outOfBedOptions: List<Int>
-        get() = (sp.getString("outOfBedOptions", "15,30,45,60") ?: "").split(',')
-            .mapNotNull { it.trim().toIntOrNull() }.sorted()
-        set(v) { sp.edit().putString("outOfBedOptions", v.distinct().joinToString(",")).apply() }
-
     var loadoutsJson: String
         get() = sp.getString("loadouts", "") ?: ""
         set(v) { sp.edit().putString("loadouts", v).apply() }
@@ -138,4 +132,63 @@ class Prefs(context: Context) {
     var arriveMinutes: Int
         get() = sp.getInt("arriveMinutes", -1)
         set(v) { sp.edit().putInt("arriveMinutes", v).apply() }
+
+    var rampSeconds: Int
+        get() = sp.getInt("rampSeconds", 20)
+        set(v) { sp.edit().putInt("rampSeconds", v).apply() }
+
+    /** How long the button on a must-read alarm keeps it quiet. */
+    var quietSeconds: Int
+        get() = sp.getInt("quietSeconds", 15)
+        set(v) { sp.edit().putInt("quietSeconds", v).apply() }
+
+    var remindersJson: String
+        get() = sp.getString("reminders", "") ?: ""
+        set(v) { sp.edit().putString("reminders", v).apply() }
+
+    private fun ids(key: String) = (sp.getString(key, "") ?: "").split(',').filter { it.isNotEmpty() }
+
+    var calendarRead: List<String>
+        get() = ids("calendarRead")
+        set(v) { sp.edit().putString("calendarRead", v.joinToString(",")).apply() }
+
+    var tomorrowRead: List<String>
+        get() = ids("tomorrowRead")
+        set(v) { sp.edit().putString("tomorrowRead", v.joinToString(",")).apply() }
+
+    var tomorrowPuzzle: String
+        get() = sp.getString("tomorrowPuzzle", "") ?: ""
+        set(v) { sp.edit().putString("tomorrowPuzzle", v).apply() }
+
+    /** Minutes after midnight for "Set tomorrow's alarms", or -1 for off. */
+    var tomorrowAt: Int
+        get() = sp.getInt("tomorrowAt", 20 * 60)
+        set(v) { sp.edit().putInt("tomorrowAt", v).apply() }
+
+    /** Minutes until it asks again; 0 means it asks once. */
+    var nagMinutes: Int
+        get() = sp.getInt("nagMinutes", 30)
+        set(v) { sp.edit().putInt("nagMinutes", v).apply() }
+
+    /** The morning he chose to have no alarms (see Planner.comingMorning). */
+    var skipMorning: String
+        get() = sp.getString("skipMorning", "") ?: ""
+        set(v) { sp.edit().putString("skipMorning", v).apply() }
+
+    /** "I have to be somewhere": adds the loadout's extra getting-ready time. */
+    var somewhere: Boolean
+        get() = sp.getBoolean("somewhere", arriveMinutes >= 0)
+        set(v) { sp.edit().putBoolean("somewhere", v).apply() }
+
+    var scheme: String
+        get() = sp.getString("scheme", "") ?: ""
+        set(v) { sp.edit().putString("scheme", v).apply() }
+
+    fun colorOverride(part: String): String = sp.getString("color_$part", "") ?: ""
+
+    fun setColorOverride(part: String, hex: String) = sp.edit().putString("color_$part", hex).apply()
+
+    var iconIndex: Int
+        get() = sp.getInt("iconIndex", 0)
+        set(v) { sp.edit().putInt("iconIndex", v).apply() }
 }

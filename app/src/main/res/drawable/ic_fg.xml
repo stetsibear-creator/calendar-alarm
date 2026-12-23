@@ -4,22 +4,12 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <path
-        android:fillColor="#00000000"
-        android:pathData="M34,58 a20,20 0 1,0 40,0 a20,20 0 1,0 -40,0"
-        android:strokeColor="#FFFFFF"
-        android:strokeLineCap="round"
-        android:strokeWidth="4" />
-    <path
-        android:fillColor="#00000000"
-        android:pathData="M54,58 L54,46 M54,58 L63,58"
-        android:strokeColor="#FFFFFF"
-        android:strokeLineCap="round"
-        android:strokeWidth="4" />
-    <path
-        android:fillColor="#00000000"
-        android:pathData="M38,38 L31,45 M70,38 L77,45"
-        android:strokeColor="#FFFFFF"
-        android:strokeLineCap="round"
-        android:strokeWidth="4" />
+    <!-- two bells, a white face, two hands and two feet -->
+    <path android:fillColor="#FFFFFF" android:pathData="M32,45 C28,39 30,32 36,30 C40,28.5 44,29.5 46,32 Z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M76,45 C80,39 78,32 72,30 C68,28.5 64,29.5 62,32 Z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M32,57 a22,22 0 1,0 44,0 a22,22 0 1,0 -44,0" />
+    <path android:fillColor="#00000000" android:strokeColor="#1D2250" android:strokeWidth="4.5"
+        android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M54,45 L54,57 L63,62" />
+    <path android:fillColor="#00000000" android:strokeColor="#FFFFFF" android:strokeWidth="5"
+        android:strokeLineCap="round" android:pathData="M40,76 L36,81 M68,76 L72,81" />
 </vector>

@@ -37,7 +37,7 @@ object Scheduler {
         // Any failure here throws before the saved alarms are touched, so they keep working.
         if (!hasCalendarPermission(ctx)) throw IllegalStateException("Calendar permission is off")
         val fresh = plan(ctx, prefs).sortedBy { it.fireAt }.take(MAX_ALARMS)
-            .map { it.copy(puzzle = prefs.calendarPuzzle) }
+            .map { it.copy(puzzle = prefs.calendarPuzzle, read = prefs.calendarRead) }
         AlarmEngine.replaceCalendar(ctx, fresh)
     }
 

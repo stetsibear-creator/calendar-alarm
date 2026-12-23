@@ -3,8 +3,10 @@ package com.fatherman.calendaralarm
 import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
+import kotlin.math.pow
+import kotlin.math.roundToInt
 
-/** Saved loadouts. There is always at least one. */
+/** Saved wake-up plans. There is always at least one. */
 object Loadouts {
     fun all(ctx: Context): List<Loadout> {
         val out = ArrayList<Loadout>()
@@ -13,7 +15,10 @@ object Loadouts {
             for (i in 0 until arr.length()) out.add(fromJson(arr.getJSONObject(i)))
         } catch (_: Throwable) {
         }
-        return out.ifEmpty { listOf(Loadout("default", "Work day")) }
+        val list = out.ifEmpty { listOf(Loadout("default", "Work day")) }
+        // Builds up to 10 saved a wake time; the same morning now means being ready after getting up.
+        val wake = Prefs(ctx).awakeMinutes
+        return list.map { if (it.readyAt >= 0) it else it.copy(readyAt = (wake + it.getReady + it.early) % 1440) }
     }
 
     fun current(ctx: Context): Loadout {
@@ -39,25 +44,45 @@ object Loadouts {
     private fun toJson(l: Loadout): JSONObject {
         val p = JSONObject()
         for ((role, type) in l.puzzles) p.put(role, type)
+        val r = JSONObject()
+        for ((role, ids) in l.reads) r.put(role, ids.joinToString(","))
         return JSONObject()
-            .put("id", l.id).put("name", l.name).put("outOfBed", l.outOfBed).put("wakeCount", l.wakeCount)
-            .put("customWake", l.customWake).put("sleep", l.sleep).put("wind", l.wind).put("windWarn", l.windWarn)
-            .put("extraBed", l.extraBed).put("getReady", l.getReady).put("travel", l.travel).put("early", l.early)
-            .put("leaveWarn", l.leaveWarn).put("doneAt", l.doneAt).put("tomorrowAt", l.tomorrowAt).put("puzzles", p)
+            .put("id", l.id).put("name", l.name).put("readyAt", l.readyAt).put("early", l.early)
+            .put("getReady", l.getReady).put("extra", l.extra).put("warnGaps", l.warnGaps.joinToString(","))
+            .put("sleep", l.sleep).put("wind", l.wind).put("windWarn", l.windWarn)
+            .put("leaveWarn", l.leaveWarn).put("puzzles", p).put("reads", r)
     }
 
     private fun fromJson(o: JSONObject): Loadout {
         val d = Loadout(o.getString("id"), o.getString("name"))
         val p = o.optJSONObject("puzzles")
         val puzzles = if (p == null) d.puzzles else p.keys().asSequence().associateWith { p.getString(it) }
+        val r = o.optJSONObject("reads")
+        val reads = r?.keys()?.asSequence()?.associateWith { k -> r.getString(k).split(',').filter { it.isNotEmpty() } }
+        val gaps = if (o.has("warnGaps")) {
+            o.getString("warnGaps").split(',').mapNotNull { it.trim().toIntOrNull() }
+        } else {
+            oldGaps(o.optInt("outOfBed", 30), o.optInt("wakeCount", 5), o.optString("customWake"))
+        }
         return d.copy(
-            outOfBed = o.optInt("outOfBed", d.outOfBed), wakeCount = o.optInt("wakeCount", d.wakeCount),
-            customWake = o.optString("customWake"), sleep = o.optInt("sleep", d.sleep), wind = o.optInt("wind", d.wind),
-            windWarn = o.optInt("windWarn", d.windWarn), extraBed = o.optString("extraBed"),
-            getReady = o.optInt("getReady", d.getReady), travel = o.optInt("travel", d.travel),
-            early = o.optInt("early", d.early), leaveWarn = o.optInt("leaveWarn", d.leaveWarn),
-            doneAt = o.optInt("doneAt", d.doneAt), tomorrowAt = o.optInt("tomorrowAt", d.tomorrowAt),
-            puzzles = puzzles
+            readyAt = o.optInt("readyAt", -1), early = o.optInt("early", d.early),
+            getReady = o.optInt("getReady", d.getReady), extra = o.optInt("extra", o.optInt("travel", d.extra)),
+            warnGaps = gaps, sleep = o.optInt("sleep", d.sleep), wind = o.optInt("wind", d.wind),
+            windWarn = o.optInt("windWarn", d.windWarn), leaveWarn = o.optInt("leaveWarn", d.leaveWarn),
+            puzzles = puzzles, reads = reads ?: emptyMap()
         )
+    }
+
+    /** Turns the wake settings of builds 7-10 into the gaps used now. */
+    private fun oldGaps(outOfBed: Int, count: Int, custom: String): List<Int> {
+        val mine = custom.split(',', ' ', ';').mapNotNull { it.trim().toIntOrNull() }.filter { it in 0..1440 }
+        val offsets = when {
+            mine.isNotEmpty() -> (mine + 0).distinct().sortedDescending()
+            count <= 1 || outOfBed <= 0 -> listOf(0)
+            else -> (0 until count).map {
+                (outOfBed * ((count - 1 - it).toDouble() / (count - 1)).pow(1.5)).roundToInt()
+            }.distinct().sortedDescending()
+        }
+        return offsets.zipWithNext { a, b -> a - b }
     }
 }

@@ -30,6 +30,24 @@ class AlarmSound(private val ctx: Context) {
     private var startedAt = 0L
     private var stalls = 0
     private var focus: AudioFocusRequest? = null
+    private var quietUntil = 0L
+
+    private val unquiet = Runnable {
+        quietUntil = 0L
+        applyRamp()
+    }
+
+    /** Silent for a while, by his button. It comes back by itself. 0 ends the silence at once. */
+    fun quiet(seconds: Int) {
+        handler.removeCallbacks(unquiet)
+        if (seconds <= 0) {
+            unquiet.run()
+            return
+        }
+        quietUntil = SystemClock.elapsedRealtime() + seconds * 1000L
+        applyRamp()
+        handler.postDelayed(unquiet, seconds * 1000L)
+    }
 
     private val sources: List<(MediaPlayer) -> Unit> = buildList {
         val mine = Sounds.fileFor(ctx, prefs.soundKey)
@@ -196,7 +214,7 @@ class AlarmSound(private val ctx: Context) {
     private fun rampLevel(): Float {
         if (!prefs.rampUp) return 1f
         val seconds = (SystemClock.elapsedRealtime() - startedAt) / 1000f
-        return (0.1f + 0.9f * seconds / 20f).coerceIn(0.1f, 1f)
+        return (0.1f + 0.9f * seconds / prefs.rampSeconds.coerceAtLeast(1)).coerceIn(0.1f, 1f)
     }
 
     private fun applyRamp() {
@@ -204,7 +222,8 @@ class AlarmSound(private val ctx: Context) {
         // some apps leave the phone stuck in call mode, and that must not mute an alarm.
         val onCall = audio.mode == AudioManager.MODE_IN_CALL || audio.mode == AudioManager.MODE_IN_COMMUNICATION
         val firstMinute = SystemClock.elapsedRealtime() - startedAt < 60_000L
-        val v = if (onCall && firstMinute) 0.05f else rampLevel()
+        val quiet = SystemClock.elapsedRealtime() < quietUntil
+        val v = if (quiet) 0f else if (onCall && firstMinute) 0.05f else rampLevel()
         try {
             player?.setVolume(v, v)
         } catch (_: Throwable) {

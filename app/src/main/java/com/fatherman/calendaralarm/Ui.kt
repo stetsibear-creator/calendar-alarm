@@ -1,37 +1,26 @@
 package com.fatherman.calendaralarm
 
 import android.app.Activity
-import android.app.AlertDialog
-import android.app.TimePickerDialog
+import android.app.Dialog
 import android.graphics.Color
 import android.graphics.Typeface
+import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
 import android.text.InputType
 import android.view.Gravity
 import android.view.View
+import android.view.Window
+import android.view.WindowManager
 import android.widget.Button
 import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.Switch
 import android.widget.TextView
 
-/** Colors and building blocks shared by every screen, in the style of his "Dream alarm" page. */
-object Theme {
-    val bg = Color.parseColor("#0B1020")
-    val surface = Color.parseColor("#141B33")
-    val raised = Color.parseColor("#222C50")
-    val accent = Color.parseColor("#7F8CFF")
-    val text = Color.parseColor("#E8ECFF")
-    val dim = Color.parseColor("#98A2CC")
-    val good = Color.parseColor("#8FE3B0")
-    val warn = Color.parseColor("#FFC98A")
-    val bad = Color.parseColor("#FF9E94")
-    val alert = Color.parseColor("#8E1524")
-    val alertText = Color.parseColor("#FFD6DA")
-}
-
+/** Building blocks shared by every screen, in the style of his "Dream alarm" page. */
 class Ui(val act: Activity, val box: LinearLayout) {
 
     fun dp(v: Int): Int = (v * act.resources.displayMetrics.density).toInt()
@@ -94,7 +83,7 @@ class Ui(val act: Activity, val box: LinearLayout) {
         b.text = s
         b.isAllCaps = false
         b.textSize = if (main) 18f else 15f
-        b.setTextColor(if (main) Theme.bg else Theme.text)
+        b.setTextColor(if (main) Theme.onAccent else Theme.text)
         b.background = rounded(if (main) Theme.accent else Theme.raised)
         b.stateListAnimator = null
         b.minHeight = dp(if (main) 56 else 46)
@@ -147,7 +136,7 @@ class Ui(val act: Activity, val box: LinearLayout) {
             b.minimumWidth = b.minWidth
             if (value == selected) {
                 b.background = rounded(Theme.accent)
-                b.setTextColor(Theme.bg)
+                b.setTextColor(Theme.onAccent)
             }
             b.setOnClickListener { onPick(value) }
             r.addView(b, LinearLayout.LayoutParams(
@@ -183,48 +172,155 @@ class Ui(val act: Activity, val box: LinearLayout) {
 
     fun space(h: Int) = box.addView(View(act), LinearLayout.LayoutParams(1, dp(h)))
 
-    fun askText(title: String, current: String, lines: Boolean = false, number: Boolean = false, onOk: (String) -> Unit) {
-        val input = EditText(act)
-        input.inputType = when {
-            number -> InputType.TYPE_CLASS_NUMBER
-            lines -> InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or
-                InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
-            else -> InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+    /** A pop-up in the app's own colors. [build] can redraw it by calling the function it is given. */
+    fun sheet(title: String, build: Ui.(Dialog, () -> Unit) -> Unit): Dialog {
+        val d = Dialog(act)
+        d.requestWindowFeature(Window.FEATURE_NO_TITLE)
+        val inner = LinearLayout(act)
+        inner.orientation = LinearLayout.VERTICAL
+        inner.setPadding(dp(20), dp(16), dp(20), dp(20))
+        val scroll = ScrollView(act)
+        scroll.background = rounded(Theme.surface, 24)
+        scroll.addView(inner)
+        fun redraw() {
+            inner.removeAllViews()
+            val ui = Ui(act, inner)
+            ui.text(title, Theme.text, 19f, true).gravity = Gravity.CENTER
+            ui.build(d) { redraw() }
         }
+        redraw()
+        d.setContentView(scroll)
+        d.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+        d.show()
+        d.window?.setLayout((act.resources.displayMetrics.widthPixels * 0.92f).toInt(), WindowManager.LayoutParams.WRAP_CONTENT)
+        return d
+    }
+
+    fun field(current: String, hint: String = "", lines: Boolean = false): EditText {
+        val input = EditText(act)
+        input.inputType = if (lines) InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or
+            InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+        else InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
         if (lines) input.gravity = Gravity.TOP
         input.setText(current)
         input.setSelection(input.text.length)
-        AlertDialog.Builder(act)
-            .setTitle(title)
-            .setView(input)
-            .setPositiveButton("Save") { _, _ -> onOk(input.text.toString().trim()) }
-            .setNegativeButton("Cancel", null)
-            .show()
+        input.hint = hint
+        input.setTextColor(Theme.text)
+        input.setHintTextColor(Theme.dim)
+        input.background = rounded(Theme.raised, 12)
+        input.setPadding(dp(14), dp(12), dp(14), dp(12))
+        box.addView(input, full(10))
+        return input
     }
 
-    fun askNumber(title: String, current: Int, min: Int, max: Int, onOk: (Int) -> Unit) =
-        askText(title, current.toString(), number = true) { s -> s.toIntOrNull()?.let { onOk(it.coerceIn(min, max)) } }
+    private fun buttonsUnder(d: Dialog, ok: String, onOk: () -> Unit) = row(
+        "Cancel" to { d.dismiss() },
+        ok to {
+            d.dismiss()
+            onOk()
+        }
+    )
 
-    fun askTime(minutes: Int, onOk: (Int) -> Unit) =
-        TimePickerDialog(act, { _, h, m -> onOk(h * 60 + m) }, minutes / 60, minutes % 60, false).show()
+    fun askText(title: String, current: String, lines: Boolean = false, onOk: (String) -> Unit) {
+        sheet(title) { d, _ ->
+            val input = field(current, lines = lines)
+            buttonsUnder(d, "Save") { onOk(input.text.toString().trim()) }
+        }
+    }
+
+    /** One column of a picker: a bigger button, the value, a smaller button. */
+    private fun wheel(row: LinearLayout, value: String, up: () -> Unit, down: () -> Unit, name: String, onType: (() -> Unit)? = null) {
+        val col = LinearLayout(act)
+        col.orientation = LinearLayout.VERTICAL
+        fun step(label: String, what: String, click: () -> Unit) {
+            val b = plainButton(label, false)
+            b.textSize = 22f
+            b.contentDescription = "$what $name"
+            b.setOnClickListener { click() }
+            col.addView(b, full(0))
+        }
+        step("+", "More", up)
+        val t = TextView(act)
+        t.text = value
+        t.setTextColor(Theme.text)
+        t.textSize = 40f
+        t.gravity = Gravity.CENTER
+        t.setPadding(0, dp(8), 0, dp(8))
+        if (onType != null) t.setOnClickListener { onType() }
+        col.addView(t, full(0))
+        step("\u2212", "Less", down)
+        row.addView(col, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).also {
+            it.marginStart = dp(5)
+            it.marginEnd = dp(5)
+        })
+    }
+
+    private fun columns(): LinearLayout {
+        val r = LinearLayout(act)
+        r.orientation = LinearLayout.HORIZONTAL
+        box.addView(r, full(12))
+        return r
+    }
+
+    private fun typeNumber(title: String, current: Int, onOk: (Int) -> Unit) {
+        sheet(title) { d, _ ->
+            val input = field(current.toString())
+            input.inputType = InputType.TYPE_CLASS_NUMBER
+            input.gravity = Gravity.CENTER
+            buttonsUnder(d, "OK") { input.text.toString().toIntOrNull()?.let(onOk) }
+        }
+    }
+
+    fun askNumber(title: String, current: Int, min: Int, max: Int, presets: List<Int> = emptyList(), onOk: (Int) -> Unit) {
+        var v = current.coerceIn(min, max)
+        sheet(title) { d, redraw ->
+            val r = columns()
+            fun set(n: Int) {
+                v = n.coerceIn(min, max)
+                redraw()
+            }
+            wheel(r, v.toString(), { set(v + 1) }, { set(v - 1) }, "by one") {
+                typeNumber(title, v) { set(it) }
+            }
+            wheel(r, "5", { set(v + 5) }, { set(v - 5) }, "by five")
+            if (presets.isNotEmpty()) chips(presets.map { it to it.toString() }, v) { set(it) }
+            note("Tap the big number to type it.").gravity = Gravity.CENTER
+            buttonsUnder(d, "Save") { onOk(v) }
+        }
+    }
+
+    fun askTime(minutes: Int, title: String = "Pick a time", onOk: (Int) -> Unit) {
+        var h = minutes / 60
+        var m = minutes % 60
+        sheet(title) { d, redraw ->
+            val r = columns()
+            val h12 = if (h % 12 == 0) 12 else h % 12
+            wheel(r, h12.toString(), { h = (h + 1) % 24; redraw() }, { h = (h + 23) % 24; redraw() }, "hour") {
+                typeNumber("Hour (1 to 12)", h12) { h = (it % 12) + (if (h >= 12) 12 else 0); redraw() }
+            }
+            wheel(r, (if (m < 10) "0" else "") + m, { m = (m / 5 * 5 + 5) % 60; redraw() }, { m = ((m + 59) / 5 * 5 + 55) % 60; redraw() }, "minute") {
+                typeNumber("Minute (0 to 59)", m) { m = it.coerceIn(0, 59); redraw() }
+            }
+            wheel(r, if (h >= 12) "PM" else "AM", { h = (h + 12) % 24; redraw() }, { h = (h + 12) % 24; redraw() }, "half of day")
+            note("Tap a big number to type it.").gravity = Gravity.CENTER
+            buttonsUnder(d, "Set time") { onOk(h * 60 + m) }
+        }
+    }
 
     fun pick(title: String, labels: List<String>, checked: Int, onPick: (Int) -> Unit) {
-        AlertDialog.Builder(act)
-            .setTitle(title)
-            .setSingleChoiceItems(labels.toTypedArray(), checked) { d, which ->
-                d.dismiss()
-                onPick(which)
+        sheet(title) { d, _ ->
+            labels.forEachIndexed { i, s ->
+                button(s, i == checked) {
+                    d.dismiss()
+                    onPick(i)
+                }
             }
-            .setNegativeButton("Cancel", null)
-            .show()
+            button("Cancel") { d.dismiss() }
+        }
     }
 
     fun confirm(message: String, yes: String, onYes: () -> Unit) {
-        AlertDialog.Builder(act)
-            .setMessage(message)
-            .setPositiveButton(yes) { _, _ -> onYes() }
-            .setNegativeButton("Cancel", null)
-            .show()
+        sheet(message) { d, _ -> buttonsUnder(d, yes, onYes) }
     }
 }
 

@@ -15,13 +15,14 @@ import android.widget.ScrollView
 import android.widget.Toast
 import java.io.File
 
-/** The app's frame: four tabs, each drawn by its own screen file. */
+/** The app's frame: four tabs and a gear for settings, each drawn by its own screen file. */
 class MainActivity : Activity() {
 
     companion object {
         const val EXTRA_TAB = "tab"
         const val TONIGHT = "Tonight"
         const val ALARMS = "Alarms"
+        const val CALENDAR = "Calendar"
         const val LOADOUTS = "Loadouts"
         const val SETTINGS = "Settings"
         const val REQ_CAL = 1
@@ -36,6 +37,8 @@ class MainActivity : Activity() {
     lateinit var prefs: Prefs
         private set
     private var tab = TONIGHT
+    /** The tab to go back to from settings. */
+    private var before = TONIGHT
     private var previewPlayer: MediaPlayer? = null
     var previewKey: String? = null
         private set
@@ -46,6 +49,10 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         prefs = Prefs(this)
+        Theme.load(this)
+        window.statusBarColor = Theme.bg
+        window.navigationBarColor = Theme.bg
+        savedInstanceState?.getStringArrayList("open")?.let { open.addAll(it) }
         tab = savedInstanceState?.getString(EXTRA_TAB) ?: intent.getStringExtra(EXTRA_TAB) ?: TONIGHT
         val root = LinearLayout(this)
         root.orientation = LinearLayout.VERTICAL
@@ -73,6 +80,7 @@ class MainActivity : Activity() {
 
     override fun onSaveInstanceState(outState: Bundle) {
         outState.putString(EXTRA_TAB, tab)
+        outState.putStringArrayList("open", ArrayList(open))
         super.onSaveInstanceState(outState)
     }
 
@@ -92,25 +100,59 @@ class MainActivity : Activity() {
     fun toast(msg: String) = Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
 
     fun show(name: String) {
+        if (name == SETTINGS && tab != SETTINGS) before = tab
         tab = name
         render()
         scroll.scrollTo(0, 0)
+    }
+
+    /** Settings, opened at one panel. */
+    fun settings(panel: String) {
+        open.add(panel)
+        show(SETTINGS)
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onBackPressed() {
+        if (tab == SETTINGS) show(before) else {
+            @Suppress("DEPRECATION")
+            super.onBackPressed()
+        }
+    }
+
+    private fun header(ui: Ui) {
+        val r = LinearLayout(this)
+        r.orientation = LinearLayout.HORIZONTAL
+        r.gravity = android.view.Gravity.CENTER_VERTICAL
+        val title = android.widget.TextView(this)
+        title.text = tab
+        title.textSize = 28f
+        title.setTextColor(Theme.text)
+        title.setTypeface(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD)
+        r.addView(title, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        val gear = ui.plainButton(if (tab == SETTINGS) "\u2715" else "\u2699", false)
+        gear.textSize = 24f
+        gear.contentDescription = if (tab == SETTINGS) "Close settings" else "Open settings"
+        gear.setOnClickListener { show(if (tab == SETTINGS) before else SETTINGS) }
+        r.addView(gear, LinearLayout.LayoutParams(ui.dp(52), ui.dp(48)))
+        ui.box.addView(r)
     }
 
     fun render() {
         val y = scroll.scrollY
         content.removeAllViews()
         val ui = Ui(this, content)
-        ui.text(tab, Color.WHITE, 28f, true)
+        header(ui)
         renderBanner()
         when (tab) {
             ALARMS -> AlarmsScreen(this).render(ui)
+            CALENDAR -> CalendarScreen(this).render(ui)
             LOADOUTS -> LoadoutScreen(this).render(ui)
             SETTINGS -> SettingsScreen(this).render(ui)
             else -> TonightScreen(this).render(ui)
         }
         tabs.removeAllViews()
-        Ui(this, tabs).chips(listOf(TONIGHT, ALARMS, LOADOUTS, SETTINGS).map { it to it }, tab) { show(it) }
+        Ui(this, tabs).chips(listOf(TONIGHT, ALARMS, CALENDAR, LOADOUTS).map { it to it }, tab) { show(it) }
         scroll.post { scroll.scrollTo(0, y) }
     }
 
@@ -129,6 +171,7 @@ class MainActivity : Activity() {
 
     fun refreshAsync() {
         Thread {
+            AlarmEngine.ensureTomorrow(this)
             if (Scheduler.hasCalendarPermission(this)) {
                 Scheduler.refresh(this)
                 CalendarJobService.arm(this)
@@ -139,7 +182,7 @@ class MainActivity : Activity() {
             // Screens with something half typed or half picked are not redrawn under his thumb.
             runOnUiThread {
                 if (isDestroyed) return@runOnUiThread
-                if (tab == ALARMS || tab == SETTINGS) render() else renderBanner()
+                if (tab == ALARMS || tab == CALENDAR || tab == SETTINGS) render() else renderBanner()
             }
         }.start()
     }

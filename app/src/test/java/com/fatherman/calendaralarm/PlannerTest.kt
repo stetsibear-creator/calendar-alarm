@@ -19,63 +19,73 @@ class PlannerTest {
         timeInMillis
     }
 
-    private val load = Loadout("a", "Work", doneAt = 17 * 60)
+    private val load = Loadout("a", "Work", readyAt = 6 * 60 + 55)
 
-    private fun plan(arrive: Long? = null) = Planner.build(load, at(1, 12, 6, 30), arrive, zone)
+    private fun plan(somewhere: Boolean = false) = Planner.build(load, at(1, 12, 6, 55), somewhere)
 
-    @Test fun wakeAlarmsGetCloserTogether() {
-        assertEquals(listOf(30, 19, 11, 4, 0), Planner.wakeOffsets(30, 5, ""))
-        assertEquals(listOf(0), Planner.wakeOffsets(30, 1, ""))
-        assertEquals(listOf(0), Planner.wakeOffsets(0, 5, ""))
-        assertEquals(listOf(40, 10, 0), Planner.wakeOffsets(30, 5, "10, 40"))
+    private fun List<Planned>.time(role: String) = first { it.role == role }.at
+
+    @Test fun gapsAreMeasuredBackFromWakeUpNow() {
+        assertEquals(listOf(30, 19, 11, 4, 0), Planner.offsets(listOf(11, 8, 7, 4)))
+        assertEquals(listOf(0), Planner.offsets(emptyList()))
     }
 
-    @Test fun bedtimeIsEightAndAHalfHoursBeforeTheFirstWakeAlarm() {
+    @Test fun readyTimeCountsBeingEarlyAndGettingReady() {
         val p = plan()
-        assertEquals(at(1, 11, 21, 30), p.first { it.role == Planner.BEDTIME }.at)
-        assertEquals(at(1, 11, 20, 45), p.first { it.role == Planner.BED_WIND }.at)
-        assertEquals(at(1, 11, 20, 30), p.first { it.role == Planner.BED_WARN }.at)
-        assertEquals(at(1, 12, 6, 0), p.first { it.role == Planner.WAKE }.at)
-        assertEquals(at(1, 12, 6, 30), p.first { it.role == Planner.WAKE_FINAL }.at)
+        assertEquals(at(1, 12, 6, 50), p.time(Planner.LEAVE))
+        assertEquals(at(1, 12, 6, 30), p.time(Planner.WAKE_FINAL))
+        assertEquals(at(1, 12, 6, 0), p.time(Planner.WAKE))
+        assertEquals(at(1, 12, 6, 45), p.time(Planner.LEAVE_SOON))
+        assertEquals(at(1, 11, 21, 30), p.time(Planner.BEDTIME))
+        assertEquals(at(1, 11, 20, 45), p.time(Planner.BED_WIND))
+        assertEquals(at(1, 11, 20, 30), p.time(Planner.BED_WARN))
     }
 
-    @Test fun leavingCountsTravelAndBeingEarly() {
-        val p = plan(at(1, 12, 8, 0))
-        assertEquals(at(1, 12, 7, 40), p.first { it.role == Planner.LEAVE }.at)
-        assertEquals(at(1, 12, 7, 35), p.first { it.role == Planner.LEAVE_SOON }.at)
-        assertTrue(p.first { it.role == Planner.LEAVE_SOON }.quiet)
-        assertEquals(at(1, 12, 7, 20), p.first { it.role == Planner.GET_READY }.at)
-        assertTrue(plan().none { it.role == Planner.LEAVE })
+    @Test fun havingToBeSomewhereAddsGettingReadyTime() {
+        assertEquals(at(1, 12, 6, 15), plan(true).time(Planner.WAKE_FINAL))
+        assertEquals(at(1, 12, 6, 50), plan(true).time(Planner.LEAVE))
     }
 
-    @Test fun endOfDayAlarmsAreOnTheWakeDay() {
-        val p = plan()
-        assertEquals(at(1, 12, 17, 0), p.first { it.role == Planner.DONE_WORK }.at)
-        assertEquals(at(1, 12, 20, 0), p.first { it.role == Planner.TOMORROW }.at)
+    @Test fun theNextMorningIsChosenByItself() {
+        assertEquals(at(1, 12, 6, 55), Planner.nextReady(at(1, 11, 20, 0), load, load.readyAt, false, zone))
+        // 6:30 is when he would have to get up, so from 6:31 on it means the day after.
+        assertEquals(at(1, 13, 6, 55), Planner.nextReady(at(1, 12, 6, 31), load, load.readyAt, false, zone))
     }
 
-    @Test fun onlyTheLastWakeUpHasAPuzzleAndNoSnooze() {
-        val alarms = Planner.toAlarms(load, plan(), at(1, 12, 6, 30), at(1, 11, 12, 0), zone)
+    @Test fun onlyWakeUpNowHasAPuzzleAndNoSnooze() {
+        val mine = load.copy(reads = mapOf(Planner.BEDTIME to listOf("r1")))
+        val alarms = Planner.toAlarms(mine, Planner.build(mine, at(1, 12, 6, 55), false), at(1, 11, 12, 0), zone)
         assertEquals(listOf(Planner.WAKE_FINAL), alarms.filter { it.puzzle.isNotEmpty() }.map { it.role })
+        assertEquals(listOf(Planner.BEDTIME), alarms.filter { it.read.isNotEmpty() }.map { it.role })
         val last = alarms.first { it.role == Planner.WAKE_FINAL }
         assertFalse(AlarmLogic.canSnooze(listOf(last), 3))
         assertTrue(AlarmLogic.canSnooze(listOf(alarms.first { it.role == Planner.WAKE }), 3))
         assertEquals(alarms.size, alarms.map { it.id }.toSet().size)
         assertEquals(setOf("plan:2027-1-12"), alarms.map { it.group }.toSet())
+        assertTrue(alarms.first { it.role == Planner.LEAVE_SOON }.quiet)
     }
 
-    @Test fun timesAlreadyPastAreLeftOut() {
-        val alarms = Planner.toAlarms(load, plan(), at(1, 12, 6, 30), at(1, 11, 23, 0), zone)
-        assertTrue(alarms.none { it.role == Planner.BEDTIME })
-        assertTrue(alarms.any { it.role == Planner.WAKE_FINAL })
+    @Test fun theComingMorningIsTomorrowAfterNoon() {
+        assertEquals("plan:2027-1-12", Planner.comingMorning(at(1, 11, 20, 0), zone))
+        assertEquals("plan:2027-1-12", Planner.comingMorning(at(1, 12, 1, 0), zone))
     }
 
-    @Test fun snoozedWakeUpsGoWhenTheLastOneIsTurnedOff() {
-        val alarms = Planner.toAlarms(load, plan(), at(1, 12, 6, 30), at(1, 11, 12, 0), zone)
-        val last = alarms.first { it.role == Planner.WAKE_FINAL }
-        val gone = AlarmLogic.leftoverWakes(alarms - last, listOf(last))
-        assertEquals(alarms.filter { it.role == Planner.WAKE }.map { it.id }.toSet(), gone)
-        assertTrue(AlarmLogic.leftoverWakes(alarms, listOf(alarms.first())).isEmpty())
+    @Test fun chosenDaysSkipTheOthers() {
+        // Jan 15 2027 is a Friday; weekdays only.
+        val friday = at(1, 15, 7, 0)
+        val alarm = Alarm("r@1", Alarm.SOURCE_REMINDER, "Work", "", friday, friday, repeatDays = 1, repeatAt = 420, days = 0b0111110)
+        assertEquals(at(1, 18, 7, 0), AlarmLogic.nextRepeat(alarm, friday, zone)!!.fireAt)
+        assertEquals(at(1, 18, 7, 0), AlarmLogic.firstOnDay(at(1, 16, 9, 0), 420, 0b0111110, zone))
+    }
+
+    @Test fun mustReadUsesFirstAndLastWordInCategoryOrder() {
+        val all = listOf(
+            Reminder("1", "Breathe slowly.", Reminder.MIND), Reminder("2", "Take out the trash", Reminder.TODO)
+        )
+        val picked = Reminders.pick(all, listOf("1", "2", "gone"))
+        assertEquals(listOf("2", "1"), picked.map { it.id })
+        assertEquals("Take" to "slowly.", Reminders.keyWords(picked))
+        assertTrue(Reminders.matches("Slowly ", "slowly."))
     }
 
     @Test fun repeatsKeepTheClockTimeAcrossDaylightSaving() {

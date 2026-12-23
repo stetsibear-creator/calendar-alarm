@@ -118,7 +118,7 @@ front() { adb shell dumpsys window | tr -d '\r' | grep -m1 mCurrentFocus; }
 tab Tonight; shot main
 check "no red banner when everything is fine" '! dump | grep -q "Alarms may not work right"'
 banner() { # name, text shown
-  for t in Tonight Alarms Loadouts Settings; do tab $t; dump | grep -q "text=\"$2" || { echo "missing on $t" >> $R; return 1; }; done
+  for t in Tonight Alarms Calendar Loadouts Settings; do tab $t; dump | grep -q "text=\"$2" || { echo "missing on $t" >> $R; return 1; }; done
   tab Tonight; [ $1 = battery ] && shot banner_one
   tap Fix || return 1
   sleep 4; echo "      $1 -> $(front)" | tee -a $R; shot fix_$1
@@ -150,7 +150,7 @@ check "banner and Fix: calendar access" 'banner calendar "Calendar access is off
 adb shell pm grant $PKG android.permission.READ_CALENDAR
 
 adb shell "content delete --uri content://com.android.calendar/events --where \"title='hookup' or title='notmine'\""
-tab Tonight; ci --es do clear; sleep 3
+tab Tonight; ci --es do clear; ci --es do notomorrow; sleep 3
 check "the app is named Alarms" '"$(ls $ANDROID_HOME/build-tools/*/aapt | tail -1)" dump badging app/build/outputs/apk/ci/app-ci.apk | grep -q "^application-label:.Alarms.$"'
 if [[ "$GITHUB_REF_NAME" == quick* ]]; then
   alog > $OUT/alarm_log.txt; echo "FAILED CHECKS: $FAILS" | tee -a $R; exit 0
@@ -287,11 +287,11 @@ check "and moves back with the phone" '[ "$(daily)" = "$H1" ]'
 # --- a whole planned morning
 ci --es do plan
 check "planner set the morning" 'waitlog "CI PLAN 5" 5'
-check "first wake-up alarm rings" 'waitlog "RANG: Wake up (on time)" 60 && waitsound 10'
+check "first wake-up alarm rings" 'waitlog "RANG: Wake-up warning (on time)" 60 && waitsound 10'
 sleep 2; shot wake_early
 ci --es do dismiss
-check "second wake-up alarm rings" 'for i in $(seq 90); do [ $(alog | grep -c "RANG: Wake up (on time)") -ge 2 ] && break; sleep 1; done; [ $(alog | grep -c "RANG: Wake up (on time)") -ge 2 ]'
-ci --es do snooze; waitlog "SNOOZED 1 min: Wake up" 5
+check "second wake-up alarm rings" 'for i in $(seq 90); do [ $(alog | grep -c "RANG: Wake-up warning (on time)") -ge 2 ] && break; sleep 1; done; [ $(alog | grep -c "RANG: Wake-up warning (on time)") -ge 2 ]'
+ci --es do snooze; waitlog "SNOOZED 1 min: Wake-up warning" 5
 dark
 # record what the screen was doing just before and after it rang
 state() { echo "== $1"; adb shell dumpsys power | grep -m1 'mWakefulness='; adb shell dumpsys window | grep -E 'mCurrentFocus|KeyguardShowing|mDreamingLockscreen' | head -4; }
@@ -307,11 +307,62 @@ check "snoozed early alarm is dropped after the last one" '! have | grep -q "| w
 check "heads-up before leaving is a notification" 'waitlog "NOTIFIED: Almost time to leave" 100 && ! sounding'
 check "leave alarm is waiting" 'have | grep -q "| leave |"'
 
+# --- must-read reminders, the quiet button, first and last word
+ci --es do clear; sleep 2; dark
+ci --es do read --ei s 5
+check "must-read alarm rings" 'waitlog "RANG: readme" 20 && waitsound 10'
+adb shell input keyevent WAKEUP; sleep 3; shot read_screen
+check "reading screen shows the list and the quiet button" 'dump > $OUT/read_ui.txt; grep -q "Take out the trash" $OUT/read_ui.txt && grep -q "Breathe slowly" $OUT/read_ui.txt && grep -q "QUIET FOR 15 s" $OUT/read_ui.txt'
+ci --es do dismiss; sleep 1
+check "a must-read alarm cannot be dismissed without reading" 'waitlog "Not turned off" 5 && sounding && ! alog | grep -q "DISMISSED: readme"'
+tap "QUIET FOR 15 s"; sleep 2; shot read_quiet
+check "quiet button counts down" 'waitlog "QUIET 15 s" 5 && dump | grep -q "QUIET: "'
+sleep 17
+check "sound comes back after the quiet time" 'sounding && dump | grep -q "QUIET FOR 15 s"'
+tap "First word"; sleep 2; adb shell input text Take; sleep 1; adb shell input keyevent TAB; sleep 1
+adb shell input text slowly; shot read_typed
+check "typing the first and last word turns it off" 'waitlog "DISMISSED: readme" 10 && silent'
+adb shell input keyevent HOME; sleep 1
+
+# --- "Set tomorrow's alarms" keeps asking until answered
+dark; ci --es do ask --ei s 5
+check "tomorrow question rings" 'waitlog "RANG: Set tomorrow" 20 && waitsound 10'
+adb shell input keyevent WAKEUP; sleep 3; shot ask_screen
+check "it can be put off" 'tap "Ask me again in 1 min" && waitlog "DISMISSED: Set tomorrow" 8 && silent'
+adb shell input keyevent HOME
+check "and asks again by itself" 'for i in $(seq 90); do [ $(alog | grep -c "RANG: Set tomorrow") -ge 2 ] && break; sleep 1; done; [ $(alog | grep -c "RANG: Set tomorrow") -ge 2 ] && waitsound 10'
+adb shell input keyevent WAKEUP; sleep 3
+check "No alarm tomorrow ends the asking" 'tap "No alarm tomorrow" && waitlog "No alarm tomorrow" 8 && silent && sleep 2 && ! have | grep "nag:" | grep -q .'
+adb shell input keyevent HOME; sleep 1
+
 # --- screens
+ci --es do clear; sleep 2
+S=$(( ($(adb shell date +%s | tr -d '\r') + 30*3600) * 1000 ))
+addevent $CAL groupme $S
+EV=$(adb shell content query --uri content://com.android.calendar/events --projection _id:title | tr -d '\r' | grep "title=groupme" | sed -n 's/.*_id=\([0-9]*\).*/\1/p' | head -1)
+adb shell content insert --uri content://com.android.calendar/reminders --bind event_id:i:$EV --bind minutes:i:30 --bind method:i:1
+ci --es do refresh; waitlog "CI LIST END" 15
 tab Tonight; shot tab_tonight
 check "Tonight screen sets alarms from its button" 'tap "Set these [0-9]+ alarms" && sleep 3 && have | grep -q "| bedtime |\|| wake_final |"'
-shot tab_tonight_set
-for t in Alarms Loadouts Settings; do tab $t; shot tab_$t; done
+tab Tonight; shot tab_tonight_set
+check "the time picker is the app\'s own pop-up" 'tap "[0-9]+:[0-9]+ [AP]M  ·  [A-Za-z]+" && sleep 2 && shot sheet_time && dump | grep -q "text=\"Set time\""'
+adb shell input keyevent BACK; sleep 1
+for t in Alarms Calendar Loadouts Settings; do tab $t; shot tab_$t; done
+tab Calendar
+check "calendar alarms are grouped per event with a count" 'dump | grep -q "groupme (2)"'
+tap ".*groupme \(2\)"; sleep 2; shot calendar_open
+tab Alarms; tap "Add alarm"; sleep 2; shot sheet_alarm; adb shell input keyevent BACK; adb shell input keyevent BACK; sleep 1
+tab Loadouts; tap "Edit gaps"; sleep 2; shot settings_plan
+check "gap editor opens from a loadout" 'dump | grep -q "Add a wake-up warning\|Get ready for bed"'
+tab Tonight
+check "gear opens settings" 'tap "⚙" && sleep 2 && dump | grep -q "Wake-up plan"'
+for i in 1 2 3 4; do adb shell input swipe 500 1700 500 300 200; done; sleep 2; shot settings_bottom
+check "Color schematics is at the bottom" 'tap ".*Color schematics" && sleep 2 && adb shell input swipe 500 1700 500 300 200 && sleep 2 && shot colors && dump | grep -q "APP ICON"'
+check "a theme can be picked" 'tap "Forest" && sleep 3 && shot forest'
+ci --es do icon --ei i 2; sleep 3
+check "the app icon can be changed" 'adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER $PKG | grep -q Icon2'
+adb shell input keyevent HOME; sleep 1; adb shell input swipe 500 1800 500 300 200; sleep 2; shot app_drawer
+ci --es do icon --ei i 0; sleep 2
 check "app did not crash on any screen" '! adb logcat -d | grep -A3 "FATAL EXCEPTION" | grep -v "CI crash" | grep -q "fatherman.calendaralarm\.[A-Z][a-zA-Z]*Screen\|Puzzle"'
 adb logcat -d | grep -B2 -A20 "FATAL EXCEPTION" > $OUT/fatal.txt
 

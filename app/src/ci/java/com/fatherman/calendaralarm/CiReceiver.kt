@@ -20,16 +20,40 @@ class CiReceiver : BroadcastReceiver() {
             }
             // A whole morning squeezed into minutes, built by the real planner.
             "plan" -> {
-                val awake = System.currentTimeMillis() + 150_000L
+                val wake = System.currentTimeMillis() + 150_000L
                 val l = Loadout(
-                    "ci", "ci", outOfBed = 2, wakeCount = 3, sleep = 60, wind = 0, windWarn = 0,
-                    getReady = 0, travel = 0, early = 0, leaveWarn = 9, doneAt = -1, tomorrowAt = -1
+                    "ci", "ci", early = 0, getReady = 10, extra = 0, warnGaps = listOf(1, 1), sleep = 60,
+                    wind = 0, windWarn = 0, leaveWarn = 9
                 )
-                val plan = Planner.build(l, awake, awake + 10 * AlarmLogic.MINUTE)
-                val alarms = Planner.toAlarms(l, plan, awake, System.currentTimeMillis())
-                AlarmEngine.replaceGroup(context, Planner.group(awake), alarms)
+                val plan = Planner.build(l, wake + 10 * AlarmLogic.MINUTE, false)
+                val alarms = Planner.toAlarms(l, plan, System.currentTimeMillis())
+                AlarmEngine.replaceGroup(context, Planner.group(wake), alarms)
                 AlarmLog.add(context, "CI PLAN " + alarms.size)
             }
+            "read" -> {
+                Reminders.save(
+                    context, listOf(
+                        Reminder("m", "Breathe slowly", Reminder.MIND), Reminder("t", "Take out the trash", Reminder.TODO)
+                    )
+                )
+                val at = System.currentTimeMillis() + intent.getIntExtra("s", 10) * 1000L
+                AlarmEngine.put(context, Alarm("readme", Alarm.SOURCE_TEST, "readme", "CI alarm", at, at, read = listOf("m", "t")))
+            }
+            "ask" -> {
+                val prefs = Prefs(context)
+                prefs.skipMorning = ""
+                prefs.nagMinutes = 1
+                AlarmEngine.remove(context, AlarmEngine.all(context).map { it.id }.toSet())
+                val at = System.currentTimeMillis() + intent.getIntExtra("s", 10) * 1000L
+                AlarmEngine.put(
+                    context, Alarm("ask", Alarm.SOURCE_REMINDER, "Set tomorrow's alarms", "CI alarm", at, at, role = Planner.TOMORROW)
+                )
+            }
+            "notomorrow" -> {
+                Prefs(context).tomorrowAt = -1
+                AlarmEngine.ensureTomorrow(context)
+            }
+            "icon" -> AppIcon.set(context, intent.getIntExtra("i", 0))
             "list" -> {
                 for (a in AlarmEngine.all(context)) {
                     AlarmLog.add(context, "CI HAVE " + a.title + " | " + a.role + " | " + a.id + " | " + (a.fireAt - System.currentTimeMillis()) / 3_600_000)

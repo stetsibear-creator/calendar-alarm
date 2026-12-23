@@ -29,7 +29,11 @@ data class Alarm(
     /** Days between repeats; 0 means once. */
     val repeatDays: Int = 0,
     /** Clock time of a repeating alarm, in minutes after midnight; -1 means take it from eventStart. */
-    val repeatAt: Int = -1
+    val repeatAt: Int = -1,
+    /** Ids of reminders that must be read before it turns off. */
+    val read: List<String> = emptyList(),
+    /** For a daily alarm: which weekdays ring, bit 0 = Sunday. 0 means all of them. */
+    val days: Int = 0
 ) {
     companion object {
         const val SOURCE_CALENDAR = "calendar"
@@ -135,13 +139,32 @@ object AlarmLogic {
             c.add(Calendar.DAY_OF_MONTH, a.repeatDays)
             c.set(Calendar.HOUR_OF_DAY, clock / 60)
             c.set(Calendar.MINUTE, clock % 60)
-        } while (c.timeInMillis <= now)
+        } while (c.timeInMillis <= now || !onDay(a.days, c))
         val at = c.timeInMillis
         return a.copy(
             id = a.id.substringBefore('@') + "@" + at, fireAt = at, eventStart = at,
-            snoozeCount = 0, ringing = false, ringingSince = 0L, label = repeatLabel(a.repeatDays),
+            snoozeCount = 0, ringing = false, ringingSince = 0L, label = if (a.days != 0) daysLabel(a.days) else repeatLabel(a.repeatDays),
             repeatAt = clock
         )
+    }
+
+    fun onDay(days: Int, c: Calendar): Boolean =
+        days and 127 == 0 || days and (1 shl (c.get(Calendar.DAY_OF_WEEK) - 1)) != 0
+
+    val dayNames = listOf("Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat")
+
+    fun daysLabel(days: Int): String = dayNames.filterIndexed { i, _ -> days and (1 shl i) != 0 }.joinToString(" ")
+
+    /** The first ring of a new alarm at [minutes] past midnight that may only ring on [days]. */
+    fun firstOnDay(now: Long, minutes: Int, days: Int, zone: TimeZone = TimeZone.getDefault()): Long {
+        var at = Planner.nextClock(now, minutes, zone)
+        val c = Calendar.getInstance(zone)
+        repeat(8) {
+            c.timeInMillis = at
+            if (onDay(days, c)) return at
+            at = Planner.nextClock(at, minutes, zone)
+        }
+        return at
     }
 
     /** After a time zone change, planned alarms and reminders keep their clock time: 6:30 stays 6:30. */

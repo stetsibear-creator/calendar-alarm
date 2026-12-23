@@ -65,7 +65,7 @@ object Notices {
             )
             ctx.getSystemService(NotificationManager::class.java).notify(
                 id, Notification.Builder(ctx, channel)
-                    .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
+                    .setSmallIcon(R.drawable.ic_stat)
                     .setContentTitle(title)
                     .setContentText(text)
                     .setStyle(Notification.BigTextStyle().bigText(text))

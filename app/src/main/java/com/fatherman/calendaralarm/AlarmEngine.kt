@@ -109,6 +109,13 @@ object AlarmEngine {
         val now = System.currentTimeMillis()
         val a = list.firstOrNull { it.id == id }
         if (a == null || !AlarmLogic.canStartRinging(a, now)) return false
+        // Already answered for the coming morning, so there is nothing to ask.
+        if (a.role == Planner.TOMORROW && covered(ctx, list, now)) {
+            s.addDone(listOf(id), now)
+            s.save(list.filter { it.id != id } + listOfNotNull(AlarmLogic.nextRepeat(a, now)))
+            AlarmLog.add(ctx, "Not needed, tomorrow is already set")
+            return false
+        }
         val lateMs = now - a.fireAt
         // The next repeat is set now, so the series never depends on this one being turned off.
         val next = AlarmLogic.nextRepeat(a, now)
@@ -137,15 +144,74 @@ object AlarmEngine {
         val s = AlarmStore(ctx)
         val (ringing, rest) = s.load().partition { it.ringing && (ids == null || it.id in ids) }
         if (ringing.isEmpty()) return false
-        if (!solved && AlarmLogic.puzzleFor(ringing).isNotEmpty()) {
-            AlarmLog.add(ctx, "Not turned off: solve the puzzle first")
+        if (!solved && (AlarmLogic.puzzleFor(ringing).isNotEmpty() || Reminders.forAlarms(ctx, ringing).isNotEmpty())) {
+            AlarmLog.add(ctx, "Not turned off: solve the puzzle or do the reading first")
             return false
         }
         val extra = AlarmLogic.leftoverWakes(rest, ringing)
         s.addDone(ringing.map { it.id } + extra, System.currentTimeMillis())
-        s.save(rest.filter { it.id !in extra })
+        var keep = rest.filter { it.id !in extra }
         for (a in ringing) AlarmLog.add(ctx, "DISMISSED: " + a.title)
+        // Turning off "Set tomorrow's alarms" is not an answer, so it comes back.
+        val nag = ringing.firstOrNull { it.role == Planner.TOMORROW }
+        val prefs = Prefs(ctx)
+        val now = System.currentTimeMillis()
+        if (nag != null && prefs.nagMinutes > 0 && !covered(ctx, keep, now)) {
+            val at = now + prefs.nagMinutes * AlarmLogic.MINUTE
+            keep = keep.filter { it.role != Planner.TOMORROW || it.repeatDays > 0 } + nag.copy(
+                id = "nag:$at", fireAt = at, eventStart = at, ringing = false, ringingSince = 0L,
+                snoozeCount = 0, repeatDays = 0, label = "Still not set"
+            )
+        }
+        s.save(keep)
         true
+    }
+
+    // ---------- "Set tomorrow's alarms" ----------
+
+    /** True once the coming morning has its alarms, or he said it gets none. */
+    fun covered(ctx: Context, list: List<Alarm>, now: Long): Boolean {
+        val morning = Planner.comingMorning(now)
+        return Prefs(ctx).skipMorning == morning || list.any { it.role == Planner.WAKE_FINAL && it.group == morning }
+    }
+
+    fun answeredTomorrow(ctx: Context) {
+        val nags = all(ctx).filter { it.role == Planner.TOMORROW && it.repeatDays == 0 && !it.ringing }
+        if (nags.isNotEmpty()) remove(ctx, nags.map { it.id }.toSet())
+    }
+
+    fun noAlarmTomorrow(ctx: Context) {
+        Prefs(ctx).skipMorning = Planner.comingMorning(System.currentTimeMillis())
+        AlarmLog.add(ctx, "No alarm tomorrow")
+        answeredTomorrow(ctx)
+    }
+
+    /** Keeps the daily "Set tomorrow's alarms" matching its settings. */
+    fun ensureTomorrow(ctx: Context) {
+        val prefs = Prefs(ctx)
+        val list = all(ctx)
+        val at = prefs.tomorrowAt
+        val daily = list.filter { it.role == Planner.TOMORROW && it.repeatDays > 0 }
+        // Builds up to 10 made one of these with each night's plan.
+        val old = list.filter { it.role == Planner.TOMORROW && it.group.startsWith("plan:") && !it.ringing }
+        val good = daily.size == 1 && daily[0].repeatAt == at && daily[0].puzzle == prefs.tomorrowPuzzle &&
+            daily[0].read == prefs.tomorrowRead
+        if (old.isEmpty() && (good || (at < 0 && daily.isEmpty()))) return
+        val gone = (old + daily.filter { !good }).map { it.id }.toSet()
+        synchronized(lock) {
+            val s = AlarmStore(ctx)
+            var keep = s.load().filter { it.id !in gone || it.ringing }
+            if (!good && at >= 0 && keep.none { it.role == Planner.TOMORROW && it.repeatDays > 0 }) {
+                val next = Planner.nextClock(System.currentTimeMillis(), at)
+                keep = keep + Alarm(
+                    "tomorrow:" + at + "@" + next, Alarm.SOURCE_REMINDER, "Set tomorrow's alarms", "Every day", next, next,
+                    puzzle = prefs.tomorrowPuzzle, role = Planner.TOMORROW, repeatDays = 1, repeatAt = at,
+                    read = prefs.tomorrowRead
+                )
+            }
+            s.save(keep)
+        }
+        sync(ctx)
     }
 
     /** Returns false, changing nothing, when snooze is not allowed. */
