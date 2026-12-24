@@ -33,6 +33,8 @@ class MainActivity : Activity() {
         const val REQ_CAL = 1
         const val REQ_NOTIF = 2
         private const val REQ_PICK = 3
+        /** The bottom tabs, in the order they are shown and swiped through. */
+        private val SWIPED = listOf(ALARMS, CALENDAR, TIMER, STOPWATCH)
 
         /** True while the app is in front, when it may open the alarm screen itself. */
         @Volatile
@@ -99,6 +101,61 @@ class MainActivity : Activity() {
         root.addView(strip)
         setContentView(root)
         CalendarJobService.arm(this)
+    }
+
+    // ---------- swiping between tabs ----------
+
+    private var downX = 0f
+    private var downY = 0f
+    private var downScroll = 0
+    private var mostY = 0f
+    private var mayswipe = false
+
+    /**
+     * A quick, flat flick to the side moves one tab over. Anything that wanders up or down is left alone,
+     * so scrolling never changes tabs.
+     */
+    override fun dispatchTouchEvent(e: android.view.MotionEvent): Boolean {
+        val dp = resources.displayMetrics.density
+        when (e.actionMasked) {
+            android.view.MotionEvent.ACTION_DOWN -> {
+                downX = e.rawX
+                downY = e.rawY
+                downScroll = scroll.scrollY
+                mostY = 0f
+                mayswipe = tab in SWIPED && !slidesSideways(window.decorView, e.rawX.toInt(), e.rawY.toInt())
+            }
+            android.view.MotionEvent.ACTION_POINTER_DOWN -> mayswipe = false
+            android.view.MotionEvent.ACTION_MOVE -> mostY = maxOf(mostY, kotlin.math.abs(e.rawY - downY))
+            android.view.MotionEvent.ACTION_UP -> {
+                val dx = e.rawX - downX
+                val dy = maxOf(mostY, kotlin.math.abs(e.rawY - downY))
+                val next = SWIPED.indexOf(tab) + if (dx < 0) 1 else -1
+                if (mayswipe && kotlin.math.abs(dx) >= 90 * dp && dy <= minOf(kotlin.math.abs(dx) * 0.4f, 60 * dp) &&
+                    e.eventTime - e.downTime <= 500 && kotlin.math.abs(scroll.scrollY - downScroll) <= 8 * dp &&
+                    next in SWIPED.indices
+                ) {
+                    // Whatever was under the finger must not take this as a tap.
+                    e.action = android.view.MotionEvent.ACTION_CANCEL
+                    super.dispatchTouchEvent(e)
+                    show(SWIPED[next])
+                    return true
+                }
+            }
+        }
+        return super.dispatchTouchEvent(e)
+    }
+
+    /** True if something that is itself dragged sideways is at this spot. */
+    private fun slidesSideways(v: View, x: Int, y: Int): Boolean {
+        if (!v.isShown) return false
+        val box = android.graphics.Rect()
+        if (!v.getGlobalVisibleRect(box)) return false
+        val at = IntArray(2)
+        v.getLocationOnScreen(at)
+        if (x < at[0] || x >= at[0] + v.width || y < at[1] || y >= at[1] + v.height) return false
+        if (v is android.widget.SeekBar || v is android.widget.Switch || v is HorizontalScrollView) return true
+        return v is android.view.ViewGroup && (0 until v.childCount).any { slidesSideways(v.getChildAt(it), x, y) }
     }
 
     /** The round "+" in the corner of the alarm list. */
