@@ -2,7 +2,7 @@ name: Test on virtual phone
 
 on:
   push:
-    branches-ignore: [main, ci-results, 'check*']
+    branches-ignore: [main, ci-results, 'check*', 'shots*']
   workflow_dispatch:
 
 permissions:

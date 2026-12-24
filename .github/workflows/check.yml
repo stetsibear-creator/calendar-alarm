@@ -19,11 +19,11 @@ jobs:
         with: { gradle-version: '8.9' }
       - run: gradle :app:testDebugUnitTest :app:compileCiKotlin --no-daemon
         env: { SHOTS: '1' }
-      - name: Save the screen pictures to the ci-shots branch
+      - name: Save the screen pictures to a branch named shots- and this branch
         if: always()
         run: |
           mkdir -p app/build/shots && cd app/build/shots
-          git init -q -b ci-shots && git config user.name ci && git config user.email ci@users.noreply.github.com
+          git init -q -b "shots-${{ github.ref_name }}" && git config user.name ci && git config user.email ci@users.noreply.github.com
           echo "${{ github.sha }}" > commit.txt
           git add -A && git commit -qm "Pictures for ${{ github.sha }}"
-          git push -qf "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}" ci-shots
+          git push -qf "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}" "shots-${{ github.ref_name }}"

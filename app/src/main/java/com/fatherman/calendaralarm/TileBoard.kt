@@ -15,10 +15,10 @@ import kotlin.math.sqrt
 class TileBoard(context: Context, private val cells: List<Shapes.Cell>, private val wave: Float, private val most: Int) : ViewGroup(context) {
     private val density = resources.displayMetrics.density
     private val line = 3f * density * Theme.border
-    private val left = cells.minOf { c -> (0 until c.corners.size step 2).minOf { c.corners[it] } }
-    private val top = cells.minOf { c -> (1 until c.corners.size step 2).minOf { c.corners[it] } }
-    private val wide = cells.maxOf { c -> (0 until c.corners.size step 2).maxOf { c.corners[it] } } - left
-    private val high = cells.maxOf { c -> (1 until c.corners.size step 2).maxOf { c.corners[it] } } - top
+    private val minX = cells.minOf { c -> (0 until c.corners.size step 2).minOf { c.corners[it] } }
+    private val minY = cells.minOf { c -> (1 until c.corners.size step 2).minOf { c.corners[it] } }
+    private val wide = cells.maxOf { c -> (0 until c.corners.size step 2).maxOf { c.corners[it] } } - minX
+    private val high = cells.maxOf { c -> (1 until c.corners.size step 2).maxOf { c.corners[it] } } - minY
     private var unit = 1f
 
     /** The ones that can be tapped, from the top down. */
@@ -49,8 +49,8 @@ class TileBoard(context: Context, private val cells: List<Shapes.Cell>, private 
             corners = FloatArray(c.size) { if (it % 2 == 0) (c[it] - x0) * unit + pad else (c[it] - y0) * unit + pad }
             val size = sqrt(Shapes.area(corners))
             Shapes.close(path, corners, Theme.soft, size * 0.34f, amp = wave * unit)
-            val x = ((x0 - left) * unit).toInt()
-            val y = ((y0 - top) * unit).toInt()
+            val x = ((x0 - minX) * unit).toInt()
+            val y = ((y0 - minY) * unit).toInt()
             layout(x, y, x + ceil((x1 - x0) * unit + 2 * pad).toInt(), y + ceil((y1 - y0) * unit + 2 * pad).toInt())
         }
 
