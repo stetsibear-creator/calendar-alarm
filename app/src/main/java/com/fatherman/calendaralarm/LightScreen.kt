@@ -41,7 +41,7 @@ fun Ui.lightSettings(app: MainActivity) {
     val scenes = Govee.scenes(app)
     if (scenes.isEmpty()) note("None yet")
     for (s in scenes) setting(s.name, "") { sceneSheet(app, s) }
-    if (bulbs.isNotEmpty()) button("+ New scene", true) {
+    if (bulbs.isNotEmpty()) wideButton(R.drawable.ic_add, "New scene", main = true) {
         sceneSheet(app, LightScene(UUID.randomUUID().toString().take(8), "Scene ${scenes.size + 1}", 0, bulbs.map { it.copy(mode = "white") }))
     }
     row("Find lights again" to { find(prefs.goveeKey) }, "Remove key" to {
@@ -96,17 +96,20 @@ private fun Ui.sceneSheet(app: MainActivity, start: LightScene) {
                 }
             }
         }
-        button("\u25B6  Test this scene") {
+        wideButton(R.drawable.ic_play, "Test", "Test this scene") {
             keep()
             Prefs(act).lightsLast = ""
             LightService.start(act, s.id, 0, restart = true)
         }
-        button("Delete scene") {
-            deleted = true
-            Govee.saveScenes(app, Govee.scenes(app).filter { it.id != s.id })
-            d.dismiss()
-        }
-        button("Save", true) { d.dismiss() }
+        pictureRow(
+            Choice(R.drawable.ic_trash, "", "Delete scene") {
+                deleted = true
+                Govee.saveScenes(app, Govee.scenes(app).filter { it.id != s.id })
+                d.dismiss()
+            },
+            Choice(0, "Save", main = true) { d.dismiss() },
+            high = 56
+        )
     }
     d.setOnDismissListener {
         if (!deleted) keep()

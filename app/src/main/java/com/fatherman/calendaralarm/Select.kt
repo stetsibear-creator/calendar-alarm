@@ -21,6 +21,7 @@ object Picking {
     }
 
     private fun done(app: MainActivity) {
+        app.picking = false
         app.picked.clear()
         app.render()
     }
@@ -30,82 +31,99 @@ object Picking {
         strip.removeAllViews()
         val outer = Ui(app, strip, Theme.page)
         strip.setPadding(outer.dp(10), 0, outer.dp(10), outer.dp(4))
-        strip.visibility = if (app.picked.isEmpty() && app.removed.isEmpty()) android.view.View.GONE else android.view.View.VISIBLE
+        strip.visibility = if (!app.picking && app.removed.isEmpty()) android.view.View.GONE else android.view.View.VISIBLE
         if (strip.visibility == android.view.View.GONE) return
         val panel = LinearLayout(app)
         panel.orientation = LinearLayout.VERTICAL
-        panel.background = outer.rounded(Theme.surface, 26, Hex.PLATE).apply { setStroke(outer.dp(3), Theme.accent) }
-        panel.setPadding(outer.dp(16), outer.dp(12), outer.dp(16), outer.dp(14))
+        panel.background = outer.rounded(Theme.surface, 26, Hex.PLATE).apply { setStroke(outer.dp(3), Theme.line) }
+        panel.setPadding(outer.dp(12), outer.dp(12), outer.dp(12), outer.dp(14))
         strip.addView(panel, LinearLayout.LayoutParams(-1, -2))
         val ui = Ui(app, panel, Theme.surface)
 
-        /** A picture with its word beside it, all the same size. */
-        fun tile(into: LinearLayout, picture: Int, words: String, main: Boolean = false, act: () -> Unit) {
+        /** A picture over its word, all the same size. Without a word the picture is larger. Faded, it does nothing. */
+        fun tile(
+            into: LinearLayout, picture: Int, words: String, what: String = words, on: Boolean = true,
+            beside: Boolean = false, main: Boolean = false, act: () -> Unit
+        ) {
             val fill = if (main) Theme.accent else Theme.buttonFill(Theme.surface)
             val ink = Theme.ink(fill)
             val t = LinearLayout(app)
+            t.orientation = if (beside) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
             t.gravity = android.view.Gravity.CENTER
-            t.background = pressable(ui.outlined(fill, 16, style = Hex.POINTED), ink)
-            t.setPadding(ui.dp(8), 0, ui.dp(8), 0)
+            t.background = pressable(ui.outlined(fill, 16, style = Hex.CUT), ink)
+            t.setPadding(ui.dp(4), 0, ui.dp(4), 0)
             val icon = android.widget.ImageView(app)
             icon.setImageResource(picture)
             icon.setColorFilter(ink)
-            t.addView(icon, LinearLayout.LayoutParams(ui.dp(20), ui.dp(20)).also { it.marginEnd = ui.dp(6) })
-            val w = ui.label2(words, 14f)
-            w.setTextColor(ink)
-            w.maxLines = 1
-            t.addView(w)
-            t.contentDescription = words
-            t.setOnClickListener { act() }
-            into.addView(t, LinearLayout.LayoutParams(0, ui.dp(48), 1f).also {
+            val size = ui.dp(if (words.isEmpty()) 28 else 22)
+            t.addView(icon, LinearLayout.LayoutParams(size, size).also { if (beside && words.isNotEmpty()) it.marginEnd = ui.dp(8) })
+            if (words.isNotEmpty()) {
+                val w = ui.label2(words, 13f)
+                w.setTextColor(ink)
+                w.maxLines = 1
+                w.gravity = android.view.Gravity.CENTER
+                t.addView(w, LinearLayout.LayoutParams(-2, -2))
+            }
+            t.contentDescription = what
+            t.isEnabled = on
+            t.alpha = if (on) 1f else 0.35f
+            if (on) t.setOnClickListener { act() }
+            into.addView(t, LinearLayout.LayoutParams(0, ui.dp(if (beside) 48 else 58), 1f).also {
                 it.marginStart = ui.dp(3)
                 it.marginEnd = ui.dp(3)
             })
         }
 
-        if (app.picked.isEmpty()) {
+        if (!app.picking) {
             val count = app.removed.map { series(it) }.toSet().size
             val r = ui.hrow()
-            r.addView(ui.label2("Deleted $count " + if (count == 1) "alarm" else "alarms", 17f), LinearLayout.LayoutParams(0, -2, 1.3f))
-            tile(r, R.drawable.ic_undo, "Undo", true) {
+            r.addView(ui.label2("Deleted $count " + if (count == 1) "alarm" else "alarms", 17f),
+                LinearLayout.LayoutParams(0, -2, 1.3f).also { it.marginStart = ui.dp(6) })
+            tile(r, R.drawable.ic_undo, "Undo", beside = true, main = true) {
                 app.removedFolder?.let { Folders.save(app, it) }
                 app.removedFolder = null
                 AlarmEngine.restore(app, app.removed)
                 app.removed = emptyList()
                 app.render()
             }
+            Fonts.dress(panel)
             return
         }
+        val every = mine(AlarmEngine.all(app)).map { it.id }.toSet()
+        val all = every.isNotEmpty() && app.picked.containsAll(every)
         val head = ui.hrow()
+        head.addView(ui.iconButton(R.drawable.ic_close, "Stop selecting", size = 48) { done(app) },
+            LinearLayout.LayoutParams(ui.dp(48), ui.dp(48)).also { it.marginStart = ui.dp(3) })
         val title = ui.label2("${app.picked.size} selected", 19f)
         title.typeface = Fonts.bold
-        head.addView(title, LinearLayout.LayoutParams(0, -2, 1.1f).also { it.marginStart = ui.dp(6) })
-        tile(head, R.drawable.ic_all, "Select all") {
-            // Nothing is picked out of sight: every folder opens.
-            app.open.addAll(Folders.all(app).map { "folder:" + it.id })
-            app.picked.addAll(mine(AlarmEngine.all(app)).map { it.id })
+        head.addView(title, LinearLayout.LayoutParams(0, -2, 0.8f).also { it.marginStart = ui.dp(10) })
+        tile(head, R.drawable.ic_all, if (all) "Unselect all" else "Select all", on = every.isNotEmpty(), beside = true) {
+            if (all) app.picked.clear() else {
+                // Nothing is picked out of sight: every folder opens.
+                app.open.addAll(Folders.all(app).map { "folder:" + it.id })
+                app.picked.addAll(every)
+            }
             app.render()
         }
-        head.addView(ui.iconButton(R.drawable.ic_close, "Stop selecting", size = 46) { done(app) },
-            LinearLayout.LayoutParams(ui.dp(46), ui.dp(48)).also { it.marginStart = ui.dp(6) })
-        val pinned = chosen(app).all { it.pinned }
+        val some = app.picked.isNotEmpty()
+        val pinned = some && chosen(app).all { it.pinned }
         val first = ui.hrow(8)
-        tile(first, R.drawable.ic_on, "Turn on") { switch(app, true) }
-        tile(first, R.drawable.ic_off, "Turn off") { switch(app, false) }
-        tile(first, if (pinned) R.drawable.ic_pin else R.drawable.ic_pin_on, if (pinned) "Unpin" else "Pin") {
+        tile(first, R.drawable.ic_on, "Turn on", on = some) { switch(app, true) }
+        tile(first, R.drawable.ic_off, "Turn off", on = some) { switch(app, false) }
+        tile(first, if (pinned) R.drawable.ic_pin else R.drawable.ic_pin_on, if (pinned) "Unpin" else "Pin", on = some) {
             for (a in chosen(app)) AlarmEngine.setPinned(app, a.id, !pinned)
             done(app)
         }
-        val second = ui.hrow(8)
-        tile(second, R.drawable.ic_copy, "Copy") {
+        val second = ui.hrow(6)
+        tile(second, R.drawable.ic_copy, "Copy", on = some) {
             for (a in mine(AlarmEngine.all(app)).filter { it.id in app.picked }) {
                 val id = "copy" + UUID.randomUUID().toString().take(8) + "@" + a.fireAt
                 AlarmEngine.put(app, a.copy(id = id, snoozeCount = 0, ringingSince = 0L))
             }
             done(app)
         }
-        tile(second, R.drawable.ic_folder, "Folder") { move(app, ui) }
-        tile(second, R.drawable.ic_trash, "Delete") { trash(app, chosen(app), null) }
+        tile(second, R.drawable.ic_folder, "Folder", "Move to folder", on = some) { move(app, ui) }
+        tile(second, R.drawable.ic_trash, "", "Delete", on = some) { trash(app, chosen(app), null) }
         Fonts.dress(panel)
     }
 
@@ -126,7 +144,7 @@ object Picking {
             done(app)
         }
         for (f in folders) button(f.name) { into(f.id) }
-        button("+ New folder", true) {
+        wideButton(R.drawable.ic_add, "New folder", main = true) {
             askText("Folder name", "") { name ->
                 if (name.isEmpty()) return@askText
                 val f = Folder(UUID.randomUUID().toString().take(8), name)
@@ -134,8 +152,8 @@ object Picking {
                 into(f.id)
             }
         }
-        if (picked.any { a -> folders.any { it.id == a.folder } }) button("Take out of folder") { into("") }
-        button("Cancel") { d.dismiss() }
+        if (picked.any { a -> folders.any { it.id == a.folder } }) wideButton(R.drawable.ic_folder, "Take out of folder") { into("") }
+        closeButton(d)
     }
 
     /** Deletes alarms, and [folder] with them if given; Undo stays for ten seconds. */

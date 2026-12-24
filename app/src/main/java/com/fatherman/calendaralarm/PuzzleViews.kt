@@ -50,7 +50,16 @@ class PuzzleViews(
 
     private val GAP = ui.dp(2)
 
-    private fun title(s: String): TextView = ui.text(s, Theme.text, 22f, true).also { it.gravity = Gravity.CENTER }
+    /** The puzzle's heading, on a small plate so it never lies on the background. */
+    private fun title(s: String): TextView = Ui(act, box, Theme.surface).text(s, Theme.text, 22f, true).also {
+        it.gravity = Gravity.CENTER
+        it.background = ui.outlined(Theme.surface, 18)
+        it.setPadding(ui.dp(18), ui.dp(8), ui.dp(18), ui.dp(10))
+        it.layoutParams = LinearLayout.LayoutParams(-2, -2).also { p ->
+            p.gravity = Gravity.CENTER_HORIZONTAL
+            p.bottomMargin = ui.dp(4)
+        }
+    }
 
     private fun grid(columns: Int): GridLayout {
         val g = GridLayout(act)
@@ -126,7 +135,14 @@ class PuzzleViews(
         val wide = side(3, 1)
         val high = minOf(side(1, 5), wide)
         for (key in listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "DEL", "0", "OK")) {
-            square(g, wide, high, key, Hex.POINTED).setOnClickListener {
+            val b = square(g, wide, high, key, Hex.POINTED)
+            // Backspace and the check mark, as on a number pad.
+            if (key == "DEL" || key == "OK") {
+                val picture = if (key == "DEL") R.drawable.ic_backspace else R.drawable.ic_check
+                b.text = ui.pictured(picture, "", Theme.ink(Theme.raised), 34)
+                b.contentDescription = if (key == "DEL") "Delete last digit" else "Check answer"
+            }
+            b.setOnClickListener {
                 when (key) {
                     "DEL" -> typed = typed.dropLast(1)
                     "OK" -> {
@@ -249,7 +265,7 @@ class PuzzleViews(
             }
         }
         paint()
-        ui.button("Mix again") {
+        ui.wideButton(R.drawable.ic_shuffle, "Mix again") {
             board = mixed()
             paint()
         }
@@ -279,14 +295,15 @@ class PuzzleViews(
         val head = title("")
         // For single words the reminders stay on screen, with the words to type marked.
         if (mode == Puzzles.ENDS || mode == Puzzles.WORDS) list(from, once)
-        val line = ui.text("", Theme.text, 26f, true)
+        // On a panel of its own, so the words never lie on the background.
+        val line = Ui(act, box, Theme.surface).text("", Theme.text, 26f, true)
         line.gravity = Gravity.CENTER
-        line.background = ui.outlined(back, 24)
+        line.background = ui.outlined(Theme.surface, 24)
         line.setPadding(ui.dp(16), ui.dp(18), ui.dp(16), ui.dp(18))
         val input = EditText(act)
-        input.setTextColor(Theme.ink(back))
-        input.setHintTextColor(Theme.fit(Theme.dim, back))
-        input.background = ui.frame(16, Hex.CUT, true)
+        input.setTextColor(Theme.ink(Theme.raised))
+        input.setHintTextColor(Theme.fit(Theme.dim, Theme.raised))
+        input.background = ui.outlined(Theme.raised, 16, true)
         input.setPadding(ui.dp(16), ui.dp(14), ui.dp(16), ui.dp(14))
         input.hint = "Type here"
         input.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or
@@ -298,7 +315,11 @@ class PuzzleViews(
         input.customSelectionActionModeCallback = NoMenu
         input.customInsertionActionModeCallback = NoMenu
         box.addView(input, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = ui.dp(10) })
-        val status = ui.note("")
+        // Only shown once there is a mistake to tell about.
+        val status = Ui(act, box, Theme.surface).text("", Theme.dim, 15f, true)
+        status.gravity = Gravity.CENTER
+        status.background = ui.outlined(Theme.surface, 16)
+        status.setPadding(ui.dp(12), ui.dp(8), ui.dp(12), ui.dp(8))
 
         fun advance() {
             if (!ready || done) return
@@ -317,8 +338,7 @@ class PuzzleViews(
             gate?.invoke(label, ready) { advance() }
             own?.let {
                 it.text = label
-                it.isEnabled = ready
-                it.alpha = if (ready) 1f else 0.35f
+                ui.usable(it, ready)
             }
         }
 
@@ -341,9 +361,9 @@ class PuzzleViews(
             line.text = shown
             head.text = if (targets.size > 1) "Type it: ${index + 1} of ${targets.size}" else "Type this"
             val over = p.mistakes > p.allowed
-            status.text = if (p.mistakes == 0) "Capitals and punctuation do not matter."
-                else "Mistakes: ${p.mistakes}. Allowed in this line: ${p.allowed}."
-            status.setTextColor(Theme.fit(if (over) Theme.warn else Theme.dim, back))
+            status.visibility = if (p.mistakes == 0) android.view.View.GONE else android.view.View.VISIBLE
+            status.text = "Mistakes: ${p.mistakes} of ${p.allowed} allowed"
+            status.setTextColor(Theme.fit(if (over) Theme.warn else Theme.dim, Theme.surface))
             // As many letters as the line has, with no more mistakes than allowed.
             ready = !over && Puzzles.plain(typed).first.length >= Puzzles.plain(target).first.length
             offer()

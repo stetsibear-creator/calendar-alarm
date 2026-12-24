@@ -1,23 +1,124 @@
 package com.fatherman.calendaralarm
 
 import android.content.res.ColorStateList
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.InsetDrawable
 import android.graphics.drawable.RippleDrawable
 import android.graphics.drawable.StateListDrawable
+import android.text.SpannableString
+import android.text.Spanned
+import android.text.style.ReplacementSpan
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
+import android.widget.Button
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 
 /** The controls that look and behave like the ones in other apps. */
 
+/** A picture set into the words of a button, so the two sit centered together. */
+private class Picture(private val picture: Drawable, private val gap: Int) : ReplacementSpan() {
+    override fun getSize(paint: Paint, text: CharSequence?, start: Int, end: Int, fm: Paint.FontMetricsInt?): Int {
+        if (fm != null) {
+            val m = paint.fontMetricsInt
+            val middle = (m.ascent + m.descent) / 2
+            val half = picture.bounds.height() / 2
+            fm.ascent = minOf(m.ascent, middle - half)
+            fm.descent = maxOf(m.descent, middle + half)
+            fm.top = fm.ascent
+            fm.bottom = fm.descent
+        }
+        return picture.bounds.width() + gap
+    }
+
+    override fun draw(canvas: Canvas, text: CharSequence?, start: Int, end: Int, x: Float, top: Int, y: Int, bottom: Int, paint: Paint) {
+        val m = paint.fontMetricsInt
+        canvas.save()
+        canvas.translate(x, y + (m.ascent + m.descent) / 2f - picture.bounds.height() / 2f)
+        picture.draw(canvas)
+        canvas.restore()
+    }
+}
+
+/** [words] with a picture before them; with no words, the picture alone. */
+fun Ui.pictured(res: Int, words: String, color: Int, size: Int = 22): CharSequence {
+    val d = act.getDrawable(res)!!.mutate()
+    d.setTint(color)
+    d.setBounds(0, 0, dp(size), dp(size))
+    val s = SpannableString(if (words.isEmpty()) " " else "  $words")
+    s.setSpan(Picture(d, if (words.isEmpty()) 0 else dp(8)), 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+    // The space after the picture is the gap already.
+    if (words.isNotEmpty()) s.setSpan(android.text.style.ScaleXSpan(0.01f), 1, 2, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+    return s
+}
+
+/** A button showing a picture, with [words] only where the picture alone would not be clear. */
+fun Ui.pictureButton(res: Int, words: String, what: String = words, main: Boolean = false, onClick: () -> Unit): Button {
+    val ink = if (main) Theme.onAccent else Theme.ink(Theme.raised)
+    val b = plainButton(pictured(res, words, ink, if (words.isEmpty()) 26 else 20), main)
+    b.contentDescription = what
+    b.setOnClickListener { onClick() }
+    return b
+}
+
+/** A [pictureButton] across the whole width. */
+fun Ui.wideButton(res: Int, words: String, what: String = words, main: Boolean = false, onClick: () -> Unit): Button {
+    val b = pictureButton(res, words, what, main, onClick)
+    box.addView(b, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = dp(8) })
+    return b
+}
+
+/** One of the buttons of [pictureRow]. With no [icon] it is just its words. */
+class Choice(val icon: Int, val words: String, val what: String = words, val main: Boolean = false, val run: () -> Unit)
+
+/** Buttons side by side. A lone picture stays narrow beside buttons that have words. */
+fun Ui.pictureRow(vararg items: Choice, high: Int = 0): LinearLayout {
+    val r = hrow(8)
+    val worded = items.any { it.words.isNotEmpty() }
+    items.forEachIndexed { i, c ->
+        val b = if (c.icon != 0) pictureButton(c.icon, c.words, c.what, c.main, c.run)
+        else plainButton(c.words, c.main).also { it.setOnClickListener { c.run() } }
+        if (high > 0) {
+            b.minHeight = dp(high)
+            b.minimumHeight = dp(high)
+        }
+        val narrow = worded && c.words.isEmpty()
+        val h = if (high > 0) dp(high) else -1
+        r.addView(b, LinearLayout.LayoutParams(if (narrow) dp(64) else 0, h, if (narrow) 0f else 1f).also {
+            if (i > 0) it.marginStart = dp(8)
+        })
+    }
+    return r
+}
+
+/** What a screen shows when there is nothing on it: a big picture over a few words, on a panel. */
+fun Ui.empty(res: Int, words: String) = card {
+    val i = ImageView(act)
+    i.setImageResource(res)
+    i.setColorFilter(Theme.fit(Theme.dim, back))
+    box.addView(i, LinearLayout.LayoutParams(-1, dp(48)).also { it.topMargin = dp(14) })
+    text(words, Theme.dim, 17f).also {
+        it.gravity = Gravity.CENTER
+        it.setPadding(0, dp(10), 0, dp(10))
+    }
+}
+
+/** A main button that cannot be used yet: paler, but still solid, so nothing shows through it. */
+fun Ui.usable(b: Button, on: Boolean) {
+    b.isEnabled = on
+    val fill = if (on) Theme.accent else Theme.blend(Theme.accent, Theme.surface, 0.3f)
+    b.background = pressable(rounded(fill, 28, Hex.POINTED).also { it.setStroke(dp(3), Theme.line) }, Theme.ink(fill))
+    b.setTextColor(if (on) Theme.onAccent else Theme.fit(Theme.dim, fill))
+}
+
 /** Gives a tap the usual ripple. */
-fun pressable(content: Drawable?, ink: Int): Drawable {
-    val mask = (content as? Hex)?.mask() ?: Hex(Color.WHITE, 24f, Hex.CUT)
+fun pressable(content: Drawable?, ink: Int, shape: Drawable? = null): Drawable {
+    val mask = shape ?: (content as? Hex)?.mask() ?: Hex(Color.WHITE, 24f, Hex.CUT)
     return RippleDrawable(ColorStateList.valueOf((ink and 0x00FFFFFF) or 0x33000000), content, mask)
 }
 

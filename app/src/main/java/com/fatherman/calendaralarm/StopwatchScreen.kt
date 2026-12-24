@@ -63,19 +63,19 @@ class StopwatchScreen(private val app: MainActivity) {
             }
             dial.post(tick)
             big(ui,
-                "Lap" to {
+                Choice(R.drawable.ic_flag, "", "Lap") {
                     sp.edit().putString("laps", (laps() + elapsed()).takeLast(200).joinToString(",")).apply()
                     app.render()
                 },
-                "Stop" to { stop(); app.render() }
+                Choice(R.drawable.ic_pause, "", "Stop", true) { stop(); app.render() }
             )
         } else if (elapsed() > 0) {
             big(ui,
-                "Reset" to { sp.edit().clear().apply(); app.render() },
-                "Resume" to { start(); app.render() }
+                Choice(R.drawable.ic_reset, "", "Reset") { sp.edit().clear().apply(); app.render() },
+                Choice(R.drawable.ic_play, "", "Resume", true) { start(); app.render() }
             )
         } else {
-            big(ui, "Start" to { start(); app.render() })
+            big(ui, Choice(R.drawable.ic_play, "", "Start", true) { start(); app.render() })
         }
         val totals = laps()
         if (totals.isEmpty()) return
@@ -100,7 +100,7 @@ class StopwatchScreen(private val app: MainActivity) {
             total.gravity = Gravity.END
             r.addView(total, LinearLayout.LayoutParams(ui.dp(84), -2))
         }
-        ui.button("Copy laps") {
+        ui.wideButton(R.drawable.ic_copy, "Copy laps") {
             app.getSystemService(ClipboardManager::class.java)
                 .setPrimaryClip(ClipData.newPlainText("Laps", lapLines().reversed().joinToString("\n")))
             app.toast("Laps copied")
@@ -108,14 +108,7 @@ class StopwatchScreen(private val app: MainActivity) {
     }
 
     /** Tall buttons side by side; the right one is the main one. */
-    private fun big(ui: Ui, vararg items: Pair<String, () -> Unit>) {
-        val r = ui.hrow(4)
-        items.forEachIndexed { i, (name, click) ->
-            val main = i == items.size - 1
-            val b = ui.plainButton(name, main)
-            b.textSize = 22f
-            b.setOnClickListener { click() }
-            r.addView(b, LinearLayout.LayoutParams(0, ui.dp(76), 1f).also { if (i > 0) it.marginStart = ui.dp(10) })
-        }
+    private fun big(ui: Ui, vararg items: Choice) {
+        ui.pictureRow(*items, high = 76)
     }
 }

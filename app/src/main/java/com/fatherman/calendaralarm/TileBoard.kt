@@ -48,7 +48,8 @@ class TileBoard(context: Context, private val cells: List<Shapes.Cell>, private 
             val y1 = (1 until c.size step 2).maxOf { c[it] }
             corners = FloatArray(c.size) { if (it % 2 == 0) (c[it] - x0) * unit + pad else (c[it] - y0) * unit + pad }
             val size = sqrt(Shapes.area(corners))
-            Shapes.close(path, corners, Theme.soft, size * 0.34f, amp = wave * unit)
+            // Only a little rounding, so neighbors keep touching.
+            Shapes.close(path, corners, Theme.soft * 0.6f, size * 0.22f, amp = wave * unit)
             val x = ((x0 - minX) * unit).toInt()
             val y = ((y0 - minY) * unit).toInt()
             layout(x, y, x + ceil((x1 - x0) * unit + 2 * pad).toInt(), y + ceil((y1 - y0) * unit + 2 * pad).toInt())
@@ -104,13 +105,34 @@ class TileBoard(context: Context, private val cells: List<Shapes.Cell>, private 
     init {
         val list = cells.map { Tile(it) }
         for ((i, t) in list.withIndex()) {
-            t.fill = Theme.blend(Theme.raised, Theme.bg, 0.35f)
+            // A filler is part of the frame, so it does not pass for a button.
+            t.fill = Theme.blend(Theme.line, Theme.raised, 0.45f)
             if (cells[i].filler) t.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             addView(t)
         }
         tiles = list.filterIndexed { i, _ -> !cells[i].filler }
         // A shape's border never disappears under its neighbor's fill at the edge of the drawing.
         clipChildren = false
+    }
+
+    private val outline = Path()
+    private val underPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+
+    /** Border color under every cell, with sharp corners: no holes where round ones meet, and one outline round it all. */
+    override fun dispatchDraw(canvas: Canvas) {
+        val left = (width - ((wide + 2 * wave) * unit + line)) / 2 + line / 2 + wave * unit
+        val top = line / 2 + wave * unit
+        for (cell in cells) {
+            val c = cell.corners
+            val at = FloatArray(c.size) { if (it % 2 == 0) (c[it] - minX) * unit + left else (c[it] - minY) * unit + top }
+            Shapes.close(outline, at, 0f, 0f, amp = wave * unit)
+            underPaint.style = Paint.Style.FILL_AND_STROKE
+            underPaint.strokeWidth = line
+            underPaint.strokeJoin = Paint.Join.ROUND
+            underPaint.color = Theme.line
+            canvas.drawPath(outline, underPaint)
+        }
+        super.dispatchDraw(canvas)
     }
 
     override fun onMeasure(widthSpec: Int, heightSpec: Int) {

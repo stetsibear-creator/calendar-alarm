@@ -102,13 +102,13 @@ class TimerScreen(private val app: MainActivity) {
             }
             time.post(tick)
         }
-        row(
-            "Cancel" to {
+        pictureRow(
+            Choice(R.drawable.ic_close, "", "Cancel timer") {
                 saveTimers(timers().filter { it.id != t.id })
                 disarm(t.id)
                 app.render()
             },
-            (if (t.left < 0) "Pause" else "Resume") to {
+            Choice(if (t.left < 0) R.drawable.ic_pause else R.drawable.ic_play, "", if (t.left < 0) "Pause" else "Resume", true) {
                 if (t.left < 0) {
                     val left = maxOf(now(), 1000L)
                     saveTimers(timers().map { if (it.id == t.id) it.copy(left = left) else it })
@@ -118,7 +118,8 @@ class TimerScreen(private val app: MainActivity) {
                     arm(t, t.left)
                 }
                 app.render()
-            }
+            },
+            high = 56
         )
     }
 
@@ -144,7 +145,7 @@ class TimerScreen(private val app: MainActivity) {
 
     private fun picker(ui: Ui) = ui.card {
         durationWheels(this, app.timerSeconds) { app.timerSeconds = it }
-        button("Start", true) {
+        wideButton(R.drawable.ic_play, "", "Start", true) {
             if (app.timerSeconds <= 0) app.toast("Set a time first")
             else begin("", app.timerSeconds)
         }
@@ -153,11 +154,8 @@ class TimerScreen(private val app: MainActivity) {
     private fun presetList(ui: Ui) = ui.card {
         val head = hrow()
         head.addView(label2("Presets", 17f), LinearLayout.LayoutParams(0, -2, 1f))
-        val edit = label2("Edit", 16f, Theme.accent)
-        edit.setPadding(dp(20), dp(8), dp(20), dp(8))
-        edit.background = pressable(frame(12, Hex.POINTED), Theme.ink(back))
-        edit.setOnClickListener { editPresets(this) }
-        head.addView(edit)
+        head.addView(iconButton(R.drawable.ic_edit, "Edit presets", Theme.accent) { editPresets(this) },
+            LinearLayout.LayoutParams(dp(56), dp(44)))
         val list = presets()
         if (list.isEmpty()) note("None yet")
         list.chunked(3).forEach { three ->
@@ -191,7 +189,7 @@ class TimerScreen(private val app: MainActivity) {
                     redraw()
                 }, LinearLayout.LayoutParams(dp(44), dp(44)))
             }
-            button("Add a preset") { addPreset(this) { redraw() } }
+            wideButton(R.drawable.ic_add, "Preset", "Add a preset") { addPreset(this) { redraw() } }
             button("Done", true) { d.dismiss() }
         }.setOnDismissListener { app.render() }
     }
@@ -202,7 +200,7 @@ class TimerScreen(private val app: MainActivity) {
         ui.sheet("New preset") { d, _ ->
             durationWheels(this, seconds) { seconds = it }
             field(name, "Name (can be blank)").addTextChangedListener(afterText { name = it })
-            button("Save", true) {
+            fun save() {
                 if (seconds <= 0) app.toast("Set a time first")
                 else {
                     savePresets(presets() + Preset(name.trim(), seconds))
@@ -210,7 +208,7 @@ class TimerScreen(private val app: MainActivity) {
                     done()
                 }
             }
-            button("Cancel") { d.dismiss() }
+            pictureRow(Choice(R.drawable.ic_close, "", "Cancel") { d.dismiss() }, Choice(0, "Save", main = true) { save() }, high = 56)
         }
     }
 }

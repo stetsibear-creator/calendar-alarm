@@ -39,7 +39,7 @@ fun Ui.puzzleRow(
     chips(Puzzles.names, Puzzles.type(spec)) { if (it != Puzzles.type(spec)) set(it) }
     if (spec.isEmpty()) {
         // Reminders attached before they became a puzzle are still typed first.
-        if (lines.isNotEmpty()) button("Remove the ${lines.size} reminders") { set("") }
+        if (lines.isNotEmpty()) wideButton(R.drawable.ic_trash, "${lines.size} reminders", "Remove the ${lines.size} reminders") { set("") }
         return@expander
     }
     val type = Puzzles.type(spec)
@@ -103,7 +103,7 @@ fun Ui.puzzleRow(
         onQuiet(it)
         redraw()
     }
-    button("\u25B6  Test this puzzle") { tryPuzzle(spec, lines) }
+    wideButton(R.drawable.ic_play, "Test", "Test this puzzle") { tryPuzzle(spec, lines) }
 }
 
 /** The puzzle as the alarm will show it, without anything ringing. */
@@ -118,7 +118,7 @@ private fun Ui.tryPuzzle(spec: String, lines: List<String>) {
             d.dismiss()
             (act as? MainActivity)?.toast("Solved. This would turn the alarm off.")
         }.also { it.show(spec, lines) }
-        button("Close") { d.dismiss() }
+        closeButton(d, "Close")
     }.setOnDismissListener { views?.stop() }
 }
 

@@ -81,14 +81,14 @@ class Ui(val act: Activity, val box: LinearLayout, val back: Int = Theme.bg) {
 
     fun label(s: String) = text(s, Theme.dim, 13f, true).also { it.setPadding(0, dp(10), 0, dp(2)) }
 
-    fun button(s: String, main: Boolean = false, onClick: () -> Unit): Button {
+    fun button(s: CharSequence, main: Boolean = false, onClick: () -> Unit): Button {
         val b = plainButton(s, main)
         b.setOnClickListener { onClick() }
         box.addView(b, full(8))
         return b
     }
 
-    fun plainButton(s: String, main: Boolean): Button {
+    fun plainButton(s: CharSequence, main: Boolean): Button {
         val b = Button(act)
         b.text = s
         b.isAllCaps = false
@@ -138,12 +138,13 @@ class Ui(val act: Activity, val box: LinearLayout, val back: Int = Theme.bg) {
     }
 
     /** One choice out of a few; they go onto a second line rather than being cut off. */
-    fun <T> chips(items: List<Pair<T, String>>, selected: T, onPick: (T) -> Unit) {
+    fun <T> chips(items: List<Pair<T, CharSequence>>, selected: T, describe: (T) -> String? = { null }, onPick: (T) -> Unit) {
         val r = Wrap(act, dp(8))
         for ((value, s) in items) {
             val b = plainButton(s, false)
             b.minWidth = dp(56)
             b.minimumWidth = b.minWidth
+            describe(value)?.let { b.contentDescription = it }
             if (value == selected) {
                 b.background = outlined(Theme.accent, 16, style = Hex.POINTED)
                 b.setTextColor(Theme.onAccent)
@@ -242,6 +243,9 @@ class Ui(val act: Activity, val box: LinearLayout, val back: Int = Theme.bg) {
         box.addView(input, full(10))
         return input
     }
+
+    /** The X that shuts a pop-up without doing anything. */
+    fun closeButton(d: Dialog, what: String = "Cancel") = wideButton(R.drawable.ic_close, "", what) { d.dismiss() }
 
     private fun buttonsUnder(d: Dialog, ok: String, onOk: () -> Unit) = row(
         "Cancel" to { d.dismiss() },
@@ -409,6 +413,10 @@ class Ui(val act: Activity, val box: LinearLayout, val back: Int = Theme.bg) {
                 "\u2039" to { month.add(Calendar.MONTH, -1); redraw() },
                 "\u203A" to { month.add(Calendar.MONTH, 1); redraw() }
             )
+            (box.getChildAt(box.childCount - 1) as LinearLayout).let {
+                it.getChildAt(0).contentDescription = "Month before"
+                it.getChildAt(1).contentDescription = "Month after"
+            }
             text(SimpleDateFormat("MMMM yyyy", Locale.getDefault()).format(month.time), Theme.text, 17f, true)
                 .gravity = Gravity.CENTER
             val blank = month.get(Calendar.DAY_OF_WEEK) - 1
@@ -439,7 +447,7 @@ class Ui(val act: Activity, val box: LinearLayout, val back: Int = Theme.bg) {
                 }
                 box.addView(r, full())
             }
-            button("Cancel") { d.dismiss() }
+            closeButton(d)
         }
     }
 
@@ -451,7 +459,7 @@ class Ui(val act: Activity, val box: LinearLayout, val back: Int = Theme.bg) {
                     onPick(i)
                 }
             }
-            button("Cancel") { d.dismiss() }
+            closeButton(d)
         }
     }
 
