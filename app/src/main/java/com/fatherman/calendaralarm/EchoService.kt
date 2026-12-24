@@ -243,8 +243,13 @@ class EchoService : Service() {
                 am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, end)
             }
         }
-        if (now.volume >= 0 && now.volume != quiet) maybe { Spotify.volume(this, speaker.id, quiet) }
-        if (e.fade > 0) fade(speaker, list, now.from, quiet, e.volume, e.fade)
+        try {
+            if (now.volume >= 0 && now.volume != quiet) maybe { Spotify.volume(this, speaker.id, quiet) }
+            if (e.fade > 0) fade(speaker, list, now.from, quiet, e.volume, e.fade)
+        } catch (x: IllegalStateException) {
+            // It does play, so it must not be reported as not started.
+            AlarmLog.add(this, "ECHO volume: " + Spotify.why(x))
+        }
     }
 
     /** Tries until the playlist really plays. */

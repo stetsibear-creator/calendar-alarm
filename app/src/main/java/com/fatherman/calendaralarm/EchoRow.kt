@@ -180,7 +180,7 @@ fun Ui.spotifySettings(app: MainActivity, redraw: () -> Unit = { app.render() })
     label("PLAYLISTS")
     val lists = Spotify.playlists(app)
     note(if (lists.isEmpty()) "None loaded" else "${lists.size} loaded")
-    row("Load again" to { spotifyJob(app, { "Loaded ${Spotify.loadPlaylists(it).size} playlists" }, redraw) }, "Sign out" to {
+    row((if (lists.isEmpty()) "Load playlists" else "Load again") to { spotifyJob(app, { "Loaded ${Spotify.loadPlaylists(it).size} playlists" }, redraw) }, "Sign out" to {
         confirm("Sign out of Spotify? No alarm will play on the Echo.", "Sign out") {
             Spotify.signOut(app)
             redraw()
