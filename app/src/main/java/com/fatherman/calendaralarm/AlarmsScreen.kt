@@ -127,13 +127,17 @@ class AlarmsScreen(private val app: MainActivity) {
         }
         r.addView(bareSwitch(at >= 0, "Set tomorrow's alarms on or off") {
             prefs.tomorrowAt = if (it) 20 * 60 else -1
-            changed()
+            AlarmEngine.ensureTomorrow(app)
+            AlarmEngine.ringNextReminder(app)
+            app.render()
         })
         if (!isOpen || at < 0) return@card
         setting("Asks at", clockText(at)) {
             askTime(at, "Ask me at") {
                 prefs.tomorrowAt = it
-                changed()
+                AlarmEngine.ensureTomorrow(app)
+                AlarmEngine.ringNextReminder(app)
+                app.render()
             }
         }
         val all = if (days == 0) 127 else days

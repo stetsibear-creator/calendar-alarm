@@ -128,7 +128,7 @@ object AlarmEngine {
         val a = list.firstOrNull { it.id == id }
         if (a == null || !AlarmLogic.canStartRinging(a, now)) return false
         // Already answered for the coming morning, so there is nothing to ask.
-        if (a.role == Planner.TOMORROW && covered(ctx, list, now)) {
+        if (a.role == Planner.TOMORROW && a.fireAt != Prefs(ctx).tomorrowForce && covered(ctx, list, now)) {
             s.addDone(listOf(id), now)
             s.save(list.filter { it.id != id } + listOfNotNull(AlarmLogic.nextRepeat(a, now)))
             AlarmLog.add(ctx, "Not needed, tomorrow is already set", AlarmLog.group(a))
@@ -204,6 +204,12 @@ object AlarmEngine {
         Prefs(ctx).skipMorning = Planner.comingMorning(System.currentTimeMillis())
         AlarmLog.add(ctx, "No alarm tomorrow")
         answeredTomorrow(ctx)
+    }
+
+    /** Call after he picks the reminder's time or switches it on: the next one must be heard. */
+    fun ringNextReminder(ctx: Context) {
+        val next = all(ctx).firstOrNull { it.role == Planner.TOMORROW && it.repeatDays > 0 } ?: return
+        if (next.fireAt - System.currentTimeMillis() < 12 * AlarmLogic.HOUR) Prefs(ctx).tomorrowForce = next.fireAt
     }
 
     /** Keeps the daily "Set tomorrow's alarms" matching its settings. */

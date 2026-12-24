@@ -195,6 +195,11 @@ class Prefs(context: Context) {
         get() = Reminders.decode(sp.getString("tomorrowRead", "") ?: "")
         set(v) { sp.edit().putString("tomorrowRead", Reminders.encode(v)).apply() }
 
+    /** A reminder time he just chose, which rings even if the morning is already answered. */
+    var tomorrowForce: Long
+        get() = sp.getLong("tomorrowForce", 0L)
+        set(v) { sp.edit().putLong("tomorrowForce", v).apply() }
+
     var tomorrowPuzzle: String
         get() = sp.getString("tomorrowPuzzle", "") ?: ""
         set(v) { sp.edit().putString("tomorrowPuzzle", v).apply() }
