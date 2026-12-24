@@ -175,4 +175,69 @@ class ScreenShots {
             shot("font_$font" + "_tonight", 2600)
         }
     }
+
+    /** Every control in every shape, from thin and sharp to wide and round. */
+    @Test
+    fun controls() {
+        val app = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        val p = app.prefs
+        fun page(name: String, high: Int = 1500) {
+            Theme.load(app)
+            val page = android.widget.LinearLayout(app)
+            page.orientation = android.widget.LinearLayout.VERTICAL
+            page.setPadding(24, 24, 24, 24)
+            page.background = Theme.background(2f)
+            Ui(app, page, Theme.page).card {
+                val r = hrow()
+                r.addView(bareSwitch(true, "") {})
+                r.addView(bareSwitch(false, "") {})
+                for (i in listOf(R.drawable.ic_gear, R.drawable.ic_back, R.drawable.ic_add)) r.addView(iconButton(i, "") {})
+                switch("Switch", true) {}
+                check("Check mark", true) {}
+                chips(listOf(1 to "Once", 2 to "Every day", 3 to "Chosen days"), 1) {}
+                weekdays(42) {}
+                stepper("Times", 3, 1, 9) {}
+                button("Main button", true) {}
+                row("Cancel" to {}, "Save" to {})
+                slider("Slider", 60, 0, 100, {}) {}
+                timeWheels(610) {}
+                setting("Sound", "Soft Chimes") {}
+                field("Words")
+                innerCard { text("Card inside a card") }
+            }
+            Ui(app, page, Theme.page).heroCard({}, fixed = true, calm = true) { text("On top, all corners") }
+            val dial = StopwatchDial(app, Theme.page)
+            dial.show(3_723_450L, 23_450L)
+            page.addView(dial, android.widget.LinearLayout.LayoutParams(-1, -2))
+            Fonts.dress(page)
+            save(page, name, high)
+            // The second time it knows how large everything is.
+            Fonts.dress(page)
+            save(page, name, high)
+        }
+        for ((kind, _) in Shapes.all) for ((soft, wide) in listOf(0 to 2, 0 to 7, 5 to 4, 10 to 7, 3 to 10)) {
+            p.shape = kind
+            p.softness = soft
+            p.borderWidth = wide
+            page("c_${kind}_${soft}_$wide", 2200)
+        }
+        p.shape = Shapes.LONG
+        p.softness = 5
+        p.borderWidth = 4
+        for (f in Fonts.all) {
+            p.font = f.key
+            p.boldness = 9
+            page("f_" + f.key, 2200)
+        }
+        p.font = "orbitron"
+        app.open.add(SettingsScreen.COLORS)
+        app.colorKey = "shape"
+        p.shape = Shapes.FLORET
+        app.reskin()
+        app.show(MainActivity.SETTINGS)
+        app.open.remove(SettingsScreen.SETUP)
+        app.render()
+        ShadowLooper.idleMainLooper()
+        save(app.window.decorView, "c_settings_floret", 4600)
+    }
 }

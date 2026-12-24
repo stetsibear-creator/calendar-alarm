@@ -13,10 +13,12 @@ import android.graphics.Rect
 import android.graphics.Shader
 import android.graphics.drawable.Drawable
 import android.os.SystemClock
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.floor
 import kotlin.math.hypot
+import kotlin.math.max
 import kotlin.math.sin
 import kotlin.math.sqrt
 import kotlin.random.Random
@@ -43,14 +45,21 @@ class Honeycomb(
         Path().also { Shapes.close(it, big, soft, side * 0.45f, amp = tiling.wave * unit) }
     }
     private val middles = tiling.cells.map { p -> Shapes.middle(p).let { it.first * unit to it.second * unit } }
-    private val reachOfCell = tiling.cells.maxOf { p -> (0 until p.size / 2).maxOf { hypot(p[it * 2], p[it * 2 + 1]) } } * unit
+    /** From a shape's middle to its furthest corner. */
+    private val reachOfCell = tiling.cells.maxOf { p ->
+        val (x, y) = Shapes.middle(p)
+        (0 until p.size / 2).maxOf { hypot(p[it * 2] - x, p[it * 2 + 1] - y) }
+    } * unit
+    /** The same from the middle of one repeat of the pattern, over all its shapes. */
+    private val reachOfRepeat = tiling.cells.maxOf { p -> (0 until p.size / 2).maxOf { hypot(p[it * 2], p[it * 2 + 1]) } } * unit
 
     private val back = Paint(Paint.FILTER_BITMAP_FLAG or Paint.DITHER_FLAG)
-    private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
+    /** Not smoothed: the lines cover its rim. */
+    private val fill = Paint()
     /** Lighter to one side and darker to the other, laid over every shape. */
     private val fades = middles.map { (x, y) ->
         val r = sqrt(Shapes.area(tiling.cells[0])) * unit * 0.75f
-        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        Paint().apply {
             shader = RadialGradient(x - r * 0.35f, y - r * 0.45f, r * 1.7f, intArrayOf(0x3CFFFFFF, 0x00FFFFFF, 0x00000000, 0x4C000000),
                 floatArrayOf(0f, 0.42f, 0.42f, 1f), Shader.TileMode.CLAMP)
         }
@@ -64,7 +73,7 @@ class Honeycomb(
     private val place = Matrix()
     private val at = FloatArray(2)
     /** Every pattern drifts equally far, however large its repeat is. */
-    private val pace = 52f * density
+    private val pace = 60f * density
     private var small: Bitmap? = null
     private var dots = IntArray(0)
     private val field = Field()
@@ -84,12 +93,14 @@ class Honeycomb(
         } else gradient(canvas, b)
 
         val zoom = 1f + 0.22f * Drift.zoom
-        val reach = (sqrt((w * w + h * h).toFloat()) / 2) / (1f - 0.22f - 0.16f) + reachOfCell
+        val tilt = 0.16f * max(abs(Drift.leanX), abs(Drift.leanY))
+        // How far the screen's corners can lie from the middle, measured in the pattern.
+        val reach = (hypot(w.toFloat(), h.toFloat()) / 2) / (zoom * (1f - tilt)) + reachOfRepeat
         val ux = tiling.ux * unit
         val uy = tiling.uy * unit
         val vx = tiling.vx * unit
         val vy = tiling.vy * unit
-        val size = kotlin.math.abs(ux * vy - uy * vx)
+        val size = abs(ux * vy - uy * vx)
         place.reset()
         // The pattern repeats, so only the part of the drift within one repeat matters.
         val u = Drift.part(Drift.cellU * pace / hypot(ux, uy))
@@ -99,7 +110,7 @@ class Honeycomb(
         place.postScale(zoom, zoom)
         place.postRotate(Math.toDegrees(Drift.cellTurn).toFloat())
         place.postTranslate(b.exactCenterX(), b.exactCenterY())
-        val clear = reachOfCell * 1.6f
+        val clear = reachOfCell * zoom * (1f + tilt) + edge.strokeWidth
         val rows = (reach * hypot(ux, uy) / size).toInt() + 2
         val cols = (reach * hypot(vx, vy) / size).toInt() + 2
         canvas.save()
@@ -108,7 +119,6 @@ class Honeycomb(
         for (j in -rows..rows) for (i in -cols..cols) {
             val x = i * ux + j * vx
             val y = i * uy + j * vy
-            if (x * x + y * y > (reach + reachOfCell) * (reach + reachOfCell)) continue
             for (k in paths.indices) {
                 val (mx, my) = middles[k]
                 at[0] = x + mx

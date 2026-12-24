@@ -10,6 +10,13 @@ import android.graphics.PixelFormat
 import android.graphics.Rect
 import android.graphics.Shader
 import android.graphics.drawable.Drawable
+import android.graphics.drawable.LayerDrawable
+import android.view.View
+import android.widget.ImageView
+import android.widget.TextView
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToInt
 
 /** Every box, button and card of the app, in the shape, softness and border width he picked. */
 class Hex(
@@ -27,12 +34,31 @@ class Hex(
         const val SHEET = 3
         /** All four corners cut: Tonight and the reminder. */
         const val PLATE = 4
+        /** Like [POINTED] but short: what slides in a switch. */
+        const val KNOB = 5
+
+        /** Moves the picture or word of [v] to the roomiest spot of its shape, if it lies on a true one. */
+        fun settle(v: View) {
+            val back = v.background
+            val hex = back as? Hex ?: (back as? LayerDrawable)?.takeIf { it.numberOfLayers > 0 }?.getDrawable(0) as? Hex ?: return
+            if (hex.style != REGULAR || v.width == 0) return
+            val down = Shapes.low(hex.kind, v.width.toFloat(), v.height.toFloat()).roundToInt()
+            if (v is ImageView) {
+                // The background stays where it is when the inside scrolls.
+                if (v.scrollY != -down) v.scrollY = -down
+            } else if (v is TextView && v.paddingTop - v.paddingBottom != 2 * down) {
+                val least = min(v.paddingTop, v.paddingBottom)
+                v.setPadding(v.paddingLeft, least + max(0, 2 * down), v.paddingRight, least + max(0, -2 * down))
+            }
+        }
     }
 
     private val DP = android.content.res.Resources.getSystem().displayMetrics.density
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val path = Path()
     private var edgeWidth = 0f
+    /** The border as really drawn. */
+    private var edge = 0f
     private var edgeColor = 0
     private var gradient: IntArray? = null
     private var wide = -1
@@ -56,8 +82,9 @@ class Hex(
     fun mask() = Hex(-1, cut, style, kind, soft)
 
     private fun shape(b: Rect) {
-        val half = edgeWidth / 2
-        Shapes.outline(path, kind, style, b.left + half, b.top + half, b.right - half, b.bottom - half, cut, soft, DP)
+        // On something small a wide border would leave nothing inside.
+        edge = min(edgeWidth, min(b.width(), b.height()) * 0.15f)
+        Shapes.outline(path, kind, style, b.left.toFloat(), b.top.toFloat(), b.right.toFloat(), b.bottom.toFloat(), edge / 2, cut, soft, DP)
     }
 
     override fun draw(canvas: Canvas) {
@@ -71,9 +98,9 @@ class Hex(
         if (opacity < 255) paint.alpha = opacity
         canvas.drawPath(path, paint)
         paint.shader = null
-        if (edgeWidth > 0) {
+        if (edge > 0) {
             paint.style = Paint.Style.STROKE
-            paint.strokeWidth = edgeWidth
+            paint.strokeWidth = edge
             paint.color = edgeColor
             if (opacity < 255) paint.alpha = opacity
             canvas.drawPath(path, paint)
@@ -141,7 +168,7 @@ class Tick(private val on: Boolean, private val fill: Int, line: Int, private va
         val b = bounds
         val s = size.toFloat()
         val x = b.exactCenterX()
-        val y = b.exactCenterY()
+        val y = b.exactCenterY() + Shapes.low(Theme.shape, b.width().toFloat(), b.height().toFloat())
         paint.style = Paint.Style.STROKE
         paint.strokeWidth = s * 0.11f
         paint.strokeCap = Paint.Cap.ROUND

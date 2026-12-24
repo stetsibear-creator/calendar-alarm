@@ -9,7 +9,7 @@ import android.widget.CompoundButton
 class HexSwitch(context: Context, private val ui: Ui, big: Boolean) : CompoundButton(context) {
     private val wide = ui.dp(if (big) 100 else 58)
     private val high = ui.dp(if (big) 54 else 32)
-    private val gap = ui.dp(if (big) 6 else 4)
+    private val gap = ui.dp(if (big) 5 else 3)
     private val rim = ui.dp(if (big) 3 else 2)
     private var endPad = 0
 
@@ -40,12 +40,13 @@ class HexSwitch(context: Context, private val ui: Ui, big: Boolean) : CompoundBu
         track.setStroke(rim, Theme.line)
         track.setBounds(left, top, left + wide, top + high)
         track.draw(canvas)
-        val inset = rim + gap
+        val inset = (rim * Theme.border).toInt() + gap
         val tall = high - 2 * inset
-        // As wide as a true hexagon lying on its side.
         val across = (tall * 1.15f).toInt()
-        val x = if (isChecked) left + wide - inset - across else left + inset
-        val knob = ui.rounded(Theme.blend(Theme.ink(Theme.surface), Theme.surface, 0.88f), 40, Hex.POINTED)
+        // The space beside a slanted end is as wide as the space above and below.
+        val beside = (inset * Shapes.slant(Theme.shape, isChecked)).toInt()
+        val x = if (isChecked) left + wide - beside - across else left + beside
+        val knob = ui.rounded(Theme.blend(Theme.ink(Theme.surface), Theme.surface, 0.88f), 40, Hex.KNOB)
         knob.setBounds(x, top + inset, x + across, top + inset + tall)
         knob.draw(canvas)
     }

@@ -70,8 +70,9 @@ object Fonts {
         return t
     }
 
-    /** Gives every word in [v] that has no font of ours yet the regular one. */
+    /** Gives every word in [v] that has no font of ours yet the regular one, and centers what lies on a true shape. */
     fun dress(v: View) {
+        Hex.settle(v)
         if (v is TextView) {
             if (v.typeface !in ours) v.typeface = if (v is Button) medium else regular
         } else if (v is ViewGroup) for (i in 0 until v.childCount) dress(v.getChildAt(i))

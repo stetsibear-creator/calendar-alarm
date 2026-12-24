@@ -99,7 +99,9 @@ class Ui(val act: Activity, val box: LinearLayout, val back: Int = Theme.bg) {
         b.stateListAnimator = null
         b.minHeight = dp(if (main) 56 else 46)
         b.minimumHeight = b.minHeight
-        b.setPadding(dp(12), dp(6), dp(12), dp(6))
+        // Clear of slanted ends and wide borders.
+        val side = dp(12) + (dp(2) * Theme.border).toInt()
+        b.setPadding(side, dp(6), side, dp(6))
         return b
     }
 

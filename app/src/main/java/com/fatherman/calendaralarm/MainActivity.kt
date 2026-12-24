@@ -346,12 +346,13 @@ class MainActivity : Activity() {
         r.addView(title, LinearLayout.LayoutParams(-2, -2))
         r.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
         if (tab != SETTINGS && Health.problems(this).isNotEmpty()) {
-            val warn = ui.label2("\u26A0", 24f, Theme.warn)
-            warn.setPadding(ui.dp(10), 0, ui.dp(10), 0)
+            val warn = ui.label2("\u26A0", 20f, Theme.warn)
+            warn.gravity = Gravity.CENTER
+            warn.includeFontPadding = false
             warn.contentDescription = "Permissions need attention"
             warn.background = pressable(ui.frame(10, Hex.REGULAR), Theme.ink(Theme.bg))
             warn.setOnClickListener { settings(SettingsScreen.SETUP) }
-            r.addView(warn)
+            r.addView(warn, LinearLayout.LayoutParams(ui.dp(44), ui.dp(48)).also { it.marginEnd = ui.dp(8) })
         }
         val closing = tab == SETTINGS
         r.addView(knob(ui, if (closing) R.drawable.ic_close else R.drawable.ic_gear,
@@ -412,7 +413,7 @@ class MainActivity : Activity() {
             val color = if (on) Theme.accent else Theme.buttonFill(Theme.bg)
             val ink = Theme.ink(color)
             item.background = pressable(bar.rounded(color, 22, Hex.POINTED).apply {
-                setStroke(bar.dp(3), if (on) Theme.onAccent else Theme.line)
+                setStroke(bar.dp(2), if (on) Theme.onAccent else Theme.line)
             }, ink)
             val icon = ImageView(this)
             icon.setImageResource(picture)
@@ -424,6 +425,11 @@ class MainActivity : Activity() {
             words.setTextColor(ink)
             words.gravity = Gravity.CENTER
             words.includeFontPadding = false
+            words.typeface = Fonts.regular
+            // Wide letters get smaller rather than touching the ends.
+            val room = (width - bar.dp(6)) * 0.66f
+            val needs = words.paint.measureText(name)
+            if (needs > room) words.textSize = 11f * room / needs
             item.addView(words)
             item.setOnClickListener { show(name) }
             tabs.addView(item, LinearLayout.LayoutParams(width - bar.dp(6), bar.dp(58)).also {

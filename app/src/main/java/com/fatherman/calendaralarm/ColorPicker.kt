@@ -186,7 +186,7 @@ private class Letters(ui: Ui) : android.graphics.drawable.Drawable() {
     override fun draw(canvas: Canvas) {
         box.bounds = bounds
         box.draw(canvas)
-        canvas.drawText("Aa", bounds.exactCenterX(), bounds.exactCenterY() - (paint.ascent() + paint.descent()) / 2, paint)
+        canvas.drawText("Aa", bounds.exactCenterX(), bounds.exactCenterY() + Shapes.low(Theme.shape, bounds.width().toFloat(), bounds.height().toFloat()) - (paint.ascent() + paint.descent()) / 2, paint)
     }
     override fun setAlpha(alpha: Int) {}
     override fun setColorFilter(colorFilter: android.graphics.ColorFilter?) {}
@@ -221,8 +221,14 @@ private fun Ui.shapeControls(app: MainActivity) {
             }
             r.addView(cell, LinearLayout.LayoutParams(0, -2, 1f))
         }
-        repeat(4 - some.size) { r.addView(View(act), LinearLayout.LayoutParams(0, 1, 1f)) }
+        // A shorter line is centered.
+        val free = (4 - some.size) / 2f
+        if (free > 0f) {
+            r.addView(View(act), 0, LinearLayout.LayoutParams(0, 1, free))
+            r.addView(View(act), LinearLayout.LayoutParams(0, 1, free))
+        }
     }
+    space(8)
     var soft = prefs.softness
     slider("Corner softness", soft, 0, 10, { prefs.softness = soft; app.reskin() }, "") { soft = it }
     var wide = prefs.borderWidth

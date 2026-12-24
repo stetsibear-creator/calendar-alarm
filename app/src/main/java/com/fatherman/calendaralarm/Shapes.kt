@@ -21,7 +21,7 @@ object Shapes {
 
     val all = listOf(
         HEX to "Hexagon", LONG to "Long hexagon", SQUARE to "Square", WAVY to "Wavy square",
-        DIAMOND to "Cubes", CAIRO to "Pentagon", FLORET to "Petal"
+        DIAMOND to "Diamond", CAIRO to "Pentagon", FLORET to "Petal"
     )
 
     private val R3 = sqrt(3f)
@@ -29,9 +29,10 @@ object Shapes {
     /**
      * Closes corner points [p] (x, y, x, y..., clockwise) into [path]. [soft] is 0 for sharp to 1 for as round as
      * the sides allow, never starting a bend more than [most] before a corner; [sharp] corners stay as they are.
-     * With [waves] every side swings out and back that many times, [amp] far.
+     * With [waves] every side but the [flat] ones swings out and back that many times, [amp] far. Next to a round
+     * corner the swing starts gently, so there is no kink where the two meet.
      */
-    fun close(path: Path, p: FloatArray, soft: Float, most: Float, sharp: Set<Int> = emptySet(), amp: Float = 0f, waves: (Float) -> Int = { 1 }) {
+    fun close(path: Path, p: FloatArray, soft: Float, most: Float, sharp: Set<Int> = emptySet(), amp: Float = 0f, flat: Set<Int> = emptySet(), waves: (Float) -> Int = { 1 }) {
         val n = p.size / 2
         path.rewind()
         fun long(i: Int): Float {
@@ -39,12 +40,20 @@ object Shapes {
             return hypot(p[j * 2] - p[i * 2], p[j * 2 + 1] - p[i * 2 + 1]).coerceAtLeast(0.01f)
         }
         fun bend(i: Int) = if (i in sharp) 0f else min(soft * most, min(long(i), long((i + n - 1) % n)) / 2 * soft)
-        /** The point [at] along side [i]. */
-        fun on(i: Int, at: Float, long: Float, times: Int): Pair<Float, Float> {
+        /** The point [at] along side [i], whose straight part runs [from] to [to]. */
+        fun on(i: Int, at: Float, long: Float, times: Int, from: Float, to: Float): Pair<Float, Float> {
             val j = (i + 1) % n
             val dx = (p[j * 2] - p[i * 2]) / long
             val dy = (p[j * 2 + 1] - p[i * 2 + 1]) / long
-            val out = if (amp == 0f) 0f else amp * sin(2 * PI.toFloat() * times * at / long)
+            val out = if (amp == 0f || i in flat) 0f else {
+                val run = (to - from).coerceAtLeast(0.01f)
+                val near = if (from <= 0f && to >= long) 1f else {
+                    val a = if (from <= 0f) 1f else min(1f, (at - from) * 4 * times / run)
+                    val b = if (to >= long) 1f else min(1f, (to - at) * 4 * times / run)
+                    min(a, b).coerceIn(0f, 1f)
+                }
+                amp * sin(2 * PI.toFloat() * times * (at - from) / run) * near * near * (3 - 2 * near)
+            }
             return p[i * 2] + dx * at + dy * out to p[i * 2 + 1] + dy * at - dx * out
         }
         for (i in 0 until n) {
@@ -52,21 +61,23 @@ object Shapes {
             val times = waves(size)
             val from = bend(i)
             val to = size - bend((i + 1) % n)
-            val (ax, ay) = on(i, from, size, times)
+            val (ax, ay) = on(i, from, size, times, from, to)
             if (i == 0) path.moveTo(ax, ay) else if (from > 0f) path.quadTo(p[i * 2], p[i * 2 + 1], ax, ay) else path.lineTo(ax, ay)
-            if (amp != 0f) {
+            if (amp != 0f && i !in flat) {
                 val steps = 14 * times
                 for (k in 1 until steps) {
                     val at = from + (to - from) * k / steps
-                    val (x, y) = on(i, at, size, times)
+                    val (x, y) = on(i, at, size, times, from, to)
                     path.lineTo(x, y)
                 }
             }
-            val (bx, by) = on(i, to, size, times)
+            val (bx, by) = on(i, to, size, times, from, to)
             path.lineTo(bx, by)
         }
-        val (ax, ay) = on(0, bend(0), long(0), waves(long(0)))
-        if (bend(0) > 0f) path.quadTo(p[0], p[1], ax, ay)
+        if (bend(0) > 0f) {
+            val (ax, ay) = on(0, bend(0), long(0), 1, bend(0), long(0) - bend(1 % n))
+            path.quadTo(p[0], p[1], ax, ay)
+        }
         path.close()
     }
 
@@ -78,7 +89,7 @@ object Shapes {
         val y = (t + b) / 2
         return when (kind) {
             SQUARE, WAVY -> {
-                val s = min(w, h) / 2 * if (kind == WAVY) 0.93f else 0.96f
+                val s = min(w, h) / 2 * if (kind == WAVY) 0.91f else 0.96f
                 floatArrayOf(x - s, y - s, x + s, y - s, x + s, y + s, x - s, y + s)
             }
             LONG -> {
@@ -115,13 +126,54 @@ object Shapes {
         }
     }
 
-    /** Puts the outline of one of the app's boxes into [path]. [cut] is how much of a corner is taken off; [dp] is one dp. */
-    fun outline(path: Path, kind: String, style: Int, l0: Float, t0: Float, r0: Float, b0: Float, cut: Float, soft: Float, dp: Float) {
+    /** How far below the middle of its box the roomiest spot of a true [kind] shape is: where a picture or word belongs. */
+    fun low(kind: String, w: Float, h: Float): Float = when (kind) {
+        CAIRO -> 0.049f * min(w / R3, h / (R3 / 2 + 0.5f))
+        FLORET -> -0.433f * min(w / 2, h / (1.5f * R3))
+        else -> 0f
+    }
+
+    /** How far the sides of a true shape are from that spot. */
+    private fun inside(kind: String, w: Float, h: Float): Float = when (kind) {
+        SQUARE, WAVY -> min(w, h) / 2 * 0.95f
+        LONG -> min(h, w * 0.88f) / 2
+        DIAMOND -> min(w, h) / 2 * 0.8f
+        CAIRO -> 0.634f * min(w / R3, h / (R3 / 2 + 0.5f))
+        FLORET -> 0.866f * min(w / 2, h / (1.5f * R3))
+        else -> min(h / 2, w / R3) * R3 / 2
+    }
+
+    /** How much further in the middle of a border must lie at a long box's slanted end than on a straight side. */
+    fun slant(kind: String, right: Boolean): Float = when (kind) {
+        SQUARE -> 1f
+        WAVY -> 1.1f
+        LONG -> 1.36f
+        DIAMOND -> 1.34f
+        CAIRO -> if (right) 1.28f else 1.04f
+        FLORET -> if (right) 1.06f else 1.33f
+        else -> 1.17f
+    }
+
+    /**
+     * Puts the middle line of the border of one of the app's boxes into [path], so that a border reaching [edge] to
+     * both sides of it stays inside the box. [cut] is how much of a corner is taken off; [dp] is one dp.
+     */
+    fun outline(path: Path, kind: String, style: Int, left: Float, top: Float, right: Float, bottom: Float, edge: Float, cut: Float, soft: Float, dp: Float) {
+        val long = style == Hex.POINTED || style == Hex.KNOB
+        val l0 = left + edge * if (long) slant(kind, false) else 1f
+        val r0 = right - edge * if (long) slant(kind, true) else 1f
+        val t0 = top + edge
+        val b0 = bottom - edge
         // A wave swings outwards, so it starts that much further in.
         val swing = if (kind == WAVY) min((b0 - t0) * 0.045f, 3.2f * dp) else 0f
-        val waves = { long: Float -> maxOf(1, (long / (if (style == Hex.POINTED) 46 * dp else 64 * dp)).toInt()) }
+        val waves = { long: Float -> maxOf(1, (long / (if (long) 46 * dp else 64 * dp)).toInt()) }
         if (style == Hex.REGULAR) {
-            val p = regular(kind, l0, t0, r0, b0)
+            val p = regular(kind, left, top, right, bottom)
+            val room = inside(kind, right - left, bottom - top)
+            val less = ((room - edge) / room).coerceIn(0.2f, 1f)
+            val x = (left + right) / 2
+            val y = (top + bottom) / 2 + low(kind, right - left, bottom - top)
+            for (i in p.indices) p[i] = if (i % 2 == 0) x + (p[i] - x) * less else y + (p[i] - y) * less
             val side = (0 until p.size / 2).minOf { i ->
                 val j = (i + 1) % (p.size / 2)
                 hypot(p[j * 2] - p[i * 2], p[j * 2 + 1] - p[i * 2 + 1])
@@ -135,11 +187,11 @@ object Shapes {
         val w = r - l
         val h = b - t
         val y = (t + b) / 2
-        fun put(most: Float, sharp: Set<Int>, vararg p: Float) = close(path, p, soft, most, sharp, swing, waves)
+        fun put(most: Float, sharp: Set<Int>, vararg p: Float) = close(path, p, soft, most, sharp, swing, waves = waves)
         when (style) {
-            Hex.POINTED -> {
+            Hex.POINTED, Hex.KNOB -> {
                 val none = emptySet<Int>()
-                val room = w / 4
+                val room = w * if (style == Hex.KNOB) 0.47f else 0.25f
                 when (kind) {
                     SQUARE, WAVY -> put(h * 0.5f, none, l, t, r, t, r, b, l, b)
                     LONG -> min(h * 0.46f, room).let { d ->
@@ -163,13 +215,22 @@ object Shapes {
             }
             Hex.PLATE -> {
                 val c = min(cut * 0.8f, min(h * 0.3f, w / 4))
-                put(c, emptySet(), l + c, t, r - c, t, r, t + c, r, b - c, r - c, b, l + c, b, l, b - c, l, t + c)
+                fun eight(a: Float, b1: Float, c1: Float, d: Float) = put(c, emptySet(), l + a * 1.2f, t, r - b1 * 1.2f, t, r, t + b1, r, b - c1,
+                    r - c1 * 1.2f, b, l + d * 1.2f, b, l, b - d, l, t + a)
+                when (kind) {
+                    SQUARE, WAVY -> put(c * 1.4f, emptySet(), l, t, r, t, r, b, l, b)
+                    LONG -> put(c, emptySet(), l + c * 1.7f, t, r - c * 1.7f, t, r, t + c, r, b - c, r - c * 1.7f, b, l + c * 1.7f, b, l, b - c, l, t + c)
+                    DIAMOND -> (c * 0.6f).let { d -> put(c, emptySet(), l + d, t, r - d, t, r, t + d, r - d, b, l + d, b, l, b - d) }
+                    CAIRO -> eight(c * 0.45f, c, c, c * 0.45f)
+                    FLORET -> eight(c, c * 0.45f, c * 0.45f, c)
+                    else -> put(c, emptySet(), l + c, t, r - c, t, r, t + c, r, b - c, r - c, b, l + c, b, l, b - c, l, t + c)
+                }
             }
             Hex.SHEET -> {
                 val c = min(cut, min(h / 2, w / 4))
                 when (kind) {
                     // The bottom runs off the screen, so it stays square.
-                    SQUARE, WAVY -> put(c, setOf(2, 3), l, t, r, t, r, b, l, b)
+                    SQUARE, WAVY -> close(path, floatArrayOf(l0, t, r0, t, r0, b0, l0, b0), soft, c, setOf(2, 3), swing, setOf(1, 2, 3), waves)
                     DIAMOND -> put(c, setOf(2, 3), l + c * 0.8f, t, r, t, r, b, l, b, l, t + c * 1.3f)
                     LONG -> put(c, setOf(3, 4), l + c * 1.7f, t, r - c * 1.7f, t, r, t + c, r, b, l, b, l, t + c)
                     CAIRO -> put(c, setOf(3, 4), l + c, t, r - c * 1.7f, t, r, t + c, r, b, l, b, l, t + c * 0.6f)
