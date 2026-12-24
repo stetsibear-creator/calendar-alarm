@@ -283,7 +283,11 @@ class MainActivity : Activity() {
         if (tab == TONIGHT) r.addView(knob(ui, R.drawable.ic_back, "Back to alarms") { show(ALARMS) },
             LinearLayout.LayoutParams(ui.dp(52), ui.dp(56)).also { it.marginEnd = ui.dp(8) })
         val title = ui.label2(if (tab == TONIGHT) prefs.tonightName else tab, 30f, light = true)
-        r.addView(title, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        // A plate behind it, so no line of the background runs through the words.
+        title.background = ui.rounded((Theme.ink(Theme.ink(Theme.page)) and 0x00FFFFFF) or 0x73000000, 16)
+        title.setPadding(ui.dp(14), ui.dp(2), ui.dp(16), ui.dp(4))
+        r.addView(title, LinearLayout.LayoutParams(-2, -2))
+        r.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
         if (tab != SETTINGS && Health.problems(this).isNotEmpty()) {
             val warn = ui.label2("\u26A0", 24f, Theme.warn)
             warn.setPadding(ui.dp(10), 0, ui.dp(10), 0)

@@ -64,7 +64,8 @@ private fun Ui.foldHead(
 ) {
     val r = hrow()
     r.minimumHeight = dp(46)
-    r.background = pressable(frame(), Theme.ink(back))
+    // Closed, the panel's own border is enough.
+    r.background = pressable(if (key in open) frame() else null, Theme.ink(back))
     r.setPadding(dp(12), dp(6), dp(12), dp(6))
     val col = vcolumn(r)
     val top = LinearLayout(act)

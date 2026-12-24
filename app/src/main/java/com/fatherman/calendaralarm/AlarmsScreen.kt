@@ -46,6 +46,7 @@ class AlarmsScreen(private val app: MainActivity) {
         col.addView(name)
         status(col, under, next)
         col.background = pressable(frame(), Theme.ink(back))
+        (col.layoutParams as LinearLayout.LayoutParams).marginEnd = dp(8)
         col.setPadding(dp(12), dp(8), dp(10), dp(8))
         col.setOnClickListener {
             if (!app.open.remove(key)) app.open.add(key)
@@ -348,6 +349,7 @@ class AlarmsScreen(private val app: MainActivity) {
         col.addView(name)
         status(col, under, if (at >= 0) next else null)
         col.background = pressable(frame(), Theme.ink(back))
+        (col.layoutParams as LinearLayout.LayoutParams).marginEnd = dp(8)
         col.setPadding(dp(12), dp(8), dp(10), dp(8))
         col.setOnClickListener {
             if (!app.open.remove("tomorrow")) app.open.add("tomorrow")

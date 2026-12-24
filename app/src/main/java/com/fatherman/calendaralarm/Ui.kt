@@ -73,7 +73,10 @@ class Ui(val act: Activity, val box: LinearLayout, val back: Int = Theme.bg) {
 
     /** Words lying straight on the moving background get a shadow so they stay readable. */
     fun lift(t: TextView) {
-        if (back == Theme.page) t.setShadowLayer(dp(4).toFloat(), 0f, dp(1).toFloat(), Theme.ink(Theme.ink(back)))
+        if (back != Theme.page) return
+        t.setShadowLayer(dp(5).toFloat(), 0f, dp(1).toFloat(), Theme.ink(Theme.ink(back)))
+        // Dimmed words would get lost between the hexagons.
+        if (t.currentTextColor == Theme.fit(Theme.dim, back)) t.setTextColor(Theme.ink(back))
     }
 
     fun note(s: String) = text(s, Theme.dim, 13f)
@@ -131,7 +134,7 @@ class Ui(val act: Activity, val box: LinearLayout, val back: Int = Theme.bg) {
         b.setTypeface(Typeface.DEFAULT, Typeface.BOLD)
         b.contentDescription = "Fix: $s"
         b.setOnClickListener { onClick() }
-        r.addView(b, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        r.addView(b, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).also { it.marginStart = dp(12) })
         box.addView(r, full(6))
     }
 

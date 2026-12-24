@@ -42,7 +42,11 @@ class StopwatchDial(context: Context, private val back: Int) : View(context) {
         val across = r * sqrt(3f) / 2
         val p = floatArrayOf(x, y - r, x + across, y - r / 2, x + across, y + r / 2, x, y + r,
             x - across, y + r / 2, x - across, y - r / 2)
-        p.copyInto(corners)
+        // The marks sit on the rounded corners, not where the sharp ones would be.
+        for (i in 0 until 6) {
+            corners[i * 2] = x + (p[i * 2] - x) * 0.95f
+            corners[i * 2 + 1] = y + (p[i * 2 + 1] - y) * 0.95f
+        }
         smooth(ring, p) { r * 0.2f }
         measure = PathMeasure(ring, false)
     }

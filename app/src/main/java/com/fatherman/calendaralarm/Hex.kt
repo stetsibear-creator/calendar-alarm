@@ -103,12 +103,12 @@ class Hex(private val fill: Int, private val cut: Float, private val style: Int)
             }
             SHEET -> {
                 val c = min(cut, min(h / 2, w / 4))
-                soft = c * 0.7f
+                soft = c * 0.48f
                 points(l + c, t, r - c, t, r, t + c, r, bottom, l, bottom, l, t + c)
             }
             else -> {
                 val c = min(cut, min(h * 0.3f, w / 4))
-                soft = c * 0.7f
+                soft = c * 0.48f
                 points(l + c, t, r, t, r, bottom - c, r - c, bottom, l, bottom, l, t + c)
             }
         }

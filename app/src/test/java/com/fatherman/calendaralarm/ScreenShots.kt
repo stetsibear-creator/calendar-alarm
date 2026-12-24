@@ -24,12 +24,12 @@ class ScreenShots {
     @Before
     fun only() = Assume.assumeTrue(System.getenv("SHOTS") != null)
 
-    private fun save(v: View, name: String) {
+    private fun save(v: View, name: String, high: Int = 3000) {
         v.measure(
             View.MeasureSpec.makeMeasureSpec(768, View.MeasureSpec.EXACTLY),
-            View.MeasureSpec.makeMeasureSpec(3000, View.MeasureSpec.EXACTLY)
+            View.MeasureSpec.makeMeasureSpec(high, View.MeasureSpec.EXACTLY)
         )
-        v.layout(0, 0, 768, 3000)
+        v.layout(0, 0, 768, high)
         val b = Bitmap.createBitmap(768, 3000, Bitmap.Config.ARGB_8888)
         v.draw(Canvas(b))
         File("build/shots").mkdirs()
@@ -60,12 +60,13 @@ class ScreenShots {
         app.reskin()
         fun shot(name: String) {
             ShadowLooper.idleMainLooper()
-            save(app.window.decorView, name)
+            save(app.window.decorView, name, if (name == "settings") 5200 else 3000)
         }
         shot("alarms")
         app.open.add("Color schematics")
         app.colorKey = "cell"
         for (t in listOf(MainActivity.TONIGHT, MainActivity.TIMER, MainActivity.STOPWATCH, MainActivity.CALENDAR, MainActivity.SETTINGS)) {
+            app.open.remove(SettingsScreen.SETUP)
             app.show(t)
             shot(t.lowercase())
         }
