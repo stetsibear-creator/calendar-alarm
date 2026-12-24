@@ -194,7 +194,8 @@ object Spotify {
                 val songs = p.optJSONObject("items") ?: p.optJSONObject("tracks")
                 if (uri.isNotEmpty()) out[uri] = Playlist(uri, p.optString("name").ifBlank { "No name" }, songs?.optInt("total") ?: 0)
             }
-            next = if (o.isNull("next")) break else o.optString("next").ifEmpty { break }
+            next = if (o.isNull("next")) "" else o.optString("next")
+            if (next.isEmpty()) break
         }
         val a = JSONArray()
         for (p in out.values) a.put(JSONObject().put("uri", p.uri).put("name", p.name).put("count", p.count))

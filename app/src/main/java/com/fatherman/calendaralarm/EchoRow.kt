@@ -118,7 +118,8 @@ fun Ui.spotifySettings(app: MainActivity) {
     text("Signed in", Theme.good)
     label("ECHO")
     val shown = (listOfNotNull(mine) + found.filter { it.id != mine?.id && it.name != mine?.name })
-    if (shown.isEmpty()) note("None picked yet") else chips(shown.map { it to it.name }, mine) {
+    if (shown.isEmpty()) note("None picked yet") else chips<Speaker?>(shown.map { it to it.name }, mine) { s ->
+        val it = s ?: return@chips
         if (it.id.isEmpty()) app.toast("${it.name} does not let other apps control it")
         else {
             Spotify.setSpeaker(app, it)
