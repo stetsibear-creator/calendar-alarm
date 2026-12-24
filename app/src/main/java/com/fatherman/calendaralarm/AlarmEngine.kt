@@ -268,11 +268,11 @@ object AlarmEngine {
         }
 
     /** Puts off the ringing alarms in [ids] that are set to keep asking. */
-    fun notDoneYet(ctx: Context, ids: Set<String>) {
+    fun notDoneYet(ctx: Context, ids: Set<String>, minutes: Int = 0) {
         val usual = Prefs(ctx).usualRing()
         putOff(ctx, { it.id in ids && Ring.of(it, usual).again > 0 }) { a, now ->
             AlarmLog.add(ctx, "NOT DONE YET: " + a.title, AlarmLog.group(a))
-            AlarmLogic.notDone(a, now, usual)
+            AlarmLogic.notDone(a, now, usual, minutes)
         }
     }
 

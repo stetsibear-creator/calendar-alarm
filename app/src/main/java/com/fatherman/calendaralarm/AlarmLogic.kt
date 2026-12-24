@@ -173,8 +173,8 @@ object AlarmLogic {
     )
 
     /** "Not done yet": rings again after its own gap, with its snoozes back. */
-    fun notDone(a: Alarm, now: Long, usual: Ring): Alarm = a.copy(
-        fireAt = now + Ring.of(a, usual).again * MINUTE, snoozeCount = 0, label = "Not done yet",
+    fun notDone(a: Alarm, now: Long, usual: Ring, minutes: Int = 0): Alarm = a.copy(
+        fireAt = now + (if (minutes > 0) minutes else Ring.of(a, usual).again) * MINUTE, snoozeCount = 0, label = "Not done yet",
         ringing = false, ringingSince = 0L
     )
 

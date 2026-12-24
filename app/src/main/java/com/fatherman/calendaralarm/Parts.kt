@@ -98,13 +98,17 @@ fun Ui.badge(at: Long, calendar: Boolean = false): TextView {
         override fun run() {
             val now = System.currentTimeMillis()
             val minutes = ((at - now + 59_999L) / 60_000L).coerceAtLeast(0L)
-            val soon = minutes <= 60
-            val count = if (soon) minutes else AlarmLogic.hoursUntil(now, at)
-            t.text = "\u23F1 $count " + if (soon) "min" else "h"
-            t.contentDescription = "Rings in $count " + if (soon) "minutes" else "hours"
+            val seconds = ((at - now + 999L) / 1_000L).coerceAtLeast(0L)
+            val (count, unit, word) = when {
+                seconds <= 60 -> Triple(seconds, "s", "seconds")
+                minutes <= 60 -> Triple(minutes, "min", "minutes")
+                else -> Triple(AlarmLogic.hoursUntil(now, at), "h", "hours")
+            }
+            t.text = "\u23F1 $count $unit"
+            t.contentDescription = "Rings in $count $word"
             if (!calendar) t.setTextColor(if (at - now < 24 * AlarmLogic.HOUR) Theme.good else Theme.bad)
             t.removeCallbacks(this)
-            if (t.isAttachedToWindow) t.postDelayed(this, 5_000L)
+            if (t.isAttachedToWindow) t.postDelayed(this, if (seconds <= 75) 250L else 5_000L)
         }
     }
     t.addOnAttachStateChangeListener(object : android.view.View.OnAttachStateChangeListener {

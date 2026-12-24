@@ -179,13 +179,13 @@ class AlarmActivity : Activity() {
     // ---------- quiet ----------
 
     private var lastTouch = 0L
-    /** Whether it was already quiet when the finger came down, so the checkbox knows which way it was tapped. */
-    private var wasQuiet = false
 
     private fun quietLeft() = (AlarmService.quietUntil - android.os.SystemClock.elapsedRealtime() + 999) / 1000
 
-    /** Any touch or typing means he is busy with it, so it goes quiet; the checkbox shows for how long. */
+    /** A touch or typing on the puzzle means he is busy with it, so it goes quiet; the checkbox shows for how long. */
     fun touched() {
+        // Only while a puzzle is being solved, and never topped up: it starts again once the sound is back.
+        if (stage != Stage.PUZZLE || quietLeft() > 0) return
         val now = android.os.SystemClock.elapsedRealtime()
         if (now - lastTouch < 300) return
         lastTouch = now
@@ -194,7 +194,6 @@ class AlarmActivity : Activity() {
     }
 
     override fun dispatchTouchEvent(event: android.view.MotionEvent): Boolean {
-        if (event.actionMasked == android.view.MotionEvent.ACTION_DOWN) wasQuiet = quietLeft() > 0
         touched()
         return super.dispatchTouchEvent(event)
     }
@@ -206,6 +205,7 @@ class AlarmActivity : Activity() {
             val left = quietLeft()
             quietBox?.let {
                 it.isChecked = left > 0
+                it.isEnabled = left <= 0
                 it.text = "Quiet for " + (if (left > 0) left else Prefs(this@AlarmActivity).quietSeconds) + " seconds"
             }
             if (left > 0) handler.postDelayed(this, 500L)
@@ -349,23 +349,26 @@ class AlarmActivity : Activity() {
         quietBox = null
         val ui = Ui(this, bottom, Theme.alarmBottom)
         val usual = Prefs(this).usualRing()
-        if (locked) {
+        if (locked && stage == Stage.PUZZLE) {
             val c = ui.check("", false) {}
             c.setOnCheckedChangeListener(null)
             c.textSize = 16f
             c.layoutParams = LinearLayout.LayoutParams(-2, -2)
-            // The touch itself already made it quiet, so only unticking is left to do here.
-            c.setOnClickListener {
-                if (wasQuiet) AlarmService.loudNow()
-                countdown.run()
-            }
+            // The touch itself already made it quiet.
+            c.setOnClickListener { countdown.run() }
             quietBox = c
             countdown.run()
         }
         val choosing = asksTomorrow && !locked
         val again = list.map { Ring.of(it, usual).again }.filter { it > 0 }.minOrNull()
         if (stage == Stage.MAIN && again != null) {
-            big(ui, "Not done yet, ring again in " + hoursText(again), false, 60) { send(AlarmService.ACTION_NOT_DONE) }
+            big(ui, "Not done yet, ring again in\u2026", false, 60) {
+                val ids = shownIds
+                ui.askNumber("Ring again in (minutes)", again, 1, 600, listOf(5, 10, 15, 30, 60), ok = "Ring again") { n ->
+                    shownIds = ids
+                    send(AlarmService.ACTION_NOT_DONE, n)
+                }
+            }
         }
         if (choosing) {
             big(ui, "Set alarm", true) {
@@ -389,7 +392,7 @@ class AlarmActivity : Activity() {
         val wait = Prefs(this).nagMinutes
         val name = when {
             choosing -> if (wait > 0) "Ask me again in " + hoursText(wait) else "Dismiss"
-            locked -> "Dismiss"
+            locked -> "Dismiss: " + puzzleName(list)
             list.all { it.source == Alarm.SOURCE_CALENDAR } -> "I read it"
             again != null -> "Done"
             else -> "Dismiss"
@@ -403,6 +406,14 @@ class AlarmActivity : Activity() {
     }
 
     // ---------- puzzle ----------
+
+    /** What has to be solved, in the order it will be asked. */
+    private fun puzzleName(list: List<Alarm>): String {
+        val puzzle = AlarmLogic.puzzleFor(list)
+        val typing = Puzzles.name(Puzzles.TYPE)
+        if (Reminders.forAlarms(this, list).isEmpty() || Puzzles.type(puzzle) == Puzzles.TYPE) return Puzzles.name(puzzle)
+        return if (puzzle.isEmpty()) typing else typing + " + " + Puzzles.name(puzzle)
+    }
 
     private fun solved(asksTomorrow: Boolean) {
         if (!asksTomorrow) return turnOff()

@@ -285,7 +285,7 @@ class Ui(val act: Activity, val box: LinearLayout, val back: Int = Theme.bg) {
         }
     }
 
-    fun askNumber(title: String, current: Int, min: Int, max: Int, presets: List<Int> = emptyList(), show: (Int) -> String = { it.toString() }, onOk: (Int) -> Unit) {
+    fun askNumber(title: String, current: Int, min: Int, max: Int, presets: List<Int> = emptyList(), show: (Int) -> String = { it.toString() }, ok: String = "Save", onOk: (Int) -> Unit) {
         var v = current.coerceIn(min, max)
         sheet(title) { d, redraw ->
             fun set(n: Int) {
@@ -296,7 +296,7 @@ class Ui(val act: Activity, val box: LinearLayout, val back: Int = Theme.bg) {
                 typeNumber(title, v) { set(it) }
             }) { v = it + min }
             if (presets.isNotEmpty()) chips(presets.map { it to show(it) }, v) { set(it) }
-            buttonsUnder(d, "Save") { onOk(v) }
+            buttonsUnder(d, ok) { onOk(v) }
         }
     }
 

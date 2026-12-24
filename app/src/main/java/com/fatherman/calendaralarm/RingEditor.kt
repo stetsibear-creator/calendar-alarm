@@ -148,11 +148,9 @@ fun Ui.ringRows(current: Ring, open: MutableSet<String>, redraw: () -> Unit, can
         }
     }
 
-    if (canAgain) expander("again", "Ring until done", if (r.again > 0) "every " + hoursText(r.again) else "Off", open, redraw) {
+    // How long is picked on the alarm screen, when it rings.
+    if (canAgain) expander("again", "Ring until done", if (r.again > 0) "On" else "Off", open, redraw) {
         switch("Ring again until I mark it done", r.again > 0) { set(r.copy(again = if (it) 10 else 0)) }
-        if (r.again > 0) setting("Rings again every", hoursText(r.again)) {
-            askNumber("Ring again every (minutes)", r.again, 1, 600, listOf(5, 10, 15, 30, 60)) { set(r.copy(again = it)) }
-        }
     }
 
     testButton(RingTest.ALL, "Test sound, vibration, flashlight together")

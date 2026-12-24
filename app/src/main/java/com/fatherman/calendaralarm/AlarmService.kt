@@ -136,6 +136,8 @@ class AlarmService : Service() {
     private fun hush() {
         val s = sound ?: return
         val now = android.os.SystemClock.elapsedRealtime()
+        // A quiet spell is never made longer while it is running.
+        if (now < quietUntil) return
         val seconds = Prefs(this).quietSeconds
         s.quiet(seconds)
         if (now >= quietUntil) {
@@ -187,7 +189,9 @@ class AlarmService : Service() {
                 this, intent.getStringArrayExtra(EXTRA_SHOWN)?.toSet() ?: emptySet(),
                 intent.getIntExtra(EXTRA_MINUTES, 5).coerceAtLeast(1)
             )
-            ACTION_NOT_DONE -> AlarmEngine.notDoneYet(this, intent.getStringArrayExtra(EXTRA_SHOWN)?.toSet() ?: emptySet())
+            ACTION_NOT_DONE -> AlarmEngine.notDoneYet(
+                this, intent.getStringArrayExtra(EXTRA_SHOWN)?.toSet() ?: emptySet(), intent.getIntExtra(EXTRA_MINUTES, 0)
+            )
             else -> if (!running && AlarmEngine.ringing(this).isNotEmpty()) {
                 AlarmLog.add(this, "RESTARTED ringing after the app was stopped")
             }
