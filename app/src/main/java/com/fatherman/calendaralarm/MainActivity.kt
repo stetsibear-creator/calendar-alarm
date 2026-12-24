@@ -54,7 +54,7 @@ class MainActivity : Activity() {
     /** The tab to go back to from settings. */
     private var before = ALARMS
     /** Which of the colors is being changed. */
-    var colorKey = "bg"
+    var colorKey = ""
     /** What the timer wheels stand at, in seconds. */
     var timerSeconds = 0
     /** The loadout whose settings are showing on the Tonight screen. */
@@ -331,7 +331,7 @@ class MainActivity : Activity() {
             val color = if (on) Theme.accent else Theme.buttonFill(Theme.bg)
             val ink = Theme.ink(color)
             item.background = pressable(bar.rounded(color, 22, Hex.POINTED).apply {
-                setStroke(bar.dp(2), if (on) Theme.onAccent else Theme.accent)
+                setStroke(bar.dp(2), if (on) Theme.onAccent else Theme.line)
             }, ink)
             val icon = ImageView(this)
             icon.setImageResource(picture)

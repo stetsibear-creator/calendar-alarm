@@ -24,12 +24,14 @@ object Theme {
     class Part(val key: String, val name: String, val use: String)
 
     val parts = listOf(
-        Part("bg", "Primary", "Inner boxes"),
-        Part("surface", "Secondary", "Panels and boxes"),
-        Part("raised", "Tertiary", "Button fills, borders, sliders"),
-        Part("accent", "Accent", "Selected things and highlights")
+        Part("surface", "Primary", "Boxes and pop-ups"),
+        Part("raised", "Secondary", "Buttons, rows and text boxes"),
+        Part("line", "Tertiary", "Borders"),
+        Part("accent", "Accent", "Selected things, sliders, times")
     )
 
+    /** The borders round boxes and buttons. */
+    var line = 0
     var bg = 0
     var surface = 0
     var raised = 0
@@ -54,6 +56,10 @@ object Theme {
         // Until he picks his own, the alarm screen follows the app's colors.
         if (key == "alarmTop") return mix(colorOf(ctx, "accent"), colorOf(ctx, "bg"), 0.45f)
         if (key == "alarmBottom") return colorOf(ctx, "bg")
+        if (key == "line") {
+            val panel = colorOf(ctx, "surface")
+            return mix(ink(panel), panel, 0.4f)
+        }
         val s = scheme(Prefs(ctx))
         return Color.parseColor(
             when (key) {
@@ -73,8 +79,10 @@ object Theme {
     }
 
     fun load(ctx: Context) {
-        bg = colorOf(ctx, "bg")
         surface = colorOf(ctx, "surface")
+        // Boxes inside boxes are a shade of the Primary color.
+        bg = mix(if (ink(surface) == Color.WHITE) Color.BLACK else Color.WHITE, surface, 0.35f)
+        line = colorOf(ctx, "line")
         raised = colorOf(ctx, "raised")
         accent = colorOf(ctx, "accent")
         gradient = gradientOf(ctx).toIntArray()

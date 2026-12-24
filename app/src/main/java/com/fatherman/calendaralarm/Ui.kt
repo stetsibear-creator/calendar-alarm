@@ -32,11 +32,11 @@ class Ui(val act: Activity, val box: LinearLayout, val back: Int = Theme.bg) {
 
     /** A filled shape with a visible edge, for everything that can be tapped or typed in. */
     fun outlined(color: Int, radius: Int = 14, on: Boolean = false, style: Int = Hex.CUT) = rounded(color, radius, style).apply {
-        setStroke(dp(if (on) 2 else 1), if (on) Theme.fit(Theme.accent, back) else Theme.blend(Theme.ink(color), color, 0.45f))
+        setStroke(dp(if (on) 2 else 1), if (on) Theme.fit(Theme.accent, back) else Theme.line)
     }
 
     /** The color of a border on this background. */
-    fun edge() = Theme.blend(Theme.ink(back), back, 0.4f)
+    fun edge() = Theme.line
 
     /** A border with nothing inside, for things that can be tapped but are not filled buttons. */
     fun frame(radius: Int = 12, style: Int = Hex.CUT, on: Boolean = false) =
@@ -50,7 +50,7 @@ class Ui(val act: Activity, val box: LinearLayout, val back: Int = Theme.bg) {
     fun card(build: Ui.() -> Unit) {
         val inner = LinearLayout(act)
         inner.orientation = LinearLayout.VERTICAL
-        inner.background = rounded(Theme.surface, 24).apply { setStroke(dp(1), Theme.blend(Theme.accent, Theme.surface, 0.45f)) }
+        inner.background = rounded(Theme.surface, 24).apply { setStroke(dp(1), Theme.line) }
         inner.setPadding(dp(18), dp(14), dp(18), dp(16))
         box.addView(inner, full(12))
         Ui(act, inner, Theme.surface).build()
@@ -204,7 +204,7 @@ class Ui(val act: Activity, val box: LinearLayout, val back: Int = Theme.bg) {
         fun redraw() {
             inner.removeAllViews()
             scroll.background = rounded(Theme.surface, 30, if (centered) Hex.CUT else Hex.SHEET).apply {
-                setStroke(dp(2), Theme.blend(Theme.accent, Theme.surface, 0.5f))
+                setStroke(dp(2), Theme.line)
             }
             val ui = Ui(act, inner, Theme.surface)
             ui.text(title, Theme.text, 19f, true).gravity = Gravity.CENTER
