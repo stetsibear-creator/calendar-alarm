@@ -55,7 +55,7 @@ class TonightScreen(private val app: MainActivity) {
             big.setOnClickListener { askTime(l.readyAt, "Up and ready by") { save(l.copy(readyAt = it)) } }
             box.addView(big)
             note("Up and ready by " + day.format(Date(ready))).gravity = Gravity.CENTER
-            switch("I have to be somewhere", somewhere) {
+            switch("I have to be somewhere (+${hoursText(l.extra)})", somewhere) {
                 prefs.somewhere = it
                 app.render()
             }
