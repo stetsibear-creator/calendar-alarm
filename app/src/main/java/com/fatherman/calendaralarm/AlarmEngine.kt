@@ -202,6 +202,7 @@ object AlarmEngine {
 
     fun noAlarmTomorrow(ctx: Context) {
         Prefs(ctx).skipMorning = Planner.comingMorning(System.currentTimeMillis())
+        Prefs(ctx).tomorrowForce = 0L
         AlarmLog.add(ctx, "No alarm tomorrow")
         answeredTomorrow(ctx)
     }
@@ -209,7 +210,10 @@ object AlarmEngine {
     /** Call after he picks the reminder's time or switches it on: the next one must be heard. */
     fun ringNextReminder(ctx: Context) {
         val next = all(ctx).firstOrNull { it.role == Planner.TOMORROW && it.repeatDays > 0 } ?: return
-        if (next.fireAt - System.currentTimeMillis() < 12 * AlarmLogic.HOUR) Prefs(ctx).tomorrowForce = next.fireAt
+        val now = System.currentTimeMillis()
+        // Only needed if already answered; otherwise answering later still silences it.
+        val force = next.fireAt - now < 12 * AlarmLogic.HOUR && covered(ctx, all(ctx), now)
+        Prefs(ctx).tomorrowForce = if (force) next.fireAt else 0L
     }
 
     /** Keeps the daily "Set tomorrow's alarms" matching its settings. */
