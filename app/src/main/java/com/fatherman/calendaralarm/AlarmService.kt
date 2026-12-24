@@ -202,7 +202,10 @@ class AlarmService : Service() {
         // The newest alarm's own settings play. Switching never drops back to a quiet fade-in.
         val a = AlarmEngine.ringing(this).maxByOrNull { it.ringingSince }
         if (a != null && (first || a.id != playing)) {
-            if (first) RingTest.stop()
+            if (first) {
+                RingTest.stop()
+                ChimeService.hush()
+            }
             hushOutput()
             playing = a.id
             if (!AlarmActivity.visible && inUse() && canTakeOver()) openScreen()

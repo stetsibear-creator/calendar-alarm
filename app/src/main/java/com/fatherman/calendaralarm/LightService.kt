@@ -25,7 +25,7 @@ class LightService : Service() {
         private const val EXTRA_RESTART = "restart"
         private const val ACTION_STOP = "com.fatherman.calendaralarm.LIGHTS_STOP"
         private const val CHANNEL = "lights"
-        private const val NOTIF_ID = 43
+        private const val NOTIF_ID = 45
 
         /** [fade] is in seconds; -1 uses the length once saved with the scene. [restart] is for the Try buttons: start over even if this scene is already fading. */
         fun start(ctx: Context, scene: String, fade: Int, restart: Boolean = false) {

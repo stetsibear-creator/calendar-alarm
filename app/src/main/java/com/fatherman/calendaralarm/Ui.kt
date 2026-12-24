@@ -181,7 +181,7 @@ class Ui(val act: Activity, val box: LinearLayout, val back: Int = Theme.bg) {
     fun space(h: Int) = box.addView(View(act), LinearLayout.LayoutParams(1, dp(h)))
 
     /** A pop-up in the app's own colors. [build] can redraw it by calling the function it is given. */
-    fun sheet(title: String, build: Ui.(Dialog, () -> Unit) -> Unit): Dialog {
+    fun sheet(title: String, centered: Boolean = false, build: Ui.(Dialog, () -> Unit) -> Unit): Dialog {
         val d = Dialog(act)
         d.requestWindowFeature(Window.FEATURE_NO_TITLE)
         val inner = LinearLayout(act)
@@ -200,7 +200,7 @@ class Ui(val act: Activity, val box: LinearLayout, val back: Int = Theme.bg) {
             inner.removeAllViews()
             scroll.background = rounded(Theme.surface, 28).also {
                 val r = dp(28).toFloat()
-                it.cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f)
+                if (!centered) it.cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f)
                 it.setStroke(dp(1), Theme.raised)
             }
             val ui = Ui(act, inner, Theme.surface)
@@ -210,7 +210,7 @@ class Ui(val act: Activity, val box: LinearLayout, val back: Int = Theme.bg) {
         redraw()
         d.setContentView(scroll)
         d.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-        d.window?.setGravity(Gravity.BOTTOM)
+        d.window?.setGravity(if (centered) Gravity.CENTER else Gravity.BOTTOM)
         @Suppress("DEPRECATION")
         d.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         d.show()
@@ -282,18 +282,83 @@ class Ui(val act: Activity, val box: LinearLayout, val back: Int = Theme.bg) {
         }
     }
 
-    fun askNumber(title: String, current: Int, min: Int, max: Int, presets: List<Int> = emptyList(), onOk: (Int) -> Unit) {
+    fun askNumber(title: String, current: Int, min: Int, max: Int, presets: List<Int> = emptyList(), show: (Int) -> String = { it.toString() }, onOk: (Int) -> Unit) {
         var v = current.coerceIn(min, max)
         sheet(title) { d, redraw ->
             fun set(n: Int) {
                 v = n.coerceIn(min, max)
                 redraw()
             }
-            wheel(columns(), max - min + 1, v - min, false, title, { (it + min).toString() }, {
+            wheel(columns(), max - min + 1, v - min, false, title, { show(it + min) }, {
                 typeNumber(title, v) { set(it) }
             }) { v = it + min }
-            if (presets.isNotEmpty()) chips(presets.map { it to it.toString() }, v) { set(it) }
+            if (presets.isNotEmpty()) chips(presets.map { it to show(it) }, v) { set(it) }
             note("Slide up or down. Tap the middle number to type it.").gravity = Gravity.CENTER
+            buttonsUnder(d, "Save") { onOk(v) }
+        }
+    }
+
+    /**
+     * The length of a gap: five quick buttons over a wheel. One tap on a button turns the wheel there,
+     * two taps change the button itself, for every gap of the same [kind].
+     */
+    fun askGap(title: String, kind: String, current: Int, min: Int, max: Int, onOk: (Int) -> Unit) {
+        val prefs = Prefs(act)
+        var v = current.coerceIn(min, max)
+        sheet(title, centered = true) { d, redraw ->
+            val times = prefs.quickTimes(kind)
+            val r = LinearLayout(act)
+            r.gravity = Gravity.CENTER
+            val buttons = times.map { n ->
+                val b = plainButton(if (n < 60) "$n\nmin" else "${n / 60} h" + if (n % 60 > 0) "\n${n % 60} min" else "", false)
+                b.setPadding(0, 0, 0, 0)
+                b.minWidth = 0
+                b.minimumWidth = 0
+                b.contentDescription = hoursText(n)
+                r.addView(b, LinearLayout.LayoutParams(0, dp(62), 1f).also {
+                    it.marginStart = dp(3)
+                    it.marginEnd = dp(3)
+                })
+                b
+            }
+            fun paint() = buttons.forEachIndexed { i, b ->
+                val on = times[i] == v
+                b.background = outlined(if (on) Theme.accent else Theme.raised, 16)
+                b.setTextColor(if (on) Theme.onAccent else Theme.ink(Theme.raised))
+            }
+            box.addView(r, full(10))
+            val wheel = wheel(columns(), max - min + 1, v - min, false, title, { hoursText(it + min) }, {
+                typeNumber("$title (minutes)", v) {
+                    v = it.coerceIn(min, max)
+                    redraw()
+                }
+            }) {
+                v = it + min
+                paint()
+            }
+            var last = -1
+            var lastAt = 0L
+            buttons.forEachIndexed { i, b ->
+                b.setOnClickListener {
+                    val now = android.os.SystemClock.uptimeMillis()
+                    if (last == i && now - lastAt < 400L) {
+                        last = -1
+                        askNumber("Change this button", times[i], min, max, show = { hoursText(it) }) { n ->
+                            prefs.setQuickTimes(kind, times.mapIndexed { j, x -> if (i == j) n else x })
+                            v = n
+                            redraw()
+                        }
+                    } else {
+                        last = i
+                        lastAt = now
+                        v = times[i].coerceIn(min, max)
+                        wheel.value = v - min
+                        paint()
+                    }
+                }
+            }
+            paint()
+            note("Tap a button to jump to it. Tap it twice to change it.").gravity = Gravity.CENTER
             buttonsUnder(d, "Save") { onOk(v) }
         }
     }

@@ -3,6 +3,11 @@ package com.fatherman.calendaralarm
 import java.util.Calendar
 import java.util.TimeZone
 
+/** An alarm he added himself: [minutes] after the alarm [near], or before it if negative. */
+data class Added(val id: String, val name: String, val near: String = Planner.BEDTIME, val minutes: Int = 10) {
+    val key: String get() = Planner.ADDED + "#" + id
+}
+
 /**
  * A wake-up plan. All lengths are minutes. The chain runs: get ready for bed, get in bed, sleep time,
  * the warnings, WAKE UP NOW, then leaving. Every step is measured backwards from when he walks out.
@@ -18,7 +23,7 @@ data class Loadout(
     /** Added to getting ready on days he has to be somewhere. */
     val extra: Int = 15,
     /** One entry per wake-up warning: the gap from that warning to the next step. */
-    val warnGaps: List<Int> = listOf(11, 8, 7, 4),
+    val warnGaps: List<Int> = listOf(6, 6, 6, 6, 6),
     /** Sleep time to the first wake-up alarm. */
     val sleep: Int = 510,
     /** Get in bed to sleep time; 0 turns "get in bed" off. */
@@ -31,7 +36,12 @@ data class Loadout(
     /** Which steps have reminders to read: role to reminder ids. */
     val reads: Map<String, List<String>> = emptyMap(),
     /** Sound, snooze and so on of a step. */
-    val rings: Map<String, Ring> = emptyMap()
+    val rings: Map<String, Ring> = emptyMap(),
+    /** His own names, by step key. Steps without one use the normal name. */
+    val names: Map<String, String> = emptyMap(),
+    /** Steps he deleted. The times around them stay as they were. */
+    val removed: Set<String> = emptySet(),
+    val added: List<Added> = emptyList()
 ) {
     // A step key is its role; each warning has its own, "wake#0" being the first. Without one, the role counts.
     private fun <T> Map<String, T>.at(key: String): T? = this[key] ?: this[key.substringBefore('#')]
@@ -39,6 +49,28 @@ data class Loadout(
     fun puzzleAt(key: String): String = puzzles.at(key) ?: ""
     fun readsAt(key: String): List<String> = reads.at(key) ?: emptyList()
     fun ringAt(key: String): Ring? = rings.at(key)
+
+    /** What a step is called: his name for it, or the normal one. */
+    fun nameOf(key: String): String = names[key] ?: when {
+        key.startsWith(Planner.WAKE + "#") -> "Wake-up warning ${key.substringAfter('#').toInt() + 1}/${warnGaps.size}"
+        key.startsWith(Planner.ADDED + "#") -> added.firstOrNull { it.key == key }?.name ?: "Alarm"
+        else -> Planner.stepNames[key] ?: "Alarm"
+    }
+
+    /** Every step this plan has, in the usual order, his own last. */
+    fun steps(): List<String> =
+        (listOf(Planner.BED_WARN, Planner.BED_WIND, Planner.BEDTIME) + warnGaps.indices.map { Planner.warning(it) } +
+            listOf(Planner.WAKE_FINAL, Planner.LEAVE_SOON, Planner.LEAVE)).filter { it !in removed } + added.map { it.key }
+
+    /** Takes a step out. WAKE UP NOW always stays, because everything is measured from it. */
+    fun without(key: String): Loadout = when {
+        key == Planner.WAKE_FINAL -> this
+        key.startsWith(Planner.WAKE + "#") -> withoutWarning(key.substringAfter('#').toInt())
+        key.startsWith(Planner.ADDED + "#") -> copy(
+            added = added.filter { it.key != key }, puzzles = puzzles - key, reads = reads - key, rings = rings - key
+        )
+        else -> copy(removed = removed + key)
+    }
 
     /** Takes out warning [i]; the later ones keep their settings under their new numbers. */
     fun withoutWarning(i: Int): Loadout {
@@ -52,7 +84,7 @@ data class Loadout(
         }.toMap()
         return copy(
             warnGaps = warnGaps.filterIndexed { j, _ -> j != i },
-            puzzles = puzzles.shift(), reads = reads.shift(), rings = rings.shift()
+            puzzles = puzzles.shift(), reads = reads.shift(), rings = rings.shift(), names = names.shift()
         )
     }
 }
@@ -71,14 +103,26 @@ object Planner {
     const val LEAVE_SOON = "leave_soon"
     const val LEAVE = "leave"
     const val TOMORROW = "tomorrow"
+    const val ADDED = "added"
+    /** The time between getting up and leaving. */
+    const val READY = "ready"
 
     fun warning(i: Int) = "$WAKE#$i"
 
-    /** Steps that ring (and so can have a puzzle or reminders), with the names shown in the app. */
-    val ringingRoles = listOf(
+    /** The normal names of the steps, except the numbered warnings. */
+    val stepNames = mapOf(
         BED_WARN to "Get ready for bed", BED_WIND to "Get in bed", BEDTIME to "Sleep time",
-        WAKE to "Wake-up warnings", WAKE_FINAL to "WAKE UP NOW", LEAVE to "Leave now"
+        WAKE_FINAL to "WAKE UP NOW", LEAVE_SOON to "Heads-up before leaving", LEAVE to "LEAVE NOW"
     )
+
+    /** The five quick times offered for each kind of gap until he changes them. All warnings share one set. */
+    val quickTimes = mapOf(
+        BED_WARN to listOf(10, 15, 20, 30, 45), BED_WIND to listOf(15, 30, 45, 60, 90),
+        BEDTIME to listOf(420, 450, 480, 510, 540), WAKE to listOf(3, 6, 10, 15, 20),
+        READY to listOf(10, 20, 30, 45, 60), LEAVE_SOON to listOf(3, 5, 10, 15, 20), ADDED to listOf(5, 10, 15, 30, 60)
+    )
+    /** The gap a new warning starts with. */
+    const val WARNING_GAP = 6
 
     /** Wake alarms as minutes before WAKE UP NOW, earliest first, ending in 0. */
     fun offsets(gaps: List<Int>): List<Int> {
@@ -137,32 +181,44 @@ object Planner {
         return group(c.timeInMillis, zone)
     }
 
-    /** Every alarm for one night and morning, in time order, including ones already in the past. */
-    fun build(l: Loadout, readyAt: Long, somewhere: Boolean): List<Planned> {
+    /** When each step falls, deleted ones included, because others may be measured from them. */
+    fun times(l: Loadout, readyAt: Long, somewhere: Boolean): Map<String, Long> {
         val m = AlarmLogic.MINUTE
-        val out = ArrayList<Planned>()
         val wake = wakeAt(l, readyAt, somewhere)
         val offsets = offsets(l.warnGaps)
         val bedtime = wake - (offsets.first() + l.sleep) * m
-        val inBed = bedtime - l.wind * m
-        if (l.windWarn > 0) {
-            out.add(Planned(BED_WARN, "Get ready for bed", "In bed in ${l.windWarn} min", inBed - l.windWarn * m))
-        }
-        if (l.wind > 0) out.add(Planned(BED_WIND, "Get in bed", "Sleep in ${l.wind} min", inBed))
-        out.add(Planned(BEDTIME, "Sleep time", "Lights out", bedtime))
-
-        offsets.forEachIndexed { i, off ->
-            val at = wake - off * m
-            if (off == 0) out.add(Planned(WAKE_FINAL, "WAKE UP NOW", "Get up", at))
-            else out.add(Planned(WAKE, "Wake-up warning", "Warning ${i + 1} of ${offsets.size - 1}, $off min left", at, key = warning(i)))
-        }
-
         val leave = readyAt - l.early * m
-        if (l.leaveWarn > 0) {
-            out.add(Planned(LEAVE_SOON, "Almost time to leave", "Leave in ${l.leaveWarn} min", leave - l.leaveWarn * m, quiet = true))
-        }
-        out.add(Planned(LEAVE, "LEAVE NOW", if (l.early > 0) "You will be ${l.early} min early" else "Head out", leave))
-        return out.sortedBy { it.at }
+        val out = LinkedHashMap<String, Long>()
+        out[BED_WARN] = bedtime - (l.wind + l.windWarn) * m
+        out[BED_WIND] = bedtime - l.wind * m
+        out[BEDTIME] = bedtime
+        for (i in l.warnGaps.indices) out[warning(i)] = wake - offsets[i] * m
+        out[WAKE_FINAL] = wake
+        out[LEAVE_SOON] = leave - l.leaveWarn * m
+        out[LEAVE] = leave
+        for (a in l.added) out[a.key] = (out[a.near] ?: wake) + a.minutes * m
+        return out
+    }
+
+    /** Every alarm for one night and morning, in time order, including ones already in the past. */
+    fun build(l: Loadout, readyAt: Long, somewhere: Boolean): List<Planned> {
+        val times = times(l, readyAt, somewhere)
+        val wake = times.getValue(WAKE_FINAL)
+        return l.steps().map { key ->
+            val at = times.getValue(key)
+            val role = key.substringBefore('#')
+            val label = when (role) {
+                BED_WARN -> "In bed in ${l.windWarn} min"
+                BED_WIND -> "Sleep in ${l.wind} min"
+                BEDTIME -> "Lights out"
+                WAKE -> "${(wake - at) / AlarmLogic.MINUTE} min until you must be up"
+                WAKE_FINAL -> "Get up"
+                LEAVE_SOON -> "Leave in ${l.leaveWarn} min"
+                LEAVE -> if (l.early > 0) "You will be ${l.early} min early" else "Head out"
+                else -> ""
+            }
+            Planned(role, l.nameOf(key), label, at, quiet = role == LEAVE_SOON, key = key)
+        }.sortedBy { it.at }
     }
 
     /** The saved-alarm form of a plan, leaving out times already past. */
@@ -176,7 +232,7 @@ object Planner {
                 snoozeMax = if (p.role == WAKE_FINAL) 0 else -1,
                 group = group, role = p.role, quiet = p.quiet,
                 read = if (p.quiet) emptyList() else l.readsAt(p.key),
-                ring = if (p.quiet) null else l.ringAt(p.key)
+                ring = l.ringAt(p.key)
             )
         }
     }

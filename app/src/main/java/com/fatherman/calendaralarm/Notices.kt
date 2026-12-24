@@ -14,6 +14,8 @@ object Notices {
     const val CHANNEL_ALARM = "alarms"
     /** Used once the alarm screen is up: no banner, no sound. */
     const val CHANNEL_SHOWN = "alarms_shown"
+    /** The heads-up; ChimeService makes its sound. */
+    const val CHANNEL_CHIME = "headsup_own"
     private const val CHANNEL_NOTICE = "notices"
     private const val ID_MISSED = 43
     private const val ID_HEALTH = 44
@@ -81,6 +83,11 @@ object Notices {
         val shown = NotificationChannel(CHANNEL_SHOWN, "Alarm already on screen", NotificationManager.IMPORTANCE_LOW)
         shown.lockscreenVisibility = Notification.VISIBILITY_PUBLIC
         nm.createNotificationChannel(shown)
+        val chime = NotificationChannel(CHANNEL_CHIME, "Heads-up with its own sound", NotificationManager.IMPORTANCE_HIGH)
+        chime.setSound(null, null)
+        chime.enableVibration(false)
+        chime.lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+        nm.createNotificationChannel(chime)
         nm.createNotificationChannel(
             NotificationChannel(CHANNEL_HEADS_UP, "Heads-up before leaving", NotificationManager.IMPORTANCE_HIGH)
         )

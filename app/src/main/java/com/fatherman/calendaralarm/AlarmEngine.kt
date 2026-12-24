@@ -142,7 +142,7 @@ object AlarmEngine {
             s.addDone(listOf(id), now)
             s.save(rest)
             AlarmLog.add(ctx, "NOTIFIED: " + a.title, AlarmLog.group(a))
-            Notices.headsUp(ctx, a)
+            ChimeService.start(ctx, a)
             return false
         }
         s.save(rest + a.copy(ringing = true, ringingSince = now, repeatDays = 0))

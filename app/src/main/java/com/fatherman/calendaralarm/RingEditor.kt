@@ -51,9 +51,9 @@ private fun fadeText(seconds: Int) = Counting.countdown(seconds * 1000L)
 
 /**
  * Sound, vibration, flashlight, Govee lights and snooze. [onChange] only has to save; [redraw] draws again.
- * [canAgain] adds "Ring until done"; alarms with their own "later" buttons leave it out.
+ * [chime] is for a notification: no snooze, no lights. [canAgain] adds "Ring until done"; alarms with their own "later" buttons leave it out.
  */
-fun Ui.ringRows(current: Ring, open: MutableSet<String>, redraw: () -> Unit, canAgain: Boolean = false, onChange: (Ring) -> Unit) {
+fun Ui.ringRows(current: Ring, open: MutableSet<String>, redraw: () -> Unit, canAgain: Boolean = false, chime: Boolean = false, onChange: (Ring) -> Unit) {
     var r = current
     fun save(new: Ring) {
         r = new
@@ -111,6 +111,11 @@ fun Ui.ringRows(current: Ring, open: MutableSet<String>, redraw: () -> Unit, can
     expander("flash", "Flashlight", Ring.name(Ring.strobes, r.strobe), open, redraw) {
         chips(Ring.strobes, r.strobe) { set(r.copy(strobe = it), RingTest.FLASH) }
         if (r.strobe.isNotEmpty()) testButton(RingTest.FLASH, "Test flashlight")
+    }
+
+    if (chime) {
+        testButton(RingTest.ALL, "Test sound, vibration, flashlight together")
+        return
     }
 
     val scenes = Govee.scenes(act)

@@ -53,6 +53,11 @@ object Loadouts {
             .put("getReady", l.getReady).put("extra", l.extra).put("warnGaps", l.warnGaps.joinToString(","))
             .put("sleep", l.sleep).put("wind", l.wind).put("windWarn", l.windWarn)
             .put("leaveWarn", l.leaveWarn).put("puzzles", p).put("reads", r)
+            .put("names", JSONObject().also { n -> for ((key, name) in l.names) n.put(key, name) })
+            .put("removed", JSONArray(l.removed.toList()))
+            .put("added", JSONArray().also { a ->
+                for (x in l.added) a.put(JSONObject().put("id", x.id).put("name", x.name).put("near", x.near).put("minutes", x.minutes))
+            })
     }
 
     private fun fromJson(o: JSONObject): Loadout {
@@ -69,11 +74,26 @@ object Loadouts {
         } else {
             oldGaps(o.optInt("outOfBed", 30), o.optInt("wakeCount", 5), o.optString("customWake"))
         }
+        val names = o.optJSONObject("names")?.let { n -> n.keys().asSequence().associateWith { n.getString(it) } } ?: emptyMap()
+        val removed = HashSet<String>()
+        o.optJSONArray("removed")?.let { a -> for (i in 0 until a.length()) removed.add(a.getString(i)) }
+        // Until build 25 a length of 0 meant "off"; now such a step is deleted and keeps a normal length.
+        if (o.optInt("windWarn", d.windWarn) == 0) removed.add(Planner.BED_WARN)
+        if (o.optInt("wind", d.wind) == 0 && !o.has("removed")) removed.add(Planner.BED_WIND)
+        if (o.optInt("leaveWarn", d.leaveWarn) == 0) removed.add(Planner.LEAVE_SOON)
+        val added = o.optJSONArray("added")?.let { a ->
+            (0 until a.length()).map { i ->
+                val x = a.getJSONObject(i)
+                Added(x.getString("id"), x.getString("name"), x.optString("near", Planner.BEDTIME), x.optInt("minutes", 10))
+            }
+        } ?: emptyList()
         return d.copy(
+            names = names, removed = removed, added = added,
             readyAt = o.optInt("readyAt", -1), early = o.optInt("early", d.early),
             getReady = o.optInt("getReady", d.getReady), extra = o.optInt("extra", o.optInt("travel", d.extra)),
             warnGaps = gaps, sleep = o.optInt("sleep", d.sleep), wind = o.optInt("wind", d.wind),
-            windWarn = o.optInt("windWarn", d.windWarn), leaveWarn = o.optInt("leaveWarn", d.leaveWarn),
+            windWarn = o.optInt("windWarn", 0).takeIf { it > 0 } ?: d.windWarn,
+            leaveWarn = o.optInt("leaveWarn", 0).takeIf { it > 0 } ?: d.leaveWarn,
             puzzles = puzzles, reads = reads ?: emptyMap(), rings = rings ?: emptyMap()
         )
     }

@@ -180,6 +180,12 @@ class Prefs(context: Context) {
         get() = sp.getString("reminders", "") ?: ""
         set(v) { sp.edit().putString("reminders", v).apply() }
 
+    /** The five quick times for one kind of gap (see Planner.quickTimes). */
+    fun quickTimes(kind: String): List<Int> =
+        ids("quick_$kind").mapNotNull { it.toIntOrNull() }.takeIf { it.size == 5 } ?: Planner.quickTimes.getValue(kind)
+
+    fun setQuickTimes(kind: String, times: List<Int>) = sp.edit().putString("quick_$kind", times.joinToString(",")).apply()
+
     private fun ids(key: String) = (sp.getString(key, "") ?: "").split(',').filter { it.isNotEmpty() }
 
     /** A reminder time he just chose, which rings even if the morning is already answered. */

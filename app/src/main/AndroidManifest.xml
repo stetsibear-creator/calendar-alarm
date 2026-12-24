@@ -777,6 +777,12 @@
             android:exported="false"
             android:foregroundServiceType="systemExempted" />
 
+        <service
+            android:name=".ChimeService"
+            android:directBootAware="true"
+            android:exported="false"
+            android:foregroundServiceType="systemExempted" />
+
         <receiver
             android:name=".GuardReceiver"
             android:directBootAware="true"

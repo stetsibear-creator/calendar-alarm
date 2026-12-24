@@ -217,4 +217,35 @@ class PlannerTest {
         assertEquals(b.squares, Puzzles.pattern(size = b.squares, cells = b.side * b.side).size)
         assertEquals(3, Puzzles.repeats(h))
     }
+
+    @Test fun warningsAreNumberedAndNamesCanChange() {
+        val l = load.copy(warnGaps = listOf(5, 6, 7))
+        assertEquals("Wake-up warning 1/3", l.nameOf(Planner.warning(0)))
+        assertEquals("Wake-up warning 2/2", l.withoutWarning(0).nameOf(Planner.warning(1)))
+        val named = l.copy(names = mapOf(Planner.warning(1) to "Nudge", Planner.LEAVE to "Go"))
+        assertEquals("Nudge", named.withoutWarning(0).nameOf(Planner.warning(0)))
+        assertEquals("Go", named.nameOf(Planner.LEAVE))
+    }
+
+    @Test fun deletingAStepLeavesTheOthersWhereTheyWere() {
+        val l = load.without(Planner.BED_WIND).without(Planner.WAKE_FINAL)
+        val p = Planner.build(l, at(1, 12, 6, 55), false)
+        assertTrue(p.none { it.role == Planner.BED_WIND })
+        assertEquals(at(1, 11, 20, 30), p.time(Planner.BED_WARN))
+        assertEquals(at(1, 12, 6, 30), p.time(Planner.WAKE_FINAL))
+        assertEquals(plan().size - 1, p.size)
+    }
+
+    @Test fun hisOwnAlarmsAreMeasuredFromTheirNeighbour() {
+        val a = Added("1", "Brush teeth", Planner.BED_WIND, -10)
+        val b = Added("2", "Eat", Planner.WAKE_FINAL, 5)
+        val l = load.copy(added = listOf(a, b), rings = mapOf(b.key to Ring(loudness = 40)))
+        val alarms = Planner.toAlarms(l, Planner.build(l, at(1, 12, 6, 55), false), at(1, 11, 12, 0), zone)
+        assertEquals(at(1, 11, 20, 35), alarms.first { it.title == "Brush teeth" }.fireAt)
+        val eat = alarms.first { it.title == "Eat" }
+        assertEquals(at(1, 12, 6, 35), eat.fireAt)
+        assertEquals(40, eat.ring?.loudness)
+        assertEquals(alarms.size, alarms.map { it.id }.toSet().size)
+        assertTrue(l.without(a.key).added == listOf(b))
+    }
 }
