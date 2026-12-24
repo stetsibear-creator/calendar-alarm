@@ -169,4 +169,33 @@ class AlarmLogicTest {
         assertTrue(!AlarmLogic.staysWhenDone(own("a", 0).copy(source = Alarm.SOURCE_PLAN)))
         assertTrue(!AlarmLogic.staysWhenDone(own("a", 0).copy(role = Planner.TOMORROW)))
     }
+
+    private val utc = java.util.TimeZone.getTimeZone("UTC")
+    private val hour = AlarmLogic.HOUR
+    // January 1, 2027, 23:20 UTC
+    private val late = 1_798_845_600_000L
+
+    @Test fun lateEveningAlarmRingsTonightNotTomorrow() =
+        assertEquals(late + 10 * min, AlarmLogic.ringsAt(late, 23 * 60 + 30, null, utc))
+
+    @Test fun passedTimeRingsTheNextDay() {
+        assertEquals(late + 24 * hour - 20 * min, AlarmLogic.ringsAt(late, 23 * 60, null, utc))
+        // Picking today for a time that is over means the same.
+        assertEquals(late + 24 * hour - 20 * min, AlarmLogic.ringsAt(late, 23 * 60, late, utc))
+    }
+
+    @Test fun chosenDayIsKept() {
+        val at = AlarmLogic.ringsAt(late, 23 * 60 + 30, late + 48 * hour, utc)
+        assertEquals(late + 48 * hour + 10 * min, at)
+        assertEquals(48L, AlarmLogic.hoursUntil(late, at))
+        assertTrue(AlarmLogic.ringsAt(late, 23 * 60 + 30, late - 24 * hour, utc) < late)
+    }
+
+    @Test fun repeatDaysAreShort() {
+        val a = Alarm("r", Alarm.SOURCE_REMINDER, "r", "", late, late, repeatDays = 1, repeatAt = 5)
+        assertEquals("Weekdays", AlarmLogic.shortRepeat(a.copy(days = 0b0111110), utc))
+        assertEquals("Mon Wed", AlarmLogic.shortRepeat(a.copy(days = 0b0001010), utc))
+        assertEquals("Every day", AlarmLogic.shortRepeat(a, utc))
+        assertEquals("Every Fri", AlarmLogic.shortRepeat(a.copy(repeatDays = 7), utc))
+    }
 }

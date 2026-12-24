@@ -33,6 +33,11 @@ class MainActivity : Activity() {
         const val REQ_CAL = 1
         const val REQ_NOTIF = 2
         private const val REQ_PICK = 3
+
+        /** True while the app is in front, when it may open the alarm screen itself. */
+        @Volatile
+        var showing = false
+            private set
     }
 
     private lateinit var scroll: ScrollView
@@ -127,8 +132,14 @@ class MainActivity : Activity() {
         super.startActivityForResult(intent, requestCode, options)
     }
 
+    override fun onStart() {
+        super.onStart()
+        showing = true
+    }
+
     override fun onStop() {
         super.onStop()
+        showing = false
         val screenOn = getSystemService(android.os.PowerManager::class.java).isInteractive
         if (!openedOther && !isChangingConfigurations && screenOn && AlarmEngine.ringing(this).isEmpty()) {
             AppIcon.apply(this)

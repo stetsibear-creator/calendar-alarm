@@ -76,11 +76,15 @@ class AlarmsScreen(private val app: MainActivity) {
         col.addView(clock)
         val extras = ArrayList<String>()
         extras.add(a.title)
-        extras.add(if (a.repeatDays > 0 || !a.enabled) repeatText(a) else day.format(Date(a.fireAt)))
+        extras.add(if (a.repeatDays > 0 || !a.enabled) AlarmLogic.shortRepeat(a) else dayText(a.fireAt))
         if (a.snoozeCount > 0) extras.add(a.label)
         if (a.puzzle.isNotEmpty() || a.read.isNotEmpty()) extras.add("puzzle")
         if ((a.ring?.again ?: 0) > 0) extras.add("until done")
         col.addView(label2(extras.joinToString(" · "), 13f, Theme.dim))
+        val now = System.currentTimeMillis()
+        if (a.enabled && a.repeatDays == 0 && a.snoozeCount == 0 && a.fireAt > Planner.nextClock(now, minutes)) {
+            col.addView(label2("Set for ${AlarmLogic.hoursUntil(now, a.fireAt)} hours from now", 14f, Theme.bad))
+        }
         r.addView(iconButton(
             if (a.pinned) R.drawable.ic_pin_on else R.drawable.ic_pin,
             (if (a.pinned) "Unpin " else "Pin ") + a.title, if (a.pinned) Theme.accent else Theme.dim
@@ -95,11 +99,14 @@ class AlarmsScreen(private val app: MainActivity) {
         r.setOnClickListener { edit(this, a) }
     }
 
-    private fun repeatText(a: Alarm) = when {
-        a.days != 0 -> AlarmLogic.daysLabel(a.days)
-        a.repeatDays > 0 -> AlarmLogic.repeatLabel(a.repeatDays)
-        a.repeatAt >= 0 -> "Repeats"
-        else -> "Once"
+    private fun dayText(at: Long): String {
+        val name = day.format(Date(at))
+        val now = System.currentTimeMillis()
+        return when (name) {
+            day.format(Date(now)) -> "Today"
+            day.format(Date(Planner.nextClock(now, 0))) -> "Tomorrow"
+            else -> name
+        }
     }
 
     /** Closed it is one line with a switch; opened, the same settings as any other alarm. */
@@ -181,7 +188,10 @@ class AlarmsScreen(private val app: MainActivity) {
         val c = Calendar.getInstance()
         c.timeInMillis = old?.fireAt ?: (System.currentTimeMillis() + AlarmLogic.HOUR)
         var minutes = if (old != null) AlarmLogic.clockMinutes(old) else c.get(Calendar.HOUR_OF_DAY) * 60 + c.get(Calendar.MINUTE)
-        var date = maxOf(c.timeInMillis, System.currentTimeMillis())
+        // Null means "the next time the clock shows this". Only a day he picks himself is kept.
+        var date: Long? = old?.eventStart?.takeIf {
+            old.enabled && (old.repeatDays == 0 || old.repeatDays == 7) && it > Planner.nextClock(System.currentTimeMillis(), minutes)
+        }
         var name = old?.title ?: ""
         var repeat = when {
             old == null -> "once"
@@ -196,7 +206,20 @@ class AlarmsScreen(private val app: MainActivity) {
         var ring = old?.ring ?: prefs.usualRing()
 
         ui.sheet(if (old == null) "New alarm" else "Change alarm") { d, redraw ->
-            timeWheels(minutes) { minutes = it }
+            val warning = text("", Theme.bad, 16f, true)
+            warning.gravity = android.view.Gravity.CENTER
+            var dateShown: android.widget.TextView? = null
+            // Follows the wheels without redrawing them under his thumb.
+            fun told() {
+                val now = System.currentTimeMillis()
+                val dated = repeat == "once" || repeat == "weekly"
+                val at = AlarmLogic.ringsAt(now, minutes, if (dated) date else null)
+                val far = at > Planner.nextClock(now, minutes)
+                warning.visibility = if (far) android.view.View.VISIBLE else android.view.View.GONE
+                warning.text = "This alarm is set for ${AlarmLogic.hoursUntil(now, at)} hours from now"
+                dateShown?.text = dayText(at)
+            }
+            timeWheels(minutes) { minutes = it; told() }
             field(name, "What is it for?").addTextChangedListener(afterText { name = it })
             label("REPEAT")
             chips(listOf("once" to "Once", "daily" to "Every day", "days" to "Chosen days", "weekly" to "Weekly"), repeat) {
@@ -208,13 +231,14 @@ class AlarmsScreen(private val app: MainActivity) {
                 redraw()
             }
             if (repeat == "once" || repeat == "weekly") {
-                setting("Date", day.format(Date(date))) {
-                    askDate(date) {
+                dateShown = setting("Date", "Today") {
+                    askDate(AlarmLogic.ringsAt(System.currentTimeMillis(), minutes, date)) {
                         date = it
                         redraw()
                     }
                 }
             }
+            told()
             ringButton("Sound, vibration, light, snooze", ring, canAgain = true) {
                 ring = it
                 redraw()
@@ -232,7 +256,7 @@ class AlarmsScreen(private val app: MainActivity) {
                     d.dismiss()
                     if (old != null) AlarmEngine.remove(app, setOf(old.id))
                     AlarmEngine.put(app, alarm)
-                    app.toast("Alarm set for " + day.format(Date(alarm.fireAt)) + " " + time.format(Date(alarm.fireAt)))
+                    app.toast("Alarm set for " + dayText(alarm.fireAt) + " " + time.format(Date(alarm.fireAt)))
                     app.render()
                 }
             }
@@ -248,28 +272,22 @@ class AlarmsScreen(private val app: MainActivity) {
     }
 
     private fun make(
-        name: String, minutes: Int, date: Long, repeat: String, days: Int, puzzle: String, read: List<String>
+        name: String, minutes: Int, date: Long?, repeat: String, days: Int, puzzle: String, read: List<String>
     ): Alarm? {
         val now = System.currentTimeMillis()
         if (repeat == "days" && days == 0) return null
-        val c = Calendar.getInstance()
-        c.timeInMillis = date
-        c.set(Calendar.HOUR_OF_DAY, minutes / 60)
-        c.set(Calendar.MINUTE, minutes % 60)
-        c.set(Calendar.SECOND, 0)
-        c.set(Calendar.MILLISECOND, 0)
         val every = when (repeat) { "daily", "days" -> 1; "weekly" -> 7; else -> 0 }
         val mask = if (repeat == "days") days else 0
         val at = when (repeat) {
             "daily" -> Planner.nextClock(now, minutes)
             "days" -> AlarmLogic.firstOnDay(now, minutes, days)
             "weekly" -> {
+                val c = Calendar.getInstance()
+                c.timeInMillis = AlarmLogic.ringsAt(now, minutes, date)
                 while (c.timeInMillis <= now) c.add(Calendar.DAY_OF_MONTH, 7)
                 c.timeInMillis
             }
-            // A one-time alarm for today whose time has passed means tomorrow, as in other clock apps.
-            else -> if (c.timeInMillis > now || day.format(Date(date)) != day.format(Date(now))) c.timeInMillis
-                else Planner.nextClock(now, minutes)
+            else -> AlarmLogic.ringsAt(now, minutes, date)
         }
         if (at <= now) return null
         return Alarm(

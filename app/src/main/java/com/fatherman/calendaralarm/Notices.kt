@@ -12,17 +12,34 @@ import java.util.Locale
 
 object Notices {
     const val CHANNEL_ALARM = "alarms"
+    /** Used once the alarm screen is up: no banner, no sound. */
+    const val CHANNEL_SHOWN = "alarms_shown"
     private const val CHANNEL_NOTICE = "notices"
     private const val ID_MISSED = 43
     private const val ID_HEALTH = 44
     private const val CHANNEL_HEADS_UP = "headsup"
-    private const val CHANNEL_TIMER = "timer"
+    private const val CHANNEL_TIMER = "timer_live"
 
-    /** A quiet countdown in the notification shade while a timer runs. */
+    /** A countdown that stays at the top of the notifications while a timer runs; swiped away, it comes back. */
     fun timer(ctx: Context, id: String, name: String, endsAt: Long) {
         try {
             val nm = ctx.getSystemService(NotificationManager::class.java)
-            nm.createNotificationChannel(NotificationChannel(CHANNEL_TIMER, "Running timers", NotificationManager.IMPORTANCE_LOW))
+            nm.deleteNotificationChannel("timer")
+            val channel = NotificationChannel(CHANNEL_TIMER, "Running timers", NotificationManager.IMPORTANCE_DEFAULT)
+            channel.setSound(null, null)
+            channel.enableVibration(false)
+            channel.lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+            nm.createNotificationChannel(channel)
+            // Android lets any notification be swiped away, so this one is put back when that happens.
+            val back = PendingIntent.getBroadcast(
+                ctx, 6, Intent(ctx, TimerNoticeReceiver::class.java)
+                    .setData(android.net.Uri.Builder().scheme("calalarm").authority("timer").appendPath(id).build())
+                    .putExtra(TimerNoticeReceiver.EXTRA_ID, id),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+            )
+            // Android 16 also shows it as a small countdown beside the clock. The name is only in newer Android kits.
+            val live = android.os.Bundle()
+            live.putBoolean("android.requestPromotedOngoing", true)
             val open = PendingIntent.getActivity(
                 ctx, 5, Intent(ctx, MainActivity::class.java).putExtra(MainActivity.EXTRA_TAB, MainActivity.TIMER)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
@@ -37,7 +54,12 @@ object Notices {
                     .setShowWhen(true)
                     .setUsesChronometer(true)
                     .setChronometerCountDown(true)
+                    .setContentText("Ends at " + SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(endsAt)))
                     .setOngoing(true)
+                    .setOnlyAlertOnce(true)
+                    .setVisibility(Notification.VISIBILITY_PUBLIC)
+                    .setDeleteIntent(back)
+                    .addExtras(live)
                     .setTimeoutAfter(maxOf(endsAt - System.currentTimeMillis(), 1L))
                     .build()
             )
@@ -56,6 +78,9 @@ object Notices {
         alarm.lockscreenVisibility = Notification.VISIBILITY_PUBLIC
         alarm.setBypassDnd(true)
         nm.createNotificationChannel(alarm)
+        val shown = NotificationChannel(CHANNEL_SHOWN, "Alarm already on screen", NotificationManager.IMPORTANCE_LOW)
+        shown.lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+        nm.createNotificationChannel(shown)
         nm.createNotificationChannel(
             NotificationChannel(CHANNEL_HEADS_UP, "Heads-up before leaving", NotificationManager.IMPORTANCE_HIGH)
         )

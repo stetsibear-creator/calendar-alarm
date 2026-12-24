@@ -17,6 +17,7 @@ object Health {
         NOTIFICATIONS("Notifications", "Notifications are off"),
         ALARM_CHANNEL("\"Alarms\" notifications can pop up", "Alarm pop-ups are off"),
         FULL_SCREEN("Full-screen alarm over the lock screen", "Full-screen alarms are off"),
+        OVERLAY("Alarms take over the whole screen", "Alarms can't take over the whole screen"),
         EXACT("Exact alarm times", "Exact alarm times are off"),
         BATTERY("Battery: not restricted", "Battery saving can stop alarms"),
         DND("Do Not Disturb is not silencing alarms", "Do Not Disturb is silencing alarms"),
@@ -35,6 +36,7 @@ object Health {
                 c != null && c.importance >= NotificationManager.IMPORTANCE_HIGH
             }
             Item.FULL_SCREEN -> Build.VERSION.SDK_INT < 34 || nm.canUseFullScreenIntent()
+            Item.OVERLAY -> android.provider.Settings.canDrawOverlays(ctx)
             Item.EXACT -> Build.VERSION.SDK_INT < 31 ||
                 ctx.getSystemService(AlarmManager::class.java).canScheduleExactAlarms()
             Item.BATTERY -> {

@@ -6,40 +6,52 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Bundle
 import android.view.Gravity
 import android.view.KeyEvent
+import android.view.WindowInsets
+import android.view.WindowInsetsController
 import android.view.WindowManager
+import android.widget.Button
+import android.widget.CheckBox
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
-import java.text.DateFormat
+import android.widget.TextClock
+import java.text.SimpleDateFormat
 import java.util.Date
+import java.util.Locale
 
+/** The ringing alarm. It fills the whole screen: title and time, then the puzzle, with the buttons at the bottom. */
 class AlarmActivity : Activity() {
 
-    private lateinit var pinned: LinearLayout
-    private var quietShown = false
-    private var quietButton: android.widget.Button? = null
-    private val handler = android.os.Handler(android.os.Looper.getMainLooper())
-    private val countdown = object : Runnable {
-        override fun run() {
-            val left = (AlarmService.quietUntil - android.os.SystemClock.elapsedRealtime() + 999) / 1000
-            val seconds = Prefs(this@AlarmActivity).quietSeconds
-            quietButton?.text = if (left > 0) "Quiet for $left s, touch to restart" else "Quiet for $seconds s"
-            if (left > 0) handler.postDelayed(this, 500L)
-        }
+    companion object {
+        /** True while this screen is the one being looked at. */
+        @Volatile
+        var visible = false
+            private set
     }
+
+    /** MAIN shows Dismiss, PUZZLE the puzzle behind it, SOLVED what is left to choose afterwards. */
+    private enum class Stage { MAIN, PUZZLE, SOLVED }
+
+    private var stage = Stage.MAIN
+    /** A broken puzzle must never leave an alarm that cannot be turned off. */
+    private var broken = false
+    private val handler = android.os.Handler(android.os.Looper.getMainLooper())
     private lateinit var top: LinearLayout
+    private lateinit var middle: LinearLayout
     private lateinit var bottom: LinearLayout
+    private var quietBox: CheckBox? = null
     private var shownPuzzle: String? = null
     private var shownIds: Array<String> = emptyArray()
     private var puzzleViews: PuzzleViews? = null
+    private var middleBack = 0
 
     private val updateReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
-            countdown()
             render()
         }
     }
@@ -58,44 +70,70 @@ class AlarmActivity : Activity() {
         }
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         Theme.load(this)
-        Theme.bars(window)
+        middleBack = Theme.blend(Theme.alarmTop, Theme.alarmBottom, 0.5f)
+        window.setBackgroundDrawable(Theme.alarmGradient())
 
-        val scroll = ScrollView(this)
-        scroll.setBackgroundColor(Theme.bg)
         val root = LinearLayout(this)
         root.orientation = LinearLayout.VERTICAL
-        root.setPadding(dp(20), dp(16), dp(20), dp(24))
         top = LinearLayout(this)
-        top.orientation = LinearLayout.VERTICAL
+        middle = LinearLayout(this)
         bottom = LinearLayout(this)
-        bottom.orientation = LinearLayout.VERTICAL
-        bottom.setPadding(0, dp(6), 0, 0)
-        root.addView(top)
+        for (part in listOf(top, middle, bottom)) part.orientation = LinearLayout.VERTICAL
+        top.setPadding(dp(20), dp(20), dp(20), 0)
+        middle.setPadding(dp(20), dp(8), dp(20), dp(8))
+        bottom.setPadding(dp(20), dp(4), dp(20), dp(20))
+        // The middle takes all the room left over and centers what is in it.
+        middle.gravity = Gravity.CENTER
+        val scroll = ScrollView(this)
+        scroll.isFillViewport = true
+        // Only this part scrolls, so a long title or large phone text can never push Dismiss off the screen.
+        val upper = LinearLayout(this)
+        upper.orientation = LinearLayout.VERTICAL
+        upper.addView(top)
+        upper.addView(middle, LinearLayout.LayoutParams(-1, -2, 1f))
+        scroll.addView(upper, FrameLayout.LayoutParams(-1, -2))
+        root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
         root.addView(bottom)
-        scroll.addView(
-            root,
-            FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT,
-                FrameLayout.LayoutParams.WRAP_CONTENT
-            )
-        )
-        // The quiet button stays put below the scrolling part, even with the keyboard open.
-        // At the top, the alarm's own pop-down notification would cover it.
-        val frame = LinearLayout(this)
-        frame.orientation = LinearLayout.VERTICAL
-        frame.setBackgroundColor(Theme.bg)
-        frame.fitsSystemWindows = true
-        pinned = LinearLayout(this)
-        pinned.orientation = LinearLayout.VERTICAL
-        pinned.setPadding(dp(20), dp(8), dp(20), dp(4))
-        frame.addView(scroll, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
-        frame.addView(pinned)
-        setContentView(frame)
+        if (Build.VERSION.SDK_INT >= 30) {
+            window.setDecorFitsSystemWindows(false)
+            root.setOnApplyWindowInsetsListener { v, i ->
+                val b = i.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout() or WindowInsets.Type.ime())
+                v.setPadding(b.left, b.top, b.right, b.bottom)
+                WindowInsets.CONSUMED
+            }
+        } else {
+            root.fitsSystemWindows = true
+        }
+        if (Build.VERSION.SDK_INT >= 28) window.attributes = window.attributes.also {
+            it.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+        }
+        setContentView(root)
+        hideBars()
         render()
+    }
+
+    /** The phone's own top row goes too: its flashlight sign would jump in and out with every flash. */
+    private fun hideBars() {
+        if (Build.VERSION.SDK_INT >= 30) {
+            window.insetsController?.let {
+                it.systemBarsBehavior = WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                it.hide(WindowInsets.Type.systemBars())
+            }
+        } else {
+            @Suppress("DEPRECATION")
+            window.decorView.systemUiVisibility =
+                android.view.View.SYSTEM_UI_FLAG_FULLSCREEN or android.view.View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+        }
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) hideBars()
     }
 
     override fun onStart() {
         super.onStart()
+        visible = true
         val filter = IntentFilter(AlarmService.ACTION_UPDATE)
         if (Build.VERSION.SDK_INT >= 33) {
             registerReceiver(updateReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
@@ -103,16 +141,18 @@ class AlarmActivity : Activity() {
             @Suppress("UnspecifiedRegisterReceiverFlag")
             registerReceiver(updateReceiver, filter)
         }
+        AlarmService.screenShown()
         render()
     }
 
     override fun onDestroy() {
-        puzzleViews?.stop()
+        stopPuzzle()
         handler.removeCallbacksAndMessages(null)
         super.onDestroy()
     }
 
     override fun onStop() {
+        visible = false
         try {
             unregisterReceiver(updateReceiver)
         } catch (_: Throwable) {
@@ -137,30 +177,47 @@ class AlarmActivity : Activity() {
         else -> super.dispatchKeyEvent(event)
     }
 
-    /** Any touch or typing means he is busy with it, so it goes quiet; the button is only a backup. */
+    // ---------- quiet ----------
+
+    private var lastTouch = 0L
+    /** Whether it was already quiet when the finger came down, so the checkbox knows which way it was tapped. */
+    private var wasQuiet = false
+
+    private fun quietLeft() = (AlarmService.quietUntil - android.os.SystemClock.elapsedRealtime() + 999) / 1000
+
+    /** Any touch or typing means he is busy with it, so it goes quiet; the checkbox shows for how long. */
     fun touched() {
         val now = android.os.SystemClock.elapsedRealtime()
         if (now - lastTouch < 300) return
         lastTouch = now
         AlarmService.quietNow()
-        countdown()
-    }
-
-    private var lastTouch = 0L
-
-    private fun countdown() {
-        handler.removeCallbacks(countdown)
         countdown.run()
     }
 
     override fun dispatchTouchEvent(event: android.view.MotionEvent): Boolean {
+        if (event.actionMasked == android.view.MotionEvent.ACTION_DOWN) wasQuiet = quietLeft() > 0
         touched()
         return super.dispatchTouchEvent(event)
     }
 
-    private fun send(action: String, minutes: Int = 0) {
+    /** Ticks the box while it is quiet and unticks it when the sound comes back. */
+    private val countdown = object : Runnable {
+        override fun run() {
+            handler.removeCallbacks(this)
+            val left = quietLeft()
+            quietBox?.let {
+                it.isChecked = left > 0
+                it.text = "Quiet for " + (if (left > 0) left else Prefs(this@AlarmActivity).quietSeconds) + " seconds"
+            }
+            if (left > 0) handler.postDelayed(this, 500L)
+        }
+    }
+
+    // ---------- actions ----------
+
+    private fun send(action: String, minutes: Int = 0, solved: Boolean = false) {
         startService(
-            Intent(this, AlarmService::class.java).setAction(action)
+            Intent(this, AlarmService::class.java).setAction(action).putExtra(AlarmService.EXTRA_SOLVED, solved)
                 .putExtra(AlarmService.EXTRA_SHOWN, shownIds).putExtra(AlarmService.EXTRA_MINUTES, minutes)
         )
     }
@@ -168,143 +225,209 @@ class AlarmActivity : Activity() {
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
 
     private fun turnOff() {
-        // If another alarm is still ringing afterwards, it gets a fresh puzzle.
+        // If another alarm is still ringing afterwards, it starts over with its own puzzle.
         shownPuzzle = null
-        startService(
-            Intent(this, AlarmService::class.java).setAction(AlarmService.ACTION_DISMISS)
-                .putExtra(AlarmService.EXTRA_SOLVED, true)
-                .putExtra(AlarmService.EXTRA_SHOWN, shownIds)
-        )
+        send(AlarmService.ACTION_DISMISS, solved = true)
     }
+
+    private fun stopPuzzle() {
+        puzzleViews?.stop()
+        puzzleViews = null
+    }
+
+    // ---------- drawing ----------
 
     private fun render() {
         val list = AlarmEngine.ringing(this)
         if (list.isEmpty()) {
-            puzzleViews?.stop()
+            stopPuzzle()
             finish()
             return
         }
         shownIds = list.map { it.id }.toTypedArray()
-        val usual = Prefs(this).usualRing()
-        val ui = Ui(this, top)
-        top.removeAllViews()
-
-        // Kept short so the snooze button and a whole puzzle fit on one screen.
-        val timeFmt = DateFormat.getTimeInstance(DateFormat.SHORT)
-        val dateFmt = DateFormat.getDateInstance(DateFormat.MEDIUM)
-        val r = list.last()
-        val title = ui.text(r.title, Theme.text, 28f, true)
-        title.gravity = Gravity.CENTER
-        val whenText = if (r.allDay) {
-            "All day - " + dateFmt.format(Date(r.eventStart))
-        } else {
-            timeFmt.format(Date(r.eventStart)) + ", " + dateFmt.format(Date(r.eventStart))
-        }
-        ui.text(if (r.label.isNotEmpty()) r.label + "  -  " + whenText else whenText, Theme.text, 15f)
-            .gravity = Gravity.CENTER
-        if (list.size > 1) {
-            val others = list.dropLast(1).joinToString(", ") { it.title }
-            val more = ui.note("Also ringing: " + others)
-            more.gravity = Gravity.CENTER
-            more.maxLines = 2
-        }
-
-        // One big snooze button, gone on the last wake-up alarm.
-        if (AlarmLogic.canSnooze(list, usual)) {
-            val snooze = ui.button("SNOOZE " + AlarmLogic.snoozeMinutes(list, usual) + " MIN", true) {
-                startService(Intent(this, AlarmService::class.java).setAction(AlarmService.ACTION_SNOOZE))
-            }
-            snooze.textSize = 30f
-            snooze.layoutParams = (snooze.layoutParams as LinearLayout.LayoutParams).also {
-                it.height = dp(120)
-                it.topMargin = dp(12)
-            }
-        }
-
-        if (list.any { it.source == Alarm.SOURCE_CALENDAR }) {
-            ui.label("REMIND ME LATER, IN")
-            for (three in Prefs(this).laterMinutes.chunked(3)) {
-                ui.row(*three.map { m -> hoursText(m) to { send(AlarmService.ACTION_LATER, m) } }.toTypedArray())
-            }
-        }
-        val again = list.map { Ring.of(it, usual).again }.filter { it > 0 }.minOrNull()
-        if (again != null) ui.button("Not done yet, ring again in " + hoursText(again)) { send(AlarmService.ACTION_NOT_DONE) }
-
+        val puzzle = AlarmLogic.puzzleFor(list)
         val reading = Reminders.forAlarms(this, list)
         val asksTomorrow = list.any { it.role == Planner.TOMORROW }
-        showQuiet()
-        val puzzle = AlarmLogic.puzzleFor(list)
         val wanted = puzzle + "|" + reading.joinToString("\n") + "|" + asksTomorrow
-        if (wanted == shownPuzzle) return
-        // Only rebuilt when what is asked changes, so a new alarm does not reset progress.
-        shownPuzzle = wanted
-        puzzleViews?.stop()
-        puzzleViews = null
-        bottom.removeAllViews()
-
-        fun finishStep() {
-            bottom.removeAllViews()
-            if (asksTomorrow) tomorrowChoices() else if (puzzle.isEmpty() && reading.isEmpty()) plainDismiss() else turnOff()
+        // Only started over when what is asked changes, so a new alarm does not reset progress.
+        if (wanted != shownPuzzle) {
+            shownPuzzle = wanted
+            stage = Stage.MAIN
+            broken = false
+            stopPuzzle()
         }
-        fun show(spec: String, then: () -> Unit) {
-            try {
-                puzzleViews?.stop()
-                puzzleViews = PuzzleViews(this, bottom) { then() }.also { it.show(spec, reading) }
-            } catch (t: Throwable) {
-                // A broken puzzle must never leave an alarm that cannot be turned off.
-                AlarmLog.add(this, "Puzzle failed: " + t.javaClass.simpleName)
-                bottom.removeAllViews()
-                plainDismiss()
+        val locked = !broken && stage != Stage.SOLVED && (puzzle.isNotEmpty() || reading.isNotEmpty())
+        header(list)
+        if (stage == Stage.PUZZLE) {
+            if (puzzleViews == null) puzzle(puzzle, reading)
+            // It broke or was solved while being built, and that already drew the screen again.
+            if (stage != Stage.PUZZLE) return
+        } else {
+            middle.removeAllViews()
+            if (list.any { it.source == Alarm.SOURCE_CALENDAR }) {
+                val ui = Ui(this, middle, middleBack)
+                ui.label("REMIND ME LATER, IN").gravity = Gravity.CENTER
+                for (three in Prefs(this).laterMinutes.chunked(3)) {
+                    ui.row(*three.map { m -> hoursText(m) to { send(AlarmService.ACTION_LATER, m) } }.toTypedArray())
+                }
             }
         }
-        fun puzzleStep() {
-            bottom.removeAllViews()
-            if (puzzle.isEmpty()) finishStep()
-            else show(puzzle) { if (asksTomorrow) finishStep() else turnOff() }
-        }
-        // Reminders of one alarm are typed even when another alarm's puzzle is the one asked.
-        if (reading.isEmpty() || Puzzles.type(puzzle) == Puzzles.TYPE) puzzleStep()
-        else show(Puzzles.typeSpec(Puzzles.ENDS, 0)) { puzzleStep() }
+        footer(list, locked, asksTomorrow)
     }
 
-    private fun showQuiet() {
-        if (quietShown) return
-        quietShown = true
-        quietButton = Ui(this, pinned).button("") { touched() }
-        countdown()
+    private fun clock(format: String, size: Float, light: Boolean): TextClock {
+        val t = TextClock(this)
+        t.format12Hour = format
+        t.format24Hour = format
+        t.textSize = size
+        t.gravity = Gravity.CENTER
+        t.includeFontPadding = false
+        t.setTextColor(Theme.ink(Theme.alarmTop))
+        if (light) t.typeface = android.graphics.Typeface.create("sans-serif-light", android.graphics.Typeface.NORMAL)
+        return t
     }
 
-    /** "Set tomorrow's alarms" ends in an answer; closing it without one brings it back later. */
-    private fun tomorrowChoices() {
-        val ui = Ui(this, bottom)
-        ui.space(12)
-        ui.button("Set alarm", true) {
-            val open = Intent(this, MainActivity::class.java).putExtra(MainActivity.EXTRA_TAB, MainActivity.TONIGHT)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
-            turnOff()
-            startActivity(open)
+    /** Large while it rings; small while a puzzle needs the room. */
+    private fun header(list: List<Alarm>) {
+        top.removeAllViews()
+        val ui = Ui(this, top, Theme.alarmTop)
+        val a = list.last()
+        val name = if (list.size == 1) a.title else list.joinToString(" + ") { it.title }
+        if (stage == Stage.PUZZLE) {
+            val r = ui.hrow()
+            r.addView(clock("h:mm a", 24f, false))
+            val t = ui.label2(name, 20f)
+            t.maxLines = 1
+            t.ellipsize = android.text.TextUtils.TruncateAt.END
+            t.gravity = Gravity.END
+            r.addView(t, LinearLayout.LayoutParams(0, -2, 1f).also { it.marginStart = dp(16) })
+            return
         }
-        ui.button("No alarms tomorrow") {
-            AlarmEngine.noAlarmTomorrow(this)
-            turnOff()
+        ui.space(20)
+        val r = ui.hrow()
+        r.gravity = Gravity.CENTER or Gravity.BOTTOM
+        r.isBaselineAligned = true
+        r.addView(clock("h:mm", 92f, true))
+        r.addView(clock(" a", 32f, false))
+        top.addView(clock("EEEE, MMMM d", 26f, false), LinearLayout.LayoutParams(-1, -2).also { it.topMargin = dp(8) })
+        val title = ui.text(name, Theme.text, if (name.length > 40) 32f else 44f, true)
+        title.gravity = Gravity.CENTER
+        title.maxLines = 4
+        title.ellipsize = android.text.TextUtils.TruncateAt.END
+        title.setPadding(0, dp(28), 0, dp(4))
+        if (a.source == Alarm.SOURCE_CALENDAR) {
+            val at = Date(a.eventStart)
+            ui.text(
+                "Event: " + if (a.allDay) SimpleDateFormat("EEEE, MMMM d", Locale.getDefault()).format(at) + ", all day"
+                else SimpleDateFormat("EEE h:mm a", Locale.getDefault()).format(at), Theme.text, 22f
+            ).gravity = Gravity.CENTER
         }
-        val wait = Prefs(this).nagMinutes
-        ui.button(if (wait > 0) "Ask me again in $wait min" else "Close") { turnOff() }
+        if (a.label.isNotEmpty() && a.label != "Reminder" && a.label != "Timer") {
+            ui.text(a.label, Theme.text, 18f).gravity = Gravity.CENTER
+        }
     }
 
-    private fun plainDismiss() {
-        val list = AlarmEngine.ringing(this)
+    private fun big(ui: Ui, name: String, main: Boolean, height: Int = 84, onClick: () -> Unit): Button {
+        val b = ui.button(name, main, onClick)
+        val fill = if (main) Theme.accent else Theme.raised
+        val ink = Theme.ink(fill)
+        b.background = pressable(ui.rounded(fill, 24).also { it.setStroke(dp(2), Theme.blend(ink, fill, 0.55f)) }, ink)
+        b.textSize = if (name.length > 18) 20f else 26f
+        b.setTypeface(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD)
+        b.layoutParams = (b.layoutParams as LinearLayout.LayoutParams).also {
+            it.height = dp(height)
+            it.topMargin = dp(12)
+        }
+        return b
+    }
+
+    /** From the bottom up: Dismiss, Snooze, the quiet checkbox. */
+    private fun footer(list: List<Alarm>, locked: Boolean, asksTomorrow: Boolean) {
+        bottom.removeAllViews()
+        quietBox = null
+        val ui = Ui(this, bottom, Theme.alarmBottom)
         val usual = Prefs(this).usualRing()
+        if (locked) {
+            val c = ui.check("", false) {}
+            c.setOnCheckedChangeListener(null)
+            c.textSize = 16f
+            c.layoutParams = LinearLayout.LayoutParams(-2, -2)
+            // The touch itself already made it quiet, so only unticking is left to do here.
+            c.setOnClickListener {
+                if (wasQuiet) AlarmService.loudNow()
+                countdown.run()
+            }
+            quietBox = c
+            countdown.run()
+        }
+        val choosing = asksTomorrow && !locked
+        val again = list.map { Ring.of(it, usual).again }.filter { it > 0 }.minOrNull()
+        if (stage == Stage.MAIN && again != null) {
+            big(ui, "Not done yet, ring again in " + hoursText(again), false, 60) { send(AlarmService.ACTION_NOT_DONE) }
+        }
+        if (choosing) {
+            big(ui, "Set alarm", true) {
+                val open = Intent(this, MainActivity::class.java).putExtra(MainActivity.EXTRA_TAB, MainActivity.TONIGHT)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+                turnOff()
+                startActivity(open)
+            }
+            big(ui, "No alarms tomorrow", false) {
+                AlarmEngine.noAlarmTomorrow(this)
+                turnOff()
+            }
+        }
+        if (AlarmLogic.canSnooze(list, usual)) {
+            // While solving there is no Dismiss beside it, and the puzzle gets the room.
+            big(ui, "Snooze " + AlarmLogic.snoozeMinutes(list, usual) + " min", false, if (stage == Stage.PUZZLE) 60 else 84) {
+                send(AlarmService.ACTION_SNOOZE)
+            }
+        }
+        if (stage == Stage.PUZZLE) return
+        val wait = Prefs(this).nagMinutes
         val name = when {
+            choosing -> if (wait > 0) "Ask me again in " + hoursText(wait) else "Dismiss"
+            locked -> "Dismiss"
             list.all { it.source == Alarm.SOURCE_CALENDAR } -> "I read it"
-            list.any { Ring.of(it, usual).again > 0 } -> "Done"
+            again != null -> "Done"
             else -> "Dismiss"
         }
-        val b = Ui(this, bottom).button(name, true) { turnOff() }
-        b.textSize = 20f
-        b.layoutParams = (b.layoutParams as LinearLayout.LayoutParams).also {
-            it.height = dp(64)
-            it.topMargin = dp(20)
+        big(ui, name, !choosing) {
+            if (locked) {
+                stage = Stage.PUZZLE
+                render()
+            } else turnOff()
+        }
+    }
+
+    // ---------- puzzle ----------
+
+    private fun solved(asksTomorrow: Boolean) {
+        if (!asksTomorrow) return turnOff()
+        stopPuzzle()
+        stage = Stage.SOLVED
+        render()
+    }
+
+    private fun puzzle(puzzle: String, reading: List<String>) {
+        val asksTomorrow = AlarmEngine.ringing(this).any { it.role == Planner.TOMORROW }
+        fun show(spec: String, then: () -> Unit) {
+            try {
+                stopPuzzle()
+                puzzleViews = PuzzleViews(this, middle, middleBack) { then() }
+                puzzleViews?.show(spec, reading)
+            } catch (t: Throwable) {
+                AlarmLog.add(this, "Puzzle failed: " + t.javaClass.simpleName)
+                stopPuzzle()
+                broken = true
+                stage = Stage.MAIN
+                render()
+            }
+        }
+        // Reminders of one alarm are typed even when another alarm's puzzle is the one asked.
+        if (reading.isEmpty() || Puzzles.type(puzzle) == Puzzles.TYPE) show(puzzle) { solved(asksTomorrow) }
+        else show(Puzzles.typeSpec(Puzzles.ENDS, 0)) {
+            if (puzzle.isEmpty()) solved(asksTomorrow) else show(puzzle) { solved(asksTomorrow) }
         }
     }
 }

@@ -248,6 +248,44 @@ object AlarmLogic {
         return new.timeInMillis
     }
 
+    /**
+     * When an alarm at [minutes] past midnight rings: the very next time the clock shows that, unless he
+     * chose a [date]. A chosen day that is over gives a time in the past.
+     */
+    fun ringsAt(now: Long, minutes: Int, date: Long?, zone: TimeZone = TimeZone.getDefault()): Long {
+        val next = Planner.nextClock(now, minutes, zone)
+        if (date == null) return next
+        val c = Calendar.getInstance(zone)
+        c.timeInMillis = now
+        val today = c.get(Calendar.YEAR) to c.get(Calendar.DAY_OF_YEAR)
+        c.timeInMillis = date
+        val chosen = c.get(Calendar.YEAR) to c.get(Calendar.DAY_OF_YEAR)
+        c.set(Calendar.HOUR_OF_DAY, minutes / 60)
+        c.set(Calendar.MINUTE, minutes % 60)
+        c.set(Calendar.SECOND, 0)
+        c.set(Calendar.MILLISECOND, 0)
+        return if (chosen == today) next else c.timeInMillis
+    }
+
+    /** Whole hours until [at], rounded, for "set for 31 hours from now". */
+    fun hoursUntil(now: Long, at: Long): Long = (at - now + HOUR / 2) / HOUR
+
+    /** The days it rings, as short as possible. */
+    fun shortRepeat(a: Alarm, zone: TimeZone = TimeZone.getDefault()): String = when {
+        a.days and 127 == 0b0111110 -> "Weekdays"
+        a.days and 127 == 0b1000001 -> "Weekends"
+        a.days and 127 == 127 -> "Every day"
+        a.days != 0 -> daysLabel(a.days)
+        a.repeatDays == 7 -> {
+            val c = Calendar.getInstance(zone)
+            c.timeInMillis = a.eventStart
+            "Every " + dayNames[c.get(Calendar.DAY_OF_WEEK) - 1]
+        }
+        a.repeatDays > 0 -> repeatLabel(a.repeatDays)
+        a.repeatAt >= 0 -> "Repeats"
+        else -> "Once"
+    }
+
     fun repeatLabel(days: Int): String = when (days) {
         0 -> "Reminder"
         1 -> "Every day"

@@ -60,11 +60,31 @@ fun Ui.colorSheet(app: MainActivity) {
         hex.gravity = Gravity.CENTER
         hex.textSize = 15f
         hex.setTextColor(Theme.fit(Theme.text, Theme.surface))
+        // The alarm screen's two colors are judged together.
+        val blend = if (key.startsWith("alarm")) TextView(act).also {
+            it.text = "6:30 AM"
+            it.textSize = 34f
+            it.gravity = Gravity.CENTER
+        } else null
+        fun paintBlend() {
+            val t = blend ?: return
+            val from = Theme.colorOf(act, "alarmTop")
+            val to = Theme.colorOf(act, "alarmBottom")
+            t.background = android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(from, to)
+            ).also {
+                it.cornerRadius = dp(16).toFloat()
+                it.setStroke(dp(1), Theme.dim)
+            }
+            t.setTextColor(Theme.ink(Theme.blend(from, to, 0.5f)))
+        }
+        paintBlend()
         fun changed(done: Boolean) {
             val c = Color.HSVToColor(hsv)
             Prefs(act).setColorOverride(key, hexOf(c))
             swatches[key]?.background = swatch(this, c)
             hex.text = hexOf(c)
+            paintBlend()
             wheel.invalidate()
             bar.invalidate()
             if (done) {
@@ -84,6 +104,8 @@ fun Ui.colorSheet(app: MainActivity) {
             it.topMargin = dp(10)
         })
         box.addView(hex, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = dp(6) })
+
+        if (blend != null) box.addView(blend, LinearLayout.LayoutParams(-1, dp(150)).also { it.topMargin = dp(10) })
 
         button("Return this color to default") {
             Prefs(act).setColorOverride(key, "")

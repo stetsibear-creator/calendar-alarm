@@ -88,6 +88,10 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("askedNotifications", false)
         set(v) { sp.edit().putBoolean("askedNotifications", v).apply() }
 
+    var askedOverlay: Boolean
+        get() = sp.getBoolean("askedOverlay", false)
+        set(v) { sp.edit().putBoolean("askedOverlay", v).apply() }
+
     var askedCalendar: Boolean
         get() = sp.getBoolean("askedCalendar", false)
         set(v) { sp.edit().putBoolean("askedCalendar", v).apply() }

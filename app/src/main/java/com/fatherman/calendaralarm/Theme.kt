@@ -27,13 +27,18 @@ object Theme {
         Part("bg", "Primary", "Page background"),
         Part("surface", "Secondary", "Panels and boxes"),
         Part("raised", "Tertiary", "Button fills, borders, sliders"),
-        Part("accent", "Accent", "Selected things and highlights")
+        Part("accent", "Accent", "Selected things and highlights"),
+        Part("alarmTop", "Alarm screen, top", "Upper color of a ringing alarm"),
+        Part("alarmBottom", "Alarm screen, bottom", "Lower color of a ringing alarm")
     )
 
     var bg = 0
     var surface = 0
     var raised = 0
     var accent = 0
+    /** The ringing alarm's background runs from one to the other. */
+    var alarmTop = 0
+    var alarmBottom = 0
     /** The names below stand for "readable text of this kind"; [fit] turns them into the real color. */
     var text = 0
     var dim = 0
@@ -48,6 +53,9 @@ object Theme {
     private fun scheme(p: Prefs) = schemes.firstOrNull { it.name == p.scheme } ?: schemes[0]
 
     fun defaultOf(ctx: Context, key: String): Int {
+        // Until he picks his own, the alarm screen follows the app's colors.
+        if (key == "alarmTop") return mix(colorOf(ctx, "accent"), colorOf(ctx, "bg"), 0.45f)
+        if (key == "alarmBottom") return colorOf(ctx, "bg")
         val s = scheme(Prefs(ctx))
         return Color.parseColor(
             when (key) {
@@ -71,13 +79,19 @@ object Theme {
         surface = colorOf(ctx, "surface")
         raised = colorOf(ctx, "raised")
         accent = colorOf(ctx, "accent")
+        alarmTop = colorOf(ctx, "alarmTop")
+        alarmBottom = colorOf(ctx, "alarmBottom")
         text = ink(surface)
         dim = mix(text, surface, 0.66f)
         good = status(surface, "#1B7A45", "#8FE3B0")
         warn = status(surface, "#9A5B00", "#FFC98A")
-        bad = status(surface, "#B3261E", "#FF9E94")
+        bad = status(surface, "#B3261E", "#FF6257")
         onAccent = ink(accent)
     }
+
+    fun alarmGradient() = android.graphics.drawable.GradientDrawable(
+        android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(alarmTop, alarmBottom)
+    )
 
     /** White or black, whichever reads better on [back]. */
     fun ink(back: Int): Int = if (bright(back)) Color.parseColor("#101014") else Color.WHITE
@@ -88,7 +102,7 @@ object Theme {
         dim -> mix(ink(back), back, 0.66f)
         good -> status(back, "#1B7A45", "#8FE3B0")
         warn -> status(back, "#9A5B00", "#FFC98A")
-        bad -> status(back, "#B3261E", "#FF9E94")
+        bad -> status(back, "#B3261E", "#FF6257")
         accent -> if (kotlin.math.abs(luma(accent) - luma(back)) < 70) ink(back) else accent
         else -> color
     }

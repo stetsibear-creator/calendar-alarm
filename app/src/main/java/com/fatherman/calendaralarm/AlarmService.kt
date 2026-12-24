@@ -49,6 +49,20 @@ class AlarmService : Service() {
         fun quietNow() {
             live?.hush()
         }
+
+        /** Ends the quiet spell at once. */
+        fun loudNow() {
+            live?.unhush()
+        }
+
+        /** The alarm screen is up, so the notification steps back and shows no banner. */
+        fun screenShown() {
+            live?.let {
+                it.seen = true
+                it.loud = false
+                it.goForeground()
+            }
+        }
     }
 
     private var sound: AlarmSound? = null
@@ -62,6 +76,61 @@ class AlarmService : Service() {
             Buzz.start(this, ring.vibrate)
             Strobe.start(this, ring.strobe)
         }
+    }
+
+    /** Separate from [handler], which is emptied whenever the sound changes. */
+    private val screen = android.os.Handler(android.os.Looper.getMainLooper())
+    /** The alarm screen has been up for this alarm. */
+    private var seen = false
+    /** The screen could not be opened directly, so a banner has to do. */
+    private var loud = false
+
+    /** Checks that the alarm screen really came up, and brings it back if he left it while it still rings. */
+    private val watchScreen = object : Runnable {
+        override fun run() {
+            if (!running) return
+            if (!AlarmActivity.visible) {
+                if (!seen) {
+                    if (!loud) {
+                        loud = true
+                        goForeground()
+                    }
+                    if (canTakeOver()) openScreen()
+                } else if (inUse() && canTakeOver()) openScreen()
+            }
+            screen.postDelayed(this, 10_000L)
+        }
+    }
+
+    /** Unlocked and lit, which is when Android would show only a banner. */
+    private fun inUse() = getSystemService(PowerManager::class.java).isInteractive &&
+        !getSystemService(android.app.KeyguardManager::class.java).isKeyguardLocked
+
+    /** Android lets this app open its screen over others with "Appear on top", or when it is already in front. */
+    private fun canTakeOver(): Boolean {
+        val mode = getSystemService(android.media.AudioManager::class.java).mode
+        // A phone call is never covered.
+        val onCall = mode != android.media.AudioManager.MODE_NORMAL
+        return !onCall && (MainActivity.showing || android.provider.Settings.canDrawOverlays(this))
+    }
+
+    private fun screenIntent() = Intent(this, AlarmActivity::class.java)
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+
+    private fun openScreen() {
+        try {
+            startActivity(screenIntent())
+        } catch (t: Throwable) {
+            AlarmLog.add(this, "Could not open the alarm screen: " + t.javaClass.simpleName)
+        }
+    }
+
+    private fun unhush() {
+        if (sound == null) return
+        quietUntil = 0L
+        sound?.quiet(0)
+        handler.removeCallbacks(buzzAgain)
+        buzzAgain.run()
     }
 
     private fun hush() {
@@ -86,6 +155,11 @@ class AlarmService : Service() {
             handle(intent)
         } catch (t: Throwable) {
             AlarmLog.add(this, "Error in alarm service: " + t.javaClass.simpleName + ": " + t.message)
+        }
+        val newest = AlarmEngine.ringing(this).maxByOrNull { it.ringingSince }
+        if (newest != null && newest.id != playing) {
+            seen = AlarmActivity.visible
+            loud = false
         }
         // Android requires this within seconds of every start, whatever the reason was.
         goForeground()
@@ -131,6 +205,9 @@ class AlarmService : Service() {
             if (first) RingTest.stop()
             hushOutput()
             playing = a.id
+            if (!AlarmActivity.visible && inUse() && canTakeOver()) openScreen()
+            screen.removeCallbacksAndMessages(null)
+            screen.postDelayed(watchScreen, 1_500L)
             ring = Ring.of(a, Prefs(this).usualRing())
             sound = AlarmSound(this, if (first) ring else ring.copy(fade = 0)).also { it.start() }
             buzzAgain.run()
@@ -160,6 +237,7 @@ class AlarmService : Service() {
         running = false
         live = null
         playing = ""
+        screen.removeCallbacksAndMessages(null)
         hushOutput()
     }
 
@@ -197,13 +275,13 @@ class AlarmService : Service() {
 
     private fun notification(): Notification {
         val list = AlarmEngine.ringing(this)
+        // With the full screen up or about to come up, a banner on top of it would only be in the way.
+        val still = list.isEmpty() || AlarmActivity.visible || seen || (!loud && inUse() && canTakeOver())
         val open = PendingIntent.getActivity(
-            this, 1,
-            Intent(this, AlarmActivity::class.java)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+            this, 1, screenIntent(),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
-        val b = Notification.Builder(this, Notices.CHANNEL_ALARM)
+        val b = Notification.Builder(this, if (still) Notices.CHANNEL_SHOWN else Notices.CHANNEL_ALARM)
             .setSmallIcon(R.drawable.ic_stat)
             .setContentTitle(
                 when (list.size) {
@@ -212,38 +290,16 @@ class AlarmService : Service() {
                     else -> list.size.toString() + " alarms ringing"
                 }
             )
-            .setContentText(if (list.size == 1) list[0].label else list.joinToString(", ") { it.title })
+            .setContentText("Tap to open the alarm")
             .setCategory(Notification.CATEGORY_ALARM)
             .setOngoing(true)
             .setVisibility(Notification.VISIBILITY_PUBLIC)
         if (list.isEmpty()) return b.build()
-        b.setFullScreenIntent(open, true)
-            .setContentIntent(open)
+        if (!still) b.setFullScreenIntent(open, true)
+        // No buttons: it can only be turned off on its own screen.
+        b.setContentIntent(open)
             // Swiping the notification away brings it back; it does not stop the alarm.
             .setDeleteIntent(servicePending(4, ACTION_SHOW, list))
-        b.addAction(
-            if (Reminders.forAlarms(this, list).isNotEmpty()) {
-                Notification.Action.Builder(null, "Read to turn off", open).build()
-            } else if (AlarmLogic.puzzleFor(list).isEmpty()) {
-                Notification.Action.Builder(
-                    null, if (list.all { it.source == Alarm.SOURCE_CALENDAR }) "I read it" else "Dismiss",
-                    servicePending(2, ACTION_DISMISS, list)
-                ).build()
-            } else {
-                Notification.Action.Builder(null, "Solve puzzle to turn off", open).build()
-            }
-        )
-        if (list.any { it.source == Alarm.SOURCE_CALENDAR }) {
-            b.addAction(Notification.Action.Builder(null, "Remind me later", open).build())
-        }
-        val usual = Prefs(this).usualRing()
-        if (AlarmLogic.canSnooze(list, usual)) {
-            b.addAction(
-                Notification.Action.Builder(
-                    null, "Snooze " + AlarmLogic.snoozeMinutes(list, usual) + " min", servicePending(3, ACTION_SNOOZE, list)
-                ).build()
-            )
-        }
         return b.build()
     }
 

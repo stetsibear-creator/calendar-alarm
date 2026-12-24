@@ -37,7 +37,20 @@ fun Ui.ringSheet(title: String, current: Ring, canAgain: Boolean, onDone: (Ring)
         }
         button(if (RingTest.playing) "■  Stop test" else "▶  Test", true) {
             if (RingTest.playing) RingTest.stop() else {
-                RingTest.start(act, r) { redraw() }
+                val blinks = r.strobe.isNotEmpty()
+                // The phone's own flashlight sign would jump in and out at the top with every flash.
+                fun topRow(show: Boolean) {
+                    if (!blinks || android.os.Build.VERSION.SDK_INT < 30) return
+                    for (w in listOf(act.window, d.window)) w?.insetsController?.let {
+                        val bars = android.view.WindowInsets.Type.statusBars()
+                        if (show) it.show(bars) else it.hide(bars)
+                    }
+                }
+                RingTest.start(act, r) {
+                    topRow(true)
+                    redraw()
+                }
+                topRow(false)
                 redraw()
             }
         }

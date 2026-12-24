@@ -296,7 +296,9 @@ object AlarmEngine {
             missed = split.missed
             var keep = split.keep
             if (missed.isNotEmpty()) {
-                keep = keep + missed.mapNotNull { AlarmLogic.nextRepeat(it, now) }
+                keep = keep + missed.mapNotNull { AlarmLogic.nextRepeat(it, now) } +
+                    // One of his own that was missed stays in the list, switched off, like one that rang.
+                    missed.filter { AlarmLogic.staysWhenDone(it) }.map { AlarmLogic.spent(it) }
                 s.save(keep)
                 s.addDone(missed.map { it.id }, now)
             }

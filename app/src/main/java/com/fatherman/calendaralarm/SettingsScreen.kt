@@ -274,6 +274,17 @@ class SettingsScreen(private val app: MainActivity) {
                     .putExtra(Settings.EXTRA_CHANNEL_ID, Notices.CHANNEL_ALARM)
             )
             Health.Item.FULL_SCREEN -> open(Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, pkg))
+            Health.Item.OVERLAY ->
+                // Android greys the switch out for apps not from a store until restricted settings are allowed.
+                if (!prefs.askedOverlay) {
+                    prefs.askedOverlay = true
+                    open(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, pkg))
+                    app.toast("Turn on Clock. If it is grey, come back and tap Fix again.")
+                } else {
+                    prefs.askedOverlay = false
+                    open(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkg))
+                    app.toast("Tap the 3 dots at the top right, then \"Allow restricted settings\". Then come back and tap Fix again.")
+                }
             Health.Item.EXACT -> open(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, pkg))
             Health.Item.BATTERY -> {
                 val pm = app.getSystemService(Context.POWER_SERVICE) as PowerManager

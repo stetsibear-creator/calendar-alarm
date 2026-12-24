@@ -64,7 +64,7 @@ fun Ui.iconButton(res: Int, what: String, color: Int = Theme.text, size: Int = 4
 }
 
 /** A setting: its name on the left, its value on the right. It reads as a line to edit, not a button. */
-fun Ui.setting(name: String, value: String, under: String = "", onClick: () -> Unit) {
+fun Ui.setting(name: String, value: String, under: String = "", onClick: () -> Unit): TextView? {
     val r = hrow()
     r.minimumHeight = dp(52)
     r.setPadding(dp(2), dp(8), 0, dp(8))
@@ -72,8 +72,10 @@ fun Ui.setting(name: String, value: String, under: String = "", onClick: () -> U
     val col = vcolumn(r)
     col.addView(label2(name, 16f))
     if (under.isNotEmpty()) col.addView(label2(under, 13f, Theme.dim))
+    var shown: TextView? = null
     if (value.isNotEmpty()) {
         val v = label2(value, 16f, Theme.accent)
+        shown = v
         v.gravity = Gravity.END
         v.maxWidth = dp(170)
         r.addView(v, LinearLayout.LayoutParams(-2, -2).also { it.marginStart = dp(10) })
@@ -81,6 +83,7 @@ fun Ui.setting(name: String, value: String, under: String = "", onClick: () -> U
     r.addView(label2("  \u203A", 20f, Theme.dim))
     r.contentDescription = "$name, $value"
     r.setOnClickListener { onClick() }
+    return shown
 }
 
 /** A number with a round minus and plus beside it. Tapping the number types it. */
