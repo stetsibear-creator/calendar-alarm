@@ -22,14 +22,17 @@ class LightService : Service() {
     companion object {
         private const val EXTRA_SCENE = "scene"
         private const val EXTRA_FADE = "fade"
+        private const val EXTRA_RESTART = "restart"
         private const val ACTION_STOP = "com.fatherman.calendaralarm.LIGHTS_STOP"
         private const val CHANNEL = "lights"
         private const val NOTIF_ID = 43
 
-        fun start(ctx: Context, scene: String, fade: Boolean) {
+        /** [restart] is for the Try buttons: start over even if this scene is already fading. */
+        fun start(ctx: Context, scene: String, fade: Boolean, restart: Boolean = false) {
             try {
                 ctx.startForegroundService(
                     Intent(ctx, LightService::class.java).putExtra(EXTRA_SCENE, scene).putExtra(EXTRA_FADE, fade)
+                        .putExtra(EXTRA_RESTART, restart)
                 )
             } catch (t: Throwable) {
                 AlarmLog.add(ctx, "Lights not started: " + t.javaClass.simpleName)
@@ -53,7 +56,7 @@ class LightService : Service() {
             return START_NOT_STICKY
         }
         // Several alarms with one scene must not start the fade over.
-        if (worker != null && id == scene) return START_NOT_STICKY
+        if (worker != null && id == scene && intent?.getBooleanExtra(EXTRA_RESTART, false) != true) return START_NOT_STICKY
         worker?.interrupt()
         scene = id
         val fade = intent?.getBooleanExtra(EXTRA_FADE, true) ?: true

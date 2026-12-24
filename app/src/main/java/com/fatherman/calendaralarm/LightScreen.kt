@@ -51,7 +51,7 @@ fun Ui.lightSettings(app: MainActivity) {
 }
 
 private val bulbModes = listOf("color" to "Color", "white" to "White", "off" to "Off", "" to "Leave it")
-private val warmths = listOf(2200 to "Candle", 2700 to "Warm", 4000 to "Neutral", 6500 to "Daylight")
+private val warmths = listOf(2700 to "Warm", 3500 to "Soft", 4500 to "Neutral", 6500 to "Daylight")
 
 private fun Ui.sceneSheet(app: MainActivity, start: LightScene) {
     // Lights found after the scene was made are offered too.
@@ -103,8 +103,8 @@ private fun Ui.sceneSheet(app: MainActivity, start: LightScene) {
             }
         }
         row(
-            "Try it now" to { keep(); Prefs(act).lightsLast = ""; LightService.start(act, s.id, false) },
-            "Try with fade" to { keep(); Prefs(act).lightsLast = ""; LightService.start(act, s.id, true) }
+            "Try it now" to { keep(); Prefs(act).lightsLast = ""; LightService.start(act, s.id, false, restart = true) },
+            "Try with fade" to { keep(); Prefs(act).lightsLast = ""; LightService.start(act, s.id, true, restart = true) }
         )
         button("Delete scene") {
             deleted = true
@@ -123,7 +123,7 @@ private fun Ui.bulbColor(current: Int, onPick: (Int) -> Unit) {
     val hsv = FloatArray(3)
     Color.colorToHSV(current or 0xFF000000.toInt(), hsv)
     hsv[2] = 1f
-    val d = sheet("Bulb color") { d, _ ->
+    sheet("Bulb color") { d, _ ->
         val wheel = HueWheel(act, hsv)
         wheel.onChange = { wheel.invalidate() }
         box.addView(wheel, LinearLayout.LayoutParams(dp(230), dp(230)).also {
@@ -135,5 +135,4 @@ private fun Ui.bulbColor(current: Int, onPick: (Int) -> Unit) {
             d.dismiss()
         }
     }
-    d.show()
 }
