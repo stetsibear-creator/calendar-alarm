@@ -48,6 +48,9 @@ class AlarmActivity : Activity() {
     private var shownIds: Array<String> = emptyArray()
     private var puzzleViews: PuzzleViews? = null
     private var middleBack = 0
+    /** The typing puzzle's button at the very bottom: what it says, whether it works yet, what it does. */
+    private var finishState: Triple<String, Boolean, () -> Unit>? = null
+    private var finishButton: Button? = null
 
     private val updateReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -232,6 +235,9 @@ class AlarmActivity : Activity() {
     private fun stopPuzzle() {
         puzzleViews?.stop()
         puzzleViews = null
+        finishState = null
+        finishButton?.let { (it.parent as? android.view.ViewGroup)?.removeView(it) }
+        finishButton = null
     }
 
     // ---------- drawing ----------
@@ -347,6 +353,7 @@ class AlarmActivity : Activity() {
     private fun footer(list: List<Alarm>, locked: Boolean, asksTomorrow: Boolean) {
         bottom.removeAllViews()
         quietBox = null
+        finishButton = null
         val ui = Ui(this, bottom, Theme.alarmBottom)
         val usual = Prefs(this).usualRing()
         if (locked && stage == Stage.PUZZLE) {
@@ -388,7 +395,13 @@ class AlarmActivity : Activity() {
                 send(AlarmService.ACTION_SNOOZE)
             }
         }
-        if (stage == Stage.PUZZLE) return
+        if (stage == Stage.PUZZLE) {
+            finishState?.let { state ->
+                finishButton = big(ui, state.first, true) { finishState?.third?.invoke() }
+                showFinish()
+            }
+            return
+        }
         val wait = Prefs(this).nagMinutes
         val name = when {
             choosing -> if (wait > 0) "Ask me again in " + hoursText(wait) else "Dismiss"
@@ -407,6 +420,16 @@ class AlarmActivity : Activity() {
 
     // ---------- puzzle ----------
 
+    /** Faded and dead until the typing is good enough. */
+    private fun showFinish() {
+        val state = finishState ?: return
+        finishButton?.let {
+            it.text = state.first
+            it.isEnabled = state.second
+            it.alpha = if (state.second) 1f else 0.35f
+        }
+    }
+
     /** What has to be solved, in the order it will be asked. */
     private fun puzzleName(list: List<Alarm>): String {
         val puzzle = AlarmLogic.puzzleFor(list)
@@ -424,10 +447,15 @@ class AlarmActivity : Activity() {
 
     private fun puzzle(puzzle: String, reading: List<String>) {
         val asksTomorrow = AlarmEngine.ringing(this).any { it.role == Planner.TOMORROW }
-        fun show(spec: String, then: () -> Unit) {
+        fun show(spec: String, more: Boolean = false, then: () -> Unit) {
             try {
                 stopPuzzle()
                 puzzleViews = PuzzleViews(this, middle, middleBack) { then() }
+                puzzleViews?.lastLabel = if (more) "Next" else "Dismiss"
+                puzzleViews?.gate = { label, ready, onTap ->
+                    finishState = Triple(label, ready, onTap)
+                    showFinish()
+                }
                 puzzleViews?.show(spec, reading)
             } catch (t: Throwable) {
                 AlarmLog.add(this, "Puzzle failed: " + t.javaClass.simpleName)
@@ -439,7 +467,7 @@ class AlarmActivity : Activity() {
         }
         // Reminders of one alarm are typed even when another alarm's puzzle is the one asked.
         if (reading.isEmpty() || Puzzles.type(puzzle) == Puzzles.TYPE) show(puzzle) { solved(asksTomorrow) }
-        else show(Puzzles.typeSpec(Puzzles.ENDS, 0)) {
+        else show(Puzzles.typeSpec(Puzzles.ENDS, 0), more = puzzle.isNotEmpty()) {
             if (puzzle.isEmpty()) solved(asksTomorrow) else show(puzzle) { solved(asksTomorrow) }
         }
     }

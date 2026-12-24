@@ -32,6 +32,11 @@ class PuzzleViews(
 
     fun stop() = handler.removeCallbacksAndMessages(null)
 
+    /** Where the typing puzzle's finishing button lives, when the screen has its own place for it. */
+    var gate: ((label: String, ready: Boolean, onTap: () -> Unit) -> Unit)? = null
+    /** What that button says on the last line. */
+    var lastLabel = "Dismiss"
+
     /** [spec] is the puzzle with its settings; [lines] are the reminders for the typing one. */
     fun show(spec: String, lines: List<String> = emptyList()) {
         box.removeAllViews()
@@ -247,6 +252,8 @@ class PuzzleViews(
         val targets = (1..Puzzles.repeats(spec)).flatMap { if (mode == Puzzles.ONE) Puzzles.targets(mode, from) else once }
         var index = 0
         var done = false
+        var ready = false
+        var own: Button? = null
         val head = title("")
         // For single words the reminders stay on screen, with the words to type marked.
         if (mode == Puzzles.ENDS || mode == Puzzles.WORDS) list(from, once)
@@ -271,6 +278,28 @@ class PuzzleViews(
         box.addView(input, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = ui.dp(10) })
         val status = ui.note("")
 
+        fun advance() {
+            if (!ready || done) return
+            if (index == targets.size - 1) {
+                done = true
+                solved()
+            } else {
+                index++
+                input.text.clear()
+            }
+        }
+        if (gate == null) own = ui.button(lastLabel, true) { advance() }
+
+        fun offer() {
+            val label = if (index == targets.size - 1) lastLabel else "Next"
+            gate?.invoke(label, ready) { advance() }
+            own?.let {
+                it.text = label
+                it.isEnabled = ready
+                it.alpha = if (ready) 1f else 0.35f
+            }
+        }
+
         fun paint(typed: String) {
             val target = targets[index]
             val p = Puzzles.progress(typed, target, percent)
@@ -293,6 +322,9 @@ class PuzzleViews(
             status.text = if (p.mistakes == 0) "Capitals and punctuation do not matter."
                 else "Mistakes: ${p.mistakes}. Allowed in this line: ${p.allowed}."
             status.setTextColor(Theme.fit(if (over) Theme.warn else Theme.dim, back))
+            // As many letters as the line has, with no more mistakes than allowed.
+            ready = !over && Puzzles.plain(typed).first.length >= Puzzles.plain(target).first.length
+            offer()
         }
 
         input.addTextChangedListener(object : TextWatcher {
@@ -302,16 +334,6 @@ class PuzzleViews(
                 (act as? AlarmActivity)?.touched()
                 val typed = s?.toString() ?: ""
                 if (done) return
-                if (Puzzles.progress(typed, targets[index], percent).done) {
-                    if (index == targets.size - 1) {
-                        done = true
-                        solved()
-                        return
-                    }
-                    index++
-                    s?.clear()
-                    return
-                }
                 paint(typed)
             }
         })
