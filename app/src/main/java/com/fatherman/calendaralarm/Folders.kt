@@ -27,6 +27,9 @@ object Folders {
 
     fun delete(ctx: Context, id: String) = store(ctx, all(ctx).filter { it.id != id })
 
+    /** The whole list at once, in this order. */
+    fun replace(ctx: Context, list: List<Folder>) = store(ctx, list)
+
     private fun store(ctx: Context, list: List<Folder>) {
         val arr = JSONArray()
         for (f in list) arr.put(JSONObject().put("id", f.id).put("name", f.name).put("pinned", f.pinned))

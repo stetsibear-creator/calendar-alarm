@@ -64,11 +64,10 @@ class MainActivity : Activity() {
 
     /** True while alarms are being selected, even with none ticked. */
     var picking = false
-    /** Alarms picked by tap and hold, and the ones just deleted, for Undo. */
+    /** Alarms and whole folders picked by tap and hold, and what was just deleted, for Undo. */
     val picked = LinkedHashSet<String>()
-    var removed: List<Alarm> = emptyList()
-    /** The folder deleted together with [removed], if any. */
-    var removedFolder: Folder? = null
+    val pickedFolders = LinkedHashSet<String>()
+    var undo: Picking.Undo? = null
     private lateinit var actions: LinearLayout
 
     fun refreshActions() = Picking.bar(this, actions)
@@ -311,8 +310,7 @@ class MainActivity : Activity() {
     fun show(name: String) {
         if (name == SETTINGS && tab != SETTINGS) before = tab
         tab = name
-        picking = false
-        picked.clear()
+        Picking.stop(this)
         render()
         scroll.scrollTo(0, 0)
     }
@@ -326,8 +324,7 @@ class MainActivity : Activity() {
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
         if (picking) {
-            picking = false
-            picked.clear()
+            Picking.stop(this)
             render()
             return
         }
