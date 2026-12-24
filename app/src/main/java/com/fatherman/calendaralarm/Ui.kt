@@ -47,12 +47,12 @@ class Ui(val act: Activity, val box: LinearLayout, val back: Int = Theme.bg) {
     ).also { it.topMargin = dp(top) }
 
     /** A rounded panel. */
-    fun card(build: Ui.() -> Unit) {
+    fun card(top: Int = 12, build: Ui.() -> Unit) {
         val inner = LinearLayout(act)
         inner.orientation = LinearLayout.VERTICAL
         inner.background = rounded(Theme.surface, 24).apply { setStroke(dp(1), Theme.line) }
-        inner.setPadding(dp(18), dp(14), dp(18), dp(16))
-        box.addView(inner, full(12))
+        inner.setPadding(dp(14), dp(12), dp(14), dp(14))
+        box.addView(inner, full(top))
         Ui(act, inner, Theme.surface).build()
     }
 

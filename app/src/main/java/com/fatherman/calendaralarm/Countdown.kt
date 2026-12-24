@@ -8,6 +8,8 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.os.SystemClock
+import android.widget.RemoteViews
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -52,24 +54,26 @@ object Countdown {
             val open = PendingIntent.getActivity(
                 ctx, 0, Intent(ctx, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
             )
-            val live = android.os.Bundle()
-            live.putBoolean("android.requestPromotedOngoing", true)
+            // Its own layout, so the ticking time can be the big line.
+            val view = RemoteViews(ctx.packageName, R.layout.countdown)
+            view.setTextViewText(R.id.count_title, "Time left until " + wake.title)
+            view.setChronometerCountDown(R.id.count_time, true)
+            view.setChronometer(R.id.count_time, SystemClock.elapsedRealtime() + (wake.fireAt - now), null, true)
+            view.setTextViewText(R.id.count_at, "(rings at " + SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(wake.fireAt)) + ")")
             nm.notify(
                 ID, Notification.Builder(ctx, CHANNEL)
                     .setSmallIcon(R.drawable.ic_stat)
                     .setContentTitle("Time left until " + wake.title)
-                    .setContentText("Rings at " + SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(wake.fireAt)))
+                    .setStyle(Notification.DecoratedCustomViewStyle())
+                    .setCustomContentView(view)
+                    .setCustomBigContentView(view)
                     .setContentIntent(open)
-                    .setWhen(wake.fireAt)
-                    .setShowWhen(true)
-                    .setUsesChronometer(true)
-                    .setChronometerCountDown(true)
+                    .setShowWhen(false)
                     .setOngoing(true)
                     .setOnlyAlertOnce(true)
                     .setVisibility(Notification.VISIBILITY_PUBLIC)
                     // Android lets it be swiped away, so it is put back when that happens.
                     .setDeleteIntent(again)
-                    .addExtras(live)
                     .setTimeoutAfter(wake.fireAt - now)
                     .build()
             )

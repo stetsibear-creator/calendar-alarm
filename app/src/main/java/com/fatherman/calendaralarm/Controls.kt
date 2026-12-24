@@ -131,14 +131,14 @@ fun Ui.weekdays(mask: Int, onToggle: (Int) -> Unit) {
     }
 }
 
-fun Ui.styleSwitch(w: Switch) {
-    fun thumb(color: Int) = InsetDrawable(rounded(color, 12, Hex.REGULAR).apply {
-        setSize(dp(26), dp(26))
-    }, dp(3))
+fun Ui.styleSwitch(w: Switch, big: Boolean = false) {
+    fun thumb(color: Int) = InsetDrawable(rounded(color, if (big) 22 else 12, Hex.REGULAR).apply {
+        setSize(dp(if (big) 44 else 26), dp(if (big) 44 else 26))
+    }, dp(if (big) 4 else 3))
 
-    fun track(color: Int) = rounded(color, 16, Hex.POINTED).apply {
-        setStroke(dp(1), edge())
-        setSize(dp(56), dp(32))
+    fun track(color: Int) = rounded(color, if (big) 28 else 16, Hex.POINTED).apply {
+        setStroke(dp(if (big) 2 else 1), edge())
+        setSize(dp(if (big) 104 else 56), dp(if (big) 56 else 32))
     }
     // Dull green when on, dull red when off.
     val green = Theme.blend(android.graphics.Color.parseColor("#35A862"), Theme.surface, 0.45f)
@@ -159,7 +159,8 @@ fun Ui.styleSwitch(w: Switch) {
 /** A switch with no words, for a row that already has them. */
 fun Ui.bareSwitch(on: Boolean, what: String, onChange: (Boolean) -> Unit): Switch {
     val w = Switch(act)
-    styleSwitch(w)
+    // The switches in the alarm list, about three times the usual size.
+    styleSwitch(w, big = true)
     w.isChecked = on
     w.contentDescription = what
     w.setOnCheckedChangeListener { _, v -> onChange(v) }
