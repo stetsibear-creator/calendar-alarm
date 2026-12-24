@@ -17,8 +17,8 @@ class AlarmsScreen(private val app: MainActivity) {
     fun render(ui: Ui) {
         val saved = AlarmEngine.all(app)
         val waiting = saved.filter { !it.ringing }.sortedBy { it.fireAt }
-        tonight(ui, saved)
-        tomorrow(ui, waiting)
+        if (prefs.showTonight) tonight(ui, saved)
+        if (prefs.showReminder) tomorrow(ui, waiting)
 
         for ((group, list) in waiting.filter { it.source == Alarm.SOURCE_PLAN }.groupBy { it.group }) wakeUps(ui, group, list)
 
@@ -167,7 +167,7 @@ class AlarmsScreen(private val app: MainActivity) {
             val col = vcolumn(r)
             val name = LinearLayout(act)
             name.gravity = android.view.Gravity.CENTER_VERTICAL
-            name.addView(label2("Tonight", 24f, light = true))
+            name.addView(label2(prefs.tonightName, 24f, light = true))
             if (next != null) name.addView(badge(next), LinearLayout.LayoutParams(-2, -2).also { it.marginStart = dp(12) })
             col.addView(name)
             val status = when {
@@ -177,7 +177,7 @@ class AlarmsScreen(private val app: MainActivity) {
             }
             if (status.isNotEmpty()) col.addView(label2(status, 14f, if (next == null) Theme.warn else Theme.dim))
             r.addView(label2("\u203A", 30f, Theme.dim))
-            r.contentDescription = "Tonight"
+            r.contentDescription = prefs.tonightName
         }
     }
 
@@ -267,7 +267,7 @@ class AlarmsScreen(private val app: MainActivity) {
         val col = vcolumn(r)
         val name = LinearLayout(ui.act)
         name.gravity = android.view.Gravity.CENTER_VERTICAL
-        name.addView(label2((if (isOpen) "▾  " else "▸  ") + "Set alarm reminder", 17f))
+        name.addView(label2((if (isOpen) "▾  " else "▸  ") + prefs.reminderName, 17f))
         if (next != null && at >= 0) name.addView(badge(next), LinearLayout.LayoutParams(-2, -2).also { it.marginStart = ui.dp(10) })
         col.addView(name)
         col.addView(label2(under, 13f, Theme.dim))
@@ -277,7 +277,7 @@ class AlarmsScreen(private val app: MainActivity) {
             if (!app.open.remove("tomorrow")) app.open.add("tomorrow")
             app.render()
         }
-        r.addView(bareSwitch(at >= 0, "Set alarm reminder on or off") {
+        r.addView(bareSwitch(at >= 0, prefs.reminderName + " on or off") {
             prefs.tomorrowAt = if (it) 20 * 60 else -1
             AlarmEngine.ensureTomorrow(app)
             AlarmEngine.ringNextReminder(app)

@@ -282,7 +282,7 @@ class MainActivity : Activity() {
         val r = ui.hrow()
         if (tab == TONIGHT) r.addView(knob(ui, R.drawable.ic_back, "Back to alarms") { show(ALARMS) },
             LinearLayout.LayoutParams(ui.dp(52), ui.dp(56)).also { it.marginEnd = ui.dp(8) })
-        val title = ui.label2(tab, 30f, light = true)
+        val title = ui.label2(if (tab == TONIGHT) prefs.tonightName else tab, 30f, light = true)
         r.addView(title, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         if (tab != SETTINGS && Health.problems(this).isNotEmpty()) {
             val warn = ui.label2("\u26A0", 24f, Theme.warn)

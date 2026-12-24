@@ -42,6 +42,7 @@ class SettingsScreen(private val app: MainActivity) {
                 }
             }
         }
+        topEntries(ui)
         sound(ui)
         ui.section("Quiet while I touch the screen", app.open, app::render) {
             quietTimes(this)
@@ -52,6 +53,36 @@ class SettingsScreen(private val app: MainActivity) {
         log(ui)
         colors(ui)
         icons(ui)
+    }
+
+    /** Show, hide and rename the two fixed entries. One that is on cannot be hidden. */
+    private fun topEntries(ui: Ui) = ui.section("Top of the alarm list", app.open, app::render) {
+        fun entry(name: String, shown: Boolean, on: Boolean, why: String, show: (Boolean) -> Unit, rename: (String) -> Unit) {
+            switch("Show " + name, shown) {
+                if (!it && on) confirm("You can't hide \"$name\" while it is on. $why", "OK") {}
+                else show(it)
+                app.render()
+            }
+            setting("Rename", name) {
+                askText("New name (empty = normal name)", name) { new ->
+                    rename(new)
+                    app.render()
+                }
+            }
+        }
+        val reminder = prefs.reminderName
+        entry(
+            reminder, prefs.showReminder, prefs.tomorrowAt >= 0,
+            "Turn off its switch on the Alarms tab first.", { prefs.showReminder = it }
+        ) {
+            prefs.reminderName = it
+            AlarmEngine.ensureTomorrow(app)
+        }
+        entry(
+            prefs.tonightName, prefs.showTonight,
+            AlarmEngine.all(app).any { it.source == Alarm.SOURCE_PLAN && it.enabled },
+            "Turn off the switch on its wake-up group on the Alarms tab first.", { prefs.showTonight = it }
+        ) { prefs.tonightName = it }
     }
 
     /** The usual length, and five quick buttons: a tap loads one, a double tap changes it. */

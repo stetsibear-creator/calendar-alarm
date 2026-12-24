@@ -126,8 +126,8 @@ class TonightScreen(private val app: MainActivity) {
         ui.button(if (hasSet) "Delete $morningDay's wake-up alarms" else "No wake-up alarm $morningDay (stop reminding me)") {
             val set = AlarmEngine.all(app).filter { it.group == morning }.map { it.id }.toSet()
             ui.confirm(
-                if (set.isEmpty()) "No wake-up alarm on $morningDay? \"Set alarm reminder\" stops asking."
-                else "Delete the ${set.size} alarms set for $morningDay morning? \"Set alarm reminder\" stops asking.",
+                if (set.isEmpty()) "No wake-up alarm on $morningDay? \"${prefs.reminderName}\" stops asking."
+                else "Delete the ${set.size} alarms set for $morningDay morning? \"${prefs.reminderName}\" stops asking.",
                 if (set.isEmpty()) "No alarm" else "Delete"
             ) {
                 if (set.isNotEmpty()) AlarmEngine.remove(app, set)

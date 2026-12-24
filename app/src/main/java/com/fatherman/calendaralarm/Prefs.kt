@@ -208,6 +208,23 @@ class Prefs(context: Context) {
         set(v) { sp.edit().putInt("nagMinutes", v).apply() }
 
     /** The morning he chose to have no alarms (see Planner.comingMorning). */
+    /** His names for the two fixed entries at the top of the alarm list. */
+    var reminderName: String
+        get() = (sp.getString("reminderName", "") ?: "").ifEmpty { "Set alarm reminder" }
+        set(v) { sp.edit().putString("reminderName", v).apply() }
+
+    var tonightName: String
+        get() = (sp.getString("tonightName", "") ?: "").ifEmpty { "Tonight" }
+        set(v) { sp.edit().putString("tonightName", v).apply() }
+
+    var showReminder: Boolean
+        get() = sp.getBoolean("showReminder", true)
+        set(v) { sp.edit().putBoolean("showReminder", v).apply() }
+
+    var showTonight: Boolean
+        get() = sp.getBoolean("showTonight", true)
+        set(v) { sp.edit().putBoolean("showTonight", v).apply() }
+
     /** The alarm list's folders (see Folders). */
     var foldersJson: String
         get() = sp.getString("folders", "") ?: ""

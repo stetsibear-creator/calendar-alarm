@@ -21,7 +21,7 @@ object AlarmLog {
     fun group(a: Alarm): String = when {
         a.source == Alarm.SOURCE_PLAN -> "Wake-up " + SimpleDateFormat("MMM d", Locale.US).format(Date(planDay(a)))
         a.source == Alarm.SOURCE_TIMER -> "Timers"
-        a.role == Planner.TOMORROW -> "Set alarm reminder"
+        a.role == Planner.TOMORROW -> a.title
         a.source == Alarm.SOURCE_CALENDAR -> "Calendar: " + a.title
         else -> a.title
     }
