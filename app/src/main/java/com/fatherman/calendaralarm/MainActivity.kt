@@ -53,6 +53,8 @@ class MainActivity : Activity() {
     private var tab = ALARMS
     /** The tab to go back to from settings. */
     private var before = ALARMS
+    /** Which of the colors is being changed. */
+    var colorKey = "bg"
     /** What the timer wheels stand at, in seconds. */
     var timerSeconds = 0
     /** The loadout whose settings are showing on the Tonight screen. */
@@ -158,15 +160,20 @@ class MainActivity : Activity() {
         return v is android.view.ViewGroup && (0 until v.childCount).any { slidesSideways(v.getChildAt(it), x, y) }
     }
 
+    private fun styleAdd(plus: ImageView) {
+        val ui = Ui(this, LinearLayout(this))
+        plus.setColorFilter(Theme.onAccent)
+        plus.background = pressable(ui.rounded(Theme.accent, 32, Hex.REGULAR).apply { setStroke(ui.dp(2), Theme.onAccent) }, Theme.onAccent)
+    }
+
     /** The round "+" in the corner of the alarm list. */
     private fun addButton(): View {
-        val ui = Ui(this, LinearLayout(this))
         val plus = ImageView(this)
+        styleAdd(plus)
+        val ui = Ui(this, LinearLayout(this))
         plus.setImageResource(R.drawable.ic_add)
-        plus.setColorFilter(Theme.onAccent)
         val pad = ui.dp(18)
         plus.setPadding(pad, pad, pad, pad)
-        plus.background = pressable(ui.rounded(Theme.accent, 32, Hex.REGULAR).apply { setStroke(ui.dp(2), Theme.onAccent) }, Theme.onAccent)
         plus.elevation = ui.dp(6).toFloat()
         plus.contentDescription = "Add alarm"
         plus.setOnClickListener { AlarmsScreen(this).edit(Ui(this, content), null) }
@@ -220,6 +227,9 @@ class MainActivity : Activity() {
         Theme.load(this)
         Theme.bars(window)
         page.background = Theme.background(resources.displayMetrics.density)
+        // The round button and the warning strip are only made once.
+        styleAdd(add as ImageView)
+        banner.setBackgroundColor(Theme.alert)
         render()
     }
 

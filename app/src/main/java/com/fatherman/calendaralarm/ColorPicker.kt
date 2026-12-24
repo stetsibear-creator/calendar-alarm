@@ -19,134 +19,129 @@ import kotlin.math.hypot
 import kotlin.math.min
 import kotlin.math.sin
 
-/** The color pop-up, laid out like the one in his Lucid Alarms app. */
-fun Ui.colorSheet(app: MainActivity) {
-    var key = Theme.parts[0].key
-    val before = Theme.parts.map { Theme.colorOf(app, it.key) }
-    val d = sheet("Colors") { dialog, redraw ->
-        val swatches = HashMap<String, View>()
-        for (part in Theme.parts) {
-            val r = LinearLayout(act)
-            r.orientation = LinearLayout.HORIZONTAL
-            r.gravity = Gravity.CENTER_VERTICAL
-            r.setPadding(dp(10), dp(8), dp(10), dp(8))
-            val on = part.key == key
-            r.background = rounded(Theme.surface, 14).also {
-                it.setStroke(dp(if (on) 2 else 1), if (on) Theme.fit(Theme.accent, Theme.surface) else Theme.raised)
-            }
-            val sw = View(act)
-            sw.background = swatch(this, Theme.colorOf(act, part.key))
-            swatches[part.key] = sw
-            r.addView(sw, LinearLayout.LayoutParams(dp(40), dp(40)).also { it.marginEnd = dp(12) })
-            val words = TextView(act)
-            words.text = part.name + "\n" + part.use
-            words.textSize = 15f
-            words.setTextColor(Theme.fit(Theme.text, Theme.surface))
-            r.addView(words)
-            r.setOnClickListener {
-                key = part.key
-                redraw()
-            }
-            box.addView(r, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = dp(8) })
-            if (part.key == "bg") subfold("gradient", "Background gradient", app.open, redraw) { gradientControls(app, redraw) }
+/** The color choices, straight under the "Color schematics" title. */
+fun Ui.colorPanel(app: MainActivity) {
+    val key = app.colorKey
+    // Everything is painted again with the new colors.
+    val redraw: () -> Unit = { app.reskin() }
+    val swatches = HashMap<String, View>()
+    for (part in Theme.parts) {
+        val r = LinearLayout(act)
+        r.orientation = LinearLayout.HORIZONTAL
+        r.gravity = Gravity.CENTER_VERTICAL
+        r.setPadding(dp(10), dp(8), dp(10), dp(8))
+        val on = part.key == key
+        r.background = rounded(Theme.surface, 14).also {
+            it.setStroke(dp(if (on) 2 else 1), if (on) Theme.fit(Theme.accent, Theme.surface) else Theme.raised)
         }
-
-        val hsv = FloatArray(3)
-        Color.colorToHSV(Theme.colorOf(act, key), hsv)
-        val wheel = HueWheel(act, hsv)
-        val bar = ValueBar(act, hsv)
-        val hex = TextView(act)
-        hex.text = hexOf(Theme.colorOf(act, key))
-        hex.gravity = Gravity.CENTER
-        hex.textSize = 15f
-        hex.setTextColor(Theme.fit(Theme.text, Theme.surface))
-        // A sample of what the chosen color paints, redrawn while he drags.
-        val demo = LinearLayout(act)
-        demo.orientation = LinearLayout.VERTICAL
-        demo.setPadding(dp(12), dp(6), dp(12), dp(12))
-        fun paintDemo() {
-            demo.removeAllViews()
-            val c = Theme.colorOf(act, key)
-            val panel = Theme.colorOf(act, "surface")
-            demo.background = rounded(panel, 18).apply { setStroke(dp(1), Theme.blend(Theme.ink(panel), panel, 0.4f)) }
-            fun sample(words: String, fill: Int, line: Int, width: Int = 1) {
-                val t = TextView(act)
-                t.text = words
-                t.textSize = 15f
-                t.gravity = Gravity.CENTER
-                t.setTextColor(Theme.ink(fill))
-                t.background = rounded(fill, 14).apply { setStroke(dp(width), line) }
-                demo.addView(t, LinearLayout.LayoutParams(-1, dp(44)).also { it.topMargin = dp(6) })
-            }
-            fun bar() {
-                val s = android.widget.SeekBar(act)
-                s.progress = 60
-                s.progressTintList = android.content.res.ColorStateList.valueOf(c)
-                s.thumbTintList = android.content.res.ColorStateList.valueOf(c)
-                s.setOnTouchListener { _, _ -> true }
-                demo.addView(s, LinearLayout.LayoutParams(-1, dp(36)).also { it.topMargin = dp(6) })
-            }
-            val edge = Theme.blend(Theme.ink(c), c, 0.45f)
-            when (key) {
-                "bg" -> sample("Inner box", c, edge)
-                "surface" -> sample("Panel", c, edge)
-                "raised" -> {
-                    sample("Button", c, edge)
-                    sample("Border", panel, c, 3)
-                    bar()
-                }
-                else -> {
-                    sample("Selected", c, edge)
-                    sample("Highlight", panel, c, 3)
-                    bar()
-                }
-            }
-        }
-        paintDemo()
-        fun changed(done: Boolean) {
-            val c = Color.HSVToColor(hsv)
-            Prefs(act).setColorOverride(key, hexOf(c))
-            swatches[key]?.background = swatch(this, c)
-            hex.text = hexOf(c)
-            paintDemo()
-            wheel.invalidate()
-            bar.invalidate()
-            if (done) {
-                Theme.load(act)
-                // Rebuilt after the touch is finished, not in the middle of it.
-                box.post { redraw() }
-            }
-        }
-        wheel.onChange = { changed(it) }
-        bar.onChange = { changed(it) }
-        box.addView(demo, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = dp(12) })
-        box.addView(wheel, LinearLayout.LayoutParams(dp(230), dp(230)).also {
-            it.gravity = Gravity.CENTER_HORIZONTAL
-            it.topMargin = dp(14)
-        })
-        label("DARKNESS")
-        box.addView(bar, LinearLayout.LayoutParams(dp(230), dp(34)).also {
-            it.gravity = Gravity.CENTER_HORIZONTAL
-            it.topMargin = dp(10)
-        })
-        box.addView(hex, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = dp(6) })
-
-        button("Return this color to default") {
-            Prefs(act).setColorOverride(key, "")
-            Theme.load(act)
+        val sw = View(act)
+        sw.background = swatch(this, Theme.colorOf(act, part.key))
+        swatches[part.key] = sw
+        r.addView(sw, LinearLayout.LayoutParams(dp(40), dp(40)).also { it.marginEnd = dp(12) })
+        val words = TextView(act)
+        words.text = part.name + "\n" + part.use
+        words.textSize = 15f
+        words.setTextColor(Theme.fit(Theme.text, Theme.surface))
+        r.addView(words)
+        r.setOnClickListener {
+            app.colorKey = part.key
             redraw()
         }
-        button("Reset all colors") {
-            val p = Prefs(act)
-            p.scheme = ""
-            for (part in Theme.parts) p.setColorOverride(part.key, "")
-            Theme.load(act)
-            redraw()
-        }
-        button("Done", true) { dialog.dismiss() }
+        box.addView(r, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = dp(8) })
+        if (part.key == "bg") subfold("gradient", "Background gradient", app.open, redraw) { gradientControls(app, redraw) }
     }
-    d.setOnDismissListener {
-        if (before != Theme.parts.map { Theme.colorOf(app, it.key) }) app.recreate()
+
+    val hsv = FloatArray(3)
+    Color.colorToHSV(Theme.colorOf(act, key), hsv)
+    val wheel = HueWheel(act, hsv)
+    val bar = ValueBar(act, hsv)
+    val hex = TextView(act)
+    hex.text = hexOf(Theme.colorOf(act, key))
+    hex.gravity = Gravity.CENTER
+    hex.textSize = 15f
+    hex.setTextColor(Theme.fit(Theme.text, Theme.surface))
+    // A sample of what the chosen color paints, redrawn while he drags.
+    val demo = LinearLayout(act)
+    demo.orientation = LinearLayout.VERTICAL
+    demo.setPadding(dp(12), dp(6), dp(12), dp(12))
+    fun paintDemo() {
+        demo.removeAllViews()
+        val c = Theme.colorOf(act, key)
+        val panel = Theme.colorOf(act, "surface")
+        demo.background = rounded(panel, 18).apply { setStroke(dp(1), Theme.blend(Theme.ink(panel), panel, 0.4f)) }
+        fun sample(words: String, fill: Int, line: Int, width: Int = 1) {
+            val t = TextView(act)
+            t.text = words
+            t.textSize = 15f
+            t.gravity = Gravity.CENTER
+            t.setTextColor(Theme.ink(fill))
+            t.background = rounded(fill, 14).apply { setStroke(dp(width), line) }
+            demo.addView(t, LinearLayout.LayoutParams(-1, dp(44)).also { it.topMargin = dp(6) })
+        }
+        fun bar() {
+            val s = android.widget.SeekBar(act)
+            s.progress = 60
+            s.progressTintList = android.content.res.ColorStateList.valueOf(c)
+            s.thumbTintList = android.content.res.ColorStateList.valueOf(c)
+            s.setOnTouchListener { _, _ -> true }
+            demo.addView(s, LinearLayout.LayoutParams(-1, dp(36)).also { it.topMargin = dp(6) })
+        }
+        val edge = Theme.blend(Theme.ink(c), c, 0.45f)
+        when (key) {
+            "bg" -> sample("Inner box", c, edge)
+            "surface" -> sample("Panel", c, edge)
+            "raised" -> {
+                sample("Button", c, edge)
+                sample("Border", panel, c, 3)
+                bar()
+            }
+            else -> {
+                sample("Selected", c, edge)
+                sample("Highlight", panel, c, 3)
+                bar()
+            }
+        }
+    }
+    paintDemo()
+    fun changed(done: Boolean) {
+        val c = Color.HSVToColor(hsv)
+        Prefs(act).setColorOverride(key, hexOf(c))
+        swatches[key]?.background = swatch(this, c)
+        hex.text = hexOf(c)
+        paintDemo()
+        wheel.invalidate()
+        bar.invalidate()
+        if (done) {
+            Theme.load(act)
+            // Rebuilt after the touch is finished, not in the middle of it.
+            box.post { redraw() }
+        }
+    }
+    wheel.onChange = { changed(it) }
+    bar.onChange = { changed(it) }
+    box.addView(demo, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = dp(12) })
+    box.addView(wheel, LinearLayout.LayoutParams(dp(230), dp(230)).also {
+        it.gravity = Gravity.CENTER_HORIZONTAL
+        it.topMargin = dp(14)
+    })
+    label("DARKNESS")
+    box.addView(bar, LinearLayout.LayoutParams(dp(230), dp(34)).also {
+        it.gravity = Gravity.CENTER_HORIZONTAL
+        it.topMargin = dp(10)
+    })
+    box.addView(hex, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = dp(6) })
+
+    button("Return this color to default") {
+        Prefs(act).setColorOverride(key, "")
+        Theme.load(act)
+        redraw()
+    }
+    button("Reset all colors") {
+        val p = Prefs(act)
+        p.scheme = ""
+        for (part in Theme.parts) p.setColorOverride(part.key, "")
+        Theme.load(act)
+        redraw()
     }
 }
 

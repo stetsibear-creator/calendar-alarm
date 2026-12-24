@@ -75,7 +75,7 @@ class SettingsScreen(private val app: MainActivity) {
     }
 
     private fun colors(ui: Ui) = ui.section(COLORS, app.open, app::render) {
-        button("App colors", true) { colorSheet(app) }
+        colorPanel(app)
     }
 
     private fun icons(ui: Ui) = ui.section("App icon", app.open, app::render) {
