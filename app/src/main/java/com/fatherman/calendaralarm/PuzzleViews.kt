@@ -122,9 +122,9 @@ class PuzzleViews(
         panel.setPadding(ui.dp(12), ui.dp(10), ui.dp(12), ui.dp(10))
         box.addView(panel, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = ui.dp(6) })
         val inside = Ui(act, panel, Theme.surface)
-        val question = inside.text("", Theme.text, 52f, true)
+        val question = inside.text("", Theme.text, 42f, true)
         question.gravity = Gravity.CENTER
-        val answer = inside.text("", Theme.accent, 44f, true)
+        val answer = inside.text("", Theme.accent, 34f, true)
         answer.gravity = Gravity.CENTER
         fun draw() {
             head.text = "Math ${done + 1} of $total"
@@ -133,7 +133,8 @@ class PuzzleViews(
         }
         val g = grid(3)
         val wide = side(3, 1)
-        val high = minOf(side(1, 5), wide)
+        // Low enough that the bottom row is never pushed off the ringing screen.
+        val high = minOf(act.resources.displayMetrics.heightPixels * 40 / 100 / 4 - 2 * GAP, wide)
         for (key in listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "DEL", "0", "OK")) {
             val b = square(g, wide, high, key, Hex.POINTED)
             // Backspace and the check mark, as on a number pad.

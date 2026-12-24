@@ -49,9 +49,12 @@ class AlarmsScreen(private val app: MainActivity) {
                 it.contentDescription = "$count alarms inside"
             }, LinearLayout.LayoutParams(-2, -2).also { it.marginEnd = dp(10) })
         }
-        r.addView(label2(under, 13f, Theme.dim))
-        if (next != null) r.addView(badge(next), LinearLayout.LayoutParams(-2, -2).also { it.marginStart = dp(8) })
+        // A folder's row is narrow, so its words go under the count rather than squeezing the time left.
+        if (count < 0) r.addView(label2(under, 13f, Theme.dim))
+        if (next != null) r.addView(badge(next).also { it.maxLines = 1 },
+            LinearLayout.LayoutParams(-2, -2).also { if (count < 0) it.marginStart = dp(8) })
         col.addView(r)
+        if (count >= 0) col.addView(label2(under, 13f, Theme.dim))
     }
 
     /**

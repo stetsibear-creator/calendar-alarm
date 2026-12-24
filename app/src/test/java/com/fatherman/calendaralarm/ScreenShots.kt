@@ -182,7 +182,9 @@ class ScreenShots {
         return null
     }
 
+    /** The height of his phone, so anything that does not fit shows. */
     @Test
+    @Config(sdk = [34], qualifiers = "w384dp-h832dp-xhdpi")
     fun states() {
         val app = Robolectric.buildActivity(MainActivity::class.java).setup().get()
         val p = app.prefs
