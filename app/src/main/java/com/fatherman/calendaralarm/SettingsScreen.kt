@@ -124,10 +124,10 @@ class SettingsScreen(private val app: MainActivity) {
         }
         ui.iconGrid(listOf(prefs.iconIndex), 1, 96, { IconList.pictures[picture] + ", " + IconList.colors[color] }, { false }) {}
         label("PICTURE")
-        ui.iconGrid(IconList.pictures.indices.map { it * count + color }, 3, 72,
+        ui.iconGrid(IconList.pictures.indices.map { it * count + color }, 4, 68,
             { IconList.pictures[it / count] }, { it == prefs.iconIndex }) { choose(it / count, color) }
         label("ICON COLORS")
-        ui.iconGrid((0 until count).map { picture * count + it }, 5, 52,
+        ui.iconGrid((0 until count).map { picture * count + it }, 4, 56,
             { IconList.colors[it % count] }, { it == prefs.iconIndex }) { choose(picture, it % count) }
     }
 

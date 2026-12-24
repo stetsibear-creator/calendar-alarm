@@ -15,7 +15,6 @@ import android.view.WindowManager
 import android.widget.Button
 import android.widget.CheckBox
 import android.widget.EditText
-import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.Switch
@@ -137,10 +136,9 @@ class Ui(val act: Activity, val box: LinearLayout, val back: Int = Theme.bg) {
         box.addView(r, full(6))
     }
 
-    /** One choice out of a few; the list scrolls sideways if it does not fit. */
+    /** One choice out of a few; they go onto a second line rather than being cut off. */
     fun <T> chips(items: List<Pair<T, String>>, selected: T, onPick: (T) -> Unit) {
-        val r = LinearLayout(act)
-        r.orientation = LinearLayout.HORIZONTAL
+        val r = Wrap(act, dp(8))
         for ((value, s) in items) {
             val b = plainButton(s, false)
             b.minWidth = dp(56)
@@ -150,14 +148,9 @@ class Ui(val act: Activity, val box: LinearLayout, val back: Int = Theme.bg) {
                 b.setTextColor(Theme.onAccent)
             }
             b.setOnClickListener { onPick(value) }
-            r.addView(b, LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
-            ).also { it.marginEnd = dp(8) })
+            r.addView(b)
         }
-        val sc = HorizontalScrollView(act)
-        sc.isHorizontalScrollBarEnabled = false
-        sc.addView(r)
-        box.addView(sc, full(6))
+        box.addView(r, full(6))
     }
 
     fun switch(s: String, checked: Boolean, onChange: (Boolean) -> Unit) {

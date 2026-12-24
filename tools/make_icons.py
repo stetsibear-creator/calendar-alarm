@@ -15,6 +15,12 @@ SCHEMES = [
     ("Rose", "#FF9BB8", "#A8285A", "#FFF5F8", "#4E0F2B", "#FFD166", "#FFC6D6"),
     ("Snow", "#FFFFFF", "#D3D9EC", "#39429C", "#FFFFFF", "#F08C00", "#7C86D9"),
     ("Gold", "#3A2F18", "#0B0905", "#F5C96A", "#1A1408", "#FFF0C2", "#B98A2E"),
+    ("Red", "#FF6B6B", "#8E1220", "#FFF5F5", "#3D060C", "#FFD166", "#FFB3B8"),
+    ("Sky", "#CFEBFF", "#6FB4F0", "#FFFFFF", "#123A63", "#FF7A59", "#2F6FB0"),
+    ("Teal", "#2EC4B6", "#05524C", "#F0FFFD", "#032E2B", "#FF9F1C", "#A7F0E8"),
+    ("Neon", "#1A0533", "#05010D", "#39F3FF", "#12021F", "#FF2BD6", "#C6FF3D"),
+    ("Sand", "#F6E3C1", "#D6B07A", "#5A3A1B", "#FFF8EA", "#C0462B", "#8A6434"),
+    ("Slate", "#7B8794", "#2B333D", "#F2F4F7", "#171C22", "#4FD1C5", "#C3CCD6"),
 ]
 
 def p(d, fill=None, stroke=None, w=0):
@@ -22,6 +28,93 @@ def p(d, fill=None, stroke=None, w=0):
 
 def c(x, y, r, fill=None, stroke=None, w=0):
     return p(f"M{x - r},{y} a{r},{r} 0 1,0 {2 * r},0 a{r},{r} 0 1,0 {-2 * r},0 Z", fill, stroke, w)
+
+def clock(x, y, r):
+    """A plain clock face showing ten past ten."""
+    return [
+        c(x, y, r, "M", "D", 3),
+        p(f"M{x},{y - r + 4} L{x},{y - r + 8} M{x},{y + r - 4} L{x},{y + r - 8} M{x - r + 4},{y} L{x - r + 8},{y} M{x + r - 4},{y} L{x + r - 8},{y}", stroke="D", w=2),
+        p(f"M{x - r * 0.45},{y - r * 0.32} L{x},{y} L{x + r * 0.58},{y - r * 0.4}", stroke="D", w=3.6),
+        c(x, y, 3, "A"),
+    ]
+
+def alarm_clock():
+    return [
+        p("M34,82 L42,73 M74,82 L66,73", stroke="M", w=6),
+        p("M22,38 C20,26 32,20 42,27 Z M86,38 C88,26 76,20 66,27 Z", "A"),
+        p("M54,28 L54,20 M46,20 L62,20", stroke="M", w=4),
+    ] + clock(54, 54, 26)
+
+def hourglass():
+    return [
+        p("M32,22 L76,22 M32,86 L76,86", stroke="A", w=7),
+        p("M36,25 L72,25 C72,40 62,46 58,54 C62,62 72,68 72,83 L36,83 C36,68 46,62 50,54 C46,46 36,40 36,25 Z", "M"),
+        p("M43,36 L65,36 C62,43 57,46 54,51 C51,46 46,43 43,36 Z", "A"),
+        p("M54,54 L54,70", stroke="A", w=2),
+        p("M40,81 C42,70 50,68 54,66 C58,68 66,70 68,81 Z", "A"),
+    ]
+
+def stopwatch():
+    return [
+        p("M54,30 L54,21 M46,19 L62,19 M75,35 L80,30", stroke="M", w=5),
+        c(54, 57, 29, "M", "D", 3),
+        c(54, 57, 22, "D"),
+        p("M54,57 L68,44", stroke="A", w=4),
+        p("M54,39 L54,43 M72,57 L68,57 M54,75 L54,71 M36,57 L40,57", stroke="M", w=2.4),
+        c(54, 57, 3.4, "A"),
+    ]
+
+def pocket_watch():
+    return [
+        c(54, 24, 6, None, "A", 3.4),
+        p("M49,29 L59,29 L59,36 L49,36 Z", "A"),
+        c(54, 60, 28, "A"),
+    ] + clock(54, 60, 22) + [p("M60,21 C74,14 86,26 84,44", stroke="B", w=2.4)]
+
+def hex_clock():
+    return [
+        p("M54,18 L85,36 L85,72 L54,90 L23,72 L23,36 Z", "M", "A", 4),
+        p("M54,26 L54,31 M54,77 L54,82 M30,54 L35,54 M73,54 L78,54", stroke="D", w=3),
+        p("M40,45 L54,54 L70,42", stroke="D", w=4.4),
+        c(54, 54, 4, "A"),
+    ]
+
+def digital_clock():
+    seg = "M32,44 L32,64 M39,44 h9 v10 h-9 v10 h9 M60,44 h9 v20 h-9 Z M75,44 L75,54 h7 M82,44 L82,64"
+    return [
+        p("M26,30 L82,30 C88,30 92,34 92,40 L92,68 C92,74 88,78 82,78 L26,78 C20,78 16,74 16,68 L16,40 C16,34 20,30 26,30 Z", "D", "M", 3),
+        p("M28,82 L34,78 M80,82 L74,78", stroke="M", w=5),
+        p(seg, stroke="A", w=3.6),
+        c(54, 49, 2.2, "A"), c(54, 59, 2.2, "A"),
+    ]
+
+def bell():
+    return [
+        p("M54,22 C40,22 34,34 34,48 C34,62 30,68 24,74 L84,74 C78,68 74,62 74,48 C74,34 68,22 54,22 Z", "M"),
+        c(54, 20, 5, "M"),
+        p("M46,78 C47,88 61,88 62,78 Z", "A"),
+        p("M24,44 C24,34 28,28 33,24 M84,44 C84,34 80,28 75,24", stroke="A", w=4),
+    ] + [c(54, 48, 13, "D"), p("M54,40 L54,48 L60,52", stroke="A", w=2.6)]
+
+def cuckoo_clock():
+    return [
+        p("M54,16 L86,42 L22,42 Z", "A"),
+        p("M30,42 L78,42 L78,76 L30,76 Z", "M"),
+        p("M48,30 L60,30 L60,40 L48,40 Z", "D"), c(54, 35, 3.4, "B"),
+        c(54, 59, 13, "D"), p("M54,51 L54,59 L61,62", stroke="M", w=2.6),
+        p("M42,76 L42,86 M66,76 L66,82", stroke="B", w=2),
+        p("M38,86 h8 l-4,8 Z M62,82 h8 l-4,8 Z", "A"),
+    ]
+
+def sundial():
+    return [
+        c(73, 32, 9, "A"),
+        p("M73,18 L73,20 M87,32 L85,32 M83,22 L81,24", stroke="A", w=3),
+        p("M16,70 C16,58 92,58 92,70 C92,84 16,84 16,70 Z", "M"),
+        p("M52,70 L52,34 L74,70 Z", "B", "D", 2),
+        p("M52,70 L30,76", stroke="D", w=4),
+        p("M24,68 L29,69 M38,63 L41,65 M40,78 L43,76 M70,78 L67,76 M84,69 L79,70", stroke="D", w=2.4),
+    ]
 
 def owl():
     return [
@@ -48,16 +141,6 @@ def rooster():
         p("M53,64 q6,6 4,14 M63,61 q7,8 6,17", stroke="B", w=2),
     ]
 
-def fox():
-    return [
-        p("M25,24 L43,36 C50,34 58,34 65,36 L83,24 C85,36 84,44 81,50 L90,62 C78,66 70,76 54,86 C38,76 30,66 18,62 L27,50 C24,44 23,36 25,24 Z", "A"),
-        p("M30,31 L39,38 L31,45 Z", "D"), p("M78,31 L69,38 L77,45 Z", "D"),
-        p("M18,62 C30,58 42,62 54,74 C66,62 78,58 90,62 C78,66 70,76 54,86 C38,76 30,66 18,62 Z", "M"),
-        p("M36,52 q6,-5 12,0 q-6,5 -12,0 Z", "D"), p("M60,52 q6,-5 12,0 q-6,5 -12,0 Z", "D"),
-        c(43, 51, 1.2, "M"), c(67, 51, 1.2, "M"),
-        p("M48,74 C50,71 58,71 60,74 L54,80 Z", "D"),
-    ]
-
 def sunrise():
     return [
         c(54, 52, 19, "A"),
@@ -68,32 +151,9 @@ def sunrise():
         p("M14,86 C30,70 46,78 56,82 C68,74 82,72 94,80 L94,94 L14,94 Z", "M"),
     ]
 
-def moon():
-    return [
-        p("M58,24 C40,24 24,38 24,56 C24,73 38,86 55,86 C69,86 80,78 85,66 C78,70 68,71 60,68 C46,63 40,49 45,38 C48,31 52,27 58,24 Z", "M"),
-        # nightcap
-        p("M44,37 C48,22 66,18 76,26 C82,31 83,38 82,44 C76,36 70,34 62,35 C56,35 50,37 45,41 Z", "A"),
-        c(82, 47, 5, "B"),
-        p("M33,56 q5,4 10,0", stroke="D", w=2.6),
-        p("M38,69 q4,4 9,2", stroke="D", w=2.4),
-        p("M70,48 L73,54 L79,55 L74,59 L76,65 L70,62 L64,65 L66,59 L61,55 L67,54 Z", "A"),
-        c(84, 58, 2, "M"), c(29, 31, 2.4, "B"), c(37, 24, 1.4, "M"),
-    ]
-
-def lighthouse():
-    return [
-        p("M54,35 L18,22 L18,46 Z M54,35 L90,22 L90,46 Z", "B"),
-        p("M45,30 L54,20 L63,30 Z", "A"),
-        p("M46,30 L62,30 L62,42 L46,42 Z", "M"), p("M50,32 L58,32 L58,40 L50,40 Z", "A"),
-        p("M42,42 L66,42 L66,46 L42,46 Z", "M"),
-        p("M45,46 L63,46 L68,78 L40,78 Z", "M"),
-        p("M44,53 L64,53 L65,60 L43,60 Z M42,67 L66,67 L67,73 L41,73 Z", "A"),
-        p("M51,78 L51,72 C51,68 57,68 57,72 L57,78 Z", "D"),
-        p("M28,82 C34,72 74,72 80,82 Z", "D"),
-        p("M16,84 q8,-6 16,0 q8,6 16,0 q8,-6 16,0 q8,6 16,0 q6,-5 12,-2", stroke="M", w=3),
-    ]
-
-PICTURES = [("Owl", owl), ("Rooster", rooster), ("Fox", fox), ("Sunrise", sunrise), ("Moon", moon), ("Lighthouse", lighthouse)]
+PICTURES = [("Owl", owl), ("Alarm clock", alarm_clock), ("Rooster", rooster), ("Sunrise", sunrise), ("Hourglass", hourglass),
+            ("Stopwatch", stopwatch), ("Pocket watch", pocket_watch), ("Hex clock", hex_clock), ("Digital clock", digital_clock),
+            ("Bell", bell), ("Cuckoo clock", cuckoo_clock), ("Sundial", sundial)]
 SCALE = 0.86
 HEAD = '<?xml version="1.0" encoding="utf-8"?>\n'
 NS = 'xmlns:android="http://schemas.android.com/apk/res/android"'
