@@ -10,6 +10,7 @@ fun ringSummary(ui: Ui, r: Ring): String {
     out.add(soundName(ui, r.sound))
     out.add("${r.loudness}%")
     if (r.strobe.isNotEmpty()) out.add("flashlight")
+    if (r.scene.isNotEmpty()) Govee.sceneName(ui.act, r.scene).takeIf { it.isNotEmpty() }?.let { out.add("lights: $it") }
     out.add(if (r.snoozes > 0) "snooze ${r.snoozeMinutes} min" else "no snooze")
     if (r.again > 0) out.add("again every ${hoursText(r.again)}")
     return out.joinToString(" · ")
@@ -62,6 +63,14 @@ fun Ui.ringSheet(title: String, current: Ring, canAgain: Boolean, onDone: (Ring)
         chips(Ring.vibrations, r.vibrate) { set(r.copy(vibrate = it)) }
         label("FLASHLIGHT")
         chips(Ring.strobes, r.strobe) { set(r.copy(strobe = it)) }
+
+        label("GOVEE LIGHTS")
+        val scenes = Govee.scenes(act)
+        if (scenes.isEmpty()) note("Make a scene first: gear, then Govee lights.")
+        else setting("Light scene", Govee.sceneName(act, r.scene).ifEmpty { "None" }) {
+            val ids = listOf("") + scenes.map { it.id }
+            pick("Light scene", listOf("None") + scenes.map { it.name }, ids.indexOf(r.scene).coerceAtLeast(0)) { set(r.copy(scene = ids[it])) }
+        }
 
         label("SNOOZE")
         switch("Allow snooze", r.snoozes > 0) { set(r.copy(snoozes = if (it) 3 else 0)) }

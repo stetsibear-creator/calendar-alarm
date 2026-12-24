@@ -1,0 +1,159 @@
+package com.fatherman.calendaralarm
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.os.Build
+import android.os.IBinder
+import android.os.PowerManager
+import android.os.SystemClock
+
+/**
+ * Sets one light scene, fading in if it asks for that. Its own service, so a fade goes on after the alarm
+ * is turned off, and nothing about the lights can hold up the sound.
+ */
+class LightService : Service() {
+
+    companion object {
+        private const val EXTRA_SCENE = "scene"
+        private const val EXTRA_FADE = "fade"
+        private const val ACTION_STOP = "com.fatherman.calendaralarm.LIGHTS_STOP"
+        private const val CHANNEL = "lights"
+        private const val NOTIF_ID = 43
+
+        fun start(ctx: Context, scene: String, fade: Boolean) {
+            try {
+                ctx.startForegroundService(
+                    Intent(ctx, LightService::class.java).putExtra(EXTRA_SCENE, scene).putExtra(EXTRA_FADE, fade)
+                )
+            } catch (t: Throwable) {
+                AlarmLog.add(ctx, "Lights not started: " + t.javaClass.simpleName)
+            }
+        }
+    }
+
+    @Volatile
+    private var worker: Thread? = null
+    private var scene = ""
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        goForeground()
+        val id = intent?.getStringExtra(EXTRA_SCENE) ?: ""
+        if (intent?.action == ACTION_STOP || id.isEmpty()) {
+            worker?.interrupt()
+            worker = null
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        // Several alarms with one scene must not start the fade over.
+        if (worker != null && id == scene) return START_NOT_STICKY
+        worker?.interrupt()
+        scene = id
+        val fade = intent?.getBooleanExtra(EXTRA_FADE, true) ?: true
+        worker = Thread { run(id, fade) }.also { it.start() }
+        return START_NOT_STICKY
+    }
+
+    private fun run(id: String, wantFade: Boolean) {
+        val me = Thread.currentThread()
+        val lock = (getSystemService(Context.POWER_SERVICE) as PowerManager)
+            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "calendaralarm:lights")
+        try {
+            val s = Govee.scenes(this).firstOrNull { it.id == id } ?: return
+            val prefs = Prefs(this)
+            val key = prefs.goveeKey
+            if (key.isEmpty()) return
+            // Already faded up a short while ago: dimming them to 1% again would be wrong.
+            val last = prefs.lightsLast.split('|')
+            val recent = last.getOrNull(0) == id &&
+                System.currentTimeMillis() - (last.getOrNull(1)?.toLongOrNull() ?: 0L) < 30 * 60_000L
+            val seconds = if (wantFade && !recent) s.fadeMinutes * 60 else 0
+            lock.acquire(seconds * 1000L + 120_000L)
+
+            for (b in s.bulbs) {
+                when (b.mode) {
+                    "" -> {}
+                    "off" -> attempt(b) { Govee.power(key, b, false) }
+                    else -> {
+                        attempt(b) { Govee.brightness(key, b, if (seconds > 0) 1 else b.brightness) }
+                        attempt(b) { Govee.tint(key, b) }
+                        attempt(b) { Govee.power(key, b, true) }
+                    }
+                }
+            }
+            val lit = s.bulbs.filter { it.mode == "color" || it.mode == "white" }
+            if (seconds > 0 && lit.isNotEmpty()) {
+                prefs.lightsLast = "$id|" + System.currentTimeMillis()
+                val plan = lit.flatMap { b -> Fade.steps(b.brightness, seconds).map { b to it } }.sortedBy { it.second.atMs }
+                val begin = SystemClock.elapsedRealtime()
+                for ((b, step) in plan) {
+                    val wait = begin + step.atMs - SystemClock.elapsedRealtime()
+                    if (wait > 0) Thread.sleep(wait)
+                    if (me.isInterrupted) return
+                    attempt(b, 1) { Govee.brightness(key, b, step.brightness) }
+                }
+            }
+            prefs.lightsLast = "$id|" + System.currentTimeMillis()
+            AlarmLog.add(this, "LIGHTS set: " + s.name)
+        } catch (_: InterruptedException) {
+        } catch (t: Throwable) {
+            AlarmLog.add(this, "Lights failed: " + (t.message ?: t.javaClass.simpleName))
+        } finally {
+            if (lock.isHeld) lock.release()
+            // A newer scene may have taken over; only the last one closes the service.
+            if (worker === me) {
+                worker = null
+                stopSelf()
+            }
+        }
+    }
+
+    /** A bulb that does not answer must not stop the others. */
+    private fun attempt(b: Bulb, tries: Int = 3, send: () -> Unit) {
+        for (i in 1..tries) {
+            if (Thread.currentThread().isInterrupted) throw InterruptedException()
+            try {
+                send()
+                Thread.sleep(550)
+                return
+            } catch (e: InterruptedException) {
+                throw e
+            } catch (t: Throwable) {
+                if (i == tries) AlarmLog.add(this, "Light " + b.name + ": " + (t.message ?: t.javaClass.simpleName))
+                else Thread.sleep(2_000)
+            }
+        }
+    }
+
+    private fun goForeground() {
+        try {
+            val manager = getSystemService(NotificationManager::class.java)
+            manager.createNotificationChannel(NotificationChannel(CHANNEL, "Lights", NotificationManager.IMPORTANCE_LOW))
+            val stop = PendingIntent.getForegroundService(
+                this, 7, Intent(this, LightService::class.java).setAction(ACTION_STOP),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+            )
+            val n = Notification.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_stat)
+                .setContentTitle("Setting the lights")
+                .addAction(Notification.Action.Builder(null, "Stop", stop).build())
+                .build()
+            if (Build.VERSION.SDK_INT >= 34) startForeground(NOTIF_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SYSTEM_EXEMPTED)
+            else startForeground(NOTIF_ID, n)
+        } catch (t: Throwable) {
+            AlarmLog.add(this, "Lights notice refused: " + t.javaClass.simpleName)
+        }
+    }
+
+    override fun onDestroy() {
+        worker?.interrupt()
+        worker = null
+        super.onDestroy()
+    }
+}

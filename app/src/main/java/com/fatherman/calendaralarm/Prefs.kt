@@ -120,6 +120,24 @@ class Prefs(context: Context) {
         get() = ids("laterMinutes").mapNotNull { it.toIntOrNull() }.takeIf { it.size == 6 } ?: listOf(5, 15, 30, 60, 300, 1440)
         set(v) { sp.edit().putString("laterMinutes", v.joinToString(",")).apply() }
 
+    /** His own Govee key; it stays on the phone and goes only to Govee. */
+    var goveeKey: String
+        get() = sp.getString("goveeKey", "") ?: ""
+        set(v) { sp.edit().putString("goveeKey", v).apply() }
+
+    var goveeBulbs: String
+        get() = sp.getString("goveeBulbs", "") ?: ""
+        set(v) { sp.edit().putString("goveeBulbs", v).apply() }
+
+    var lightScenes: String
+        get() = sp.getString("lightScenes", "") ?: ""
+        set(v) { sp.edit().putString("lightScenes", v).apply() }
+
+    /** The last scene set and when, as "id|time". */
+    var lightsLast: String
+        get() = sp.getString("lightsLast", "") ?: ""
+        set(v) { sp.edit().putString("lightsLast", v).apply() }
+
     /** See CalendarExtras. */
     var calendarExtras: String
         get() = sp.getString("calendarExtras", "") ?: ""

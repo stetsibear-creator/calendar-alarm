@@ -16,7 +16,9 @@ data class Ring(
     /** Rings again this many minutes after "Not done yet", without limit; 0 is off. */
     val again: Int = 0,
     val vibrate: String = PULSE,
-    val strobe: String = ""
+    val strobe: String = "",
+    /** Id of the light scene set when it goes off; "" is none. */
+    val scene: String = ""
 ) {
     companion object {
         const val PULSE = "pulse"
@@ -43,6 +45,6 @@ data class Ring(
 
     /** Everything that is heard, felt or seen from [o]; snoozing stays as it is here. */
     fun withOutputOf(o: Ring) = copy(
-        sound = o.sound, loudness = o.loudness, boost = o.boost, fade = o.fade, vibrate = o.vibrate, strobe = o.strobe
+        sound = o.sound, loudness = o.loudness, boost = o.boost, fade = o.fade, vibrate = o.vibrate, strobe = o.strobe, scene = o.scene
     )
 }

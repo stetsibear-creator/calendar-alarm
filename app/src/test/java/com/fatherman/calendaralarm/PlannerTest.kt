@@ -157,6 +157,15 @@ class PlannerTest {
         assertEquals(3, Puzzles.targets(Puzzles.WORDS, lines, Random(1)).size)
     }
 
+    @Test fun lightFadeEndsAtTheTargetAndStaysWithinLimits() {
+        val steps = Fade.steps(80, 600)
+        assertEquals(60, steps.size)
+        assertEquals(80, steps.last().brightness)
+        assertEquals(600_000L, steps.last().atMs)
+        assertTrue(steps.zipWithNext().all { (a, b) -> b.atMs - a.atMs >= 5_000L && b.brightness >= a.brightness })
+        assertEquals(1, Fade.steps(80, 0).size)
+    }
+
     @Test fun easyMathStaysSmall() {
         for (seed in 0..50) {
             assertTrue(Puzzles.math("math", Random(seed)).answer in 4..18)

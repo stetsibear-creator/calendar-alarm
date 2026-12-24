@@ -15,7 +15,7 @@ object RingJson {
     fun write(r: Ring): JSONObject = JSONObject()
         .put("sound", r.sound).put("loudness", r.loudness).put("boost", r.boost).put("fade", r.fade)
         .put("snoozeMinutes", r.snoozeMinutes).put("snoozes", r.snoozes).put("again", r.again)
-        .put("vibrate", r.vibrate).put("strobe", r.strobe)
+        .put("vibrate", r.vibrate).put("strobe", r.strobe).put("scene", r.scene)
 
     fun read(o: JSONObject?): Ring? {
         if (o == null) return null
@@ -23,7 +23,8 @@ object RingJson {
         return Ring(
             o.optString("sound", d.sound), o.optInt("loudness", d.loudness), o.optBoolean("boost", d.boost),
             o.optInt("fade", d.fade), o.optInt("snoozeMinutes", d.snoozeMinutes), o.optInt("snoozes", d.snoozes),
-            o.optInt("again", d.again), o.optString("vibrate", d.vibrate), o.optString("strobe", d.strobe)
+            o.optInt("again", d.again), o.optString("vibrate", d.vibrate), o.optString("strobe", d.strobe),
+            o.optString("scene", d.scene)
         )
     }
 

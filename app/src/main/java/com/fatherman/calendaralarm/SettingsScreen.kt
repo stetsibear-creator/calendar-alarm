@@ -49,6 +49,7 @@ class SettingsScreen(private val app: MainActivity) {
             note("Touching a ringing alarm's screen, or typing, keeps it quiet this long. Then it sounds again until you touch it again.")
         }
         reminders(ui)
+        ui.section("Govee lights", app.open, app::render) { lightSettings(app) }
         calendar(ui)
         log(ui)
         colors(ui)

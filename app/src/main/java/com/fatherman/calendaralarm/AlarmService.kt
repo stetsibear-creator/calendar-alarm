@@ -134,6 +134,8 @@ class AlarmService : Service() {
             ring = Ring.of(a, Prefs(this).usualRing())
             sound = AlarmSound(this, if (first) ring else ring.copy(fade = 0)).also { it.start() }
             buzzAgain.run()
+            // A snoozed alarm ringing again goes straight to the full scene.
+            if (ring.scene.isNotEmpty()) LightService.start(this, ring.scene, a.snoozeCount == 0)
         }
         AlarmEngine.startHeartbeat(this)
         announce()

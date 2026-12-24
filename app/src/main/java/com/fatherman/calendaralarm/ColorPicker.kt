@@ -109,7 +109,7 @@ private fun swatch(ui: Ui, c: Int) = ui.rounded(c, 10).also { it.setStroke(ui.dp
 private fun hexOf(c: Int) = String.format("#%06X", c and 0xFFFFFF)
 
 /** Hue around the circle, strength from the middle outwards. */
-private class HueWheel(ctx: Context, private val hsv: FloatArray) : View(ctx) {
+internal class HueWheel(ctx: Context, private val hsv: FloatArray) : View(ctx) {
     var onChange: (Boolean) -> Unit = {}
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val hues = intArrayOf(
