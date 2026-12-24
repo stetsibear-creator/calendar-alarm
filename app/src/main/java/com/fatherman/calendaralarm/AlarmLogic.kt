@@ -19,7 +19,7 @@ data class Alarm(
     val ringingSince: Long = 0L,
     /** Puzzle needed to turn it off (see Puzzles), or "". */
     val puzzle: String = "",
-    /** Snoozes allowed; -1 means use the app setting. */
+    /** Snoozes allowed when [ring] is null; -1 means the usual number. */
     val snoozeMax: Int = -1,
     /** Alarms set together (one night's plan) share this. */
     val group: String = "",
@@ -33,7 +33,9 @@ data class Alarm(
     /** Ids of reminders that must be read before it turns off. */
     val read: List<String> = emptyList(),
     /** For a daily alarm: which weekdays ring, bit 0 = Sunday. 0 means all of them. */
-    val days: Int = 0
+    val days: Int = 0,
+    /** Its own sound, loudness, snooze and so on; null means the usual ones. */
+    val ring: Ring? = null
 ) {
     companion object {
         const val SOURCE_CALENDAR = "calendar"
@@ -105,17 +107,31 @@ object AlarmLogic {
         a != null && !a.ringing && a.fireAt <= now + 2_000L
 
     /** Snooze is offered only when every ringing alarm can be snoozed, so none is dropped. */
-    fun canSnooze(ringing: List<Alarm>, maxSnoozes: Int): Boolean =
-        ringing.isNotEmpty() && ringing.all { it.snoozeCount < limit(it, maxSnoozes) }
+    fun canSnooze(ringing: List<Alarm>, usual: Ring): Boolean =
+        ringing.isNotEmpty() && ringing.all { it.snoozeCount < Ring.of(it, usual).snoozes }
 
-    fun limit(a: Alarm, globalMax: Int): Int = if (a.snoozeMax >= 0) a.snoozeMax else globalMax
+    /** One button snoozes them all, so the shortest length counts. */
+    fun snoozeMinutes(ringing: List<Alarm>, usual: Ring): Int =
+        ringing.minOfOrNull { Ring.of(it, usual).snoozeMinutes } ?: usual.snoozeMinutes
 
-    fun snooze(a: Alarm, now: Long, minutes: Int, max: Int): Alarm = a.copy(
+    fun snooze(a: Alarm, now: Long, minutes: Int, usual: Ring): Alarm = a.copy(
         fireAt = now + minutes * MINUTE,
         snoozeCount = a.snoozeCount + 1,
-        label = "Snoozed " + (a.snoozeCount + 1) + " of " + limit(a, max),
+        label = "Snoozed " + (a.snoozeCount + 1) + " of " + Ring.of(a, usual).snoozes,
         ringing = false,
         ringingSince = 0L
+    )
+
+    /** "Remind me later" on a calendar alarm. The count keeps a calendar re-read from resetting it. */
+    fun later(a: Alarm, now: Long, minutes: Int): Alarm = a.copy(
+        fireAt = now + minutes * MINUTE, snoozeCount = a.snoozeCount + 1, label = "You asked to be reminded again",
+        ringing = false, ringingSince = 0L
+    )
+
+    /** "Not done yet": rings again after its own gap, with its snoozes back. */
+    fun notDone(a: Alarm, now: Long, usual: Ring): Alarm = a.copy(
+        fireAt = now + Ring.of(a, usual).again * MINUTE, snoozeCount = 0, label = "Not done yet",
+        ringing = false, ringingSince = 0L
     )
 
     /** The puzzle to solve when several alarms ring at once: the last wake-up's if it is there. */

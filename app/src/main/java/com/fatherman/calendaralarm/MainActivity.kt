@@ -113,6 +113,7 @@ class MainActivity : Activity() {
     }
 
     override fun onPause() {
+        RingTest.stop()
         stopPreview()
         super.onPause()
     }

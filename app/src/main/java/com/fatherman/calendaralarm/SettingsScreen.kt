@@ -40,30 +40,14 @@ class SettingsScreen(private val app: MainActivity) {
         }
         plan(ui)
         sound(ui)
-        ui.section("Snooze", app.open, app::render) {
-            button("Snooze length: ${prefs.snoozeMinutes} min") {
-                askNumber("Snooze length (minutes)", prefs.snoozeMinutes, 1, 120, listOf(5, 9, 10, 15)) {
-                    prefs.snoozeMinutes = it
-                    app.render()
-                }
-            }
-            val max = prefs.maxSnoozes
-            button("Snoozes allowed per alarm: " + (if (max == 0) "0 (snooze off)" else max.toString())) {
-                askNumber("Snoozes allowed (0 is off)", prefs.maxSnoozes, 0, 20) {
-                    prefs.maxSnoozes = it
-                    app.render()
-                }
-            }
-            note("WAKE UP NOW never has snooze.")
-        }
-        ui.section("Quiet button", app.open, app::render) {
-            button("One press keeps it quiet for ${prefs.quietSeconds} s") {
+        ui.section("Quiet while I touch the screen", app.open, app::render) {
+            button("One touch keeps it quiet for ${prefs.quietSeconds} s") {
                 askNumber("Quiet for (seconds)", prefs.quietSeconds, 5, 120, listOf(10, 15, 30, 60)) {
                     prefs.quietSeconds = it
                     app.render()
                 }
             }
-            note("Shown on alarms that have something to read. When the time runs out the alarm sounds again.")
+            note("Touching a ringing alarm's screen, or typing, keeps it quiet this long. Then it sounds again until you touch it again.")
         }
         ui.section("Reminders to read", app.open, app::render) {
             note("Attach them to any alarm with \"Must read before it stops\".")
@@ -85,10 +69,6 @@ class SettingsScreen(private val app: MainActivity) {
             }
         }
         calendar(ui)
-        ui.section("Tests", app.open, app::render) {
-            button("Ring a test alarm in 10 seconds") { test(10, "") }
-            note("Time zone in use: " + TimeZone.getDefault().id + " (follows your phone)")
-        }
         ui.section(LOG, app.open, app::render) {
             val lines = AlarmLog.read(app, 60)
             if (lines.isEmpty()) note("Nothing yet.")
@@ -108,7 +88,7 @@ class SettingsScreen(private val app: MainActivity) {
             prefs.lastLoadout = it
             app.render()
         }
-        note("Ready by " + clockText(l.readyAt) + ". Tap a gap to change it. Tap a step for its puzzle and reading.")
+        note("Ready by " + clockText(l.readyAt) + ". Tap a gap to change it. Tap a step for its sound, snooze, puzzle and reading.")
         val somewhere = prefs.somewhere
         val ready = Planner.nextReady(System.currentTimeMillis(), l, l.readyAt, somewhere)
         val wake = Planner.wakeAt(l, ready, somewhere)
@@ -118,8 +98,8 @@ class SettingsScreen(private val app: MainActivity) {
         val fmt = SimpleDateFormat("h:mm a", Locale.getDefault())
         fun Ui.step(at: Long, name: String, role: String) {
             val extras = ArrayList<String>()
-            l.puzzles[role]?.takeIf { it.isNotEmpty() }?.let { extras.add("puzzle: " + Puzzles.name(it)) }
-            if (!l.reads[role].isNullOrEmpty()) extras.add("read first")
+            l.puzzleAt(role).takeIf { it.isNotEmpty() }?.let { extras.add("puzzle: " + Puzzles.name(it)) }
+            if (l.readsAt(role).isNotEmpty()) extras.add("read first")
             line(fmt.format(Date(at)), name, extras.joinToString(", ")) { stepSheet(this, role) }
         }
         fun Ui.gap(minutes: Int, what: String, min: Int, max: Int, presets: List<Int>, set: (Int) -> Loadout) {
@@ -134,14 +114,14 @@ class SettingsScreen(private val app: MainActivity) {
         step(bedtime, "Sleep time", Planner.BEDTIME)
         gap(l.sleep, "of sleep", 30, 960, listOf(450, 480, 510, 540)) { l.copy(sleep = it) }
         l.warnGaps.forEachIndexed { i, g ->
-            step(wake - offsets[i] * m, "Wake-up warning ${i + 1}", Planner.WAKE)
+            step(wake - offsets[i] * m, "Wake-up warning ${i + 1}", Planner.warning(i))
             row(
                 "↓  ${hoursText(g)}" to {
                     askNumber("Gap after warning ${i + 1} (minutes)", g, 1, 240, listOf(5, 10, 15, 30)) { n ->
                         save(l.copy(warnGaps = l.warnGaps.mapIndexed { j, x -> if (i == j) n else x }))
                     }
                 },
-                "Remove warning ${i + 1}" to { save(l.copy(warnGaps = l.warnGaps.filterIndexed { j, _ -> j != i })) }
+                "Remove warning ${i + 1}" to { save(l.withoutWarning(i)) }
             )
         }
         button("+  Add a wake-up warning") { save(l.copy(warnGaps = l.warnGaps + 5)) }
@@ -158,20 +138,35 @@ class SettingsScreen(private val app: MainActivity) {
     }
 
     private fun stepSheet(ui: Ui, role: String) {
-        val name = Planner.ringingRoles.first { it.first == role }.second
+        val name = if (role.startsWith(Planner.WAKE + "#")) "Wake-up warning " + (role.substringAfter('#').toInt() + 1)
+            else Planner.ringingRoles.first { it.first == role }.second
         ui.sheet(name) { d, redraw ->
             val l = Loadouts.current(app)
-            puzzleButton("Puzzle", l.puzzles[role] ?: "") { t ->
-                Loadouts.save(app, l.copy(puzzles = if (t.isEmpty()) l.puzzles - role else l.puzzles + (role to t)))
+            val usual = prefs.usualRing()
+            fun ringFor(key: String) = l.ringAt(key) ?: if (key == Planner.WAKE_FINAL) usual.copy(snoozes = 0) else usual
+            ringButton("Sound, vibration, light, snooze", ringFor(role)) { r ->
+                Loadouts.save(app, l.copy(rings = l.rings + (role to r)))
                 redraw()
                 app.render()
             }
-            readButton(l.reads[role] ?: emptyList()) { ids ->
-                Loadouts.save(app, l.copy(reads = if (ids.isEmpty()) l.reads - role else l.reads + (role to ids)))
+            button("Copy to all alarms in this loadout") {
+                val from = ringFor(role)
+                val keys = l.warnGaps.indices.map { Planner.warning(it) } +
+                    Planner.ringingRoles.map { it.first }.filter { it != Planner.WAKE }
+                Loadouts.save(app, l.copy(rings = l.rings + keys.associateWith { ringFor(it).withOutputOf(from) }))
+                app.toast("Copied to all ${keys.size} alarms. Snooze was not copied.")
+                app.render()
+            }
+            puzzleButton("Puzzle", l.puzzleAt(role)) { t ->
+                Loadouts.save(app, l.copy(puzzles = l.puzzles + (role to t)))
                 redraw()
                 app.render()
             }
-            if (role == Planner.WAKE) note("All wake-up warnings share these.")
+            readButton(l.readsAt(role)) { ids ->
+                Loadouts.save(app, l.copy(reads = l.reads + (role to ids)))
+                redraw()
+                app.render()
+            }
             note("Alarms already set keep the old choice until you set them again.")
             button("Done", true) { d.dismiss() }
         }
@@ -203,9 +198,10 @@ class SettingsScreen(private val app: MainActivity) {
         app.toast("Test alarm in $seconds seconds. You can lock the phone.")
     }
 
-    private fun sound(ui: Ui) = ui.section("Sound", app.open, app::render) {
+    private fun sound(ui: Ui) = ui.section("Sounds", app.open, app::render) {
+        note("The ticked sound is the usual one, for alarms without a sound of their own. Loudness, fade, vibration and flashlight are set on each alarm.")
         val favorites = prefs.favoriteSounds
-        val keys = (Sounds.builtins.map { it.key } + Sounds.imported(app)).sortedBy { it !in favorites }
+        val keys = Sounds.ordered(app)
         val current = if (prefs.soundKey in keys) prefs.soundKey else Sounds.builtins[0].key
         for (key in keys) {
             val name = Sounds.label(app, prefs, key)
@@ -237,25 +233,7 @@ class SettingsScreen(private val app: MainActivity) {
             }
         }
         button("Import my own sound (mp4 or audio file)") { app.pickSound() }
-        button("Alarm loudness: ${prefs.loudness}%") {
-            askNumber("Alarm loudness (percent, 10 to 100)", prefs.loudness, 10, 100) {
-                prefs.loudness = it
-                app.render()
-            }
-        }
-        switch("Start quiet and get gradually louder", prefs.rampUp) {
-            prefs.rampUp = it
-            app.render()
-        }
-        if (prefs.rampUp) button("Fade-in length: ${prefs.rampSeconds} s") {
-            askNumber("Seconds to reach full loudness", prefs.rampSeconds, 5, 600, listOf(10, 20, 60, 120)) {
-                prefs.rampSeconds = it
-                app.render()
-            }
-        }
-        switch("Extra loud boost", prefs.extraLoud) { prefs.extraLoud = it }
-        switch("Vibrate", prefs.vibrate) { prefs.vibrate = it }
-        note("While an alarm rings, the phone's alarm volume is held at this loudness, then put back. It plays from the phone's own speaker, even with earbuds connected.")
+        note("While an alarm rings, the phone's alarm volume is held at that alarm's loudness, then put back. It plays from the phone's own speaker, even with earbuds connected.")
     }
 
     private fun calendar(ui: Ui) = ui.section(CALENDAR, app.open, app::render) {
@@ -281,16 +259,19 @@ class SettingsScreen(private val app: MainActivity) {
             prefs.allDayUseReminders = it
             app.refreshAsync()
         }
-        puzzleButton("Puzzle for calendar alarms", prefs.calendarPuzzle) {
-            prefs.calendarPuzzle = it
-            app.refreshAsync()
-            app.render()
+        label("REMIND ME LATER BUTTONS (TAP TO CHANGE)")
+        val later = prefs.laterMinutes
+        later.withIndex().chunked(3).forEach { three ->
+            row(*three.map { (i, m) ->
+                hoursText(m) to {
+                    askNumber("Remind me later in (minutes)", m, 1, 10_080, listOf(5, 15, 30, 60, 300, 1440)) { n ->
+                        prefs.laterMinutes = later.mapIndexed { j, x -> if (i == j) n else x }
+                        app.render()
+                    }
+                }
+            }.toTypedArray())
         }
-        readButton(prefs.calendarRead) {
-            prefs.calendarRead = it
-            app.refreshAsync()
-            app.render()
-        }
+        note("Calendar alarms ring until you tap \"I read it\" or one of these. For a sound, snooze or puzzle of its own, tap the alarm in the Calendar tab.")
         calendars(this)
     }
 

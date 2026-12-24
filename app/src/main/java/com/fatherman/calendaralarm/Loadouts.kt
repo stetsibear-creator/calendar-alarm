@@ -46,8 +46,10 @@ object Loadouts {
         for ((role, type) in l.puzzles) p.put(role, type)
         val r = JSONObject()
         for ((role, ids) in l.reads) r.put(role, ids.joinToString(","))
+        val rings = JSONObject()
+        for ((key, ring) in l.rings) rings.put(key, RingJson.write(ring))
         return JSONObject()
-            .put("id", l.id).put("name", l.name).put("readyAt", l.readyAt).put("early", l.early)
+            .put("rings", rings).put("id", l.id).put("name", l.name).put("readyAt", l.readyAt).put("early", l.early)
             .put("getReady", l.getReady).put("extra", l.extra).put("warnGaps", l.warnGaps.joinToString(","))
             .put("sleep", l.sleep).put("wind", l.wind).put("windWarn", l.windWarn)
             .put("leaveWarn", l.leaveWarn).put("puzzles", p).put("reads", r)
@@ -59,6 +61,9 @@ object Loadouts {
         val puzzles = if (p == null) d.puzzles else p.keys().asSequence().associateWith { p.getString(it) }
         val r = o.optJSONObject("reads")
         val reads = r?.keys()?.asSequence()?.associateWith { k -> r.getString(k).split(',').filter { it.isNotEmpty() } }
+        val rings = o.optJSONObject("rings")?.let { all ->
+            all.keys().asSequence().mapNotNull { k -> RingJson.read(all.optJSONObject(k))?.let { k to it } }.toMap()
+        }
         val gaps = if (o.has("warnGaps")) {
             o.getString("warnGaps").split(',').mapNotNull { it.trim().toIntOrNull() }
         } else {
@@ -69,7 +74,7 @@ object Loadouts {
             getReady = o.optInt("getReady", d.getReady), extra = o.optInt("extra", o.optInt("travel", d.extra)),
             warnGaps = gaps, sleep = o.optInt("sleep", d.sleep), wind = o.optInt("wind", d.wind),
             windWarn = o.optInt("windWarn", d.windWarn), leaveWarn = o.optInt("leaveWarn", d.leaveWarn),
-            puzzles = puzzles, reads = reads ?: emptyMap()
+            puzzles = puzzles, reads = reads ?: emptyMap(), rings = rings ?: emptyMap()
         )
     }
 

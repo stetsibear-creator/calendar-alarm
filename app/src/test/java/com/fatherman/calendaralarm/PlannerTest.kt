@@ -136,4 +136,23 @@ class PlannerTest {
         assertTrue(Puzzles.matches("  i'm up,  NOW ", "I\u2019m up now."))
         assertFalse(Puzzles.matches("im up", "I'm up now."))
     }
+
+    @Test fun removingAWarningKeepsTheOthersSettings() {
+        val l = Loadout(
+            "x", "x", warnGaps = listOf(1, 2, 3),
+            rings = mapOf(Planner.warning(0) to Ring(loudness = 10), Planner.warning(1) to Ring(loudness = 20),
+                Planner.warning(2) to Ring(loudness = 30), Planner.LEAVE to Ring(loudness = 40))
+        ).withoutWarning(1)
+        assertEquals(listOf(1, 3), l.warnGaps)
+        assertEquals(10, l.ringAt(Planner.warning(0))?.loudness)
+        assertEquals(30, l.ringAt(Planner.warning(1))?.loudness)
+        assertNull(l.ringAt(Planner.warning(2)))
+        assertEquals(40, l.ringAt(Planner.LEAVE)?.loudness)
+    }
+
+    @Test fun aWarningWithoutItsOwnChoiceUsesTheSharedOne() {
+        val l = Loadout("x", "x", puzzles = mapOf(Planner.WAKE to "math", Planner.warning(1) to ""))
+        assertEquals("math", l.puzzleAt(Planner.warning(0)))
+        assertEquals("", l.puzzleAt(Planner.warning(1)))
+    }
 }

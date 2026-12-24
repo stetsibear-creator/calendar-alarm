@@ -322,7 +322,7 @@ check "reading screen shows the list and the quiet button" 'dump > $OUT/read_ui.
 ci --es do dismiss; sleep 1
 check "a must-read alarm cannot be dismissed without reading" 'waitlog "Not turned off" 5 && sounding && ! alog | grep -q "DISMISSED: readme"'
 tap "QUIET FOR 15 s"; sleep 2; shot read_quiet; why quiet
-check "quiet button counts down" 'waitlog "QUIET 15 s" 5 && dump | grep -q "QUIET: "'
+check "quiet button counts down" 'waitlog "QUIET 15 s" 5 && dump | grep -q "Quiet for "'
 sleep 17
 check "sound comes back after the quiet time" 'sounding && dump | grep -q "QUIET FOR 15 s"'
 tap "First word"; sleep 2; adb shell input text Take; sleep 1; adb shell input keyevent TAB; sleep 1
@@ -339,7 +339,7 @@ check "it can be put off" 'tap "Ask me again in 1 min" && waitlog "DISMISSED: Se
 adb shell input keyevent HOME
 check "and asks again by itself" 'for i in $(seq 90); do [ $(alog | grep -c "RANG: Set tomorrow") -ge 2 ] && break; sleep 1; done; [ $(alog | grep -c "RANG: Set tomorrow") -ge 2 ] && waitsound 10'
 adb shell input keyevent WAKEUP; sleep 3
-check "No alarm tomorrow ends the asking" 'tap "No alarm tomorrow" && waitlog "No alarm tomorrow" 8 && silent && sleep 2 && ! have | grep "nag:" | grep -q .'
+check "No alarm tomorrow ends the asking" 'tap "No alarms tomorrow" && waitlog "No alarm tomorrow" 8 && silent && sleep 2 && ! have | grep "nag:" | grep -q .'
 adb shell input keyevent HOME; sleep 1
 
 # --- screens

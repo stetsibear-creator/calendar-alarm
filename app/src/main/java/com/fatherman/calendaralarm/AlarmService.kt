@@ -6,12 +6,9 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
-import android.media.AudioAttributes
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
-import android.os.VibrationEffect
-import android.os.Vibrator
 
 /**
  * Rings every alarm marked as ringing in the saved list, until Dismiss or Snooze.
@@ -25,7 +22,9 @@ class AlarmService : Service() {
         const val ACTION_SNOOZE = "com.fatherman.calendaralarm.SNOOZE"
         const val ACTION_HEARTBEAT = "com.fatherman.calendaralarm.HEARTBEAT"
         const val ACTION_SHOW = "com.fatherman.calendaralarm.SHOW"
-        const val ACTION_QUIET = "com.fatherman.calendaralarm.QUIET"
+        const val ACTION_LATER = "com.fatherman.calendaralarm.LATER"
+        const val ACTION_NOT_DONE = "com.fatherman.calendaralarm.NOT_DONE"
+        const val EXTRA_MINUTES = "minutes"
         const val ACTION_UPDATE = "com.fatherman.calendaralarm.UPDATE"
         const val EXTRA_ID = "id"
         /** Set only by the alarm screen after the puzzle. The service is private to this app. */
@@ -39,22 +38,45 @@ class AlarmService : Service() {
         @Volatile
         var running = false
             private set
+
+        private var live: AlarmService? = null
+
+        /** When the current quiet spell ends (elapsedRealtime), or a time already past. */
+        var quietUntil = 0L
+            private set
+
+        /** Silent for the chosen seconds, then back by itself. Called on every touch, so it stays light. */
+        fun quietNow() {
+            live?.hush()
+        }
     }
 
     private var sound: AlarmSound? = null
     private var wakeLock: PowerManager.WakeLock? = null
     private val handler = android.os.Handler(android.os.Looper.getMainLooper())
-    private val buzzAgain = Runnable { if (running) startVibration() }
+    /** The alarm whose settings are playing, and those settings. */
+    private var playing = ""
+    private var ring = Ring()
+    private val buzzAgain = Runnable {
+        if (running) {
+            Buzz.start(this, ring.vibrate)
+            Strobe.start(this, ring.strobe)
+        }
+    }
 
-    /** The button on a must-read alarm: silent for the chosen seconds, then back by itself. */
     private fun hush() {
         val s = sound ?: return
+        val now = android.os.SystemClock.elapsedRealtime()
         val seconds = Prefs(this).quietSeconds
         s.quiet(seconds)
-        getSystemService(Vibrator::class.java)?.cancel()
+        if (now >= quietUntil) {
+            Buzz.stop(this)
+            Strobe.stop(this)
+            AlarmLog.add(this, "QUIET $seconds s")
+        }
+        quietUntil = now + seconds * 1000L
         handler.removeCallbacks(buzzAgain)
         handler.postDelayed(buzzAgain, seconds * 1000L)
-        AlarmLog.add(this, "QUIET $seconds s")
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -79,18 +101,19 @@ class AlarmService : Service() {
         when (intent?.action) {
             ACTION_RING -> {
                 val id = intent.getStringExtra(EXTRA_ID)
-                // A new alarm is heard at once, even during a quiet spell.
-                if (id != null && AlarmEngine.startRinging(this, id)) {
-                    sound?.quiet(0)
-                    if (running) buzzAgain.run()
-                }
+                // ring() then switches to it at once, even during a quiet spell.
+                if (id != null) AlarmEngine.startRinging(this, id)
             }
             ACTION_DISMISS -> AlarmEngine.dismissRinging(
                 this, intent.getBooleanExtra(EXTRA_SOLVED, false), intent.getStringArrayExtra(EXTRA_SHOWN)?.toSet()
             )
             ACTION_SNOOZE -> AlarmEngine.snoozeRinging(this)
             ACTION_SHOW -> {}
-            ACTION_QUIET -> hush()
+            ACTION_LATER -> AlarmEngine.remindLater(
+                this, intent.getStringArrayExtra(EXTRA_SHOWN)?.toSet() ?: emptySet(),
+                intent.getIntExtra(EXTRA_MINUTES, 5).coerceAtLeast(1)
+            )
+            ACTION_NOT_DONE -> AlarmEngine.notDoneYet(this, intent.getStringArrayExtra(EXTRA_SHOWN)?.toSet() ?: emptySet())
             else -> if (!running && AlarmEngine.ringing(this).isNotEmpty()) {
                 AlarmLog.add(this, "RESTARTED ringing after the app was stopped")
             }
@@ -101,9 +124,16 @@ class AlarmService : Service() {
         val first = !running
         running = true
         acquireWake()
-        if (first) {
-            sound = AlarmSound(this).also { it.start() }
-            startVibration()
+        live = this
+        // The newest alarm's own settings play. Switching never drops back to a quiet fade-in.
+        val a = AlarmEngine.ringing(this).lastOrNull()
+        if (a != null && (first || a.id != playing)) {
+            if (first) RingTest.stop()
+            hushOutput()
+            playing = a.id
+            ring = Ring.of(a, Prefs(this).usualRing())
+            sound = AlarmSound(this, if (first) ring else ring.copy(fade = 0)).also { it.start() }
+            buzzAgain.run()
         }
         AlarmEngine.startHeartbeat(this)
         announce()
@@ -126,10 +156,18 @@ class AlarmService : Service() {
 
     private fun quiet() {
         running = false
+        live = null
+        playing = ""
+        hushOutput()
+    }
+
+    private fun hushOutput() {
         handler.removeCallbacksAndMessages(null)
+        quietUntil = 0L
         sound?.stop()
         sound = null
-        getSystemService(Vibrator::class.java)?.cancel()
+        Buzz.stop(this)
+        Strobe.stop(this)
     }
 
     private fun releaseWake() {
@@ -185,16 +223,22 @@ class AlarmService : Service() {
             if (Reminders.forAlarms(this, list).isNotEmpty()) {
                 Notification.Action.Builder(null, "Read to turn off", open).build()
             } else if (AlarmLogic.puzzleFor(list).isEmpty()) {
-                Notification.Action.Builder(null, "Dismiss", servicePending(2, ACTION_DISMISS, list)).build()
+                Notification.Action.Builder(
+                    null, if (list.all { it.source == Alarm.SOURCE_CALENDAR }) "I read it" else "Dismiss",
+                    servicePending(2, ACTION_DISMISS, list)
+                ).build()
             } else {
                 Notification.Action.Builder(null, "Solve puzzle to turn off", open).build()
             }
         )
-        val prefs = Prefs(this)
-        if (AlarmLogic.canSnooze(list, prefs.maxSnoozes)) {
+        if (list.any { it.source == Alarm.SOURCE_CALENDAR }) {
+            b.addAction(Notification.Action.Builder(null, "Remind me later", open).build())
+        }
+        val usual = Prefs(this).usualRing()
+        if (AlarmLogic.canSnooze(list, usual)) {
             b.addAction(
                 Notification.Action.Builder(
-                    null, "Snooze " + prefs.snoozeMinutes + " min", servicePending(3, ACTION_SNOOZE, list)
+                    null, "Snooze " + AlarmLogic.snoozeMinutes(list, usual) + " min", servicePending(3, ACTION_SNOOZE, list)
                 ).build()
             )
         }
@@ -222,17 +266,6 @@ class AlarmService : Service() {
         } catch (t: Throwable) {
             AlarmLog.add(this, "Foreground start refused: " + t.javaClass.simpleName)
         }
-    }
-
-    private fun startVibration() {
-        if (!Prefs(this).vibrate) return
-        val v = getSystemService(Vibrator::class.java) ?: return
-        val attrs = AudioAttributes.Builder()
-            .setUsage(AudioAttributes.USAGE_ALARM)
-            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-            .build()
-        @Suppress("DEPRECATION")
-        v.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 500, 900, 500, 2500), 0), attrs)
     }
 
     @android.annotation.SuppressLint("WakelockTimeout")

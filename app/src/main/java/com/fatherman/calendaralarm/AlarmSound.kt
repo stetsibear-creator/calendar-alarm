@@ -17,8 +17,8 @@ import android.os.SystemClock
  * Plays the alarm and keeps it playing. Every 2 seconds it checks that sound is really moving and
  * that the phone's alarm volume is still high enough. If a sound fails, it moves on to the next one.
  */
-class AlarmSound(private val ctx: Context) {
-    private val prefs = Prefs(ctx)
+class AlarmSound(private val ctx: Context, private val ring: Ring) {
+    private val key = ring.sound.ifEmpty { Prefs(ctx).soundKey }
     private val store = AlarmStore(ctx)
     private val audio = ctx.getSystemService(AudioManager::class.java)
     private val handler = Handler(Looper.getMainLooper())
@@ -50,9 +50,9 @@ class AlarmSound(private val ctx: Context) {
     }
 
     private val sources: List<(MediaPlayer) -> Unit> = buildList {
-        val mine = Sounds.fileFor(ctx, prefs.soundKey)
+        val mine = Sounds.fileFor(ctx, key)
         if (mine != null) add { it.setDataSource(mine.absolutePath) }
-        val first = Sounds.builtinFor(prefs.soundKey)
+        val first = Sounds.builtinFor(key)
         for (b in listOf(first) + Sounds.builtins.filter { it.key != first.key }) {
             add { mp ->
                 ctx.resources.openRawResourceFd(b.resId).use { mp.setDataSource(it.fileDescriptor, it.startOffset, it.length) }
@@ -201,7 +201,7 @@ class AlarmSound(private val ctx: Context) {
     }
 
     private fun boost(mp: MediaPlayer) {
-        if (!prefs.extraLoud) return
+        if (!ring.boost) return
         try {
             val e = LoudnessEnhancer(mp.audioSessionId)
             e.setTargetGain(1_000) // +10 dB
@@ -212,9 +212,9 @@ class AlarmSound(private val ctx: Context) {
     }
 
     private fun rampLevel(): Float {
-        if (!prefs.rampUp) return 1f
+        if (ring.fade <= 0) return 1f
         val seconds = (SystemClock.elapsedRealtime() - startedAt) / 1000f
-        return (0.1f + 0.9f * seconds / prefs.rampSeconds.coerceAtLeast(1)).coerceIn(0.1f, 1f)
+        return (0.1f + 0.9f * seconds / ring.fade).coerceIn(0.1f, 1f)
     }
 
     private fun applyRamp() {
@@ -232,7 +232,7 @@ class AlarmSound(private val ctx: Context) {
 
     private fun keepVolumeUp() {
         try {
-            val target = AlarmLogic.volumeStep(audio.getStreamMaxVolume(AudioManager.STREAM_ALARM), prefs.loudness)
+            val target = AlarmLogic.volumeStep(audio.getStreamMaxVolume(AudioManager.STREAM_ALARM), ring.loudness)
             val now = audio.getStreamVolume(AudioManager.STREAM_ALARM)
             if (now == target) return
             if (store.savedVolume < 0) store.savedVolume = now

@@ -21,14 +21,13 @@ class AlarmActivity : Activity() {
 
     private lateinit var pinned: LinearLayout
     private var quietShown = false
-    private var quietUntil = 0L
     private var quietButton: android.widget.Button? = null
     private val handler = android.os.Handler(android.os.Looper.getMainLooper())
     private val countdown = object : Runnable {
         override fun run() {
-            val left = (quietUntil - android.os.SystemClock.elapsedRealtime() + 999) / 1000
+            val left = (AlarmService.quietUntil - android.os.SystemClock.elapsedRealtime() + 999) / 1000
             val seconds = Prefs(this@AlarmActivity).quietSeconds
-            quietButton?.text = if (left > 0) "QUIET: $left s  (tap to restart)" else "QUIET FOR $seconds s"
+            quietButton?.text = if (left > 0) "Quiet for $left s, touch to restart" else "Quiet for $seconds s"
             if (left > 0) handler.postDelayed(this, 500L)
         }
     }
@@ -40,6 +39,7 @@ class AlarmActivity : Activity() {
 
     private val updateReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
+            countdown()
             render()
         }
     }
@@ -137,6 +137,34 @@ class AlarmActivity : Activity() {
         else -> super.dispatchKeyEvent(event)
     }
 
+    /** Any touch or typing means he is busy with it, so it goes quiet; the button is only a backup. */
+    fun touched() {
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (now - lastTouch < 300) return
+        lastTouch = now
+        AlarmService.quietNow()
+        countdown()
+    }
+
+    private var lastTouch = 0L
+
+    private fun countdown() {
+        handler.removeCallbacks(countdown)
+        countdown.run()
+    }
+
+    override fun dispatchTouchEvent(event: android.view.MotionEvent): Boolean {
+        touched()
+        return super.dispatchTouchEvent(event)
+    }
+
+    private fun send(action: String, minutes: Int = 0) {
+        startService(
+            Intent(this, AlarmService::class.java).setAction(action)
+                .putExtra(AlarmService.EXTRA_SHOWN, shownIds).putExtra(AlarmService.EXTRA_MINUTES, minutes)
+        )
+    }
+
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
 
     private fun turnOff() {
@@ -157,7 +185,7 @@ class AlarmActivity : Activity() {
             return
         }
         shownIds = list.map { it.id }.toTypedArray()
-        val prefs = Prefs(this)
+        val usual = Prefs(this).usualRing()
         val ui = Ui(this, top)
         top.removeAllViews()
 
@@ -182,8 +210,8 @@ class AlarmActivity : Activity() {
         }
 
         // One big snooze button, gone on the last wake-up alarm.
-        if (AlarmLogic.canSnooze(list, prefs.maxSnoozes)) {
-            val snooze = ui.button("SNOOZE " + prefs.snoozeMinutes + " MIN", true) {
+        if (AlarmLogic.canSnooze(list, usual)) {
+            val snooze = ui.button("SNOOZE " + AlarmLogic.snoozeMinutes(list, usual) + " MIN", true) {
                 startService(Intent(this, AlarmService::class.java).setAction(AlarmService.ACTION_SNOOZE))
             }
             snooze.textSize = 30f
@@ -193,9 +221,18 @@ class AlarmActivity : Activity() {
             }
         }
 
+        if (list.any { it.source == Alarm.SOURCE_CALENDAR }) {
+            ui.label("REMIND ME LATER, IN")
+            for (three in Prefs(this).laterMinutes.chunked(3)) {
+                ui.row(*three.map { m -> hoursText(m) to { send(AlarmService.ACTION_LATER, m) } }.toTypedArray())
+            }
+        }
+        val again = list.map { Ring.of(it, usual).again }.filter { it > 0 }.minOrNull()
+        if (again != null) ui.button("Not done yet, ring again in " + hoursText(again)) { send(AlarmService.ACTION_NOT_DONE) }
+
         val reading = Reminders.forAlarms(this, list)
         val asksTomorrow = list.any { it.role == Planner.TOMORROW }
-        showQuiet(reading.isNotEmpty())
+        showQuiet()
         val puzzle = AlarmLogic.puzzleFor(list)
         val wanted = puzzle + "|" + reading.joinToString(",") { it.id + it.text } + "|" + asksTomorrow
         if (wanted == shownPuzzle) return
@@ -237,34 +274,24 @@ class AlarmActivity : Activity() {
         }
     }
 
-    private fun showQuiet(show: Boolean) {
-        if (show == quietShown) return
-        quietShown = show
-        pinned.removeAllViews()
-        quietButton = null
-        handler.removeCallbacks(countdown)
-        if (!show) return
-        val b = Ui(this, pinned).button("", true) {
-            startService(Intent(this, AlarmService::class.java).setAction(AlarmService.ACTION_QUIET))
-            quietUntil = android.os.SystemClock.elapsedRealtime() + Prefs(this).quietSeconds * 1000L
-            handler.removeCallbacks(countdown)
-            countdown.run()
-        }
-        quietButton = b
-        countdown.run()
+    private fun showQuiet() {
+        if (quietShown) return
+        quietShown = true
+        quietButton = Ui(this, pinned).button("") { touched() }
+        countdown()
     }
 
     /** "Set tomorrow's alarms" ends in an answer; closing it without one brings it back later. */
     private fun tomorrowChoices() {
         val ui = Ui(this, bottom)
         ui.space(12)
-        ui.button("Set tomorrow's alarms", true) {
+        ui.button("Set alarm", true) {
             val open = Intent(this, MainActivity::class.java).putExtra(MainActivity.EXTRA_TAB, MainActivity.TONIGHT)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
             turnOff()
             startActivity(open)
         }
-        ui.button("No alarm tomorrow") {
+        ui.button("No alarms tomorrow") {
             AlarmEngine.noAlarmTomorrow(this)
             turnOff()
         }
@@ -273,7 +300,14 @@ class AlarmActivity : Activity() {
     }
 
     private fun plainDismiss() {
-        val b = Ui(this, bottom).button("Dismiss") { turnOff() }
+        val list = AlarmEngine.ringing(this)
+        val usual = Prefs(this).usualRing()
+        val name = when {
+            list.all { it.source == Alarm.SOURCE_CALENDAR } -> "I read it"
+            list.any { Ring.of(it, usual).again > 0 } -> "Done"
+            else -> "Dismiss"
+        }
+        val b = Ui(this, bottom).button(name, true) { turnOff() }
         b.textSize = 20f
         b.layoutParams = (b.layoutParams as LinearLayout.LayoutParams).also {
             it.height = dp(64)

@@ -27,6 +27,7 @@ class AlarmsScreen(private val app: MainActivity) {
                 extras.add(if (a.repeatDays > 0) a.label else day.format(Date(a.fireAt)))
                 if (a.puzzle.isNotEmpty()) extras.add("puzzle")
                 if (a.read.isNotEmpty()) extras.add("read first")
+                if ((a.ring?.again ?: 0) > 0) extras.add("until done")
                 line(time.format(Date(a.fireAt)), a.title, extras.joinToString(" · ")) { edit(ui, a) }
             }
         }
@@ -46,36 +47,59 @@ class AlarmsScreen(private val app: MainActivity) {
         }
     }
 
-    private fun tomorrow(ui: Ui, waiting: List<Alarm>) = ui.card {
-        text("Set tomorrow's alarms", Theme.accent, 17f, true)
+    /** One line when closed; opened, the same settings as any other alarm. */
+    private fun tomorrow(ui: Ui, waiting: List<Alarm>) {
         val at = prefs.tomorrowAt
-        fun changed() {
-            AlarmEngine.ensureTomorrow(app)
-            app.render()
+        val days = prefs.tomorrowDays
+        val again = waiting.firstOrNull { it.role == Planner.TOMORROW && it.repeatDays == 0 }
+        val under = when {
+            again != null -> "Asking again at " + time.format(Date(again.fireAt))
+            at < 0 -> "Off"
+            else -> clockText(at) + " · " + if (days == 0) "Every day" else AlarmLogic.daysLabel(days)
         }
-        switch("Ask me every evening", at >= 0) {
-            prefs.tomorrowAt = if (it) 20 * 60 else -1
-            changed()
-        }
-        if (at >= 0) {
-            button("Asks at " + clockText(at)) {
+        ui.fold("tomorrow", "Set tomorrow's alarms", under, app.open, app::render) {
+            fun changed() {
+                AlarmEngine.ensureTomorrow(app)
+                app.render()
+            }
+            switch("On", at >= 0) {
+                prefs.tomorrowAt = if (it) 20 * 60 else -1
+                changed()
+            }
+            if (at < 0) return@fold
+            button(clockText(at), true) {
                 askTime(at, "Ask me at") {
                     prefs.tomorrowAt = it
                     changed()
                 }
             }
-            label("IF I DON'T ANSWER, ASK AGAIN EVERY")
+            AlarmLogic.dayNames.chunked(4).forEachIndexed { r, names ->
+                row(*names.mapIndexed { i, n ->
+                    val bit = 1 shl (r * 4 + i)
+                    val all = if (days == 0) 127 else days
+                    ((if (all and bit != 0) "✓ " else "") + n) to {
+                        val new = all xor bit
+                        if (new == 0) app.toast("Pick at least one day") else {
+                            prefs.tomorrowDays = if (new == 127) 0 else new
+                            changed()
+                        }
+                    }
+                }.toTypedArray())
+            }
             val wait = prefs.nagMinutes
-            val presets = listOf(10, 15, 30, 60, 0)
-            chips(presets.map { it to if (it == 0) "Never" else "$it min" } + (-1 to if (wait in presets) "Other" else "$wait min"),
-                if (wait in presets) wait else -1) {
-                if (it >= 0) {
-                    prefs.nagMinutes = it
-                    app.render()
-                } else askNumber("Ask again every (minutes)", wait, 1, 600) { n ->
+            switch("Keep asking until tomorrow is set", wait > 0) {
+                prefs.nagMinutes = if (it) 30 else 0
+                app.render()
+            }
+            if (wait > 0) button("Asks again every " + hoursText(wait)) {
+                askNumber("Ask again every (minutes)", wait, 1, 600, listOf(5, 10, 15, 30, 60)) { n ->
                     prefs.nagMinutes = n
                     app.render()
                 }
+            }
+            ringButton("Sound, vibration, light, snooze", prefs.tomorrowRing ?: prefs.usualRing().copy(snoozes = 0)) {
+                prefs.tomorrowRing = it
+                changed()
             }
             puzzleButton("Puzzle", prefs.tomorrowPuzzle) {
                 prefs.tomorrowPuzzle = it
@@ -85,9 +109,6 @@ class AlarmsScreen(private val app: MainActivity) {
                 prefs.tomorrowRead = it
                 changed()
             }
-        }
-        for (a in waiting.filter { it.role == Planner.TOMORROW && it.repeatDays == 0 }) {
-            text("Asking again at " + time.format(Date(a.fireAt)), Theme.warn)
         }
     }
 
@@ -114,6 +135,7 @@ class AlarmsScreen(private val app: MainActivity) {
         var days = old?.days?.takeIf { it != 0 } ?: 0b0111110
         var puzzle = old?.puzzle ?: ""
         var read = old?.read ?: emptyList()
+        var ring = old?.ring ?: prefs.usualRing()
 
         ui.sheet(if (old == null) "New alarm" else "Change alarm") { d, redraw ->
             button(clockText(minutes), true) {
@@ -147,6 +169,10 @@ class AlarmsScreen(private val app: MainActivity) {
                     }
                 }
             }
+            ringButton("Sound, vibration, light, snooze", ring, canAgain = true) {
+                ring = it
+                redraw()
+            }
             puzzleButton("Puzzle to turn it off", puzzle) {
                 puzzle = it
                 redraw()
@@ -156,7 +182,7 @@ class AlarmsScreen(private val app: MainActivity) {
                 redraw()
             }
             button("Save", true) {
-                val alarm = make(name.ifBlank { "Alarm" }, minutes, date, repeat, days and 127, puzzle, read)
+                val alarm = make(name.ifBlank { "Alarm" }, minutes, date, repeat, days and 127, puzzle, read)?.copy(ring = ring)
                 if (alarm == null) app.toast(if (repeat == "days") "Pick at least one day" else "That time is already past")
                 else {
                     d.dismiss()

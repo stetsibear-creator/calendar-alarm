@@ -66,15 +66,45 @@ class AlarmLogicTest {
         assertFalse(AlarmLogic.canStartRinging(null, now))
     }
 
+    private fun mine(id: String, snoozes: Int = 0, ring: Ring? = null) =
+        cal(id, 0, snoozes = snoozes, ringing = true).copy(source = Alarm.SOURCE_REMINDER, ring = ring)
+
     @Test fun snoozeRules() {
-        assertTrue(AlarmLogic.canSnooze(listOf(cal("a", 0, snoozes = 2)), 3))
-        assertFalse(AlarmLogic.canSnooze(listOf(cal("a", 0, snoozes = 3)), 3))
-        assertFalse(AlarmLogic.canSnooze(listOf(cal("a", 0), cal("b", 0, snoozes = 3)), 3))
-        assertFalse(AlarmLogic.canSnooze(listOf(cal("a", 0)), 0))
-        val s = AlarmLogic.snooze(cal("a", 0, ringing = true), now, 5, 3)
+        val usual = Ring(snoozes = 3)
+        assertTrue(AlarmLogic.canSnooze(listOf(mine("a", 2)), usual))
+        assertFalse(AlarmLogic.canSnooze(listOf(mine("a", 3)), usual))
+        assertFalse(AlarmLogic.canSnooze(listOf(mine("a"), mine("b", 3)), usual))
+        assertFalse(AlarmLogic.canSnooze(listOf(mine("a")), Ring(snoozes = 0)))
+        val s = AlarmLogic.snooze(mine("a"), now, 5, usual)
         assertEquals(now + 5 * min, s.fireAt)
         assertEquals(1, s.snoozeCount)
         assertFalse(s.ringing)
+    }
+
+    @Test fun anAlarmsOwnSettingsBeatTheUsualOnes() {
+        val usual = Ring(snoozes = 0, snoozeMinutes = 5)
+        val own = mine("a", ring = Ring(snoozes = 2, snoozeMinutes = 9))
+        assertTrue(AlarmLogic.canSnooze(listOf(own), usual))
+        assertEquals(9, AlarmLogic.snoozeMinutes(listOf(own), usual))
+        assertEquals(0, Ring.of(mine("b").copy(snoozeMax = 0), Ring(snoozes = 3)).snoozes)
+        assertEquals(1, Ring.of(mine("b", ring = Ring(snoozes = 1)).copy(snoozeMax = 0), usual).snoozes)
+    }
+
+    @Test fun calendarAlarmsUseRemindLaterAndSurviveARefresh() {
+        val a = cal("a", 0, ringing = true)
+        assertFalse(AlarmLogic.canSnooze(listOf(a), Ring(snoozes = 3)))
+        val later = AlarmLogic.later(a, now, 1440)
+        assertEquals(now + 1440 * min, later.fireAt)
+        assertEquals(listOf(later), merge(listOf(later), listOf(cal("a", 0))))
+        assertEquals(listOf(later), merge(listOf(later), emptyList()))
+    }
+
+    @Test fun notDoneYetRingsAgainWithoutLimit() {
+        val a = mine("a", 3, Ring(snoozes = 3, again = 10))
+        val b = AlarmLogic.notDone(a, now, Ring())
+        assertEquals(now + 10 * min, b.fireAt)
+        assertEquals(0, b.snoozeCount)
+        assertFalse(b.ringing)
     }
 
     @Test fun registersTheSoonestOnesWithinAndroidsLimit() {

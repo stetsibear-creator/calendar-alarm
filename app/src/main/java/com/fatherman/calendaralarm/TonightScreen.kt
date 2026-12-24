@@ -100,9 +100,9 @@ class TonightScreen(private val app: MainActivity) {
             for (p in future) {
                 val extras = ArrayList<String>()
                 if (p.quiet) extras.add("notification only")
-                val puzzle = l.puzzles[p.role]
-                if (!p.quiet && !puzzle.isNullOrEmpty()) extras.add("puzzle: " + Puzzles.name(puzzle))
-                if (!p.quiet && !l.reads[p.role].isNullOrEmpty()) extras.add("read first")
+                val puzzle = l.puzzleAt(p.key)
+                if (!p.quiet && puzzle.isNotEmpty()) extras.add("puzzle: " + Puzzles.name(puzzle))
+                if (!p.quiet && l.readsAt(p.key).isNotEmpty()) extras.add("read first")
                 line(time.format(Date(p.at)), p.title, extras.joinToString(", "))
             }
             if (past.isNotEmpty()) {

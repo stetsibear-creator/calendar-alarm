@@ -1,0 +1,116 @@
+package com.fatherman.calendaralarm
+
+import android.widget.LinearLayout
+import android.widget.SeekBar
+
+/** The settings every alarm has of its own: sound, loudness, fade, vibration, flashlight, snooze. */
+
+fun ringSummary(ui: Ui, r: Ring): String {
+    val out = ArrayList<String>()
+    out.add(soundName(ui, r.sound))
+    out.add("${r.loudness}%")
+    if (r.strobe.isNotEmpty()) out.add("flashlight")
+    out.add(if (r.snoozes > 0) "snooze ${r.snoozeMinutes} min" else "no snooze")
+    if (r.again > 0) out.add("again every ${hoursText(r.again)}")
+    return out.joinToString(" · ")
+}
+
+private fun soundName(ui: Ui, key: String): String {
+    val prefs = Prefs(ui.act)
+    return if (key.isEmpty()) Sounds.label(ui.act, prefs, prefs.soundKey) else Sounds.label(ui.act, prefs, key)
+}
+
+/** [canAgain] adds "keep ringing until done"; alarms with their own "later" buttons leave it out. */
+fun Ui.ringButton(label: String, current: Ring, canAgain: Boolean = false, onDone: (Ring) -> Unit) {
+    button(label) { ringSheet(label, current, canAgain, onDone) }
+    note(ringSummary(this, current))
+}
+
+fun Ui.ringSheet(title: String, current: Ring, canAgain: Boolean, onDone: (Ring) -> Unit) {
+    var r = current
+    val d = sheet(title) { d, redraw ->
+        fun set(new: Ring) {
+            // The next Test should play the new choice, not the old one.
+            r = new
+            RingTest.stop()
+            redraw()
+        }
+        button(if (RingTest.playing) "■  Stop test" else "▶  Test", true) {
+            if (RingTest.playing) RingTest.stop() else {
+                RingTest.start(act, r) { redraw() }
+                redraw()
+            }
+        }
+        note("Plays right away at this alarm's loudness, without the fade. Stops by itself after 20 s.")
+
+        label("SOUND")
+        button(soundName(this, r.sound) + (if (r.sound.isEmpty()) "  (usual sound)" else "")) {
+            val prefs = Prefs(act)
+            val keys = listOf("") + Sounds.ordered(act)
+            pick("Sound", keys.map {
+                if (it.isEmpty()) "Usual sound: " + Sounds.label(act, prefs, prefs.soundKey)
+                else (if (it in prefs.favoriteSounds) "★ " else "") + Sounds.label(act, prefs, it)
+            }, keys.indexOf(r.sound)) { set(r.copy(sound = keys[it])) }
+        }
+        slider("Loudness", r.loudness, 10, 100) {
+            RingTest.stop()
+            r = r.copy(loudness = it)
+        }
+        switch("Louder than max", r.boost) { set(r.copy(boost = it)) }
+        switch("Start quiet and get louder", r.fade > 0) { set(r.copy(fade = if (it) 20 else 0)) }
+        if (r.fade > 0) button("Full loudness after ${r.fade} s") {
+            askNumber("Seconds to reach full loudness", r.fade, 5, 600, listOf(10, 20, 60, 120)) { set(r.copy(fade = it)) }
+        }
+
+        label("VIBRATION")
+        chips(Ring.vibrations, r.vibrate) { set(r.copy(vibrate = it)) }
+        label("FLASHLIGHT")
+        chips(Ring.strobes, r.strobe) { set(r.copy(strobe = it)) }
+
+        label("SNOOZE")
+        switch("Allow snooze", r.snoozes > 0) { set(r.copy(snoozes = if (it) 3 else 0)) }
+        if (r.snoozes > 0) row(
+            "${r.snoozeMinutes} min each" to {
+                askNumber("Snooze length (minutes)", r.snoozeMinutes, 1, 120, listOf(5, 9, 10, 15)) { set(r.copy(snoozeMinutes = it)) }
+            },
+            "Up to ${r.snoozes}" + (if (r.snoozes == 1) " time" else " times") to {
+                askNumber("Snoozes allowed", r.snoozes, 1, 20) { set(r.copy(snoozes = it)) }
+            }
+        )
+        if (canAgain) {
+            label("UNTIL IT IS DONE")
+            switch("Keep ringing again until I mark it done", r.again > 0) { set(r.copy(again = if (it) 10 else 0)) }
+            if (r.again > 0) button("Rings again every " + hoursText(r.again)) {
+                askNumber("Ring again every (minutes)", r.again, 1, 600, listOf(5, 10, 15, 30, 60)) { set(r.copy(again = it)) }
+            }
+        }
+        button("Done", true) { d.dismiss() }
+    }
+    // Closing it any way keeps the choices.
+    d.setOnDismissListener {
+        RingTest.stop()
+        if (r != current) onDone(r)
+    }
+}
+
+/** A slider with its value written above it. */
+fun Ui.slider(name: String, value: Int, min: Int, max: Int, onChange: (Int) -> Unit) {
+    val t = text("$name: $value%")
+    val s = SeekBar(act)
+    s.max = max - min
+    s.progress = value - min
+    s.contentDescription = name
+    val color = android.content.res.ColorStateList.valueOf(Theme.fit(Theme.accent, back))
+    s.progressTintList = color
+    s.thumbTintList = color
+    s.setPadding(dp(16), dp(10), dp(16), dp(10))
+    s.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+        override fun onProgressChanged(bar: SeekBar?, p: Int, byUser: Boolean) {
+            t.text = "$name: ${p + min}%"
+            if (byUser) onChange(p + min)
+        }
+        override fun onStartTrackingTouch(bar: SeekBar?) {}
+        override fun onStopTrackingTouch(bar: SeekBar?) {}
+    })
+    box.addView(s, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+}

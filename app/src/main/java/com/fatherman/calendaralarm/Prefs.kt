@@ -104,10 +104,30 @@ class Prefs(context: Context) {
         get() = sp.getStringSet("favoriteSounds", emptySet())?.toSet() ?: emptySet()
         set(v) { sp.edit().putStringSet("favoriteSounds", HashSet(v)).apply() }
 
-    /** Puzzle for calendar alarms, "" for none. */
-    var calendarPuzzle: String
-        get() = sp.getString("calendarPuzzle", "") ?: ""
-        set(v) { sp.edit().putString("calendarPuzzle", v).apply() }
+    /** What an alarm without settings of its own uses. The values are the old app-wide settings. */
+    fun usualRing() = Ring(
+        "", loudness, extraLoud, if (rampUp) rampSeconds else 0, snoozeMinutes, maxSnoozes,
+        vibrate = if (vibrate) Ring.PULSE else ""
+    )
+
+    /** The six "Remind me later" choices of calendar alarms, in minutes. */
+    var laterMinutes: List<Int>
+        get() = ids("laterMinutes").mapNotNull { it.toIntOrNull() }.takeIf { it.size == 6 } ?: listOf(5, 15, 30, 60, 300, 1440)
+        set(v) { sp.edit().putString("laterMinutes", v.joinToString(",")).apply() }
+
+    /** See CalendarExtras. */
+    var calendarExtras: String
+        get() = sp.getString("calendarExtras", "") ?: ""
+        set(v) { sp.edit().putString("calendarExtras", v).apply() }
+
+    /** Weekdays of "Set tomorrow's alarms", bit 0 = Sunday; 0 is every day. */
+    var tomorrowDays: Int
+        get() = sp.getInt("tomorrowDays", 0)
+        set(v) { sp.edit().putInt("tomorrowDays", v).apply() }
+
+    var tomorrowRing: Ring?
+        get() = RingJson.parse(sp.getString("tomorrowRing", "") ?: "")
+        set(v) { sp.edit().putString("tomorrowRing", if (v == null) "" else RingJson.write(v).toString()).apply() }
 
     /** The sentences the typing puzzle picks from, one per line. */
     var sentences: List<String>
@@ -137,7 +157,7 @@ class Prefs(context: Context) {
         get() = sp.getInt("rampSeconds", 20)
         set(v) { sp.edit().putInt("rampSeconds", v).apply() }
 
-    /** How long the button on a must-read alarm keeps it quiet. */
+    /** How long a touch, or the quiet button, keeps a ringing alarm quiet. */
     var quietSeconds: Int
         get() = sp.getInt("quietSeconds", 15)
         set(v) { sp.edit().putInt("quietSeconds", v).apply() }
@@ -147,10 +167,6 @@ class Prefs(context: Context) {
         set(v) { sp.edit().putString("reminders", v).apply() }
 
     private fun ids(key: String) = (sp.getString(key, "") ?: "").split(',').filter { it.isNotEmpty() }
-
-    var calendarRead: List<String>
-        get() = ids("calendarRead")
-        set(v) { sp.edit().putString("calendarRead", v.joinToString(",")).apply() }
 
     var tomorrowRead: List<String>
         get() = ids("tomorrowRead")

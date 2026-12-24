@@ -29,10 +29,37 @@ data class Loadout(
     /** Which steps need a puzzle: role to puzzle type. */
     val puzzles: Map<String, String> = mapOf(Planner.WAKE_FINAL to Puzzles.MATH),
     /** Which steps have reminders to read: role to reminder ids. */
-    val reads: Map<String, List<String>> = emptyMap()
-)
+    val reads: Map<String, List<String>> = emptyMap(),
+    /** Sound, snooze and so on of a step. */
+    val rings: Map<String, Ring> = emptyMap()
+) {
+    // A step key is its role; each warning has its own, "wake#0" being the first. Without one, the role counts.
+    private fun <T> Map<String, T>.at(key: String): T? = this[key] ?: this[key.substringBefore('#')]
 
-data class Planned(val role: String, val title: String, val label: String, val at: Long, val quiet: Boolean = false)
+    fun puzzleAt(key: String): String = puzzles.at(key) ?: ""
+    fun readsAt(key: String): List<String> = reads.at(key) ?: emptyList()
+    fun ringAt(key: String): Ring? = rings.at(key)
+
+    /** Takes out warning [i]; the later ones keep their settings under their new numbers. */
+    fun withoutWarning(i: Int): Loadout {
+        fun <T> Map<String, T>.shift(): Map<String, T> = entries.mapNotNull { (k, v) ->
+            val n = if (k.startsWith(Planner.WAKE + "#")) k.substringAfter('#').toIntOrNull() else null
+            when {
+                n == null || n < i -> k to v
+                n == i -> null
+                else -> Planner.warning(n - 1) to v
+            }
+        }.toMap()
+        return copy(
+            warnGaps = warnGaps.filterIndexed { j, _ -> j != i },
+            puzzles = puzzles.shift(), reads = reads.shift(), rings = rings.shift()
+        )
+    }
+}
+
+data class Planned(
+    val role: String, val title: String, val label: String, val at: Long, val quiet: Boolean = false, val key: String = role
+)
 
 /** Turns "be ready by this time" into every alarm before it. No Android code, so it is tested directly. */
 object Planner {
@@ -44,6 +71,8 @@ object Planner {
     const val LEAVE_SOON = "leave_soon"
     const val LEAVE = "leave"
     const val TOMORROW = "tomorrow"
+
+    fun warning(i: Int) = "$WAKE#$i"
 
     /** Steps that ring (and so can have a puzzle or reminders), with the names shown in the app. */
     val ringingRoles = listOf(
@@ -125,7 +154,7 @@ object Planner {
         offsets.forEachIndexed { i, off ->
             val at = wake - off * m
             if (off == 0) out.add(Planned(WAKE_FINAL, "WAKE UP NOW", "Get up", at))
-            else out.add(Planned(WAKE, "Wake-up warning", "Warning ${i + 1} of ${offsets.size - 1}, $off min left", at))
+            else out.add(Planned(WAKE, "Wake-up warning", "Warning ${i + 1} of ${offsets.size - 1}, $off min left", at, key = warning(i)))
         }
 
         val leave = readyAt - l.early * m
@@ -143,10 +172,11 @@ object Planner {
         return plan.filter { it.at > now }.mapIndexed { i, p ->
             Alarm(
                 "$group:${p.role}:$i:${p.at}", Alarm.SOURCE_PLAN, p.title, p.label, p.at, p.at,
-                puzzle = if (p.quiet) "" else l.puzzles[p.role] ?: "",
+                puzzle = if (p.quiet) "" else l.puzzleAt(p.key),
                 snoozeMax = if (p.role == WAKE_FINAL) 0 else -1,
                 group = group, role = p.role, quiet = p.quiet,
-                read = if (p.quiet) emptyList() else l.reads[p.role] ?: emptyList()
+                read = if (p.quiet) emptyList() else l.readsAt(p.key),
+                ring = if (p.quiet) null else l.ringAt(p.key)
             )
         }
     }
