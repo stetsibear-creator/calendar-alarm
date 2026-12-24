@@ -83,7 +83,9 @@ class StopwatchDial(context: Context, private val back: Int) : View(context) {
         measure.getSegment(measure.length * first, measure.length * min(1f, end), part, true)
         if (end > 1f) measure.getSegment(0f, measure.length * (end - 1f), part, first >= 1f)
         paint.color = accent
+        paint.strokeCap = Paint.Cap.ROUND
         canvas.drawPath(part, paint)
+        paint.strokeCap = Paint.Cap.BUTT
         paint.style = Paint.Style.FILL
         for (m in marks) {
             paint.color = if (share >= m[2] && total > 0) accent else Theme.blend(ink, back, 0.5f)

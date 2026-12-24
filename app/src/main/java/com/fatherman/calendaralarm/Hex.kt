@@ -168,7 +168,7 @@ class Tick(private val on: Boolean, private val fill: Int, line: Int, private va
         if (!on) return
         val b = bounds
         // Smaller where the shape leaves less room.
-        val s = size * min(1f, (Shapes.inside(Theme.shape, b.width().toFloat(), b.height().toFloat()) - 2.2f * Theme.border * DP) / (size * 0.36f))
+        val s = size * ((Shapes.inside(Theme.shape, b.width().toFloat(), b.height().toFloat()) - 2.2f * Theme.border * DP) / (size * 0.36f)).coerceIn(0.7f, 1f)
         val x = b.exactCenterX()
         val y = b.exactCenterY() + Shapes.low(Theme.shape, b.width().toFloat(), b.height().toFloat())
         paint.style = Paint.Style.STROKE
