@@ -60,6 +60,11 @@ class MainActivity : Activity() {
     /** The loadout whose settings are showing on the Tonight screen. */
     var editingLoadout: String? = null
 
+    /** Alarms picked by tap and hold, and the ones just deleted, for Undo. */
+    val picked = LinkedHashSet<String>()
+    var removed: List<Alarm> = emptyList()
+    private lateinit var actions: LinearLayout
+
     /** Which folding panels are open. */
     val open = HashSet<String>()
 
@@ -96,6 +101,9 @@ class MainActivity : Activity() {
             it.bottomMargin = pad
         })
         root.addView(middle, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
+        actions = LinearLayout(this)
+        actions.orientation = LinearLayout.VERTICAL
+        root.addView(actions)
         tabs = LinearLayout(this)
         val strip = HorizontalScrollView(this)
         strip.isHorizontalScrollBarEnabled = false
@@ -238,6 +246,7 @@ class MainActivity : Activity() {
     fun show(name: String) {
         if (name == SETTINGS && tab != SETTINGS) before = tab
         tab = name
+        picked.clear()
         render()
         scroll.scrollTo(0, 0)
     }
@@ -250,6 +259,11 @@ class MainActivity : Activity() {
 
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
+        if (picked.isNotEmpty()) {
+            picked.clear()
+            render()
+            return
+        }
         when (tab) {
             SETTINGS -> show(before)
             TONIGHT -> show(ALARMS)
@@ -307,7 +321,8 @@ class MainActivity : Activity() {
             STOPWATCH -> StopwatchScreen(this).render(ui)
             else -> AlarmsScreen(this).render(ui)
         }
-        add.visibility = if (tab == ALARMS) View.VISIBLE else View.GONE
+        add.visibility = if (tab == ALARMS && picked.isEmpty()) View.VISIBLE else View.GONE
+        Picking.bar(this, actions)
         renderTabs()
         scroll.post { scroll.scrollTo(0, y) }
     }

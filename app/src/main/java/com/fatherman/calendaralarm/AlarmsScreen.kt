@@ -20,9 +20,9 @@ class AlarmsScreen(private val app: MainActivity) {
         tonight(ui, saved)
         tomorrow(ui, waiting)
 
-        val mine = waiting.filter { it.source != Alarm.SOURCE_CALENDAR && it.source != Alarm.SOURCE_PLAN &&
-            it.source != Alarm.SOURCE_TIMER && it.role != Planner.TOMORROW }
+        val mine = Picking.mine(waiting)
             .sortedWith(compareBy({ !it.pinned }, { AlarmLogic.clockMinutes(it) }, { it.fireAt }))
+        app.picked.retainAll(mine.map { it.id }.toSet())
         if (mine.isEmpty()) ui.note("No alarms yet").setPadding(ui.dp(4), ui.dp(16), 0, 0)
         for (a in mine) row(ui, a)
 
@@ -92,18 +92,34 @@ class AlarmsScreen(private val app: MainActivity) {
             it.maxLines = 1
             it.ellipsize = android.text.TextUtils.TruncateAt.END
         })
-        r.addView(iconButton(
-            if (a.pinned) R.drawable.ic_pin_on else R.drawable.ic_pin,
-            (if (a.pinned) "Unpin " else "Pin ") + a.title, if (a.pinned) Theme.accent else Theme.dim
-        ) {
-            AlarmEngine.setPinned(app, a.id, !a.pinned)
+        val picking = app.picked.isNotEmpty()
+        fun toggle() {
+            if (!app.picked.remove(a.id)) app.picked.add(a.id)
             app.render()
-        }, LinearLayout.LayoutParams(dp(44), dp(44)))
-        r.addView(bareSwitch(a.enabled, a.title + " on or off") {
-            AlarmEngine.setEnabled(app, a.id, it)
-            app.render()
-        })
-        box.setOnClickListener { edit(this, a) }
+        }
+        if (picking) {
+            val on = a.id in app.picked
+            r.addView(label2(if (on) "\u2713" else "\u25CB", 30f, if (on) Theme.accent else Theme.dim))
+            if (on) box.background = rounded(Theme.surface, 24).apply { setStroke(dp(3), Theme.accent) }
+            r.contentDescription = a.title + if (on) ", selected" else ", not selected"
+        } else {
+            r.addView(iconButton(
+                if (a.pinned) R.drawable.ic_pin_on else R.drawable.ic_pin,
+                (if (a.pinned) "Unpin " else "Pin ") + a.title, if (a.pinned) Theme.accent else Theme.dim
+            ) {
+                AlarmEngine.setPinned(app, a.id, !a.pinned)
+                app.render()
+            }, LinearLayout.LayoutParams(dp(44), dp(44)))
+            r.addView(bareSwitch(a.enabled, a.title + " on or off") {
+                AlarmEngine.setEnabled(app, a.id, it)
+                app.render()
+            })
+        }
+        box.setOnClickListener { if (picking) toggle() else edit(this, a) }
+        box.setOnLongClickListener {
+            toggle()
+            true
+        }
     }
 
     private fun dayText(at: Long): String {

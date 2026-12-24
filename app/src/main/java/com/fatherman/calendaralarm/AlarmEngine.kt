@@ -94,6 +94,17 @@ object AlarmEngine {
         sync(ctx)
     }
 
+    /** Brings back deleted alarms (Undo). */
+    fun restore(ctx: Context, alarms: List<Alarm>) {
+        synchronized(lock) {
+            val s = AlarmStore(ctx)
+            val ids = alarms.mapTo(HashSet()) { it.id }
+            s.save(s.load().filter { it.id !in ids } + alarms)
+            for (a in alarms) AlarmLog.add(ctx, "UNDELETED: " + a.title, AlarmLog.group(a))
+        }
+        sync(ctx)
+    }
+
     /** The list's on/off switch. */
     fun setEnabled(ctx: Context, id: String, on: Boolean) {
         synchronized(lock) {
