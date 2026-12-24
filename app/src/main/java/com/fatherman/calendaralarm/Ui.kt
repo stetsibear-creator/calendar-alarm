@@ -6,7 +6,6 @@ import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
-import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.text.InputType
 import android.view.Gravity
@@ -30,15 +29,21 @@ class Ui(val act: Activity, val box: LinearLayout, val back: Int = Theme.bg) {
 
     fun dp(v: Int): Int = (v * act.resources.displayMetrics.density).toInt()
 
-    fun rounded(color: Int, radius: Int = 14) = GradientDrawable().apply {
-        setColor(color)
-        cornerRadius = dp(radius).toFloat()
-    }
+    fun rounded(color: Int, radius: Int = 14, style: Int = Hex.CUT) = Hex(color, dp(radius).toFloat(), style)
 
     /** A filled shape with a visible edge, for everything that can be tapped or typed in. */
-    fun outlined(color: Int, radius: Int = 14, on: Boolean = false) = rounded(color, radius).apply {
+    fun outlined(color: Int, radius: Int = 14, on: Boolean = false, style: Int = Hex.CUT) = rounded(color, radius, style).apply {
         setStroke(dp(if (on) 2 else 1), if (on) Theme.fit(Theme.accent, back) else Theme.blend(Theme.ink(color), color, 0.45f))
     }
+
+    /** The color of a border on this background. */
+    fun edge() = Theme.blend(Theme.ink(back), back, 0.4f)
+
+    /** A border with nothing inside, for things that can be tapped but are not filled buttons. */
+    fun frame(radius: Int = 12, style: Int = Hex.CUT, on: Boolean = false) =
+        outlinedClear(radius, style).apply { setStroke(dp(if (on) 2 else 1), if (on) Theme.fit(Theme.accent, back) else edge()) }
+
+    private fun outlinedClear(radius: Int, style: Int) = rounded(Color.TRANSPARENT, radius, style)
 
     private fun full(top: Int = 0) = LinearLayout.LayoutParams(
         LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
@@ -48,7 +53,7 @@ class Ui(val act: Activity, val box: LinearLayout, val back: Int = Theme.bg) {
     fun card(build: Ui.() -> Unit) {
         val inner = LinearLayout(act)
         inner.orientation = LinearLayout.VERTICAL
-        inner.background = rounded(Theme.surface, 24)
+        inner.background = rounded(Theme.surface, 24).apply { setStroke(dp(1), Theme.blend(Theme.accent, Theme.surface, 0.45f)) }
         inner.setPadding(dp(18), dp(14), dp(18), dp(16))
         box.addView(inner, full(12))
         Ui(act, inner, Theme.surface).build()
@@ -60,7 +65,7 @@ class Ui(val act: Activity, val box: LinearLayout, val back: Int = Theme.bg) {
 
     fun text(s: String, color: Int = Theme.text, size: Float = 15f, bold: Boolean = false): TextView {
         val t = TextView(act)
-        t.text = s
+        t.text = Theme.ampm(s, back)
         t.setTextColor(Theme.fit(color, back))
         t.textSize = size
         if (bold) t.setTypeface(Typeface.DEFAULT, Typeface.BOLD)
@@ -86,7 +91,7 @@ class Ui(val act: Activity, val box: LinearLayout, val back: Int = Theme.bg) {
         b.isAllCaps = false
         b.textSize = if (main) 18f else 15f
         b.setTextColor(if (main) Theme.onAccent else Theme.ink(Theme.raised))
-        b.background = pressable(outlined(if (main) Theme.accent else Theme.raised, 28), if (main) Theme.onAccent else Theme.ink(Theme.raised))
+        b.background = pressable(outlined(if (main) Theme.accent else Theme.raised, 16, style = Hex.POINTED), if (main) Theme.onAccent else Theme.ink(Theme.raised))
         b.stateListAnimator = null
         b.minHeight = dp(if (main) 56 else 46)
         b.minimumHeight = b.minHeight
@@ -119,7 +124,7 @@ class Ui(val act: Activity, val box: LinearLayout, val back: Int = Theme.bg) {
         t.textSize = 15f
         r.addView(t, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         val b = plainButton("Fix", false)
-        b.background = rounded(Color.WHITE)
+        b.background = rounded(Color.WHITE, 14, Hex.POINTED).apply { setStroke(dp(2), Theme.alertText) }
         b.setTextColor(Theme.alert)
         b.setTypeface(Typeface.DEFAULT, Typeface.BOLD)
         b.contentDescription = "Fix: $s"
@@ -137,7 +142,7 @@ class Ui(val act: Activity, val box: LinearLayout, val back: Int = Theme.bg) {
             b.minWidth = dp(56)
             b.minimumWidth = b.minWidth
             if (value == selected) {
-                b.background = outlined(Theme.accent, 28)
+                b.background = outlined(Theme.accent, 16, style = Hex.POINTED)
                 b.setTextColor(Theme.onAccent)
             }
             b.setOnClickListener { onPick(value) }
@@ -157,10 +162,11 @@ class Ui(val act: Activity, val box: LinearLayout, val back: Int = Theme.bg) {
         w.setTextColor(Theme.fit(Theme.text, back))
         w.textSize = 15f
         styleSwitch(w)
+        w.background = frame()
         w.isChecked = checked
-        w.setPadding(0, dp(10), 0, dp(10))
+        w.setPadding(dp(14), dp(10), dp(10), dp(10))
         w.setOnCheckedChangeListener { _, v -> onChange(v) }
-        box.addView(w, full())
+        box.addView(w, full(8))
     }
 
     fun check(s: String, checked: Boolean, onChange: (Boolean) -> Unit): CheckBox {
@@ -169,8 +175,10 @@ class Ui(val act: Activity, val box: LinearLayout, val back: Int = Theme.bg) {
         w.setTextColor(Theme.fit(Theme.text, back))
         w.buttonTintList = states(Theme.fit(Theme.accent, back), Theme.fit(Theme.dim, back))
         w.isChecked = checked
+        w.background = frame(8)
+        w.setPadding(dp(6), dp(8), dp(14), dp(8))
         w.setOnCheckedChangeListener { _, v -> onChange(v) }
-        box.addView(w, full())
+        box.addView(w, full(6))
         return w
     }
 
@@ -198,10 +206,8 @@ class Ui(val act: Activity, val box: LinearLayout, val back: Int = Theme.bg) {
         })
         fun redraw() {
             inner.removeAllViews()
-            scroll.background = rounded(Theme.surface, 28).also {
-                val r = dp(28).toFloat()
-                if (!centered) it.cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f)
-                it.setStroke(dp(1), Theme.raised)
+            scroll.background = rounded(Theme.surface, 30, if (centered) Hex.CUT else Hex.SHEET).apply {
+                setStroke(dp(2), Theme.blend(Theme.accent, Theme.surface, 0.5f))
             }
             val ui = Ui(act, inner, Theme.surface)
             ui.text(title, Theme.text, 19f, true).gravity = Gravity.CENTER
@@ -323,7 +329,7 @@ class Ui(val act: Activity, val box: LinearLayout, val back: Int = Theme.bg) {
             }
             fun paint() = buttons.forEachIndexed { i, b ->
                 val on = times[i] == v
-                b.background = outlined(if (on) Theme.accent else Theme.raised, 16)
+                b.background = outlined(if (on) Theme.accent else Theme.raised, 16, style = Hex.POINTED)
                 b.setTextColor(if (on) Theme.onAccent else Theme.ink(Theme.raised))
             }
             box.addView(r, full(10))
@@ -424,7 +430,8 @@ class Ui(val act: Activity, val box: LinearLayout, val back: Int = Theme.bg) {
                         month.get(Calendar.MONTH) == chosen.get(Calendar.MONTH) &&
                         month.get(Calendar.YEAR) == chosen.get(Calendar.YEAR)
                     t.setTextColor(if (picked) Theme.onAccent else Theme.fit(if (day == null) Theme.dim else Theme.text, back))
-                    if (picked) t.background = rounded(Theme.accent, 12)
+                    if (picked) t.background = rounded(Theme.accent, 12, Hex.REGULAR).apply { setStroke(dp(2), Theme.onAccent) }
+                    else if (day != null) t.background = frame(12, Hex.REGULAR)
                     if (day != null) t.setOnClickListener {
                         val c = month.clone() as Calendar
                         c.set(Calendar.DAY_OF_MONTH, day)

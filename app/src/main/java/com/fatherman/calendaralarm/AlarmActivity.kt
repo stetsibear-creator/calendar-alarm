@@ -6,7 +6,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.graphics.Color
-import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Bundle
 import android.view.Gravity
@@ -71,7 +70,7 @@ class AlarmActivity : Activity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         Theme.load(this)
         middleBack = Theme.blend(Theme.alarmTop, Theme.alarmBottom, 0.5f)
-        window.setBackgroundDrawable(Theme.alarmGradient())
+        window.setBackgroundDrawable(Theme.alarmBackground(resources.displayMetrics.density))
 
         val root = LinearLayout(this)
         root.orientation = LinearLayout.VERTICAL
@@ -308,7 +307,10 @@ class AlarmActivity : Activity() {
         r.gravity = Gravity.CENTER or Gravity.BOTTOM
         r.isBaselineAligned = true
         r.addView(clock("h:mm", 92f, true))
-        r.addView(clock(" a", 32f, false))
+        r.addView(clock(" a", 32f, false).also {
+            val morning = java.util.Calendar.getInstance().get(java.util.Calendar.AM_PM) == java.util.Calendar.AM
+            it.setTextColor(if (morning) Theme.amColor(Theme.alarmTop) else Theme.pmColor(Theme.alarmTop))
+        })
         top.addView(clock("EEEE, MMMM d", 26f, false), LinearLayout.LayoutParams(-1, -2).also { it.topMargin = dp(8) })
         val title = ui.text(name, Theme.text, if (name.length > 40) 32f else 44f, true)
         title.gravity = Gravity.CENTER
@@ -331,7 +333,7 @@ class AlarmActivity : Activity() {
         val b = ui.button(name, main, onClick)
         val fill = if (main) Theme.accent else Theme.raised
         val ink = Theme.ink(fill)
-        b.background = pressable(ui.rounded(fill, 24).also { it.setStroke(dp(2), Theme.blend(ink, fill, 0.55f)) }, ink)
+        b.background = pressable(ui.rounded(fill, 28, Hex.POINTED).also { it.setStroke(dp(2), Theme.blend(ink, fill, 0.55f)) }, ink)
         b.textSize = if (name.length > 18) 20f else 26f
         b.setTypeface(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD)
         b.layoutParams = (b.layoutParams as LinearLayout.LayoutParams).also {

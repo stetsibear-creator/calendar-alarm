@@ -3,7 +3,6 @@ package com.fatherman.calendaralarm
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
-import android.graphics.RectF
 import android.graphics.Typeface
 import android.view.MotionEvent
 import android.view.VelocityTracker
@@ -68,11 +67,11 @@ class WheelView(
 
     override fun onDraw(canvas: Canvas) {
         val middle = height / 2f
+        val band = Hex(bandColor, 14f * density, Hex.POINTED)
+        band.setStroke((1.5f * density).toInt(), (textColor and 0x00FFFFFF) or 0x77000000)
+        band.setBounds(0, (middle - rowHeight / 2).toInt(), width, (middle + rowHeight / 2).toInt())
+        band.draw(canvas)
         paint.style = Paint.Style.FILL
-        paint.color = bandColor
-        canvas.drawRoundRect(
-            RectF(0f, middle - rowHeight / 2, width.toFloat(), middle + rowHeight / 2), 14f * density, 14f * density, paint
-        )
         val first = floor(position).toInt() - 2
         for (row in first..first + 5) {
             val i = index(row) ?: continue
@@ -80,7 +79,11 @@ class WheelView(
             val near = (1f - away).coerceIn(0f, 1f)
             paint.textSize = (22f + 14f * near) * density
             paint.typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
-            paint.color = textColor
+            paint.color = when (label(i)) {
+                "AM" -> Theme.amColor(Theme.surface)
+                "PM" -> Theme.pmColor(Theme.surface)
+                else -> textColor
+            }
             paint.alpha = (255 * (1f - 0.42f * away).coerceIn(0.08f, 1f)).toInt()
             val y = middle + (row - position) * rowHeight
             canvas.drawText(label(i), width / 2f, y - (paint.ascent() + paint.descent()) / 2, paint)

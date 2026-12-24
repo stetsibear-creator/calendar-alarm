@@ -89,9 +89,28 @@ object Theme {
         onAccent = ink(accent)
     }
 
-    fun alarmGradient() = android.graphics.drawable.GradientDrawable(
-        android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(alarmTop, alarmBottom)
-    )
+    fun alarmBackground(density: Float) = Honeycomb(alarmTop, alarmBottom, ink(alarmTop), accent, density)
+
+    fun pageBackground(density: Float) = Honeycomb(bg, bg, ink(bg), accent, density)
+
+    /** Morning is orange, afternoon and night are blue. */
+    fun amColor(back: Int) = status(back, "#B35300", "#FFA23E")
+    fun pmColor(back: Int) = status(back, "#1257B5", "#62B0FF")
+
+    private val halves = Regex("(?<=\\d\\s)(AM|PM)\\b|^\\s*(AM|PM)\\s*$")
+
+    /** Colors the AM and PM of any clock time in [s]. */
+    fun ampm(s: String, back: Int): CharSequence {
+        val found = halves.findAll(s).toList()
+        if (found.isEmpty()) return s
+        val out = android.text.SpannableString(s)
+        for (m in found) {
+            val color = if (m.value.trim() == "AM") amColor(back) else pmColor(back)
+            out.setSpan(android.text.style.ForegroundColorSpan(color), m.range.first, m.range.last + 1,
+                android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }
+        return out
+    }
 
     /** White or black, whichever reads better on [back]. */
     fun ink(back: Int): Int = if (bright(back)) Color.parseColor("#101014") else Color.WHITE

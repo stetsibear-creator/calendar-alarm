@@ -138,7 +138,7 @@ class Prefs(context: Context) {
         get() = sp.getString("calendarExtras", "") ?: ""
         set(v) { sp.edit().putString("calendarExtras", v).apply() }
 
-    /** Weekdays of "Set tomorrow's alarms", bit 0 = Sunday; 0 is every day. */
+    /** Weekdays of "Set alarm reminder", bit 0 = Sunday; 0 is every day. */
     var tomorrowDays: Int
         get() = sp.getInt("tomorrowDays", 0)
         set(v) { sp.edit().putInt("tomorrowDays", v).apply() }
@@ -193,7 +193,7 @@ class Prefs(context: Context) {
         get() = sp.getLong("tomorrowForce", 0L)
         set(v) { sp.edit().putLong("tomorrowForce", v).apply() }
 
-    /** Minutes after midnight for "Set tomorrow's alarms", or -1 for off. */
+    /** Minutes after midnight for "Set alarm reminder", or -1 for off. */
     var tomorrowAt: Int
         get() = sp.getInt("tomorrowAt", 20 * 60)
         set(v) { sp.edit().putInt("tomorrowAt", v).apply() }

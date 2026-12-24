@@ -172,7 +172,7 @@ object AlarmEngine {
         var keep = rest.filter { it.id !in extra } +
             ringing.filter { AlarmLogic.staysWhenDone(it) }.map { AlarmLogic.spent(it) }
         for (a in ringing) AlarmLog.add(ctx, "DISMISSED: " + a.title, AlarmLog.group(a))
-        // Turning off "Set tomorrow's alarms" is not an answer, so it comes back.
+        // Turning off "Set alarm reminder" is not an answer, so it comes back.
         val nag = ringing.firstOrNull { it.role == Planner.TOMORROW }
         val prefs = Prefs(ctx)
         val now = System.currentTimeMillis()
@@ -187,7 +187,7 @@ object AlarmEngine {
         true
     }
 
-    // ---------- "Set tomorrow's alarms" ----------
+    // ---------- "Set alarm reminder" ----------
 
     /** True once the coming morning has its alarms, or he said it gets none. */
     fun covered(ctx: Context, list: List<Alarm>, now: Long): Boolean {
@@ -216,7 +216,7 @@ object AlarmEngine {
         Prefs(ctx).tomorrowForce = if (force) next.fireAt else 0L
     }
 
-    /** Keeps the daily "Set tomorrow's alarms" matching its settings. */
+    /** Keeps the daily "Set alarm reminder" matching its settings. */
     fun ensureTomorrow(ctx: Context) {
         val prefs = Prefs(ctx)
         val list = all(ctx)
@@ -224,7 +224,7 @@ object AlarmEngine {
         val daily = list.filter { it.role == Planner.TOMORROW && it.repeatDays > 0 }
         // Builds up to 10 made one of these with each night's plan.
         val old = list.filter { it.role == Planner.TOMORROW && it.group.startsWith("plan:") && !it.ringing }
-        val good = daily.size == 1 && daily[0].repeatAt == at && daily[0].puzzle.isEmpty() &&
+        val good = daily.size == 1 && daily[0].title == "Set alarm reminder" && daily[0].repeatAt == at && daily[0].puzzle.isEmpty() &&
             daily[0].read.isEmpty() && daily[0].days == prefs.tomorrowDays && daily[0].ring == prefs.tomorrowRing
         if (old.isEmpty() && (good || (at < 0 && daily.isEmpty()))) return
         val gone = (old + daily.filter { !good }).map { it.id }.toSet()
@@ -235,7 +235,7 @@ object AlarmEngine {
                 val days = prefs.tomorrowDays
                 val next = AlarmLogic.firstOnDay(System.currentTimeMillis(), at, days)
                 keep = keep + Alarm(
-                    "tomorrow:" + at + "@" + next, Alarm.SOURCE_REMINDER, "Set tomorrow's alarms",
+                    "tomorrow:" + at + "@" + next, Alarm.SOURCE_REMINDER, "Set alarm reminder",
                     if (days != 0) AlarmLogic.daysLabel(days) else "Every day", next, next,
                     role = Planner.TOMORROW, repeatDays = 1, repeatAt = at,
                     days = days, ring = prefs.tomorrowRing

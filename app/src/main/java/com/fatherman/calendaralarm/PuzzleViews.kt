@@ -50,6 +50,8 @@ class PuzzleViews(
     private fun grid(columns: Int): GridLayout {
         val g = GridLayout(act)
         g.columnCount = columns
+        g.background = ui.outlined(Theme.surface, 28)
+        g.setPadding(ui.dp(8), ui.dp(8), ui.dp(8), ui.dp(8))
         val lp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT)
         lp.gravity = Gravity.CENTER_HORIZONTAL
         lp.topMargin = ui.dp(4)
@@ -60,12 +62,15 @@ class PuzzleViews(
     /** The largest square, in pixels, that lets [columns] by [rows] of them fill the screen. */
     private fun side(columns: Int, rows: Int): Int {
         val m = act.resources.displayMetrics
-        return minOf((m.widthPixels - ui.dp(44)) / columns, m.heightPixels / 2 / rows) - 2 * GAP
+        return minOf((m.widthPixels - ui.dp(58)) / columns, m.heightPixels * 56 / 100 / rows) - 2 * GAP
     }
 
-    private fun square(g: GridLayout, w: Int, h: Int, text: String): Button {
+    private fun cellShape(color: Int, style: Int) =
+        ui.rounded(color, 18, style).apply { setStroke(ui.dp(2), Theme.blend(Theme.ink(color), color, 0.55f)) }
+
+    private fun square(g: GridLayout, w: Int, h: Int, text: String, style: Int = Hex.REGULAR): Button {
         val b = ui.plainButton(text, false)
-        b.background = pressable(ui.outlined(Theme.raised), Theme.ink(Theme.raised))
+        b.background = pressable(cellShape(Theme.raised, style), Theme.ink(Theme.raised))
         b.textSize = 28f
         b.minWidth = 0
         b.minimumWidth = 0
@@ -86,9 +91,15 @@ class PuzzleViews(
         var q = Puzzles.math(spec)
         var typed = ""
         val head = title("")
-        val question = ui.text("", Theme.text, 44f, true)
+        val panel = LinearLayout(act)
+        panel.orientation = LinearLayout.VERTICAL
+        panel.background = ui.outlined(Theme.surface, 28)
+        panel.setPadding(ui.dp(12), ui.dp(10), ui.dp(12), ui.dp(10))
+        box.addView(panel, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = ui.dp(6) })
+        val inside = Ui(act, panel, Theme.surface)
+        val question = inside.text("", Theme.text, 52f, true)
         question.gravity = Gravity.CENTER
-        val answer = ui.text("", Theme.accent, 38f, true)
+        val answer = inside.text("", Theme.accent, 44f, true)
         answer.gravity = Gravity.CENTER
         fun draw() {
             head.text = "Math ${done + 1} of $total"
@@ -99,7 +110,7 @@ class PuzzleViews(
         val wide = side(3, 1)
         val high = minOf(side(1, 5), wide)
         for (key in listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "DEL", "0", "OK")) {
-            square(g, wide, high, key).setOnClickListener {
+            square(g, wide, high, key, Hex.POINTED).setOnClickListener {
                 when (key) {
                     "DEL" -> typed = typed.dropLast(1)
                     "OK" -> {
@@ -135,7 +146,7 @@ class PuzzleViews(
         fun paint() {
             cells.forEachIndexed { i, b ->
                 val lit = if (showing) i in target else i in picked
-                b.background = ui.outlined(if (lit) Theme.accent else Theme.raised)
+                b.background = cellShape(if (lit) Theme.accent else Theme.raised, Hex.REGULAR)
                 b.contentDescription = if (lit) "lit $i" else "square $i"
             }
         }
@@ -189,7 +200,7 @@ class PuzzleViews(
         fun paint() {
             cells.forEachIndexed { i, b ->
                 b.text = if (board[i] == 0) "" else board[i].toString()
-                b.background = ui.outlined(if (board[i] == 0) Theme.bg else Theme.raised)
+                b.background = cellShape(if (board[i] == 0) Theme.bg else Theme.raised, Hex.REGULAR)
             }
         }
         cells.forEachIndexed { i, b ->
@@ -239,12 +250,15 @@ class PuzzleViews(
         val head = title("")
         // For single words the reminders stay on screen, with the words to type marked.
         if (mode == Puzzles.ENDS || mode == Puzzles.WORDS) list(from, once)
-        val line = ui.text("", Theme.text, 24f, true)
+        val line = ui.text("", Theme.text, 26f, true)
         line.gravity = Gravity.CENTER
+        line.background = ui.outlined(back, 24)
+        line.setPadding(ui.dp(16), ui.dp(18), ui.dp(16), ui.dp(18))
         val input = EditText(act)
         input.setTextColor(Theme.ink(back))
         input.setHintTextColor(Theme.fit(Theme.dim, back))
-        input.backgroundTintList = android.content.res.ColorStateList.valueOf(Theme.fit(Theme.accent, back))
+        input.background = ui.frame(16, Hex.CUT, true)
+        input.setPadding(ui.dp(16), ui.dp(14), ui.dp(16), ui.dp(14))
         input.hint = "Type here"
         input.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or
             InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
@@ -254,7 +268,7 @@ class PuzzleViews(
         input.setTextIsSelectable(false)
         input.customSelectionActionModeCallback = NoMenu
         input.customInsertionActionModeCallback = NoMenu
-        box.addView(input)
+        box.addView(input, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = ui.dp(10) })
         val status = ui.note("")
 
         fun paint(typed: String) {

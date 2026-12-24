@@ -113,7 +113,7 @@ object Scheduler {
                     }
                     if (prefs.useReminders) {
                         for (min in reminders(ctx, eventId, reminderCache)) {
-                            val label = if (min == 0) "Starting now" else "Starts in " + describe(min)
+                            val label = if (min == 0) "Starting now" else describe(min) + " until event"
                             addPlanned(
                                 out, seen, now, windowEnd, eventId, begin,
                                 begin - min * 60_000L, title, label, false, begin

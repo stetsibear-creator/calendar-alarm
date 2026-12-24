@@ -14,7 +14,7 @@ fun Ui.line(left: String, right: String, under: String = "", onClick: (() -> Uni
     r.gravity = Gravity.CENTER_VERTICAL
     r.setPadding(0, dp(7), 0, dp(7))
     val t = TextView(act)
-    t.text = left
+    t.text = Theme.ampm(left, back)
     t.textSize = 16f
     t.setTextColor(Theme.fit(Theme.accent, back))
     t.setTypeface(Typeface.DEFAULT, Typeface.BOLD)
@@ -34,8 +34,14 @@ fun Ui.line(left: String, right: String, under: String = "", onClick: (() -> Uni
         col.addView(small)
     }
     r.addView(col, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-    if (onClick != null) r.setOnClickListener { onClick() }
-    box.addView(r, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+    if (onClick != null) {
+        r.background = pressable(frame(), Theme.ink(back))
+        r.setPadding(dp(12), dp(8), dp(8), dp(8))
+        r.setOnClickListener { onClick() }
+    }
+    box.addView(r, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).also {
+        if (onClick != null) it.topMargin = dp(6)
+    })
 }
 
 /** A panel with a title that opens and closes; [key] keeps two panels with one title apart. */
@@ -52,7 +58,9 @@ fun Ui.subfold(key: String, title: String, open: MutableSet<String>, redraw: () 
 
 private fun Ui.foldHead(key: String, title: String, under: String, open: MutableSet<String>, redraw: () -> Unit) {
     val r = hrow()
-    r.minimumHeight = dp(40)
+    r.minimumHeight = dp(46)
+    r.background = pressable(frame(), Theme.ink(back))
+    r.setPadding(dp(12), dp(6), dp(12), dp(6))
     val col = vcolumn(r)
     col.addView(label2(title, 17f))
     if (under.isNotEmpty()) col.addView(label2(under, 13f, Theme.dim))
@@ -67,6 +75,18 @@ fun afterText(change: (String) -> Unit) = object : android.text.TextWatcher {
     override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
     override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
     override fun afterTextChanged(s: android.text.Editable?) = change(s?.toString() ?: "")
+}
+
+/** The small "rings in" number on top of an alarm: green within a day, red beyond it. */
+fun Ui.hoursBadge(at: Long) {
+    val now = System.currentTimeMillis()
+    if (at <= now) return
+    val hours = if (at - now < AlarmLogic.HOUR) "under 1" else AlarmLogic.hoursUntil(now, at).toString()
+    val t = label2("\u23F1 $hours h", 13f,
+        if (at - now < 24 * AlarmLogic.HOUR) Theme.good else Theme.bad)
+    t.setTypeface(Typeface.DEFAULT, Typeface.BOLD)
+    t.contentDescription = "Rings in $hours hours"
+    box.addView(t)
 }
 
 fun hoursText(minutes: Int): String = when {

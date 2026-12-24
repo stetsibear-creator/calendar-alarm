@@ -248,6 +248,7 @@ fun Ui.soundList(selected: String, usual: Boolean, ringOf: (String) -> Ring, red
             val star = label2(if (on) "\u2605" else "\u2606", 24f, if (on) Theme.accent else Theme.dim)
             star.gravity = Gravity.CENTER
             star.contentDescription = (if (on) "Unstar " else "Star ") + name
+            star.background = pressable(frame(10, Hex.REGULAR), Theme.ink(back))
             star.setOnClickListener {
                 prefs.favoriteSounds = if (on) stars - key else stars + key
                 redraw()

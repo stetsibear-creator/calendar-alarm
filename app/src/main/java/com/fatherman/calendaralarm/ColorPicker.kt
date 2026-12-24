@@ -70,12 +70,7 @@ fun Ui.colorSheet(app: MainActivity) {
             val t = blend ?: return
             val from = Theme.colorOf(act, "alarmTop")
             val to = Theme.colorOf(act, "alarmBottom")
-            t.background = android.graphics.drawable.GradientDrawable(
-                android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(from, to)
-            ).also {
-                it.cornerRadius = dp(16).toFloat()
-                it.setStroke(dp(1), Theme.dim)
-            }
+            t.background = Hex(from, dp(20).toFloat(), Hex.CUT).gradient(from, to).also { it.setStroke(dp(1), Theme.dim) }
             t.setTextColor(Theme.ink(Theme.blend(from, to, 0.5f)))
         }
         paintBlend()

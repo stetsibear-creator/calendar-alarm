@@ -8,7 +8,7 @@ import java.util.Date
 import java.util.Locale
 import java.util.UUID
 
-/** The start screen: Tonight pinned on top, "Set tomorrow's alarms", his own alarms and the wake-ups waiting to ring. */
+/** The start screen: Tonight pinned on top, "Set alarm reminder", his own alarms and the wake-ups waiting to ring. */
 class AlarmsScreen(private val app: MainActivity) {
     private val prefs = app.prefs
     private val day = SimpleDateFormat("EEE MMM d", Locale.getDefault())
@@ -30,6 +30,7 @@ class AlarmsScreen(private val app: MainActivity) {
             val wake = list.firstOrNull { it.role == Planner.WAKE_FINAL }
             val title = "Wake-up " + day.format(Date((wake ?: list.last()).fireAt)) + " (" + list.size + ")"
             ui.fold(group, title, if (wake == null) "" else "Up at " + time.format(Date(wake.fireAt)), app.open, app::render) {
+                hoursBadge((wake ?: list.last()).fireAt)
                 for (a in list) line(time.format(Date(a.fireAt)), a.title, a.label) { askDelete(this, a) }
                 button("Delete all ${list.size}") {
                     confirm("Delete the ${list.size} alarms of this wake-up?", "Delete") {
@@ -53,10 +54,11 @@ class AlarmsScreen(private val app: MainActivity) {
             col.addView(label2("Tonight", 24f, light = true))
             val status = when {
                 next != null -> "Next wake-up " + SimpleDateFormat("EEE h:mm a", Locale.getDefault()).format(Date(next))
-                AlarmEngine.covered(app, saved, System.currentTimeMillis()) -> "No alarm tomorrow, as you chose"
+                AlarmEngine.covered(app, saved, System.currentTimeMillis()) -> ""
                 else -> "No wake-up alarm is set"
             }
-            col.addView(label2(status, 14f, if (next == null) Theme.warn else Theme.dim))
+            if (status.isNotEmpty()) col.addView(label2(status, 14f, if (next == null) Theme.warn else Theme.dim))
+            if (next != null) Ui(act, col, back).hoursBadge(next)
             r.addView(label2("\u203A", 30f, Theme.dim))
             r.contentDescription = "Tonight"
         }
@@ -64,6 +66,7 @@ class AlarmsScreen(private val app: MainActivity) {
 
     /** One alarm: a big time, its switch and its pin. */
     private fun row(ui: Ui, a: Alarm) = ui.card {
+        if (a.enabled) hoursBadge(a.fireAt)
         val r = hrow()
         val col = vcolumn(r)
         val fade = if (a.enabled) Theme.text else Theme.dim
@@ -96,7 +99,7 @@ class AlarmsScreen(private val app: MainActivity) {
             AlarmEngine.setEnabled(app, a.id, it)
             app.render()
         })
-        r.setOnClickListener { edit(this, a) }
+        box.setOnClickListener { edit(this, a) }
     }
 
     private fun dayText(at: Long): String {
@@ -124,15 +127,19 @@ class AlarmsScreen(private val app: MainActivity) {
             app.render()
         }
         val isOpen = "tomorrow" in app.open
+        val next = waiting.filter { it.role == Planner.TOMORROW }.minOfOrNull { it.fireAt }
+        if (next != null) hoursBadge(next)
         val r = hrow()
         val col = vcolumn(r)
-        col.addView(label2((if (isOpen) "▾  " else "▸  ") + "Set tomorrow's alarms", 17f))
+        col.addView(label2((if (isOpen) "▾  " else "▸  ") + "Set alarm reminder", 17f))
         col.addView(label2(under, 13f, Theme.dim))
+        col.background = pressable(frame(), Theme.ink(back))
+        col.setPadding(dp(12), dp(8), dp(10), dp(8))
         col.setOnClickListener {
             if (!app.open.remove("tomorrow")) app.open.add("tomorrow")
             app.render()
         }
-        r.addView(bareSwitch(at >= 0, "Set tomorrow's alarms on or off") {
+        r.addView(bareSwitch(at >= 0, "Set alarm reminder on or off") {
             prefs.tomorrowAt = if (it) 20 * 60 else -1
             AlarmEngine.ensureTomorrow(app)
             AlarmEngine.ringNextReminder(app)

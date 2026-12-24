@@ -3,7 +3,6 @@ package com.fatherman.calendaralarm
 import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.drawable.Drawable
-import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.InsetDrawable
 import android.graphics.drawable.RippleDrawable
 import android.graphics.drawable.StateListDrawable
@@ -19,16 +18,13 @@ import android.widget.TextView
 
 /** Gives a tap the usual ripple. */
 fun pressable(content: Drawable?, ink: Int): Drawable {
-    val mask = GradientDrawable().apply {
-        setColor(Color.WHITE)
-        cornerRadius = (content as? GradientDrawable)?.cornerRadius ?: 24f
-    }
+    val mask = (content as? Hex)?.mask() ?: Hex(Color.WHITE, 24f, Hex.CUT)
     return RippleDrawable(ColorStateList.valueOf((ink and 0x00FFFFFF) or 0x33000000), content, mask)
 }
 
 fun Ui.label2(s: String, size: Float, color: Int = Theme.text, light: Boolean = false): TextView {
     val t = TextView(act)
-    t.text = s
+    t.text = Theme.ampm(s, back)
     t.textSize = size
     t.setTextColor(Theme.fit(color, back))
     if (light) t.typeface = android.graphics.Typeface.create("sans-serif-light", android.graphics.Typeface.NORMAL)
@@ -58,17 +54,17 @@ fun Ui.iconButton(res: Int, what: String, color: Int = Theme.text, size: Int = 4
     i.contentDescription = what
     val pad = dp((size - 24) / 2)
     i.setPadding(pad, pad, pad, pad)
-    i.background = pressable(null, Theme.ink(back))
+    i.background = pressable(frame(10, Hex.REGULAR), Theme.ink(back))
     i.setOnClickListener { onClick() }
     return i
 }
 
 /** A setting: its name on the left, its value on the right. It reads as a line to edit, not a button. */
 fun Ui.setting(name: String, value: String, under: String = "", onClick: () -> Unit): TextView? {
-    val r = hrow()
+    val r = hrow(8)
     r.minimumHeight = dp(52)
-    r.setPadding(dp(2), dp(8), 0, dp(8))
-    r.background = pressable(null, Theme.ink(back))
+    r.setPadding(dp(14), dp(8), dp(10), dp(8))
+    r.background = pressable(frame(), Theme.ink(back))
     val col = vcolumn(r)
     col.addView(label2(name, 16f))
     if (under.isNotEmpty()) col.addView(label2(under, 13f, Theme.dim))
@@ -95,7 +91,7 @@ fun Ui.stepper(name: String, value: Int, min: Int, max: Int, onChange: (Int) -> 
     fun round(s: String, what: String, on: Boolean, to: Int) {
         val t = label2(s, 22f, Theme.text)
         t.gravity = Gravity.CENTER
-        t.background = pressable(outlined(Theme.raised, 20), Theme.ink(Theme.raised))
+        t.background = pressable(outlined(Theme.raised, 20, style = Hex.REGULAR), Theme.ink(Theme.raised))
         t.setTextColor(Theme.ink(Theme.raised))
         t.alpha = if (on) 1f else 0.35f
         t.contentDescription = "$what $name"
@@ -105,8 +101,9 @@ fun Ui.stepper(name: String, value: Int, min: Int, max: Int, onChange: (Int) -> 
     round("\u2212", "Less", value > min, value - 1)
     val n = label2(value.toString(), 20f, Theme.accent)
     n.gravity = Gravity.CENTER
+    n.background = pressable(frame(8), Theme.ink(back))
     n.setOnClickListener { askNumber(name, value, min, max) { onChange(it) } }
-    r.addView(n, LinearLayout.LayoutParams(dp(48), -2))
+    r.addView(n, LinearLayout.LayoutParams(dp(48), dp(40)).also { it.marginStart = dp(4); it.marginEnd = dp(4) })
     round("+", "More", value < max, value + 1)
 }
 
@@ -121,30 +118,24 @@ fun Ui.weekdays(mask: Int, onToggle: (Int) -> Unit) {
         t.textSize = 15f
         t.gravity = Gravity.CENTER
         t.contentDescription = day + if (on) " on" else " off"
-        val fill = GradientDrawable().apply {
-            shape = GradientDrawable.OVAL
-            setColor(if (on) Theme.accent else Theme.raised)
-        }
-        t.background = fill
+        val fill = if (on) Theme.accent else Theme.raised
+        t.background = pressable(outlined(fill, 20, on, Hex.REGULAR), Theme.ink(fill))
         t.setTextColor(if (on) Theme.onAccent else Theme.ink(Theme.raised))
         t.setOnClickListener { onToggle(bit) }
         val cell = LinearLayout(act)
         cell.gravity = Gravity.CENTER
-        cell.addView(t, LinearLayout.LayoutParams(dp(40), dp(40)))
+        cell.addView(t, LinearLayout.LayoutParams(dp(44), dp(46)))
         r.addView(cell, LinearLayout.LayoutParams(0, -2, 1f))
     }
 }
 
 fun Ui.styleSwitch(w: Switch) {
-    fun thumb(color: Int) = InsetDrawable(GradientDrawable().apply {
-        shape = GradientDrawable.OVAL
-        setColor(color)
-        setSize(dp(24), dp(24))
-    }, dp(4))
+    fun thumb(color: Int) = InsetDrawable(rounded(color, 12, Hex.REGULAR).apply {
+        setSize(dp(26), dp(26))
+    }, dp(3))
 
-    fun track(color: Int) = GradientDrawable().apply {
-        setColor(color)
-        cornerRadius = dp(16).toFloat()
+    fun track(color: Int) = rounded(color, 16, Hex.POINTED).apply {
+        setStroke(dp(1), edge())
         setSize(dp(56), dp(32))
     }
     val checked = intArrayOf(android.R.attr.state_checked)
@@ -187,6 +178,7 @@ fun <T> Ui.dragList(items: List<T>, onMove: (List<T>) -> Unit, height: Int = 52,
         val handle = label2("\u2261", 26f, Theme.dim)
         handle.gravity = Gravity.CENTER
         handle.contentDescription = "Drag to move"
+        handle.background = frame(8)
         r.addView(handle, LinearLayout.LayoutParams(dp(36), dp(height)))
         val content = LinearLayout(act)
         content.orientation = LinearLayout.HORIZONTAL
@@ -240,15 +232,13 @@ fun <T> Ui.dragList(items: List<T>, onMove: (List<T>) -> Unit, height: Int = 52,
     }
 }
 
-/** A rounded panel that stands out, for the one thing on a screen that matters most. */
+/** A panel that stands out, for the one thing on a screen that matters most. */
 fun Ui.heroCard(onClick: (() -> Unit)? = null, build: Ui.() -> Unit) {
     val inner = LinearLayout(act)
     inner.orientation = LinearLayout.VERTICAL
-    val glow = GradientDrawable(
-        GradientDrawable.Orientation.TL_BR, intArrayOf(Theme.blend(Theme.accent, Theme.surface, 0.55f), Theme.surface)
-    )
-    glow.cornerRadius = dp(28).toFloat()
-    glow.setStroke(dp(1), Theme.blend(Theme.accent, Theme.surface, 0.6f))
+    val glow = Hex(Theme.surface, dp(34).toFloat(), Hex.CUT)
+        .gradient(Theme.blend(Theme.accent, Theme.surface, 0.55f), Theme.surface)
+    glow.setStroke(dp(2), Theme.blend(Theme.accent, Theme.surface, 0.8f))
     inner.background = if (onClick == null) glow else pressable(glow, Color.WHITE)
     inner.setPadding(dp(20), dp(18), dp(20), dp(20))
     if (onClick != null) inner.setOnClickListener { onClick() }
@@ -261,7 +251,7 @@ fun Ui.heroCard(onClick: (() -> Unit)? = null, build: Ui.() -> Unit) {
 fun Ui.innerCard(build: Ui.() -> Unit) {
     val inner = LinearLayout(act)
     inner.orientation = LinearLayout.VERTICAL
-    inner.background = rounded(Theme.bg, 18)
+    inner.background = rounded(Theme.bg, 18).apply { setStroke(dp(1), edge()) }
     inner.setPadding(dp(14), dp(10), dp(14), dp(10))
     box.addView(inner, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = dp(12) })
     Ui(act, inner, Theme.bg).build()

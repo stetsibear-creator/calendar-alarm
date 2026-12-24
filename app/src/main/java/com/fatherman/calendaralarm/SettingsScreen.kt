@@ -106,7 +106,8 @@ class SettingsScreen(private val app: MainActivity) {
                 image.setImageResource(IconList.images[i])
                 image.contentDescription = name(i)
                 image.setPadding(dp(4), dp(4), dp(4), dp(4))
-                if (chosen(i)) image.background = rounded(Theme.raised, 16).also { it.setStroke(dp(2), Theme.accent) }
+                image.background = if (chosen(i)) rounded(Theme.raised, 16, Hex.REGULAR).also { it.setStroke(dp(3), Theme.accent) }
+                    else frame(16, Hex.REGULAR)
                 image.setOnClickListener { onTap(i) }
                 val cell = FrameLayout(act)
                 cell.addView(image, FrameLayout.LayoutParams(dp(size), dp(size), Gravity.CENTER))

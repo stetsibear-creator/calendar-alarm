@@ -1,7 +1,6 @@
 package com.fatherman.calendaralarm
 
 import android.content.Context
-import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -155,7 +154,8 @@ class TimerScreen(private val app: MainActivity) {
         val head = hrow()
         head.addView(label2("Presets", 17f), LinearLayout.LayoutParams(0, -2, 1f))
         val edit = label2("Edit", 16f, Theme.accent)
-        edit.setPadding(dp(14), dp(8), dp(4), dp(8))
+        edit.setPadding(dp(20), dp(8), dp(20), dp(8))
+        edit.background = pressable(frame(12, Hex.POINTED), Theme.ink(back))
         edit.setOnClickListener { editPresets(this) }
         head.addView(edit)
         val list = presets()
@@ -170,12 +170,9 @@ class TimerScreen(private val app: MainActivity) {
                     val b = label2(if (p.name.isEmpty()) lengthName(p.seconds) else p.name + "\n" + lengthName(p.seconds), 15f)
                     b.gravity = Gravity.CENTER
                     b.setTextColor(Theme.ink(Theme.raised))
-                    b.background = pressable(GradientDrawable().apply {
-                        shape = GradientDrawable.OVAL
-                        setColor(Theme.raised)
-                    }, Theme.ink(Theme.raised))
+                    b.background = pressable(outlined(Theme.raised, 20, style = Hex.REGULAR), Theme.ink(Theme.raised))
                     b.setOnClickListener { begin(p.name, p.seconds) }
-                    cell.addView(b, LinearLayout.LayoutParams(dp(86), dp(86)))
+                    cell.addView(b, LinearLayout.LayoutParams(dp(94), dp(102)))
                 }
                 r.addView(cell, LinearLayout.LayoutParams(0, -2, 1f))
             }

@@ -66,7 +66,7 @@ class MainActivity : Activity() {
         tab = savedInstanceState?.getString(EXTRA_TAB) ?: intent.getStringExtra(EXTRA_TAB) ?: ALARMS
         val root = LinearLayout(this)
         root.orientation = LinearLayout.VERTICAL
-        root.setBackgroundColor(Theme.bg)
+        root.background = Theme.pageBackground(resources.displayMetrics.density)
         root.fitsSystemWindows = true
         scroll = ScrollView(this)
         content = LinearLayout(this)
@@ -107,7 +107,7 @@ class MainActivity : Activity() {
         plus.setColorFilter(Theme.onAccent)
         val pad = ui.dp(18)
         plus.setPadding(pad, pad, pad, pad)
-        plus.background = pressable(ui.rounded(Theme.accent, 32), Theme.onAccent)
+        plus.background = pressable(ui.rounded(Theme.accent, 32, Hex.REGULAR).apply { setStroke(ui.dp(2), Theme.onAccent) }, Theme.onAccent)
         plus.elevation = ui.dp(6).toFloat()
         plus.contentDescription = "Add alarm"
         plus.setOnClickListener { AlarmsScreen(this).edit(Ui(this, content), null) }
@@ -193,6 +193,7 @@ class MainActivity : Activity() {
             val warn = ui.label2("\u26A0", 24f, Theme.warn)
             warn.setPadding(ui.dp(10), 0, ui.dp(10), 0)
             warn.contentDescription = "Phone setup needs attention"
+            warn.background = pressable(ui.frame(10, Hex.REGULAR), Theme.ink(Theme.bg))
             warn.setOnClickListener { settings(SettingsScreen.SETUP) }
             r.addView(warn)
         }
@@ -237,20 +238,22 @@ class MainActivity : Activity() {
             val item = LinearLayout(this)
             item.orientation = LinearLayout.VERTICAL
             item.gravity = Gravity.CENTER_HORIZONTAL
-            item.setPadding(0, bar.dp(10), 0, bar.dp(10))
-            item.background = pressable(null, Theme.ink(Theme.surface))
+            item.setPadding(0, bar.dp(8), 0, bar.dp(8))
+            item.background = pressable(bar.frame(14, Hex.CUT, on), Theme.ink(Theme.surface))
             val icon = ImageView(this)
             icon.setImageResource(picture)
             icon.setColorFilter(if (on) Theme.onAccent else Theme.fit(Theme.dim, Theme.surface))
             icon.setPadding(bar.dp(18), bar.dp(4), bar.dp(18), bar.dp(4))
-            if (on) icon.background = bar.rounded(Theme.accent, 16)
+            if (on) icon.background = bar.rounded(Theme.accent, 16, Hex.POINTED)
             item.addView(icon, LinearLayout.LayoutParams(bar.dp(60), bar.dp(32)))
             val words = bar.label2(name, 12f, if (on) Theme.text else Theme.dim)
             words.gravity = Gravity.CENTER
             words.setPadding(0, bar.dp(3), 0, 0)
             item.addView(words)
             item.setOnClickListener { show(name) }
-            tabs.addView(item, LinearLayout.LayoutParams(width, LinearLayout.LayoutParams.WRAP_CONTENT))
+            tabs.addView(item, LinearLayout.LayoutParams(width - bar.dp(8), LinearLayout.LayoutParams.WRAP_CONTENT).also {
+                it.setMargins(bar.dp(4), bar.dp(5), bar.dp(4), bar.dp(5))
+            })
         }
     }
 

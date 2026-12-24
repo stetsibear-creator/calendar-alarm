@@ -49,6 +49,7 @@ class TonightScreen(private val app: MainActivity) {
             val big = label2(clockText(l.readyAt), 52f, light = true)
             big.gravity = Gravity.CENTER
             big.contentDescription = "Up and ready by " + clockText(l.readyAt)
+            big.background = pressable(frame(20, Hex.POINTED), Theme.ink(back))
             big.setOnClickListener { askTime(l.readyAt, "Up and ready by") { save(l.copy(readyAt = it)) } }
             box.addView(big)
             note("Up and ready by, " + day.format(Date(ready)) + ". Tap the time to change it.").gravity = Gravity.CENTER

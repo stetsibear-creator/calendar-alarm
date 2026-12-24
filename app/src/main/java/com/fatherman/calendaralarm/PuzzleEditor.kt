@@ -118,10 +118,11 @@ fun Ui.savedReminders(redraw: () -> Unit, onTap: (Reminder) -> Unit) {
     }
     val (starred, others) = all.partition { it.star }
     fun Ui.part(list: List<Reminder>, whole: (List<Reminder>) -> List<Reminder>) =
-        dragList(list, { Reminders.save(act, whole(it)); redraw() }) { item, r ->
+        dragList(list, { Reminders.save(act, whole(it)); redraw() }, edge = { outlined(back, 10) }) { item, r ->
             val star = label2(if (item.star) "\u2605" else "\u2606", 28f, if (item.star) Theme.accent else Theme.dim)
             star.gravity = Gravity.CENTER
             star.contentDescription = (if (item.star) "Unstar " else "Star ") + item.text
+            star.background = pressable(frame(10, Hex.REGULAR), Theme.ink(back))
             star.setOnClickListener {
                 Reminders.save(act, Reminders.all(act).map { if (it.id == item.id) it.copy(star = !item.star) else it })
                 redraw()

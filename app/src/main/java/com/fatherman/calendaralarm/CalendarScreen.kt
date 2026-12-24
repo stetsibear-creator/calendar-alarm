@@ -27,6 +27,7 @@ class CalendarScreen(private val app: MainActivity) {
         for ((key, list) in events.take(60)) {
             val first = list[0]
             ui.fold("cal:$key", first.title + " (" + list.size + ")", fmt.format(Date(first.eventStart)), app.open, app::render) {
+                hoursBadge(first.fireAt)
                 for (a in list) line(SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(a.fireAt)), a.label,
                     SimpleDateFormat("EEE MMM d", Locale.getDefault()).format(Date(a.fireAt)) +
                         if (a.ring != null || a.puzzle.isNotEmpty() || a.read.isNotEmpty()) " · own settings" else "") {
