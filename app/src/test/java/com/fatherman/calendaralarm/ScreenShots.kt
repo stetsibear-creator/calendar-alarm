@@ -30,7 +30,7 @@ class ScreenShots {
             View.MeasureSpec.makeMeasureSpec(high, View.MeasureSpec.EXACTLY)
         )
         v.layout(0, 0, 768, high)
-        val b = Bitmap.createBitmap(768, 3000, Bitmap.Config.ARGB_8888)
+        val b = Bitmap.createBitmap(768, high, Bitmap.Config.ARGB_8888)
         v.draw(Canvas(b))
         File("build/shots").mkdirs()
         File("build/shots/$name.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
