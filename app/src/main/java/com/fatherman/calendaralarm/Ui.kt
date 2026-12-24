@@ -17,7 +17,6 @@ import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
-import android.widget.Switch
 import android.widget.TextView
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -32,7 +31,7 @@ class Ui(val act: Activity, val box: LinearLayout, val back: Int = Theme.bg) {
 
     /** A filled shape with a visible edge, for everything that can be tapped or typed in. */
     fun outlined(color: Int, radius: Int = 14, on: Boolean = false, style: Int = Hex.CUT) = rounded(color, radius, style).apply {
-        setStroke(dp(if (on) 2 else 1), if (on) Theme.fit(Theme.accent, back) else Theme.line)
+        setStroke(dp(if (on) 3 else 2), if (on) Theme.fit(Theme.accent, back) else Theme.line)
     }
 
     /** The color of a border on this background. */
@@ -40,7 +39,7 @@ class Ui(val act: Activity, val box: LinearLayout, val back: Int = Theme.bg) {
 
     /** A border with nothing inside, for things that can be tapped but are not filled buttons. */
     fun frame(radius: Int = 12, style: Int = Hex.CUT, on: Boolean = false) =
-        rounded(Theme.buttonFill(back), radius, style).apply { setStroke(dp(if (on) 2 else 1), if (on) Theme.fit(Theme.accent, back) else edge()) }
+        rounded(Theme.buttonFill(back), radius, style).apply { setStroke(dp(if (on) 3 else 2), if (on) Theme.fit(Theme.accent, back) else edge()) }
 
     private fun full(top: Int = 0) = LinearLayout.LayoutParams(
         LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
@@ -50,7 +49,7 @@ class Ui(val act: Activity, val box: LinearLayout, val back: Int = Theme.bg) {
     fun card(top: Int = 12, build: Ui.() -> Unit) {
         val inner = LinearLayout(act)
         inner.orientation = LinearLayout.VERTICAL
-        inner.background = rounded(Theme.surface, 24).apply { setStroke(dp(1), Theme.line) }
+        inner.background = rounded(Theme.surface, 24).apply { setStroke(dp(2), Theme.line) }
         inner.setPadding(dp(14), dp(12), dp(14), dp(14))
         box.addView(inner, full(top))
         Ui(act, inner, Theme.surface).build()
@@ -127,7 +126,7 @@ class Ui(val act: Activity, val box: LinearLayout, val back: Int = Theme.bg) {
         t.textSize = 15f
         r.addView(t, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         val b = plainButton("Fix", false)
-        b.background = rounded(Color.WHITE, 14, Hex.POINTED).apply { setStroke(dp(2), Theme.alertText) }
+        b.background = rounded(Color.WHITE, 14, Hex.POINTED).apply { setStroke(dp(3), Theme.alertText) }
         b.setTextColor(Theme.alert)
         b.setTypeface(Typeface.DEFAULT, Typeface.BOLD)
         b.contentDescription = "Fix: $s"
@@ -154,11 +153,10 @@ class Ui(val act: Activity, val box: LinearLayout, val back: Int = Theme.bg) {
     }
 
     fun switch(s: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-        val w = Switch(act)
+        val w = HexSwitch(act, this, false)
         w.text = s
         w.setTextColor(Theme.fit(Theme.text, back))
         w.textSize = 15f
-        styleSwitch(w)
         w.background = frame()
         w.isChecked = checked
         w.setPadding(dp(14), dp(10), dp(10), dp(10))
@@ -204,7 +202,7 @@ class Ui(val act: Activity, val box: LinearLayout, val back: Int = Theme.bg) {
         fun redraw() {
             inner.removeAllViews()
             scroll.background = rounded(Theme.surface, 30, if (centered) Hex.CUT else Hex.SHEET).apply {
-                setStroke(dp(2), Theme.line)
+                setStroke(dp(3), Theme.line)
             }
             val ui = Ui(act, inner, Theme.surface)
             ui.text(title, Theme.text, 19f, true).gravity = Gravity.CENTER
@@ -424,7 +422,7 @@ class Ui(val act: Activity, val box: LinearLayout, val back: Int = Theme.bg) {
                         month.get(Calendar.MONTH) == chosen.get(Calendar.MONTH) &&
                         month.get(Calendar.YEAR) == chosen.get(Calendar.YEAR)
                     t.setTextColor(if (picked) Theme.onAccent else Theme.fit(if (day == null) Theme.dim else Theme.text, back))
-                    if (picked) t.background = rounded(Theme.accent, 12, Hex.REGULAR).apply { setStroke(dp(2), Theme.onAccent) }
+                    if (picked) t.background = rounded(Theme.accent, 12, Hex.REGULAR).apply { setStroke(dp(3), Theme.onAccent) }
                     else if (day != null) t.background = frame(12, Hex.REGULAR)
                     if (day != null) t.setOnClickListener {
                         val c = month.clone() as Calendar

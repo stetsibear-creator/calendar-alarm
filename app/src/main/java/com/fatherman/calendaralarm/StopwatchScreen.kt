@@ -87,7 +87,7 @@ class StopwatchScreen(private val app: MainActivity) {
             val color = when (i) { fastest -> Theme.good; slowest -> Theme.bad; else -> Theme.text }
             val r = ui.hrow(8)
             r.background = ui.rounded(Theme.surface, 18, Hex.POINTED).apply {
-                setStroke(ui.dp(1), Theme.fit(if (color == Theme.text) Theme.dim else color, Theme.surface))
+                setStroke(ui.dp(2), Theme.fit(if (color == Theme.text) Theme.dim else color, Theme.surface))
             }
             r.setPadding(ui.dp(24), ui.dp(10), ui.dp(24), ui.dp(10))
             val row = Ui(app, r, Theme.surface)

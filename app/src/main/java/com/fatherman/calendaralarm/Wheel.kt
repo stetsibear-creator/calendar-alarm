@@ -68,7 +68,7 @@ class WheelView(
     override fun onDraw(canvas: Canvas) {
         val middle = height / 2f
         val band = Hex(bandColor, 14f * density, Hex.POINTED)
-        band.setStroke((1.5f * density).toInt(), (textColor and 0x00FFFFFF) or 0x77000000)
+        band.setStroke((2.5f * density).toInt(), (textColor and 0x00FFFFFF) or 0x77000000)
         band.setBounds(0, (middle - rowHeight / 2).toInt(), width, (middle + rowHeight / 2).toInt())
         band.draw(canvas)
         paint.style = Paint.Style.FILL

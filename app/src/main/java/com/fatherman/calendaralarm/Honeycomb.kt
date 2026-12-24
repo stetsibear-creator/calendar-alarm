@@ -39,14 +39,13 @@ class Honeycomb(private val colors: IntArray, private val speed: Int, private va
     private var flowFor = 0
 
     private fun hexagon(path: Path, radius: Float) {
-        path.reset()
+        val p = FloatArray(12)
         for (k in 0 until 6) {
             val a = Math.toRadians(-90.0 + 60 * k)
-            val x = (radius * cos(a)).toFloat()
-            val y = (radius * sin(a)).toFloat()
-            if (k == 0) path.moveTo(x, y) else path.lineTo(x, y)
+            p[k * 2] = (radius * cos(a)).toFloat()
+            p[k * 2 + 1] = (radius * sin(a)).toFloat()
         }
-        path.close()
+        smooth(path, p) { radius * 0.24f }
     }
 
     override fun draw(canvas: Canvas) {
@@ -97,10 +96,10 @@ class Honeycomb(private val colors: IntArray, private val speed: Int, private va
             canvas.translate(x, y)
             if (!canvas.quickReject(-side, -side, side, side, Canvas.EdgeType.AA)) {
                 canvas.drawPath(outer, fill)
-                edge.strokeWidth = 2.5f * density
+                edge.strokeWidth = 3.5f * density
                 edge.color = 0x70000000
                 canvas.drawPath(outer, edge)
-                edge.strokeWidth = density
+                edge.strokeWidth = 1.5f * density
                 edge.color = 0x2EFFFFFF
                 canvas.drawPath(inner, edge)
             }

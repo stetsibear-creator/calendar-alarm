@@ -1,0 +1,52 @@
+package com.fatherman.calendaralarm
+
+import android.content.Context
+import android.graphics.Canvas
+import android.view.Gravity
+import android.widget.CompoundButton
+
+/** An on/off switch whose knob is the same six-sided shape as its track, so both ends fit. Words, if any, go on its left. */
+class HexSwitch(context: Context, private val ui: Ui, big: Boolean) : CompoundButton(context) {
+    private val wide = ui.dp(if (big) 100 else 58)
+    private val high = ui.dp(if (big) 54 else 32)
+    private val gap = ui.dp(if (big) 6 else 4)
+    private val rim = ui.dp(if (big) 3 else 2)
+    private var endPad = 0
+
+    init {
+        isClickable = true
+        isFocusable = true
+        gravity = Gravity.CENTER_VERTICAL
+        setMinimumWidth(wide)
+        setMinimumHeight(high)
+        setPadding(0, 0, 0, 0)
+    }
+
+    /** The words stop where the switch begins. */
+    override fun setPadding(left: Int, top: Int, right: Int, bottom: Int) {
+        endPad = right
+        super.setPadding(left, top, right + wide, bottom)
+    }
+
+    override fun getAccessibilityClassName(): CharSequence = "android.widget.Switch"
+
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        // Dull green when on, dull red when off.
+        val color = Theme.blend(android.graphics.Color.parseColor(if (isChecked) "#35A862" else "#C24A45"), Theme.surface, 0.45f)
+        val left = width - endPad - wide
+        val top = (height - high) / 2
+        val track = ui.rounded(color, 40, Hex.POINTED)
+        track.setStroke(rim, Theme.line)
+        track.setBounds(left, top, left + wide, top + high)
+        track.draw(canvas)
+        val inset = rim + gap
+        val tall = high - 2 * inset
+        // As wide as a true hexagon lying on its side.
+        val across = (tall * 1.15f).toInt()
+        val x = if (isChecked) left + wide - inset - across else left + inset
+        val knob = ui.rounded(Theme.blend(Theme.ink(Theme.surface), Theme.surface, 0.88f), 40, Hex.POINTED)
+        knob.setBounds(x, top + inset, x + across, top + inset + tall)
+        knob.draw(canvas)
+    }
+}

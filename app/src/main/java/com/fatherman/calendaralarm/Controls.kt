@@ -11,7 +11,6 @@ import android.view.MotionEvent
 import android.view.View
 import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.Switch
 import android.widget.TextView
 
 /** The controls that look and behave like the ones in other apps. */
@@ -131,36 +130,9 @@ fun Ui.weekdays(mask: Int, onToggle: (Int) -> Unit) {
     }
 }
 
-fun Ui.styleSwitch(w: Switch, big: Boolean = false) {
-    fun thumb(color: Int) = InsetDrawable(rounded(color, if (big) 22 else 12, Hex.REGULAR).apply {
-        setSize(dp(if (big) 44 else 26), dp(if (big) 44 else 26))
-    }, dp(if (big) 4 else 3))
-
-    fun track(color: Int) = rounded(color, if (big) 28 else 16, Hex.POINTED).apply {
-        setStroke(dp(if (big) 2 else 1), edge())
-        setSize(dp(if (big) 104 else 56), dp(if (big) 56 else 32))
-    }
-    // Dull green when on, dull red when off.
-    val green = Theme.blend(android.graphics.Color.parseColor("#35A862"), Theme.surface, 0.45f)
-    val red = Theme.blend(android.graphics.Color.parseColor("#C24A45"), Theme.surface, 0.45f)
-    val knob = Theme.blend(Theme.ink(Theme.surface), Theme.surface, 0.8f)
-    val checked = intArrayOf(android.R.attr.state_checked)
-    w.thumbDrawable = thumb(knob)
-    w.trackDrawable = StateListDrawable().apply {
-        addState(checked, track(green))
-        addState(intArrayOf(), track(red))
-    }
-    w.thumbTintList = null
-    w.trackTintList = null
-    w.splitTrack = false
-    w.background = null
-}
-
-/** A switch with no words, for a row that already has them. */
-fun Ui.bareSwitch(on: Boolean, what: String, onChange: (Boolean) -> Unit): Switch {
-    val w = Switch(act)
-    // The switches in the alarm list, about three times the usual size.
-    styleSwitch(w, big = true)
+/** The big switch of the alarm list, with no words, for a row that already has them. */
+fun Ui.bareSwitch(on: Boolean, what: String, onChange: (Boolean) -> Unit): HexSwitch {
+    val w = HexSwitch(act, this, true)
     w.isChecked = on
     w.contentDescription = what
     w.setOnCheckedChangeListener { _, v -> onChange(v) }
@@ -244,7 +216,7 @@ fun Ui.heroCard(onClick: (() -> Unit)? = null, build: Ui.() -> Unit) {
     inner.orientation = LinearLayout.VERTICAL
     val glow = Hex(Theme.surface, dp(34).toFloat(), Hex.CUT)
         .gradient(Theme.blend(Theme.accent, Theme.surface, 0.55f), Theme.surface)
-    glow.setStroke(dp(2), Theme.blend(Theme.accent, Theme.surface, 0.8f))
+    glow.setStroke(dp(3), Theme.blend(Theme.accent, Theme.surface, 0.8f))
     inner.background = if (onClick == null) glow else pressable(glow, Color.WHITE)
     inner.setPadding(dp(20), dp(18), dp(20), dp(20))
     if (onClick != null) inner.setOnClickListener { onClick() }
@@ -257,7 +229,7 @@ fun Ui.heroCard(onClick: (() -> Unit)? = null, build: Ui.() -> Unit) {
 fun Ui.innerCard(build: Ui.() -> Unit) {
     val inner = LinearLayout(act)
     inner.orientation = LinearLayout.VERTICAL
-    inner.background = rounded(Theme.bg, 18).apply { setStroke(dp(1), edge()) }
+    inner.background = rounded(Theme.bg, 18).apply { setStroke(dp(2), edge()) }
     inner.setPadding(dp(14), dp(10), dp(14), dp(10))
     box.addView(inner, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = dp(12) })
     Ui(act, inner, Theme.bg).build()

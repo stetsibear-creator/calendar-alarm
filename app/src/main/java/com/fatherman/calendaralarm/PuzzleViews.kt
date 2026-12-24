@@ -71,7 +71,7 @@ class PuzzleViews(
     }
 
     private fun cellShape(color: Int, style: Int) =
-        ui.rounded(color, 18, style).apply { setStroke(ui.dp(2), Theme.blend(Theme.ink(color), color, 0.55f)) }
+        ui.rounded(color, 18, style).apply { setStroke(ui.dp(3), Theme.blend(Theme.ink(color), color, 0.55f)) }
 
     private fun square(g: GridLayout, w: Int, h: Int, text: String, style: Int = Hex.REGULAR): Button {
         val b = ui.plainButton(text, false)

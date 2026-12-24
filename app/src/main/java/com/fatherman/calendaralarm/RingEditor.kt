@@ -18,7 +18,10 @@ fun Ui.expander(
     val inner = LinearLayout(act)
     inner.orientation = LinearLayout.VERTICAL
     // A border round the whole thing only while it is open: closed, the row's own is enough.
-    if (isOpen) inner.background = rounded(android.graphics.Color.TRANSPARENT, 16).apply { setStroke(dp(1), edge()) }
+    if (isOpen) {
+        inner.background = rounded(android.graphics.Color.TRANSPARENT, 20).apply { setStroke(dp(2), edge()) }
+        inner.setPadding(dp(7), dp(7), dp(7), dp(4))
+    }
     box.addView(inner, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = dp(8) })
     val r = Ui(act, inner, back).hrow()
     r.minimumHeight = dp(50)
@@ -46,7 +49,7 @@ fun Ui.expander(
     if (!isOpen) return
     val body = LinearLayout(act)
     body.orientation = LinearLayout.VERTICAL
-    body.setPadding(dp(14), 0, dp(14), dp(14))
+    body.setPadding(dp(8), 0, dp(8), dp(12))
     inner.addView(body, LinearLayout.LayoutParams(-1, -2))
     Ui(act, body, back).build(v)
 }

@@ -168,14 +168,14 @@ class MainActivity : Activity() {
         val at = IntArray(2)
         v.getLocationOnScreen(at)
         if (x < at[0] || x >= at[0] + v.width || y < at[1] || y >= at[1] + v.height) return false
-        if (v is android.widget.SeekBar || v is android.widget.Switch || v is HorizontalScrollView) return true
+        if (v is android.widget.SeekBar || v is HexSwitch || v is HorizontalScrollView) return true
         return v is android.view.ViewGroup && (0 until v.childCount).any { slidesSideways(v.getChildAt(it), x, y) }
     }
 
     private fun styleAdd(plus: ImageView) {
         val ui = Ui(this, LinearLayout(this))
         plus.setColorFilter(Theme.onAccent)
-        plus.background = pressable(ui.rounded(Theme.accent, 32, Hex.REGULAR).apply { setStroke(ui.dp(2), Theme.onAccent) }, Theme.onAccent)
+        plus.background = pressable(ui.rounded(Theme.accent, 32, Hex.REGULAR).apply { setStroke(ui.dp(3), Theme.onAccent) }, Theme.onAccent)
     }
 
     /** The round "+" in the corner of the alarm list. */
@@ -305,7 +305,7 @@ class MainActivity : Activity() {
         val color = Theme.blend(Theme.accent, Theme.surface, 0.45f)
         i.setColorFilter(Theme.ink(color))
         i.setPadding(ui.dp(14), ui.dp(16), ui.dp(14), ui.dp(16))
-        i.background = pressable(ui.rounded(color, 28, Hex.REGULAR).apply { setStroke(ui.dp(2), Theme.accent) }, Theme.ink(color))
+        i.background = pressable(ui.rounded(color, 28, Hex.REGULAR).apply { setStroke(ui.dp(3), Theme.accent) }, Theme.ink(color))
         i.contentDescription = what
         i.setOnClickListener { onClick() }
         return i
@@ -350,7 +350,7 @@ class MainActivity : Activity() {
             val color = if (on) Theme.accent else Theme.buttonFill(Theme.bg)
             val ink = Theme.ink(color)
             item.background = pressable(bar.rounded(color, 22, Hex.POINTED).apply {
-                setStroke(bar.dp(2), if (on) Theme.onAccent else Theme.line)
+                setStroke(bar.dp(3), if (on) Theme.onAccent else Theme.line)
             }, ink)
             val icon = ImageView(this)
             icon.setImageResource(picture)

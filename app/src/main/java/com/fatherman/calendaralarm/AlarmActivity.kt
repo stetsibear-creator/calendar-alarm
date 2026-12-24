@@ -341,7 +341,7 @@ class AlarmActivity : Activity() {
         val b = ui.button(name, main, onClick)
         val fill = if (main) Theme.accent else Theme.raised
         val ink = Theme.ink(fill)
-        b.background = pressable(ui.rounded(fill, 28, Hex.POINTED).also { it.setStroke(dp(2), Theme.blend(ink, fill, 0.55f)) }, ink)
+        b.background = pressable(ui.rounded(fill, 28, Hex.POINTED).also { it.setStroke(dp(3), Theme.blend(ink, fill, 0.55f)) }, ink)
         b.textSize = if (name.length > 18) 20f else 26f
         b.setTypeface(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD)
         b.layoutParams = (b.layoutParams as LinearLayout.LayoutParams).also {

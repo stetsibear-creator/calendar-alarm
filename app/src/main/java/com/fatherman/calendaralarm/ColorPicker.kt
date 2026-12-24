@@ -32,7 +32,7 @@ fun Ui.colorPanel(app: MainActivity) {
         r.setPadding(dp(10), dp(8), dp(10), dp(8))
         val on = k == key
         r.background = rounded(Theme.surface, 14).also {
-            it.setStroke(dp(if (on) 2 else 1), if (on) Theme.fit(Theme.accent, Theme.surface) else Theme.line)
+            it.setStroke(dp(if (on) 3 else 2), if (on) Theme.fit(Theme.accent, Theme.surface) else Theme.line)
         }
         val sw = View(act)
         sw.background = picture
@@ -72,14 +72,14 @@ fun Ui.colorPanel(app: MainActivity) {
         val fill = shade("raised", "#4A4A4A")
         val line = shade("line", "#8A8A8A")
         val mark = shade("accent", "#D0D0D0")
-        demo.background = rounded(panel, 18).apply { setStroke(dp(2), line) }
+        demo.background = rounded(panel, 18).apply { setStroke(dp(3), line) }
         fun sample(words: String, color: Int, words2: Int = Theme.ink(color)) {
             val t = TextView(act)
             t.text = words
             t.textSize = 15f
             t.gravity = Gravity.CENTER
             t.setTextColor(words2)
-            t.background = rounded(color, 14).apply { setStroke(dp(2), line) }
+            t.background = rounded(color, 14).apply { setStroke(dp(3), line) }
             demo.addView(t, LinearLayout.LayoutParams(-1, dp(44)).also { it.topMargin = dp(6) })
         }
         val time = TextView(act)
@@ -170,7 +170,7 @@ private fun Ui.gradientControls(app: MainActivity, redraw: () -> Unit) {
         val r = hrow(8)
         for ((i, color) in some) {
             val dot = android.view.View(act)
-            dot.background = pressable(rounded(color, 20, Hex.REGULAR).apply { setStroke(dp(2), Theme.ink(Theme.surface)) }, Theme.ink(color))
+            dot.background = pressable(rounded(color, 20, Hex.REGULAR).apply { setStroke(dp(3), Theme.ink(Theme.surface)) }, Theme.ink(color))
             dot.contentDescription = "Background color ${i + 1}"
             dot.setOnClickListener {
                 sheet("Color ${i + 1}") { d, _ ->
@@ -203,7 +203,7 @@ private fun Ui.gradientControls(app: MainActivity, redraw: () -> Unit) {
     slider("Hexagon speed", cells, 0, 10, { prefs.hexSpeed = cells; app.reskin() }, "") { cells = it }
 }
 
-private fun swatch(ui: Ui, c: Int) = ui.rounded(c, 10).also { it.setStroke(ui.dp(1), Theme.dim) }
+private fun swatch(ui: Ui, c: Int) = ui.rounded(c, 10).also { it.setStroke(ui.dp(2), Theme.dim) }
 
 private fun hexOf(c: Int) = String.format("#%06X", c and 0xFFFFFF)
 

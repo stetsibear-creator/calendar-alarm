@@ -43,10 +43,7 @@ class StopwatchDial(context: Context, private val back: Int) : View(context) {
         val p = floatArrayOf(x, y - r, x + across, y - r / 2, x + across, y + r / 2, x, y + r,
             x - across, y + r / 2, x - across, y - r / 2)
         p.copyInto(corners)
-        ring.reset()
-        ring.moveTo(p[0], p[1])
-        for (i in 2 until 12 step 2) ring.lineTo(p[i], p[i + 1])
-        ring.close()
+        smooth(ring, p) { r * 0.2f }
         measure = PathMeasure(ring, false)
     }
 
