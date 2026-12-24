@@ -230,7 +230,7 @@ class AlarmsScreen(private val app: MainActivity) {
                 dateShown?.text = dayText(at)
             }
             timeWheels(minutes) { minutes = it; told() }
-            field(name, "What is it for?").addTextChangedListener(afterText { name = it })
+            field(name, "Alarm title...").addTextChangedListener(afterText { name = it })
             label("REPEAT")
             chips(listOf("once" to "Once", "daily" to "Every day", "days" to "Chosen days", "weekly" to "Weekly"), repeat) {
                 repeat = it
