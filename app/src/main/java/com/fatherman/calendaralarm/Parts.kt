@@ -92,9 +92,28 @@ fun afterText(change: (String) -> Unit) = object : android.text.TextWatcher {
  * black on a light tag. It goes inside a line that is there anyway, so no card grows for it.
  */
 fun Ui.badge(at: Long, calendar: Boolean = false): TextView {
-    val now = System.currentTimeMillis()
-    val hours = if (at - now < AlarmLogic.HOUR) "<1" else AlarmLogic.hoursUntil(now, at).toString()
-    val t = label2("\u23F1 $hours h", 13f, if (at - now < 24 * AlarmLogic.HOUR) Theme.good else Theme.bad)
+    val t = label2("", 13f, Theme.text)
+    // Keeps itself current while it is on screen, so the minutes count down.
+    val tick = object : Runnable {
+        override fun run() {
+            val now = System.currentTimeMillis()
+            val minutes = ((at - now + 59_999L) / 60_000L).coerceAtLeast(0L)
+            val soon = minutes <= 60
+            val count = if (soon) minutes else AlarmLogic.hoursUntil(now, at)
+            t.text = "\u23F1 $count " + if (soon) "min" else "h"
+            t.contentDescription = "Rings in $count " + if (soon) "minutes" else "hours"
+            if (!calendar) t.setTextColor(if (at - now < 24 * AlarmLogic.HOUR) Theme.good else Theme.bad)
+            t.removeCallbacks(this)
+            if (t.isAttachedToWindow) t.postDelayed(this, 5_000L)
+        }
+    }
+    t.addOnAttachStateChangeListener(object : android.view.View.OnAttachStateChangeListener {
+        override fun onViewAttachedToWindow(v: android.view.View) = tick.run()
+        override fun onViewDetachedFromWindow(v: android.view.View) {
+            v.removeCallbacks(tick)
+        }
+    })
+    tick.run()
     t.setTypeface(Typeface.DEFAULT, Typeface.BOLD)
     t.includeFontPadding = false
     if (calendar) {
@@ -103,7 +122,6 @@ fun Ui.badge(at: Long, calendar: Boolean = false): TextView {
         t.background = rounded(android.graphics.Color.parseColor("#E9E9EE"), 10, Hex.POINTED)
         t.setPadding(dp(10), dp(2), dp(10), dp(2))
     }
-    t.contentDescription = "Rings in $hours hours"
     return t
 }
 
