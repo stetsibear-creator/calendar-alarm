@@ -41,7 +41,9 @@ data class Loadout(
     val names: Map<String, String> = emptyMap(),
     /** Steps he deleted. The times around them stay as they were. */
     val removed: Set<String> = emptySet(),
-    val added: List<Added> = emptyList()
+    val added: List<Added> = emptyList(),
+    /** A notification with the time left to WAKE UP NOW, from sleep time on. */
+    val countdown: Boolean = true
 ) {
     // A step key is its role; each warning has its own, "wake#0" being the first. Without one, the role counts.
     private fun <T> Map<String, T>.at(key: String): T? = this[key] ?: this[key.substringBefore('#')]

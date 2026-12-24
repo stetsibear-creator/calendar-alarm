@@ -2395,5 +2395,10 @@
             android:name=".TimerNoticeReceiver"
             android:directBootAware="true"
             android:exported="false" />
+
+        <receiver
+            android:name=".CountdownReceiver"
+            android:directBootAware="true"
+            android:exported="false" />
     </application>
 </manifest>

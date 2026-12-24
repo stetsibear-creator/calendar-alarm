@@ -330,6 +330,7 @@ object AlarmEngine {
         }
         for (a in missed) AlarmLog.add(ctx, "MISSED (phone was off or app was stopped): " + a.title, AlarmLog.group(a))
         if (missed.isNotEmpty()) Notices.missed(ctx, missed)
+        Countdown.update(ctx)
     }
 
     private fun followTimeZone(ctx: Context, s: AlarmStore) {

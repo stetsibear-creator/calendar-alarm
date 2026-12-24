@@ -19,6 +19,8 @@ class TonightScreen(private val app: MainActivity) {
     }
 
     fun render(ui: Ui) {
+        // Catches a changed checkbox.
+        Countdown.update(app)
         val all = Loadouts.all(app)
         val l = Loadouts.current(app)
         val now = System.currentTimeMillis()
@@ -89,6 +91,7 @@ class TonightScreen(private val app: MainActivity) {
             }
             button(if (already > 0) "Replace the alarms for ${day.format(Date(wake))}" else "Set these ${future.size} alarms", true) {
                 val alarms = Planner.toAlarms(l, plan, System.currentTimeMillis())
+                prefs.countNight = "$group|${Planner.times(l, ready, somewhere).getValue(Planner.BEDTIME)}|${l.id}"
                 AlarmEngine.replaceGroup(app, group, alarms)
                 // Tomorrow is now set, so it stops asking.
                 AlarmEngine.answeredTomorrow(app)
@@ -113,12 +116,18 @@ class TonightScreen(private val app: MainActivity) {
             if (editing) settings(this, l, ready, somewhere, all.size)
         }
 
-        ui.button("No alarm tomorrow") {
-            val morning = Planner.comingMorning(System.currentTimeMillis())
+        // Named by its day: after midnight, "tomorrow" would be unclear.
+        val c = java.util.Calendar.getInstance()
+        if (c.get(java.util.Calendar.HOUR_OF_DAY) >= 12) c.add(java.util.Calendar.DAY_OF_MONTH, 1)
+        val morningDay = day.format(c.time)
+        val morning = Planner.comingMorning(System.currentTimeMillis())
+        val hasSet = saved.any { it.group == morning }
+        ui.button(if (hasSet) "Delete $morningDay's wake-up alarms" else "No wake-up alarm $morningDay (stop reminding me)") {
             val set = AlarmEngine.all(app).filter { it.group == morning }.map { it.id }.toSet()
             ui.confirm(
-                if (set.isEmpty()) "No alarms tomorrow? It will stop asking." else "Delete the ${set.size} alarms already set and have none tomorrow?",
-                "No alarm"
+                if (set.isEmpty()) "No wake-up alarm on $morningDay? \"Set alarm reminder\" stops asking."
+                else "Delete the ${set.size} alarms set for $morningDay morning? \"Set alarm reminder\" stops asking.",
+                if (set.isEmpty()) "No alarm" else "Delete"
             ) {
                 if (set.isNotEmpty()) AlarmEngine.remove(app, set)
                 AlarmEngine.noAlarmTomorrow(app)
@@ -148,6 +157,7 @@ class TonightScreen(private val app: MainActivity) {
             }
         minutes("Extra when you have to be somewhere", l.extra, 0, 600, listOf(10, 15, 30, 45)) { l.copy(extra = it) }
         minutes("Be early", l.early, 0, 120, listOf(0, 5, 10, 15)) { l.copy(early = it) }
+        check("Countdown notification from sleep time to wake-up", l.countdown) { save(l.copy(countdown = it)) }
 
         label("THE ALARMS IN ORDER")
         val times = Planner.times(l, ready, somewhere)
@@ -217,7 +227,8 @@ class TonightScreen(private val app: MainActivity) {
                 app.render()
             }
         }
-        button("Done", true) {
+        button("Save loadout", true) {
+            app.toast("Loadout saved")
             app.editingLoadout = null
             app.render()
         }
@@ -303,7 +314,7 @@ class TonightScreen(private val app: MainActivity) {
                     save(Loadouts.current(app).without(key))
                 }
             }
-            button("Done", true) { d.dismiss() }
+            button("Save loadout", true) { d.dismiss() }
         }.setOnDismissListener { app.render() }
     }
 }

@@ -387,7 +387,7 @@ class AlarmActivity : Activity() {
                 turnOff()
                 startActivity(open)
             }
-            big(ui, "No alarms tomorrow", false) {
+            big(ui, "No wake-up alarm (stop reminding me)", false) {
                 AlarmEngine.noAlarmTomorrow(this)
                 turnOff()
             }

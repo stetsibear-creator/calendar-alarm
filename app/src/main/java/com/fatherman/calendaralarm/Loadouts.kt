@@ -52,7 +52,7 @@ object Loadouts {
             .put("rings", rings).put("id", l.id).put("name", l.name).put("readyAt", l.readyAt).put("early", l.early)
             .put("getReady", l.getReady).put("extra", l.extra).put("warnGaps", l.warnGaps.joinToString(","))
             .put("sleep", l.sleep).put("wind", l.wind).put("windWarn", l.windWarn)
-            .put("leaveWarn", l.leaveWarn).put("puzzles", p).put("reads", r)
+            .put("leaveWarn", l.leaveWarn).put("countdown", l.countdown).put("puzzles", p).put("reads", r)
             .put("names", JSONObject().also { n -> for ((key, name) in l.names) n.put(key, name) })
             .put("removed", JSONArray(l.removed.toList()))
             .put("added", JSONArray().also { a ->
@@ -88,7 +88,7 @@ object Loadouts {
             }
         } ?: emptyList()
         return d.copy(
-            names = names, removed = removed, added = added,
+            names = names, removed = removed, added = added, countdown = o.optBoolean("countdown", true),
             readyAt = o.optInt("readyAt", -1), early = o.optInt("early", d.early),
             getReady = o.optInt("getReady", d.getReady), extra = o.optInt("extra", o.optInt("travel", d.extra)),
             warnGaps = gaps, sleep = o.optInt("sleep", d.sleep), wind = o.optInt("wind", d.wind),
