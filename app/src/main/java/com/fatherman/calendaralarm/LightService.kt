@@ -14,7 +14,7 @@ import android.os.PowerManager
 import android.os.SystemClock
 
 /**
- * Sets one light scene, fading in if it asks for that. Its own service, so a fade goes on after the alarm
+ * Sets one light scene, changing slowly from how the bulbs are now if it asks for that. Its own service, so a fade goes on after the alarm
  * is turned off, and nothing about the lights can hold up the sound.
  */
 class LightService : Service() {
@@ -73,34 +73,57 @@ class LightService : Service() {
             val prefs = Prefs(this)
             val key = prefs.goveeKey
             if (key.isEmpty()) return
-            // Already faded up a short while ago: dimming them to 1% again would be wrong.
+            // Only used if a bulb will not say how it is: just set a short while ago means it is there already.
             val last = prefs.lightsLast.split('|')
             val recent = last.getOrNull(0) == id &&
                 System.currentTimeMillis() - (last.getOrNull(1)?.toLongOrNull() ?: 0L) < 30 * 60_000L
-            val seconds = if (recent) 0 else if (fade < 0) s.fadeMinutes * 60 else fade
+            val seconds = if (fade < 0) s.fadeMinutes * 60 else fade
             lock.acquire(seconds * 1000L + 120_000L)
 
+            val plan = ArrayList<Move>()
             for (b in s.bulbs) {
-                when (b.mode) {
-                    "" -> {}
-                    "off" -> attempt(b) { Govee.power(key, b, false) }
-                    else -> {
-                        attempt(b) { Govee.brightness(key, b, if (seconds > 0) 1 else b.brightness) }
-                        attempt(b) { Govee.tint(key, b) }
-                        attempt(b) { Govee.power(key, b, true) }
-                    }
+                if (b.mode.isEmpty()) continue
+                var now: BulbState? = null
+                if (seconds > 0) attempt(b) { now = Govee.state(key, b) }
+                val state = now
+                if (b.mode == "off") {
+                    // A lit bulb dims down first and is switched off at the end.
+                    val down = if (state?.on == true) Fade.steps(state.brightness, 1, seconds) else emptyList()
+                    if (down.isEmpty()) attempt(b) { Govee.power(key, b, false) }
+                    else down.forEach { plan.add(Move(b, it, null)) }
+                    continue
                 }
+                val from = when {
+                    seconds <= 0 -> b.brightness
+                    state == null -> if (recent) b.brightness else 1
+                    state.on -> state.brightness
+                    else -> 1
+                }
+                val target = if (b.mode == "white") Fade.white(b.kelvin) else b.color and 0xFFFFFF
+                // Color blends only on a bulb that is already lit.
+                val old = state?.takeIf { it.on }?.rgb?.takeIf { Fade.differs(it, target) }
+                if (state?.on != true) {
+                    attempt(b) { Govee.brightness(key, b, from) }
+                    attempt(b) { Govee.tint(key, b) }
+                    attempt(b) { Govee.power(key, b, true) }
+                } else if (old == null) {
+                    attempt(b) { Govee.tint(key, b) }
+                }
+                if (seconds > 0) Fade.steps(from, b.brightness, seconds, old != null).forEach { plan.add(Move(b, it, old)) }
             }
-            val lit = s.bulbs.filter { it.mode == "color" || it.mode == "white" }
-            if (seconds > 0 && lit.isNotEmpty()) {
-                prefs.lightsLast = "$id|" + System.currentTimeMillis()
-                val plan = lit.flatMap { b -> Fade.steps(b.brightness, seconds).map { b to it } }.sortedBy { it.second.atMs }
+            if (plan.isNotEmpty()) {
+                plan.sortBy { it.step.atMs }
                 val begin = SystemClock.elapsedRealtime()
-                for ((b, step) in plan) {
+                for ((b, step, old) in plan) {
                     val wait = begin + step.atMs - SystemClock.elapsedRealtime()
                     if (wait > 0) Thread.sleep(wait)
                     if (me.isInterrupted) return
+                    if (old != null) attempt(b, 1) {
+                        if (step.part >= 1f) Govee.tint(key, b)
+                        else Govee.color(key, b, Fade.mix(old, if (b.mode == "white") Fade.white(b.kelvin) else b.color, step.part))
+                    }
                     attempt(b, 1) { Govee.brightness(key, b, step.brightness) }
+                    if (b.mode == "off" && step.part >= 1f) attempt(b) { Govee.power(key, b, false) }
                 }
             }
             prefs.lightsLast = "$id|" + System.currentTimeMillis()
@@ -117,6 +140,9 @@ class LightService : Service() {
             }
         }
     }
+
+    /** One timed change to one bulb; [old] is the color it blends away from. */
+    private data class Move(val bulb: Bulb, val step: Fade.Step, val old: Int?)
 
     /** A bulb that does not answer must not stop the others. */
     private fun attempt(b: Bulb, tries: Int = 3, send: () -> Unit) {

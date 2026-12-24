@@ -58,6 +58,24 @@ object Govee {
         request(key, "/device/control", body)
     }
 
+    fun state(key: String, b: Bulb): BulbState {
+        val body = JSONObject().put("requestId", UUID.randomUUID().toString())
+            .put("payload", JSONObject().put("sku", b.sku).put("device", b.device))
+        val caps = request(key, "/device/state", body).getJSONObject("payload").getJSONArray("capabilities")
+        val values = HashMap<String, Int>()
+        for (i in 0 until caps.length()) {
+            val c = caps.getJSONObject(i)
+            val v = c.optJSONObject("state")?.opt("value")
+            if (v is Number) values[c.optString("instance")] = v.toInt()
+        }
+        val on = values["powerSwitch"] ?: throw IllegalStateException("Govee did not say if it is on")
+        val kelvin = values["colorTemperatureK"] ?: 0
+        val rgb = if (kelvin > 0) Fade.white(kelvin) else values["colorRgb"]?.takeIf { it > 0 }
+        return BulbState(on == 1, (values["brightness"] ?: 100).coerceIn(1, 100), rgb)
+    }
+
+    fun color(key: String, b: Bulb, rgb: Int) = send(key, b, "color_setting", "colorRgb", rgb and 0xFFFFFF)
+
     fun power(key: String, b: Bulb, on: Boolean) = send(key, b, "on_off", "powerSwitch", if (on) 1 else 0)
     fun brightness(key: String, b: Bulb, value: Int) = send(key, b, "range", "brightness", value.coerceIn(1, 100))
 

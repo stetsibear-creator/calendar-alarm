@@ -123,14 +123,14 @@ fun Ui.ringRows(current: Ring, open: MutableSet<String>, redraw: () -> Unit, can
     val scene = scenes.firstOrNull { it.id == r.scene }
     // Until he sets it here, an alarm keeps the fade that was saved with its scene.
     val lightFade = if (r.lightFade >= 0) r.lightFade else (scene?.fadeMinutes ?: 0) * 60
-    val lights = if (scene == null) "Off" else scene.name + if (lightFade > 0) " \u00B7 fade ${fadeText(lightFade)}" else ""
+    val lights = if (scene == null) "Off" else scene.name + if (lightFade > 0) " \u00B7 over ${fadeText(lightFade)}" else ""
     expander("lights", "Govee lights", lights, open, redraw) {
         if (scenes.isEmpty()) note("No scenes yet (gear, Govee lights)")
         else {
             chips(listOf("" to "Off") + scenes.map { it.id to it.name }, scene?.id ?: "") { set(r.copy(scene = it, lightFade = lightFade)) }
             if (scene != null) {
-                setting("Fade in time", fadeText(lightFade)) {
-                    askLength("Lights fade in time", lightFade, 60) { set(r.copy(lightFade = it)) }
+                setting("Light change time", fadeText(lightFade)) {
+                    askLength("Light change time", lightFade, 60) { set(r.copy(lightFade = it)) }
                 }
                 button("\u25B6  Test lights") {
                     Prefs(act).lightsLast = ""
