@@ -159,14 +159,14 @@ object Shapes {
      * both sides of it stays inside the box. [cut] is how much of a corner is taken off; [dp] is one dp.
      */
     fun outline(path: Path, kind: String, style: Int, left: Float, top: Float, right: Float, bottom: Float, edge: Float, cut: Float, soft: Float, dp: Float) {
-        val long = style == Hex.POINTED || style == Hex.KNOB
-        val l0 = left + edge * if (long) slant(kind, false) else 1f
-        val r0 = right - edge * if (long) slant(kind, true) else 1f
+        val ended = style == Hex.POINTED || style == Hex.KNOB
+        val l0 = left + edge * if (ended) slant(kind, false) else 1f
+        val r0 = right - edge * if (ended) slant(kind, true) else 1f
         val t0 = top + edge
         val b0 = bottom - edge
         // A wave swings outwards, so it starts that much further in.
         val swing = if (kind == WAVY) min((b0 - t0) * 0.045f, 3.2f * dp) else 0f
-        val waves = { long: Float -> maxOf(1, (long / (if (long) 46 * dp else 64 * dp)).toInt()) }
+        val waves = { long: Float -> maxOf(1, (long / (if (ended) 46 * dp else 64 * dp)).toInt()) }
         if (style == Hex.REGULAR) {
             val p = regular(kind, left, top, right, bottom)
             val room = inside(kind, right - left, bottom - top)
