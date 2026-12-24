@@ -119,19 +119,56 @@ private fun Ui.sceneSheet(app: MainActivity, start: LightScene) {
     }
 }
 
+/** The big block shows the color under his finger; the box below shows its code and takes a typed one. */
 private fun Ui.bulbColor(current: Int, onPick: (Int) -> Unit) {
+    var picked = current and 0xFFFFFF
+    fun code(c: Int) = String.format("#%06X", c)
     val hsv = FloatArray(3)
-    Color.colorToHSV(current or 0xFF000000.toInt(), hsv)
+    Color.colorToHSV(picked or 0xFF000000.toInt(), hsv)
     hsv[2] = 1f
     sheet("Bulb color") { d, _ ->
+        val preview = android.view.View(act)
+        fun show() {
+            preview.background = rounded(picked or 0xFF000000.toInt(), 16)
+            preview.contentDescription = "Color " + code(picked)
+        }
+        show()
+        box.addView(preview, LinearLayout.LayoutParams(-1, dp(80)).also { it.topMargin = dp(12) })
+
         val wheel = HueWheel(act, hsv)
-        wheel.onChange = { wheel.invalidate() }
         box.addView(wheel, LinearLayout.LayoutParams(dp(230), dp(230)).also {
             it.gravity = android.view.Gravity.CENTER_HORIZONTAL
             it.topMargin = dp(14)
         })
+
+        label("COLOR CODE")
+        val input = field(code(picked), "#FF8800")
+        input.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS or
+            InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+        note("6 characters, numbers or A to F.")
+
+        // True while the wheel writes the code, so that is not read back as typing.
+        var writing = false
+        input.addTextChangedListener(afterText {
+            val typed = it.trim().removePrefix("#")
+            if (!writing && typed.matches(Regex("[0-9a-fA-F]{6}"))) {
+                picked = typed.toInt(16)
+                Color.colorToHSV(picked or 0xFF000000.toInt(), hsv)
+                hsv[2] = 1f
+                wheel.invalidate()
+                show()
+            }
+        })
+        wheel.onChange = {
+            picked = Color.HSVToColor(hsv) and 0xFFFFFF
+            writing = true
+            input.setText(code(picked))
+            writing = false
+            wheel.invalidate()
+            show()
+        }
         button("Use this color", true) {
-            onPick(Color.HSVToColor(hsv) and 0xFFFFFF)
+            onPick(picked)
             d.dismiss()
         }
     }
