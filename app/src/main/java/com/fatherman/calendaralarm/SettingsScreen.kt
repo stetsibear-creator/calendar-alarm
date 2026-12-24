@@ -56,6 +56,7 @@ class SettingsScreen(private val app: MainActivity) {
         calendar(ui)
         log(ui)
         colors(ui)
+        icons(ui)
     }
 
     /** By day, and inside a day by the set of alarms. */
@@ -115,7 +116,9 @@ class SettingsScreen(private val app: MainActivity) {
         var cells = prefs.hexSpeed
         slider("Gradient speed", pace, 0, 10, { prefs.hexSpeed = cells; prefs.gradientSpeed = pace; app.reskin() }, "") { pace = it }
         slider("Hexagon speed", cells, 0, 10, { prefs.hexSpeed = cells; app.reskin() }, "") { cells = it }
-        label("HOME SCREEN ICON")
+    }
+
+    private fun icons(ui: Ui) = ui.section("App icon", app.open, app::render) {
         val count = IconList.colors.size
         val picture = prefs.iconIndex / count
         val color = prefs.iconIndex % count
