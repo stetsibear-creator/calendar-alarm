@@ -273,7 +273,12 @@ class AlarmActivity : Activity() {
         } else {
             middle.removeAllViews()
             if (list.any { it.source == Alarm.SOURCE_CALENDAR }) {
-                val ui = Ui(this, middle, middleBack)
+                val panel = LinearLayout(this)
+                panel.orientation = LinearLayout.VERTICAL
+                panel.background = Ui(this, middle).rounded(Theme.surface, 28).apply { setStroke(dp(3), Theme.line) }
+                panel.setPadding(dp(14), dp(6), dp(14), dp(14))
+                middle.addView(panel, LinearLayout.LayoutParams(-1, -2))
+                val ui = Ui(this, panel, Theme.surface)
                 ui.label("REMIND ME LATER, IN").gravity = Gravity.CENTER
                 for (three in Prefs(this).laterMinutes.chunked(3)) {
                     ui.row(*three.map { m -> hoursText(m) to { send(AlarmService.ACTION_LATER, m) } }.toTypedArray())
@@ -291,7 +296,7 @@ class AlarmActivity : Activity() {
         t.textSize = size
         t.gravity = Gravity.CENTER
         t.includeFontPadding = false
-        t.setTextColor(Theme.ink(Theme.alarmTop))
+        t.setTextColor(Theme.ink(Theme.surface))
         t.typeface = if (light) Fonts.light else Fonts.regular
         return t
     }
@@ -299,7 +304,12 @@ class AlarmActivity : Activity() {
     /** Large while it rings; small while a puzzle needs the room. */
     private fun header(list: List<Alarm>) {
         top.removeAllViews()
-        val ui = Ui(this, top, Theme.alarmTop)
+        val panel = LinearLayout(this)
+        panel.orientation = LinearLayout.VERTICAL
+        panel.background = Ui(this, top).rounded(Theme.surface, 28).apply { setStroke(dp(3), Theme.line) }
+        panel.setPadding(dp(16), dp(10), dp(16), dp(14))
+        top.addView(panel, LinearLayout.LayoutParams(-1, -2))
+        val ui = Ui(this, panel, Theme.surface)
         val a = list.last()
         val name = if (list.size == 1) a.title else list.joinToString(" + ") { it.title }
         if (stage == Stage.PUZZLE) {
@@ -312,21 +322,20 @@ class AlarmActivity : Activity() {
             r.addView(t, LinearLayout.LayoutParams(0, -2, 1f).also { it.marginStart = dp(16) })
             return
         }
-        ui.space(20)
         val r = ui.hrow()
         r.gravity = Gravity.CENTER or Gravity.BOTTOM
         r.isBaselineAligned = true
         r.addView(clock("h:mm", 92f, true))
         r.addView(clock(" a", 32f, false).also {
             val morning = java.util.Calendar.getInstance().get(java.util.Calendar.AM_PM) == java.util.Calendar.AM
-            it.setTextColor(if (morning) Theme.amColor(Theme.alarmTop) else Theme.pmColor(Theme.alarmTop))
+            it.setTextColor(if (morning) Theme.amColor(Theme.surface) else Theme.pmColor(Theme.surface))
         })
-        top.addView(clock("EEEE, MMMM d", 26f, false), LinearLayout.LayoutParams(-1, -2).also { it.topMargin = dp(8) })
+        panel.addView(clock("EEEE, MMMM d", 26f, false), LinearLayout.LayoutParams(-1, -2).also { it.topMargin = dp(8) })
         val title = ui.text(name, Theme.text, if (name.length > 40) 32f else 44f, true)
         title.gravity = Gravity.CENTER
         title.maxLines = 4
         title.ellipsize = android.text.TextUtils.TruncateAt.END
-        title.setPadding(0, dp(28), 0, dp(4))
+        title.setPadding(0, dp(20), 0, dp(4))
         if (a.source == Alarm.SOURCE_CALENDAR) {
             val at = Date(a.eventStart)
             ui.text(
@@ -430,8 +439,7 @@ class AlarmActivity : Activity() {
         val state = finishState ?: return
         finishButton?.let {
             it.text = state.first
-            it.isEnabled = state.second
-            it.alpha = if (state.second) 1f else 0.35f
+            Ui(this, bottom, Theme.alarmBottom).usable(it, state.second)
         }
     }
 

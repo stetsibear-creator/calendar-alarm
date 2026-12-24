@@ -31,7 +31,9 @@ class TonightScreen(private val app: MainActivity) {
         val editing = app.editingLoadout == l.id
 
         ui.label("LOADOUTS")
-        ui.chips(all.map { it.id to it.name } + ("" to "+ New"), l.id) { id ->
+        val choices: List<Pair<String, CharSequence>> = all.map { it.id to it.name } +
+            ("" to ui.pictured(R.drawable.ic_add, "New", Theme.ink(Theme.raised), 18))
+        ui.chips(choices, l.id, { if (it.isEmpty()) "New loadout" else null }) { id ->
             if (id.isEmpty()) saveAsNew(ui, l) else {
                 prefs.lastLoadout = id
                 app.editingLoadout = null
@@ -110,7 +112,7 @@ class TonightScreen(private val app: MainActivity) {
         }
 
         ui.card {
-            setting(if (editing) "Close this loadout's settings" else "Edit this loadout", "") {
+            wideButton(if (editing) R.drawable.ic_close else R.drawable.ic_edit, if (editing) "Close" else "Edit loadout") {
                 app.editingLoadout = if (editing) null else l.id
                 app.render()
             }
@@ -123,7 +125,9 @@ class TonightScreen(private val app: MainActivity) {
         val morningDay = day.format(c.time)
         val morning = Planner.comingMorning(System.currentTimeMillis())
         val hasSet = saved.any { it.group == morning }
-        ui.button(if (hasSet) "Delete $morningDay's wake-up alarms" else "No wake-up alarm $morningDay (stop reminding me)") {
+        ui.wideButton(if (hasSet) R.drawable.ic_trash else R.drawable.ic_off,
+            if (hasSet) "$morningDay wake-up alarms" else "No wake-up alarm $morningDay",
+            if (hasSet) "Delete $morningDay's wake-up alarms" else "No wake-up alarm $morningDay, stop reminding me") {
             val set = AlarmEngine.all(app).filter { it.group == morning }.map { it.id }.toSet()
             ui.confirm(
                 if (set.isEmpty()) "No wake-up alarm on $morningDay? \"${prefs.reminderName}\" stops asking."
@@ -217,10 +221,10 @@ class TonightScreen(private val app: MainActivity) {
                 Planner.LEAVE_SOON, l.leaveWarn, 1, 240) { l.copy(leaveWarn = it) }
             step(Planner.LEAVE)
             while (mine.isNotEmpty()) step(mine.removeAt(0).key)
-            button("+ Add an alarm", true) { addStep(this, l) }
+            wideButton(R.drawable.ic_add, "Add alarm", main = true) { addStep(this, l) }
         }
-        button("Save as a new loadout") { saveAsNew(this, l) }
-        button("Delete this loadout") {
+        wideButton(R.drawable.ic_copy, "Save as new", "Save as a new loadout") { saveAsNew(this, l) }
+        wideButton(R.drawable.ic_trash, "Delete loadout") {
             if (count == 1) app.toast("Keep at least one loadout")
             else confirm("Delete the loadout \"${l.name}\"? Alarms already set stay.", "Delete") {
                 Loadouts.delete(app, l.id)
@@ -240,21 +244,21 @@ class TonightScreen(private val app: MainActivity) {
 
     /** Another warning, a deleted alarm put back, or one of his own. */
     private fun addStep(ui: Ui, l: Loadout) = ui.sheet("Add an alarm") { d, _ ->
-        button("Wake-up warning") {
+        wideButton(R.drawable.ic_add, "Wake-up warning") {
             d.dismiss()
             save(l.copy(warnGaps = l.warnGaps + Planner.WARNING_GAP))
         }
-        for (key in Planner.stepNames.keys) if (key in l.removed) button("Put back: " + l.nameOf(key)) {
+        for (key in Planner.stepNames.keys) if (key in l.removed) wideButton(R.drawable.ic_undo, l.nameOf(key), "Put back " + l.nameOf(key)) {
             d.dismiss()
             save(l.copy(removed = l.removed - key))
         }
-        button("My own alarm", true) {
+        wideButton(R.drawable.ic_add, "My own alarm", main = true) {
             d.dismiss()
             val a = Added(UUID.randomUUID().toString().take(8), "My alarm")
             save(l.copy(added = l.added + a))
             stepSheet(ui, a.key)
         }
-        button("Cancel") { d.dismiss() }
+        closeButton(d)
     }
 
     /** One alarm of the loadout: its name, its settings, and for his own ones when it rings. */
@@ -302,20 +306,22 @@ class TonightScreen(private val app: MainActivity) {
             }) { p, r ->
                 change { it.copy(puzzles = it.puzzles + (key to p), reads = it.reads + (key to r)) }
             }
-            button("Copy sound settings to all alarms here") {
+            wideButton(R.drawable.ic_copy, "Sound settings to all", "Copy sound settings to all alarms here") {
                 val now = Loadouts.current(app)
                 val from = ringFor(now, key)
                 val keys = now.steps()
                 Loadouts.save(app, now.copy(rings = now.rings + keys.associateWith { ringFor(now, it).withOutputOf(from) }))
                 app.toast("Copied to all ${keys.size} alarms. Snooze and Echo music were not copied.")
             }
-            if (key != Planner.WAKE_FINAL) button("Delete this alarm") {
+            val buttons = ArrayList<Choice>()
+            if (key != Planner.WAKE_FINAL) buttons.add(Choice(R.drawable.ic_trash, "", "Delete this alarm") {
                 confirm("Delete \"${l.nameOf(key)}\" from this loadout?", "Delete") {
                     d.dismiss()
                     save(Loadouts.current(app).without(key))
                 }
-            }
-            button("Save loadout", true) { d.dismiss() }
+            })
+            buttons.add(Choice(0, "Save loadout", main = true) { d.dismiss() })
+            pictureRow(*buttons.toTypedArray(), high = 56)
         }.setOnDismissListener { app.render() }
     }
 }

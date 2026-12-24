@@ -70,4 +70,27 @@ class FolderTest {
         assertFalse(AlarmLogic.stalePlan(plan("a", now + 1, on = false), now))
         assertFalse(AlarmLogic.stalePlan(alarm("a@1", on = false, at = now - 1), now))
     }
+
+    private val folders = listOf(Folder("f", "F"), Folder("g", "G"))
+
+    @Test fun alarmPickedAloneAndThroughItsFolderCountsOnce() {
+        val mine = listOf(alarm("a@1"), alarm("a@2"), alarm("b@1", folder = ""))
+        val c = Picking.chosen(mine, folders, setOf("a@1", "b@1"), setOf("f"))
+        assertEquals(listOf("a@1", "a@2"), c.inside.map { it.id })
+        assertEquals(listOf("b@1"), c.loose.map { it.id })
+        assertEquals(3, c.alarms.size)
+    }
+
+    @Test fun everythingMeansAllFoldersAndTheAlarmsOutsideThem() {
+        val mine = listOf(alarm("a@1"), alarm("b@1", folder = ""))
+        assertTrue(Picking.everything(mine, folders, setOf("b@1"), setOf("f", "g")))
+        assertFalse(Picking.everything(mine, folders, setOf("a@1", "b@1"), setOf("g")))
+        assertFalse(Picking.everything(emptyList(), emptyList(), emptySet(), emptySet()))
+    }
+
+    @Test fun undoPutsFoldersBackInPlace() {
+        val h = Folder("h", "H")
+        val renamed = Folder("g", "New name")
+        assertEquals(listOf(folders[0], renamed, h), Picking.putBack(folders, listOf(renamed, h), setOf("f")))
+    }
 }

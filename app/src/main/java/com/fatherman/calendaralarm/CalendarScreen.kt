@@ -9,17 +9,17 @@ class CalendarScreen(private val app: MainActivity) {
     fun render(ui: Ui) {
         val prefs = app.prefs
         val fmt = SimpleDateFormat("EEE MMM d, h:mm a", Locale.getDefault())
-        ui.row(
-            "Check now" to {
+        ui.pictureRow(
+            Choice(R.drawable.ic_refresh, "Check now") {
                 app.refreshAsync()
                 app.toast("Checking...")
             },
-            "Calendar settings" to { app.settings(SettingsScreen.CALENDAR) }
+            Choice(R.drawable.ic_gear, "Settings", "Calendar settings") { app.settings(SettingsScreen.CALENDAR) }
         )
         if (prefs.lastError.isNotEmpty()) ui.text("Problem: " + prefs.lastError, Theme.bad)
 
         val waiting = AlarmEngine.all(app).filter { it.source == Alarm.SOURCE_CALENDAR && !it.ringing }.sortedBy { it.fireAt }
-        if (waiting.isEmpty()) ui.text("No calendar alarms", Theme.dim)
+        if (waiting.isEmpty()) ui.empty(R.drawable.ic_tab_calendar, "No calendar alarms")
         // An id is event, start and ring time; the first two name the event.
         val events = waiting.groupBy { it.id.substringBeforeLast('_') }.entries.toList()
         for ((key, list) in events.take(60)) {
@@ -55,7 +55,7 @@ class CalendarScreen(private val app: MainActivity) {
             puzzleRow(e.puzzle, e.read, openRows, redraw, e.ring?.quiet ?: true, { q ->
                 save(latest().copy(ring = (latest().ring ?: prefs.usualRing().copy(snoozes = 0)).copy(quiet = q)))
             }) { p, r -> save(latest().copy(puzzle = p, read = r)) }
-            if (own != null) button("Remove these settings") {
+            if (own != null) wideButton(R.drawable.ic_trash, "These settings", "Remove these settings") {
                 save(null)
                 redraw()
             }

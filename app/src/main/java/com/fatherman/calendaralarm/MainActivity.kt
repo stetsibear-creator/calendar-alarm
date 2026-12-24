@@ -62,11 +62,12 @@ class MainActivity : Activity() {
     /** The loadout whose settings are showing on the Tonight screen. */
     var editingLoadout: String? = null
 
-    /** Alarms picked by tap and hold, and the ones just deleted, for Undo. */
+    /** True while alarms are being selected, even with none ticked. */
+    var picking = false
+    /** Alarms and whole folders picked by tap and hold, and what was just deleted, for Undo. */
     val picked = LinkedHashSet<String>()
-    var removed: List<Alarm> = emptyList()
-    /** The folder deleted together with [removed], if any. */
-    var removedFolder: Folder? = null
+    val pickedFolders = LinkedHashSet<String>()
+    var undo: Picking.Undo? = null
     private lateinit var actions: LinearLayout
 
     fun refreshActions() = Picking.bar(this, actions)
@@ -141,7 +142,7 @@ class MainActivity : Activity() {
                 downY = e.rawY
                 downScroll = scroll.scrollY
                 mostY = 0f
-                mayswipe = tab in SWIPED && !slidesSideways(window.decorView, e.rawX.toInt(), e.rawY.toInt())
+                mayswipe = tab in SWIPED && !picking && !slidesSideways(window.decorView, e.rawX.toInt(), e.rawY.toInt())
             }
             android.view.MotionEvent.ACTION_POINTER_DOWN -> mayswipe = false
             android.view.MotionEvent.ACTION_MOVE -> mostY = maxOf(mostY, kotlin.math.abs(e.rawY - downY))
@@ -279,11 +280,13 @@ class MainActivity : Activity() {
         }
         closeNote()
         window.decorView.removeCallbacks(noteGone)
-        val ui = Ui(this, LinearLayout(this), Theme.surface)
+        val ui = Ui(this, LinearLayout(this), Theme.accent)
         val words = ui.label2(msg, 16f)
+        words.setTextColor(Theme.onAccent)
+        words.typeface = Fonts.medium
         words.gravity = Gravity.CENTER
         words.setPadding(ui.dp(24), ui.dp(14), ui.dp(24), ui.dp(16))
-        words.background = ui.rounded(Theme.surface, 20, Hex.PLATE).apply { setStroke(ui.dp(3), Theme.accent) }
+        words.background = ui.rounded(Theme.accent, 20, Hex.PLATE).apply { setStroke(ui.dp(3), Theme.onAccent) }
         val d = android.app.Dialog(this)
         d.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE)
         d.setContentView(words)
@@ -307,7 +310,7 @@ class MainActivity : Activity() {
     fun show(name: String) {
         if (name == SETTINGS && tab != SETTINGS) before = tab
         tab = name
-        picked.clear()
+        Picking.stop(this)
         render()
         scroll.scrollTo(0, 0)
     }
@@ -320,8 +323,8 @@ class MainActivity : Activity() {
 
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
-        if (picked.isNotEmpty()) {
-            picked.clear()
+        if (picking) {
+            Picking.stop(this)
             render()
             return
         }
@@ -387,7 +390,7 @@ class MainActivity : Activity() {
             STOPWATCH -> StopwatchScreen(this).render(ui)
             else -> AlarmsScreen(this).render(ui)
         }
-        add.visibility = if (tab == ALARMS && picked.isEmpty()) View.VISIBLE else View.GONE
+        add.visibility = if (tab == ALARMS && !picking) View.VISIBLE else View.GONE
         refreshActions()
         renderTabs()
         Fonts.dress(page)

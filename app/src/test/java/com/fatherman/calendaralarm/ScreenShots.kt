@@ -240,4 +240,83 @@ class ScreenShots {
         ShadowLooper.idleMainLooper()
         save(app.window.decorView, "c_settings_floret", 4600)
     }
+
+    private fun find(v: View, match: (android.widget.TextView) -> Boolean): View? {
+        if (v is android.widget.TextView && match(v)) return v
+        if (v is ViewGroup) for (i in 0 until v.childCount) find(v.getChildAt(i), match)?.let { return it }
+        return null
+    }
+
+    /** The height of his phone, so anything that does not fit shows. */
+    @Test
+    @Config(sdk = [34], qualifiers = "w384dp-h832dp-xhdpi")
+    fun states() {
+        val app = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        val p = app.prefs
+        p.gradient = listOf(0xFFFF7A3C.toInt(), 0xFF5A1BE0.toInt(), 0xFF12B5A5.toInt()).joinToString(",")
+        fill(app)
+        val blank = Ui(app, android.widget.LinearLayout(app))
+        fun shot(name: String, high: Int = 1660) {
+            ShadowLooper.idleMainLooper()
+            save(app.window.decorView, name, high)
+        }
+        app.reskin()
+        shot("b_closed")
+        app.picking = true
+        app.render()
+        shot("b_pick_none")
+        app.pickedFolders.add("f2")
+        app.render()
+        shot("b_pick_folder")
+        app.pickedFolders.add("f1")
+        app.picked.addAll(Picking.mine(AlarmEngine.all(app)).filter { it.folder.isEmpty() }.map { it.id })
+        app.open.add("folder:f1")
+        app.render()
+        shot("b_pick_all", 3000)
+        val both = Picking.chosen(Picking.mine(AlarmEngine.all(app)), Folders.all(app), app.picked, app.pickedFolders)
+        Picking.askDelete(app, blank, both)
+        dialog("b_delete_folders", 900)
+        app.toast("Alarm set for Tomorrow 7:30 AM")
+        dialog("b_message", 200)
+        Picking.delete(app, both, false)
+        shot("b_undo")
+        app.undo = null
+        Folders.delete(app, "f1")
+        Folders.delete(app, "f2")
+        AlarmStore(app).save(emptyList())
+        app.render()
+        shot("b_empty")
+        app.show(MainActivity.CALENDAR)
+        shot("b_calendar")
+        app.show(MainActivity.STOPWATCH)
+        find(app.window.decorView) { it.contentDescription == "Start" }?.performClick()
+        ShadowLooper.idleMainLooper(3, java.util.concurrent.TimeUnit.SECONDS)
+        find(app.window.decorView) { it.contentDescription == "Lap" }?.performClick()
+        shot("b_stopwatch")
+        find(app.window.decorView) { it.contentDescription == "Stop" }?.performClick()
+        shot("b_stopped")
+        app.show(MainActivity.TIMER)
+        app.timerSeconds = 300
+        app.render()
+        find(app.window.decorView) { it.contentDescription == "Start" }?.performClick()
+        shot("b_timer", 2200)
+        fill(app)
+        app.show(MainActivity.ALARMS)
+        AlarmsScreen(app).edit(blank, null)
+        dialog("b_new", 2400)
+        // The ringing screen with each puzzle on it.
+        for ((kind, name) in listOf(Shapes.HEX to "hex", Shapes.FLORET to "floret")) {
+            p.shape = kind
+            for (spec in listOf("math", "memory:hard", "tiles", "type")) {
+                val now = System.currentTimeMillis()
+                AlarmStore(app).save(listOf(Alarm("rem:r@$now", Alarm.SOURCE_REMINDER, "Take out the trash", "Reminder", now, now, ringing = true, ringingSince = now, puzzle = spec)))
+                val a = Robolectric.buildActivity(AlarmActivity::class.java).setup().get()
+                ShadowLooper.idleMainLooper()
+                find(a.window.decorView) { it.text.startsWith("Dismiss:") }?.performClick()
+                ShadowLooper.idleMainLooper()
+                save(a.window.decorView, "b_ring_" + name + "_" + spec.substringBefore(':'), 1660)
+                a.finish()
+            }
+        }
+    }
 }
