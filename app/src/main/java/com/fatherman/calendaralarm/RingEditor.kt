@@ -72,7 +72,10 @@ fun Ui.ringRows(current: Ring, open: MutableSet<String>, redraw: () -> Unit, can
     fun set(new: Ring, part: String = "") {
         val again = part.isNotEmpty() && RingTest.what == part
         save(new)
-        if (again) test(part) else redraw()
+        val off = (part == RingTest.VIBRATION && new.vibrate.isEmpty()) || (part == RingTest.FLASH && new.strobe.isEmpty())
+        // Nothing is left to test once it is switched off.
+        if (again && off) RingTest.stop()
+        if (again && !off) test(part) else redraw()
     }
     fun Ui.testButton(part: String, name: String) = button(if (RingTest.what == part) "\u25A0  Stop" else "\u25B6  $name") {
         if (RingTest.what == part) RingTest.stop() else test(part)
