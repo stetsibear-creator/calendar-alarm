@@ -52,7 +52,9 @@ class CalendarScreen(private val app: MainActivity) {
             // Read again each time: a volume change saves without drawing this anew.
             fun latest() = CalendarExtras.get(prefs, key) ?: e
             ringRows(e.ring ?: prefs.usualRing().copy(snoozes = 0), openRows, redraw) { save(latest().copy(ring = it)) }
-            puzzleRow(e.puzzle, e.read, openRows, redraw) { p, r -> save(latest().copy(puzzle = p, read = r)) }
+            puzzleRow(e.puzzle, e.read, openRows, redraw, e.ring?.quiet ?: true, { q ->
+                save(latest().copy(ring = (latest().ring ?: prefs.usualRing().copy(snoozes = 0)).copy(quiet = q)))
+            }) { p, r -> save(latest().copy(puzzle = p, read = r)) }
             if (own != null) button("Remove these settings") {
                 save(null)
                 redraw()

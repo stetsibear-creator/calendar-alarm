@@ -20,7 +20,9 @@ data class Ring(
     /** Id of the light scene set when it goes off; "" is none. */
     val scene: String = "",
     /** Seconds the lights take to fade in; -1 means the length once saved with the scene (builds up to 24). */
-    val lightFade: Int = 0
+    val lightFade: Int = 0,
+    /** A touch on the puzzle screen keeps it quiet for a while. */
+    val quiet: Boolean = true
 ) {
     companion object {
         const val PULSE = "pulse"

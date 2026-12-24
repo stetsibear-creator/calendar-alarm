@@ -11,7 +11,8 @@ import android.widget.TextView
 
 /** One setting: its name on the left, what it is set to on the right, and its details underneath once tapped. */
 fun Ui.expander(
-    key: String, title: String, value: String, open: MutableSet<String>, redraw: () -> Unit, build: Ui.(TextView) -> Unit
+    key: String, title: String, value: String, open: MutableSet<String>, redraw: () -> Unit,
+    warn: String = "", build: Ui.(TextView) -> Unit
 ) {
     val isOpen = key in open
     val inner = LinearLayout(act)
@@ -23,14 +24,21 @@ fun Ui.expander(
     r.minimumHeight = dp(50)
     r.setPadding(dp(14), dp(6), dp(12), dp(6))
     r.background = pressable(frame(16, on = isOpen), Theme.ink(back))
-    r.addView(label2(title, 16f))
+    if (warn.isEmpty()) r.addView(label2(title, 16f))
+    else {
+        val names = LinearLayout(act)
+        names.orientation = LinearLayout.VERTICAL
+        names.addView(label2(title, 16f))
+        names.addView(label2(warn, 13f, Theme.bad))
+        r.addView(names)
+    }
     val v = label2(value, 14f, Theme.accent)
     v.gravity = Gravity.END
     v.maxLines = 2
     v.ellipsize = android.text.TextUtils.TruncateAt.END
     r.addView(v, LinearLayout.LayoutParams(0, -2, 1f).also { it.marginStart = dp(12) })
     r.addView(label2(if (isOpen) "  \u25BE" else "  \u25B8", 18f, Theme.dim))
-    r.contentDescription = "$title, $value"
+    r.contentDescription = "$title, $value" + if (warn.isEmpty()) "" else ", $warn"
     r.setOnClickListener {
         if (!open.remove(key)) open.add(key)
         redraw()
@@ -149,9 +157,7 @@ fun Ui.ringRows(current: Ring, open: MutableSet<String>, redraw: () -> Unit, can
     }
 
     // How long is picked on the alarm screen, when it rings.
-    if (canAgain) expander("again", "Ring until done", if (r.again > 0) "On" else "Off", open, redraw) {
-        switch("Ring again until I mark it done", r.again > 0) { set(r.copy(again = if (it) 10 else 0)) }
-    }
+    if (canAgain) switch("\"Not done yet\" button when it rings", r.again > 0) { set(r.copy(again = if (it) 10 else 0)) }
 
     testButton(RingTest.ALL, "Test sound, vibration, flashlight together")
 }

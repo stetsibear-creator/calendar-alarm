@@ -44,12 +44,7 @@ class SettingsScreen(private val app: MainActivity) {
         }
         sound(ui)
         ui.section("Quiet while I touch the screen", app.open, app::render) {
-            setting("One touch keeps it quiet for", "${prefs.quietSeconds} s") {
-                askNumber("Quiet for (seconds)", prefs.quietSeconds, 5, 120, listOf(10, 15, 30, 60)) {
-                    prefs.quietSeconds = it
-                    app.render()
-                }
-            }
+            quietTimes(this)
         }
         reminders(ui)
         ui.section("Govee lights", app.open, app::render) { lightSettings(app) }
@@ -57,6 +52,52 @@ class SettingsScreen(private val app: MainActivity) {
         log(ui)
         colors(ui)
         icons(ui)
+    }
+
+    /** The usual length, and five quick buttons: a tap loads one, a double tap changes it. */
+    private fun quietTimes(ui: Ui) = with(ui) {
+        val times = prefs.quietButtons
+        val shown = text("", Theme.text, 16f)
+        val r = hrow(6)
+        val buttons = times.map { n ->
+            val b = plainButton("$n s", false)
+            b.setPadding(0, 0, 0, 0)
+            b.minWidth = 0
+            b.minimumWidth = 0
+            r.addView(b, android.widget.LinearLayout.LayoutParams(0, dp(56), 1f).also {
+                it.marginStart = dp(3)
+                it.marginEnd = dp(3)
+            })
+            b
+        }
+        fun paint() {
+            shown.text = "Keeps quiet for ${prefs.quietSeconds} seconds"
+            buttons.forEachIndexed { i, b ->
+                val on = times[i] == prefs.quietSeconds
+                b.background = outlined(if (on) Theme.accent else Theme.raised, 16, style = Hex.POINTED)
+                b.setTextColor(if (on) Theme.onAccent else Theme.ink(Theme.raised))
+            }
+        }
+        var last = -1
+        var lastAt = 0L
+        buttons.forEachIndexed { i, b ->
+            b.setOnClickListener {
+                val now = android.os.SystemClock.uptimeMillis()
+                if (last == i && now - lastAt < 400L) {
+                    askNumber("Quiet for (seconds)", times[i], 5, 120) { n ->
+                        prefs.quietButtons = times.mapIndexed { j, x -> if (i == j) n else x }
+                        prefs.quietSeconds = n
+                        app.render()
+                    }
+                } else {
+                    prefs.quietSeconds = times[i]
+                    paint()
+                }
+                last = i
+                lastAt = now
+            }
+        }
+        paint()
     }
 
     /** By day, and inside a day by the set of alarms. */

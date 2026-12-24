@@ -22,11 +22,17 @@ private var draft = ""
 
 /** The puzzle setting, opening in place like the others. [onChange] only has to save. */
 fun Ui.puzzleRow(
-    current: String, currentLines: List<String>, open: MutableSet<String>, redraw: () -> Unit, onChange: (String, List<String>) -> Unit
-) = expander("puzzle", "Puzzle to turn it off", summary(this, current, currentLines), open, redraw) {
+    current: String, currentLines: List<String>, open: MutableSet<String>, redraw: () -> Unit,
+    quiet: Boolean, onQuiet: (Boolean) -> Unit, onChange: (String, List<String>) -> Unit
+) = expander(
+    "puzzle", "Puzzle to turn it off", summary(this, current, currentLines), open, redraw,
+    warn = if (!quiet && (current.isNotEmpty() || currentLines.isNotEmpty())) "Quiet button off" else ""
+) {
     val spec = current
     val lines = Reminders.resolve(Reminders.all(act), currentLines)
     fun set(new: String, texts: List<String> = lines) {
+        // Turning a puzzle on turns the quiet button on with it.
+        if (spec.isEmpty() && new.isNotEmpty() && !quiet) onQuiet(true)
         onChange(new, if (Puzzles.type(new) == Puzzles.TYPE) texts else emptyList())
         redraw()
     }
@@ -93,6 +99,10 @@ fun Ui.puzzleRow(
         }
     }
     stepper("Times to solve it", times, 1, Puzzles.MOST_REPEATS) { set(Puzzles.with(spec, repeats = it)) }
+    switch("Quiet while I touch the screen", quiet) {
+        onQuiet(it)
+        redraw()
+    }
     button("\u25B6  Test this puzzle") { tryPuzzle(spec, lines) }
 }
 

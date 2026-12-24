@@ -285,7 +285,9 @@ class TonightScreen(private val app: MainActivity) {
             }
             // Read again each time: a volume change saves without drawing this anew.
             ringRows(ringFor(l, key), openRows, redraw, chime = chime) { r -> change { it.copy(rings = it.rings + (key to r)) } }
-            if (!chime) puzzleRow(l.puzzleAt(key), l.readsAt(key), openRows, redraw) { p, r ->
+            if (!chime) puzzleRow(l.puzzleAt(key), l.readsAt(key), openRows, redraw, ringFor(l, key).quiet, { q ->
+                change { it.copy(rings = it.rings + (key to ringFor(it, key).copy(quiet = q))) }
+            }) { p, r ->
                 change { it.copy(puzzles = it.puzzles + (key to p), reads = it.reads + (key to r)) }
             }
             button("Copy sound settings to all alarms here") {

@@ -176,6 +176,10 @@ class Prefs(context: Context) {
         get() = sp.getInt("quietSeconds", 15)
         set(v) { sp.edit().putInt("quietSeconds", v).apply() }
 
+    var quietButtons: List<Int>
+        get() = ids("quietButtons").mapNotNull { it.toIntOrNull() }.takeIf { it.size == 5 } ?: listOf(5, 10, 15, 30, 60)
+        set(v) { sp.edit().putString("quietButtons", v.joinToString(",")).apply() }
+
     var remindersJson: String
         get() = sp.getString("reminders", "") ?: ""
         set(v) { sp.edit().putString("reminders", v).apply() }

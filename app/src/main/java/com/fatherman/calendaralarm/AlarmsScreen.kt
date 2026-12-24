@@ -87,7 +87,7 @@ class AlarmsScreen(private val app: MainActivity) {
         extras.add(if (a.repeatDays > 0 || !a.enabled) AlarmLogic.shortRepeat(a) else dayText(a.fireAt))
         if (a.snoozeCount > 0) extras.add(a.label)
         if (a.puzzle.isNotEmpty() || a.read.isNotEmpty()) extras.add("puzzle")
-        if ((a.ring?.again ?: 0) > 0) extras.add("until done")
+        if ((a.ring?.again ?: 0) > 0) extras.add("\"Not done yet\"")
         col.addView(label2(extras.joinToString(" · "), 13f, Theme.dim).also {
             it.maxLines = 1
             it.ellipsize = android.text.TextUtils.TruncateAt.END
@@ -250,7 +250,7 @@ class AlarmsScreen(private val app: MainActivity) {
             }
             told()
             ringRows(ring, openRows, redraw, canAgain = true) { ring = it }
-            puzzleRow(puzzle, read, openRows, redraw) { p, r ->
+            puzzleRow(puzzle, read, openRows, redraw, ring.quiet, { ring = ring.copy(quiet = it) }) { p, r ->
                 puzzle = p
                 read = r
             }

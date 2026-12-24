@@ -181,6 +181,8 @@ class AlarmActivity : Activity() {
 
     // ---------- quiet ----------
 
+    /** Off if any ringing alarm has its quiet button switched off. */
+    private var mayQuiet = true
     private var lastTouch = 0L
 
     private fun quietLeft() = (AlarmService.quietUntil - android.os.SystemClock.elapsedRealtime() + 999) / 1000
@@ -188,7 +190,7 @@ class AlarmActivity : Activity() {
     /** A touch or typing on the puzzle means he is busy with it, so it goes quiet; the checkbox shows for how long. */
     fun touched() {
         // Only while a puzzle is being solved, and never topped up: it starts again once the sound is back.
-        if (stage != Stage.PUZZLE || quietLeft() > 0) return
+        if (!mayQuiet || stage != Stage.PUZZLE || quietLeft() > 0) return
         val now = android.os.SystemClock.elapsedRealtime()
         if (now - lastTouch < 300) return
         lastTouch = now
@@ -356,7 +358,8 @@ class AlarmActivity : Activity() {
         finishButton = null
         val ui = Ui(this, bottom, Theme.alarmBottom)
         val usual = Prefs(this).usualRing()
-        if (locked && stage == Stage.PUZZLE) {
+        mayQuiet = list.all { Ring.of(it, usual).quiet }
+        if (mayQuiet && locked && stage == Stage.PUZZLE) {
             val c = ui.check("", false) {}
             c.setOnCheckedChangeListener(null)
             c.textSize = 16f
