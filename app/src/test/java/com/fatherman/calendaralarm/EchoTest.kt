@@ -226,9 +226,9 @@ class EchoTest {
         assertNotNull(alarms.firstOrNull { it.triggerAtMs in now + 29 * 60_000L..System.currentTimeMillis() + 30 * 60_000L })
 
         val turn = Spotify.turn(app)
-        fun end(l: String, t: Long) {
+        fun end(l: String, t: Long, seen: String = list) {
             asked.clear()
-            val e = Robolectric.buildService(EchoService::class.java, EchoService.endIntent(app, l, t)).create()
+            val e = Robolectric.buildService(EchoService::class.java, EchoService.endIntent(app, l, seen, t)).create()
             e.startCommand(0, 1)
             waitFor("end") { shadowOf(e.get()).isStoppedBySelf }
         }
@@ -237,8 +237,16 @@ class EchoTest {
         from = "spotify:playlist:his"
         end(list, turn)
         assertTrue(on)
+        from = ""
+        end(list, turn)
+        assertTrue(on)
         from = "spotify:user:me:playlist:one"
         end(list, turn)
+        assertFalse(on)
+        // Spotify never said what was playing.
+        on = true
+        from = ""
+        end(list, turn, "")
         assertFalse(on)
     }
 

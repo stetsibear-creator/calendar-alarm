@@ -25,6 +25,8 @@ class EchoService : Service() {
     companion object {
         private const val EXTRA_ECHO = "echo"
         private const val EXTRA_LIST = "list"
+        /** What Spotify said was playing once it had started; "" if it did not say. */
+        private const val EXTRA_SEEN = "seen"
         private const val EXTRA_TURN = "turn"
         private const val ACTION_PLAY = "com.fatherman.calendaralarm.ECHO_PLAY"
         private const val ACTION_PAUSE = "com.fatherman.calendaralarm.ECHO_PAUSE"
@@ -53,8 +55,9 @@ class EchoService : Service() {
         internal fun playIntent(ctx: Context, e: Echo): Intent =
             Intent(ctx, EchoService::class.java).setAction(ACTION_PLAY).putExtra(EXTRA_ECHO, RingJson.write(e).toString())
 
-        internal fun endIntent(ctx: Context, list: String, turn: Long): Intent =
-            Intent(ctx, EchoService::class.java).setAction(ACTION_END).putExtra(EXTRA_LIST, list).putExtra(EXTRA_TURN, turn)
+        internal fun endIntent(ctx: Context, list: String, seen: String, turn: Long): Intent =
+            Intent(ctx, EchoService::class.java).setAction(ACTION_END).putExtra(EXTRA_LIST, list).putExtra(EXTRA_SEEN, seen)
+                .putExtra(EXTRA_TURN, turn)
 
         fun play(ctx: Context, e: Echo) {
             if (e.ready) send(ctx, playIntent(ctx, e))
@@ -62,8 +65,8 @@ class EchoService : Service() {
 
         fun pause(ctx: Context) = send(ctx, Intent(ctx, EchoService::class.java).setAction(ACTION_PAUSE))
 
-        private fun endPending(ctx: Context, list: String = "", turn: Long = 0L) = PendingIntent.getForegroundService(
-            ctx, 12, endIntent(ctx, list, turn), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        private fun endPending(ctx: Context, list: String = "", seen: String = "", turn: Long = 0L) = PendingIntent.getForegroundService(
+            ctx, 12, endIntent(ctx, list, seen, turn), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
 
         /** A notice that stays until he sees it; tapping it opens the Spotify settings. */
@@ -129,13 +132,15 @@ class EchoService : Service() {
             ACTION_PAUSE -> {
                 late = null
                 getSystemService(AlarmManager::class.java).cancel(endPending(this))
-                begin(0L, "Music did not stop. ", 2 * KEEP_TRYING) { stop("", 20_000L) }
+                begin(0L, "Music did not stop. ", 2 * KEEP_TRYING) { stop(20_000L) { true } }
             }
             ACTION_END -> {
                 val turn = i.getLongExtra(EXTRA_TURN, 0L)
+                val list = i.getStringExtra(EXTRA_LIST) ?: return
+                val seen = i.getStringExtra(EXTRA_SEEN) ?: ""
                 if (worker != null && busyWith != turn) late = i
                 else begin(turn, "Music did not stop. ", 3 * KEEP_TRYING) {
-                    if (turn == Spotify.turn(this)) stop(i.getStringExtra(EXTRA_LIST) ?: "", KEEP_TRYING)
+                    if (turn == Spotify.turn(this)) stop(KEEP_TRYING) { it == seen || Echo.same(it, list) }
                 }
             }
         }
@@ -231,8 +236,7 @@ class EchoService : Service() {
         am.cancel(endPending(this))
         if (e.stop > 0) {
             val at = System.currentTimeMillis() + e.stop * AlarmLogic.MINUTE
-            // Spotify may not say what is playing; then it cannot be compared later either.
-            val end = endPending(this, if (now.from.isEmpty()) "" else now.from, turn)
+            val end = endPending(this, list, now.from, turn)
             try {
                 am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, end)
             } catch (_: SecurityException) {
@@ -240,7 +244,7 @@ class EchoService : Service() {
             }
         }
         if (now.volume >= 0 && now.volume != quiet) maybe { Spotify.volume(this, speaker.id, quiet) }
-        if (e.fade > 0) fade(speaker, now.from, quiet, e.volume, e.fade)
+        if (e.fade > 0) fade(speaker, list, now.from, quiet, e.volume, e.fade)
     }
 
     /** Tries until the playlist really plays. */
@@ -301,7 +305,7 @@ class EchoService : Service() {
     }
 
     /** Louder in small steps. If he changes the volume or the music himself, his choice stays. */
-    private fun fade(s: Speaker, from: String, low: Int, high: Int, seconds: Int) {
+    private fun fade(s: Speaker, list: String, seen: String, low: Int, high: Int, seconds: Int) {
         val steps = Echo.steps(low, high, seconds)
         val begin = SystemClock.elapsedRealtime()
         var before = low
@@ -313,7 +317,7 @@ class EchoService : Service() {
             if (now != null) {
                 // A short gap between two songs is not him.
                 silent = if (now.playing) 0 else silent + 1
-                if (silent >= 3 || !on(s, now) || (now.from.isNotEmpty() && from.isNotEmpty() && !Echo.same(now.from, from))) return
+                if (silent >= 3 || !on(s, now) || !(now.from.isEmpty() || now.from == seen || Echo.same(now.from, list))) return
                 if (Echo.touched(now.volume, before, last)) return
             }
             var set = maybe { Spotify.volume(this, s.id, volume) }
@@ -331,16 +335,16 @@ class EchoService : Service() {
         }
     }
 
-    /** [list] is the only playlist that may be stopped, or "" for whatever is playing on the Echo. */
-    private fun stop(list: String, keepTrying: Long) {
+    /** [ours] is given what the Echo plays from and says whether that may be stopped. */
+    private fun stop(keepTrying: Long, ours: (String) -> Boolean) {
         val until = SystemClock.elapsedRealtime() + keepTrying
         while (true) {
             alive()
             try {
-                halt(list)
+                halt(ours)
                 // Music that was only just asked for starts a moment later.
                 pause(2_500)
-                halt(list)
+                halt(ours)
                 return
             } catch (x: Spotify.Refused) {
                 if (SystemClock.elapsedRealtime() > until) throw x
@@ -351,11 +355,10 @@ class EchoService : Service() {
         }
     }
 
-    private fun halt(list: String) {
+    private fun halt(ours: (String) -> Boolean) {
         val now = Spotify.now(this) ?: return
         val s = Spotify.speaker(this) ?: return
-        if (!now.playing || !on(s, now)) return
-        if (list.isNotEmpty() && !Echo.same(now.from, list)) return
+        if (!now.playing || !on(s, now) || !ours(now.from)) return
         alive()
         try {
             Spotify.pause(this, now.speaker)

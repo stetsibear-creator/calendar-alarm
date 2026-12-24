@@ -175,7 +175,8 @@ class Ui(val act: Activity, val box: LinearLayout, val back: Int = Theme.bg) {
         states.addState(intArrayOf(android.R.attr.state_checked), Tick(true, Theme.accent, Theme.onAccent, Theme.onAccent, size))
         states.addState(intArrayOf(), Tick(false, Theme.bg, Theme.line, Theme.onAccent, size))
         w.buttonTintList = null
-        w.buttonDrawable = states
+        // Clear of the border.
+        w.buttonDrawable = android.graphics.drawable.InsetDrawable(states, dp(10), 0, 0, 0)
         w.isChecked = checked
         w.background = frame(8)
         w.setPadding(dp(10), dp(8), dp(14), dp(8))

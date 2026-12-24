@@ -193,11 +193,8 @@ class ScreenShots {
             dialog(name, high)
         }
         fun settings(name: String) {
-            app.open.clear()
-            app.open.add(SettingsScreen.SPOTIFY)
-            app.show(MainActivity.SETTINGS)
-            ShadowLooper.idleMainLooper()
-            save(app.window.decorView, name, 2600)
+            ui.sheet(SettingsScreen.SPOTIFY) { _, redraw -> spotifySettings(app, redraw) }
+            dialog(name, 1300)
         }
         fun tap(v: View, words: String): Boolean {
             if (v is android.widget.TextView && v.text.toString() == words) {
