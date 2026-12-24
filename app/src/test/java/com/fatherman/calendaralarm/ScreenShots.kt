@@ -63,6 +63,8 @@ class ScreenShots {
             save(app.window.decorView, name)
         }
         shot("alarms")
+        app.open.add("Color schematics")
+        app.colorKey = "cell"
         for (t in listOf(MainActivity.TONIGHT, MainActivity.TIMER, MainActivity.STOPWATCH, MainActivity.CALENDAR, MainActivity.SETTINGS)) {
             app.show(t)
             shot(t.lowercase())

@@ -1,7 +1,6 @@
 package com.fatherman.calendaralarm
 
 import android.graphics.Canvas
-import android.graphics.Color
 import android.graphics.ColorFilter
 import android.graphics.LinearGradient
 import android.graphics.Matrix
@@ -20,20 +19,19 @@ import kotlin.math.sqrt
 
 /**
  * The page background, two layers that move on their own. Below, a gradient through [colors] that
- * turns and slides; above, a honeycomb of see-through cells that spins and drifts, each shading what
- * is under it. Neither one's path is made from the other's. [speed] moves the gradient and [hexSpeed]
+ * turns and slides; above, a honeycomb of empty cells that spins and drifts, its lines all one plain
+ * [border] color. Neither one's path is made from the other's. [speed] moves the gradient and [hexSpeed]
  * the cells, each 0 (still) to 10.
  */
-class Honeycomb(private val colors: IntArray, private val speed: Int, private val hexSpeed: Int, private val density: Float) : Drawable(), Runnable {
+class Honeycomb(private val colors: IntArray, private val speed: Int, private val hexSpeed: Int, private val border: Int, private val density: Float) : Drawable(), Runnable {
     private val side = 30f * density
     private val back = Paint(Paint.DITHER_FLAG)
-    private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        // Lighter at the top of a cell, darker at the bottom, so it filters the colors behind it.
-        shader = LinearGradient(0f, -side, 0f, side, 0x26FFFFFF, 0x3C000000, Shader.TileMode.CLAMP)
+    private val edge = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 4f * density
+        color = border
     }
-    private val edge = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
     private val outer = Path()
-    private val inner = Path()
     private val place = Matrix()
     private var flow: Shader? = null
     private var flowFor = 0
@@ -45,7 +43,7 @@ class Honeycomb(private val colors: IntArray, private val speed: Int, private va
             p[k * 2] = (radius * cos(a)).toFloat()
             p[k * 2 + 1] = (radius * sin(a)).toFloat()
         }
-        smooth(path, p) { radius * 0.24f }
+        smooth(path, p) { radius * 0.2f }
     }
 
     override fun draw(canvas: Canvas) {
@@ -74,8 +72,8 @@ class Honeycomb(private val colors: IntArray, private val speed: Int, private va
         canvas.restore()
 
         // Top layer: the cells.
-        hexagon(outer, side * 1.01f)
-        hexagon(inner, side * 0.88f)
+        // Neighbors share each line exactly, so it is never doubled.
+        hexagon(outer, side)
         val across = side * sqrt(3f)
         val rowHigh = side * 1.5f
         val reach = sqrt((w * w + h * h).toFloat()) / 2 + side * 5
@@ -95,13 +93,7 @@ class Honeycomb(private val colors: IntArray, private val speed: Int, private va
             canvas.save()
             canvas.translate(x, y)
             if (!canvas.quickReject(-side, -side, side, side, Canvas.EdgeType.AA)) {
-                canvas.drawPath(outer, fill)
-                edge.strokeWidth = 3.5f * density
-                edge.color = 0x70000000
                 canvas.drawPath(outer, edge)
-                edge.strokeWidth = 1.5f * density
-                edge.color = 0x2EFFFFFF
-                canvas.drawPath(inner, edge)
             }
             canvas.restore()
         }

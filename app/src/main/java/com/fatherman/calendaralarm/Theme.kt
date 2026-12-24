@@ -56,6 +56,15 @@ object Theme {
         // Until he picks his own, the alarm screen follows the app's colors.
         if (key == "alarmTop") return mix(colorOf(ctx, "accent"), colorOf(ctx, "bg"), 0.45f)
         if (key == "alarmBottom") return colorOf(ctx, "bg")
+        if (key == "cell") {
+            // A dark shade of the gradient's own middle color.
+            val g = gradientOf(ctx)
+            return Color.rgb(
+                (g.map { Color.red(it) }.average() * 0.25).toInt(),
+                (g.map { Color.green(it) }.average() * 0.25).toInt(),
+                (g.map { Color.blue(it) }.average() * 0.25).toInt()
+            )
+        }
         if (key == "line") {
             val panel = colorOf(ctx, "surface")
             return mix(ink(panel), panel, 0.4f)
@@ -95,6 +104,7 @@ object Theme {
             gradient.map { Color.green(it) }.average().toInt(),
             gradient.map { Color.blue(it) }.average().toInt()
         )
+        cell = colorOf(ctx, "cell")
         text = ink(surface)
         dim = mix(text, surface, 0.66f)
         good = status(surface, "#1B7A45", "#8FE3B0")
@@ -109,10 +119,12 @@ object Theme {
     /** The middle of the gradient: what words lying straight on the background are chosen against. */
     var page = 0
         private set
+    /** The lines of the background's hexagons. */
+    private var cell = 0
     private var speed = 3
     private var hexSpeed = 3
 
-    fun background(density: Float) = Honeycomb(gradient, speed, hexSpeed, density)
+    fun background(density: Float) = Honeycomb(gradient, speed, hexSpeed, cell, density)
 
     fun gradientOf(ctx: Context): List<Int> {
         val own = Prefs(ctx).gradient.split(',').mapNotNull { it.toIntOrNull() }

@@ -56,6 +56,12 @@ fun Ui.colorPanel(app: MainActivity) {
     run.cornerRadius = dp(10).toFloat()
     option("gradient", "Background gradient", run)
     if (key == "gradient") gradientControls(app, redraw)
+    option("cell", "Hexagon borders\nLines of the background hexagons", swatch(this, Theme.colorOf(act, "cell")))
+    if (key == "cell") {
+        val hsv = FloatArray(3)
+        Color.colorToHSV(Theme.colorOf(act, key), hsv)
+        picker(key, hsv, redraw) { swatches[key]?.background = swatch(this, it) }
+    }
     for (part in Theme.parts) option(part.key, part.name + "\n" + part.use, swatch(this, Theme.colorOf(act, part.key)))
 
     val editing = Theme.parts.any { it.key == key }
@@ -106,6 +112,7 @@ fun Ui.colorPanel(app: MainActivity) {
             val p = Prefs(act)
             p.scheme = ""
             p.setColorOverride("bg", "")
+            p.setColorOverride("cell", "")
             for (part in Theme.parts) p.setColorOverride(part.key, "")
             Theme.load(act)
             redraw()
@@ -115,6 +122,15 @@ fun Ui.colorPanel(app: MainActivity) {
         reset()
         return
     }
+    picker(key, hsv, redraw) {
+        swatches[key]?.background = swatch(this, it)
+        paintDemo()
+    }
+    reset()
+}
+
+/** A color wheel and a darkness slider for one of the app's colors; [shown] hears every change while dragging. */
+private fun Ui.picker(key: String, hsv: FloatArray, redraw: () -> Unit, shown: (Int) -> Unit) {
     val wheel = HueWheel(act, hsv)
     val bar = ValueBar(act, hsv)
     val hex = TextView(act)
@@ -125,9 +141,8 @@ fun Ui.colorPanel(app: MainActivity) {
     fun changed(done: Boolean) {
         val c = Color.HSVToColor(hsv)
         Prefs(act).setColorOverride(key, hexOf(c))
-        swatches[key]?.background = swatch(this, c)
         hex.text = hexOf(c)
-        paintDemo()
+        shown(c)
         wheel.invalidate()
         bar.invalidate()
         if (done) {
@@ -154,7 +169,6 @@ fun Ui.colorPanel(app: MainActivity) {
         Theme.load(act)
         redraw()
     }
-    reset()
 }
 
 /** The moving page background: its colors and speeds. */
