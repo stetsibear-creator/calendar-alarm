@@ -34,64 +34,82 @@ class AlarmsScreen(private val app: MainActivity) {
         }
     }
 
-    /** A title that opens and closes, with whatever belongs at its right end. */
-    private fun Ui.head(key: String, title: String, under: String, next: Long?, end: Ui.(LinearLayout) -> Unit): LinearLayout {
-        val r = hrow()
-        val col = vcolumn(r)
-        val name = LinearLayout(act)
-        name.gravity = android.view.Gravity.CENTER_VERTICAL
-        val words = label2((if (key in app.open) "\u25BE  " else "\u25B8  ") + title, 17f)
-        words.maxLines = 2
-        name.addView(words, LinearLayout.LayoutParams(0, -2, 1f))
-        col.addView(name)
-        status(col, under, next)
-        col.background = pressable(frame(), Theme.ink(back))
-        (col.layoutParams as LinearLayout.LayoutParams).marginEnd = dp(8)
-        col.setPadding(dp(12), dp(8), dp(10), dp(8))
-        col.setOnClickListener {
-            if (!app.open.remove(key)) app.open.add(key)
-            app.render()
-        }
-        end(r)
-        return col
-    }
-
     /** The small line under a title, with the time left after it. */
-    private fun Ui.status(col: LinearLayout, under: String, next: Long?) {
+    private fun Ui.status(col: LinearLayout, under: String, next: Long?, count: Int = -1) {
         val r = LinearLayout(act)
         r.gravity = android.view.Gravity.CENTER_VERTICAL
+        if (count >= 0) {
+            val icon = ImageView(act)
+            icon.setImageResource(R.drawable.ic_folder)
+            icon.setColorFilter(Theme.fit(Theme.accent, back))
+            r.addView(icon, LinearLayout.LayoutParams(dp(20), dp(20)).also { it.marginEnd = dp(4) })
+            r.addView(label2(count.toString(), 15f, Theme.accent).also {
+                it.typeface = Fonts.bold
+                it.contentDescription = "$count alarms inside"
+            }, LinearLayout.LayoutParams(-2, -2).also { it.marginEnd = dp(10) })
+        }
         r.addView(label2(under, 13f, Theme.dim))
         if (next != null) r.addView(badge(next), LinearLayout.LayoutParams(-2, -2).also { it.marginStart = dp(8) })
         col.addView(r)
     }
 
-    /** The black edge of what the app itself keeps at the top. */
-    private fun Ui.blackEdge(v: android.view.View) {
-        v.background = rounded(Theme.surface, 24).apply { setStroke(dp(4), android.graphics.Color.BLACK) }
-    }
-
     /**
-     * An open folder or wake-up group as one see-through card. What is inside starts further right,
-     * ends in line with the title row, clear of the card's border, and sits closer together than separate cards.
+     * A folder or wake-up group. Closed it is one card with the edge of another under it. Opened, its alarms lie on
+     * a backing that starts under the title card, starts further right and is as solid as he sets it.
      */
-    private fun group(ui: Ui, auto: Boolean, head: Ui.() -> Unit, inside: (Ui.() -> Unit)?) {
+    private fun group(
+        ui: Ui, auto: Boolean, key: String, title: String, under: String, count: Int, next: Long?,
+        onHold: (() -> Unit)?, end: Ui.(LinearLayout) -> Unit, tools: (Ui.() -> Unit)?, inside: (Ui.() -> Unit)?
+    ) {
+        val isOpen = key in app.open
+        val line = if (auto) android.graphics.Color.BLACK else Theme.line
+        val wide = ui.dp(if (auto) 4 else 2)
+        fun face(style: Int = Hex.CUT) = ui.rounded(Theme.surface, 24, style).apply { setStroke(wide, line) }
         val whole = LinearLayout(ui.act)
         whole.orientation = LinearLayout.VERTICAL
-        val see = ui.rounded((Theme.surface and 0x00FFFFFF) or 0x8C000000.toInt(), 24)
-        see.setStroke(ui.dp(if (auto) 4 else 2), if (auto) android.graphics.Color.BLACK else Theme.line)
-        whole.background = see
         ui.box.addView(whole, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = ui.dp(12) })
+        val step = ui.dp(9)
+        if (isOpen) {
+            val see = ui.rounded((Theme.surface and 0x00FFFFFF) or ((Theme.folderSolid * 255 / 100) shl 24), 24)
+            see.setStroke(wide, line)
+            whole.background = android.graphics.drawable.InsetDrawable(see, ui.dp(7), ui.dp(26), ui.dp(7), 0)
+            whole.setPadding(0, 0, 0, 0)
+        }
         val top = LinearLayout(ui.act)
         top.orientation = LinearLayout.VERTICAL
-        top.setPadding(ui.dp(14), ui.dp(12), ui.dp(14), ui.dp(if (inside == null) 14 else 4))
+        top.background = pressable(if (isOpen) face() else Stacked(face(), face(), step), Theme.ink(Theme.surface))
+        top.setPadding(ui.dp(16), ui.dp(12), ui.dp(14), ui.dp(12) + if (isOpen) 0 else step)
+        top.contentDescription = "$title, folder with $count alarms, " + if (isOpen) "open" else "closed"
+        top.setOnClickListener {
+            if (!app.open.remove(key)) app.open.add(key)
+            app.render()
+        }
+        if (onHold != null) top.setOnLongClickListener {
+            onHold()
+            true
+        }
         whole.addView(top, LinearLayout.LayoutParams(-1, -2))
-        Ui(ui.act, top, Theme.surface).head()
-        if (inside == null) return
-        val under = LinearLayout(ui.act)
-        under.orientation = LinearLayout.VERTICAL
-        under.setPadding(ui.dp(26), 0, ui.dp(14), ui.dp(16))
-        whole.addView(under, LinearLayout.LayoutParams(-1, -2))
-        Ui(ui.act, under, ui.back).inside()
+        with(Ui(ui.act, top, Theme.surface)) {
+            val r = hrow()
+            r.addView(label2(if (isOpen) "\u25BE" else "\u25B8", 20f, Theme.dim), LinearLayout.LayoutParams(dp(22), -2))
+            val col = vcolumn(r)
+            (col.layoutParams as LinearLayout.LayoutParams).marginEnd = dp(8)
+            val words = label2(title, 18f)
+            words.maxLines = 2
+            words.ellipsize = android.text.TextUtils.TruncateAt.END
+            col.addView(words)
+            status(col, under, next, count)
+            end(r)
+        }
+        if (!isOpen) return
+        val below = LinearLayout(ui.act)
+        below.orientation = LinearLayout.VERTICAL
+        below.setPadding(ui.dp(28), ui.dp(4), ui.dp(19), ui.dp(18))
+        whole.addView(below, LinearLayout.LayoutParams(-1, -2))
+        with(Ui(ui.act, below, Theme.surface)) {
+            tools?.invoke(this)
+            inside?.invoke(this)
+        }
     }
 
     /** The short buttons of an open group, only as wide as their words. */
@@ -112,23 +130,21 @@ class AlarmsScreen(private val app: MainActivity) {
         val wake = list.firstOrNull { it.role == Planner.WAKE_FINAL } ?: list.last()
         val on = list.any { it.enabled }
         val date = day.format(Date(wake.fireAt))
-        val title = "Wake-up " + date + " (" + list.size + ")"
+        val title = "Wake-up $date"
         val under = if (!on) "Off" else if (wake.role == Planner.WAKE_FINAL) "Up at " + time.format(Date(wake.fireAt)) else "On"
-        val isOpen = key in app.open
-        group(ui, true, {
-            head(key, title, under, if (on) wake.fireAt else null) { r ->
-                r.addView(bareSwitch(on, "$title on or off") {
-                    AlarmEngine.switchPlan(app, key, it)
-                    app.render()
-                })
-            }
-            if (isOpen) small(hrow(8), "Delete folder") {
+        group(ui, true, key, "Wake-up $date", under, list.size, if (on) wake.fireAt else null, null, { r ->
+            r.addView(bareSwitch(on, "$title on or off") {
+                AlarmEngine.switchPlan(app, key, it)
+                app.render()
+            })
+        }, {
+            small(hrow(6), "Delete folder") {
                 confirm("Delete the ${list.size} alarms of this wake-up? Your saved loadout stays.", "Delete") {
                     AlarmEngine.remove(app, list.map { it.id }.toSet())
                     app.render()
                 }
             }
-        }, if (!isOpen) null else ({ for (a in list) planRow(this, a, "Wake-up $date") }))
+        }, { for (a in list) planRow(this, a, "Wake-up $date") })
     }
 
     /** One of a night's alarms: its own switch, and a tap asks to delete it. */
@@ -186,29 +202,26 @@ class AlarmsScreen(private val app: MainActivity) {
             on == 0 -> "Off"
             else -> "$on of ${inside.size} on"
         }
-        val isOpen = key in app.open
-        group(ui, false, {
-            head(key, f.name, under, inside.filter { it.enabled }.minOfOrNull { it.fireAt }) { r ->
-                r.addView(iconButton(
-                    if (f.pinned) R.drawable.ic_pin_on else R.drawable.ic_pin,
-                    (if (f.pinned) "Unpin " else "Pin ") + f.name, if (f.pinned) Theme.accent else Theme.dim
-                ) {
-                    Folders.save(app, f.copy(pinned = !f.pinned))
-                    app.render()
-                }, LinearLayout.LayoutParams(dp(36), dp(44)).also { it.marginEnd = dp(6) })
-                if (inside.isNotEmpty()) r.addView(bareSwitch(on > 0, f.name + " on or off") {
-                    AlarmEngine.switchFolder(app, f, it)
-                    app.render()
-                })
-            }.setOnLongClickListener {
-                // Holding a folder picks everything in it.
-                app.open.add(key)
-                app.picked.addAll(inside.map { it.id })
+        group(ui, false, key, f.name, under, inside.size, inside.filter { it.enabled }.minOfOrNull { it.fireAt }, {
+            // Holding a folder picks everything in it.
+            app.open.add(key)
+            app.picked.addAll(inside.map { it.id })
+            app.render()
+        }, { r ->
+            r.addView(iconButton(
+                if (f.pinned) R.drawable.ic_pin_on else R.drawable.ic_pin,
+                (if (f.pinned) "Unpin " else "Pin ") + f.name, if (f.pinned) Theme.accent else Theme.dim
+            ) {
+                Folders.save(app, f.copy(pinned = !f.pinned))
                 app.render()
-                true
-            }
-            if (isOpen && app.picked.isEmpty()) {
-                val r = hrow(8)
+            }, LinearLayout.LayoutParams(dp(36), dp(44)).also { it.marginEnd = dp(6) })
+            if (inside.isNotEmpty()) r.addView(bareSwitch(on > 0, f.name + " on or off") {
+                AlarmEngine.switchFolder(app, f, it)
+                app.render()
+            })
+        }, {
+            if (app.picked.isEmpty()) {
+                val r = hrow(6)
                 small(r, "Rename") {
                     askText("Folder name", f.name) {
                         if (it.isNotEmpty()) Folders.save(app, f.copy(name = it))
@@ -217,7 +230,7 @@ class AlarmsScreen(private val app: MainActivity) {
                 }
                 small(r, "Delete folder") { deleteFolder(this, f, inside) }
             }
-        }, if (!isOpen || inside.isEmpty()) null else ({ for (a in inside) row(this, a, f.name) }))
+        }, { for (a in inside) row(this, a, f.name) })
     }
 
     private fun deleteFolder(ui: Ui, f: Folder, inside: List<Alarm>) {
@@ -243,9 +256,7 @@ class AlarmsScreen(private val app: MainActivity) {
 
     private fun tonight(ui: Ui, saved: List<Alarm>) {
         val next = saved.filter { it.role == Planner.WAKE_FINAL && it.enabled }.minOfOrNull { it.fireAt }
-        ui.heroCard({ app.show(MainActivity.TONIGHT) }) {
-            // A black line around its own glowing fill.
-            box.foreground = rounded(android.graphics.Color.TRANSPARENT, 34).apply { setStroke(dp(4), android.graphics.Color.BLACK) }
+        ui.heroCard({ app.show(MainActivity.TONIGHT) }, fixed = true) {
             val r = hrow()
             val moon = ImageView(act)
             moon.setImageResource(R.drawable.ic_moon)
@@ -324,75 +335,84 @@ class AlarmsScreen(private val app: MainActivity) {
         }
     }
 
-    /** Closed it is one line with a switch; opened, the same settings as any other alarm. */
-    private fun tomorrow(ui: Ui, waiting: List<Alarm>) = ui.card {
-        blackEdge(box)
+    /** Made like Tonight, only quieter: a picture, its name and its switch. A tap opens its settings, as with any alarm. */
+    private fun tomorrow(ui: Ui, waiting: List<Alarm>) = ui.heroCard({ reminderSheet(ui) }, fixed = true, calm = true) {
         val at = prefs.tomorrowAt
         val days = prefs.tomorrowDays
         val again = waiting.firstOrNull { it.role == Planner.TOMORROW && it.repeatDays == 0 }
         val under = when {
             again != null -> "Asking again at " + time.format(Date(again.fireAt))
             at < 0 -> "Off"
-            else -> clockText(at) + " · " + if (days == 0) "Every day" else AlarmLogic.daysLabel(days)
+            else -> clockText(at) + " \u00B7 " + if (days == 0) "Every day" else AlarmLogic.daysLabel(days)
         }
-        fun changed() {
-            AlarmEngine.ensureTomorrow(app)
-            app.render()
-        }
-        val isOpen = "tomorrow" in app.open
         val next = waiting.filter { it.role == Planner.TOMORROW }.minOfOrNull { it.fireAt }
         val r = hrow()
+        val bell = ImageView(act)
+        bell.setImageResource(R.drawable.ic_bell)
+        bell.setColorFilter(Theme.ink(back))
+        r.addView(bell, LinearLayout.LayoutParams(dp(28), dp(28)).also { it.marginEnd = dp(12) })
         val col = vcolumn(r)
-        val name = LinearLayout(ui.act)
-        name.gravity = android.view.Gravity.CENTER_VERTICAL
-        name.addView(label2((if (isOpen) "▾  " else "▸  ") + prefs.reminderName, 17f))
+        (col.layoutParams as LinearLayout.LayoutParams).marginEnd = dp(8)
+        val name = label2(prefs.reminderName, 19f, light = true)
+        name.maxLines = 2
+        name.ellipsize = android.text.TextUtils.TruncateAt.END
         col.addView(name)
         status(col, under, if (at >= 0) next else null)
-        col.background = pressable(frame(), Theme.ink(back))
-        (col.layoutParams as LinearLayout.LayoutParams).marginEnd = dp(8)
-        col.setPadding(dp(12), dp(8), dp(10), dp(8))
-        col.setOnClickListener {
-            if (!app.open.remove("tomorrow")) app.open.add("tomorrow")
-            app.render()
-        }
-        r.addView(bareSwitch(at >= 0, prefs.reminderName + " on or off") {
-            prefs.tomorrowAt = if (it) 20 * 60 else -1
-            AlarmEngine.ensureTomorrow(app)
-            AlarmEngine.ringNextReminder(app)
-            app.render()
-        })
-        if (!isOpen || at < 0) return@card
-        setting("Asks at", clockText(at)) {
-            askTime(at, "Ask me at") {
-                prefs.tomorrowAt = it
-                AlarmEngine.ensureTomorrow(app)
-                AlarmEngine.ringNextReminder(app)
-                app.render()
+        r.addView(bareSwitch(at >= 0, prefs.reminderName + " on or off") { switchReminder(it) })
+    }
+
+    private fun switchReminder(on: Boolean) {
+        prefs.tomorrowAt = if (on) 20 * 60 else -1
+        AlarmEngine.ensureTomorrow(app)
+        AlarmEngine.ringNextReminder(app)
+        app.render()
+    }
+
+    private fun reminderSheet(ui: Ui) {
+        val openRows = HashSet<String>()
+        ui.sheet(prefs.reminderName) { d, redraw ->
+            val at = prefs.tomorrowAt
+            val days = prefs.tomorrowDays
+            switch("On", at >= 0) {
+                switchReminder(it)
+                redraw()
             }
-        }
-        val all = if (days == 0) 127 else days
-        weekdays(all) { bit ->
-            val new = all xor bit
-            if (new == 0) app.toast("Pick at least one day") else {
-                prefs.tomorrowDays = if (new == 127) 0 else new
-                changed()
+            if (at >= 0) {
+                setting("Asks at", clockText(at)) {
+                    askTime(at, "Ask me at") {
+                        prefs.tomorrowAt = it
+                        AlarmEngine.ensureTomorrow(app)
+                        AlarmEngine.ringNextReminder(app)
+                        redraw()
+                    }
+                }
+                val all = if (days == 0) 127 else days
+                weekdays(all) { bit ->
+                    val new = all xor bit
+                    if (new == 0) app.toast("Pick at least one day") else {
+                        prefs.tomorrowDays = if (new == 127) 0 else new
+                        AlarmEngine.ensureTomorrow(app)
+                        redraw()
+                    }
+                }
+                val wait = prefs.nagMinutes
+                switch("Keep asking until tomorrow is set", wait > 0) {
+                    prefs.nagMinutes = if (it) 30 else 0
+                    redraw()
+                }
+                if (wait > 0) setting("Asks again every", hoursText(wait)) {
+                    askNumber("Ask again every (minutes)", wait, 1, 600, listOf(5, 10, 15, 30, 60)) { n ->
+                        prefs.nagMinutes = n
+                        redraw()
+                    }
+                }
+                ringRows(prefs.tomorrowRing ?: prefs.usualRing().copy(snoozes = 0), openRows, redraw) {
+                    prefs.tomorrowRing = it
+                    AlarmEngine.ensureTomorrow(app)
+                }
             }
-        }
-        val wait = prefs.nagMinutes
-        switch("Keep asking until tomorrow is set", wait > 0) {
-            prefs.nagMinutes = if (it) 30 else 0
-            app.render()
-        }
-        if (wait > 0) setting("Asks again every", hoursText(wait)) {
-            askNumber("Ask again every (minutes)", wait, 1, 600, listOf(5, 10, 15, 30, 60)) { n ->
-                prefs.nagMinutes = n
-                app.render()
-            }
-        }
-        ringRows(prefs.tomorrowRing ?: prefs.usualRing().copy(snoozes = 0), app.open, app::render) {
-            prefs.tomorrowRing = it
-            AlarmEngine.ensureTomorrow(app)
-        }
+            button("Done", true) { d.dismiss() }
+        }.setOnDismissListener { app.render() }
     }
 
     private fun askDelete(ui: Ui, a: Alarm) =

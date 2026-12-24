@@ -10,44 +10,26 @@ import android.graphics.PixelFormat
 import android.graphics.Rect
 import android.graphics.Shader
 import android.graphics.drawable.Drawable
-import kotlin.math.min
-import kotlin.math.sqrt
 
-/** Closes [p] (x, y, x, y...) into [path] with every corner rounded; [round] is how far before a corner the bend starts. */
-fun smooth(path: Path, p: FloatArray, round: (Int) -> Float) {
-    val n = p.size / 2
-    path.reset()
-    for (i in 0 until n) {
-        val x = p[i * 2]
-        val y = p[i * 2 + 1]
-        fun toward(j: Int): Pair<Float, Float> {
-            val dx = p[j * 2] - x
-            val dy = p[j * 2 + 1] - y
-            val long = kotlin.math.hypot(dx, dy).coerceAtLeast(0.01f)
-            val go = min(round(i), long / 2) / long
-            return x + dx * go to y + dy * go
-        }
-        val (ax, ay) = toward((i + n - 1) % n)
-        val (bx, by) = toward((i + 1) % n)
-        if (i == 0) path.moveTo(ax, ay) else path.lineTo(ax, ay)
-        path.quadTo(x, y, bx, by)
-    }
-    path.close()
-}
-
-/** The six-sided shapes everything in the app is drawn with. */
-class Hex(private val fill: Int, private val cut: Float, private val style: Int) : Drawable() {
+/** Every box, button and card of the app, in the shape, softness and border width he picked. */
+class Hex(
+    private val fill: Int, private val cut: Float, private val style: Int,
+    private val kind: String = Theme.shape, private val soft: Float = Theme.soft
+) : Drawable() {
     companion object {
-        /** Long, with a point at each end: buttons and chips. */
+        /** Long, with the shape's own ends: buttons and chips. */
         const val POINTED = 0
-        /** A panel with two opposite corners cut off. */
+        /** A panel with the shape's own corners. */
         const val CUT = 1
-        /** A true hexagon with a point on top: squares, days, small picture buttons. */
+        /** The true shape: squares, days, small picture buttons. */
         const val REGULAR = 2
         /** A panel that sits on the bottom edge: both top corners cut. */
         const val SHEET = 3
+        /** All four corners cut: Tonight and the reminder. */
+        const val PLATE = 4
     }
 
+    private val DP = android.content.res.Resources.getSystem().displayMetrics.density
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val path = Path()
     private var edgeWidth = 0f
@@ -58,7 +40,7 @@ class Hex(private val fill: Int, private val cut: Float, private val style: Int)
     private var opacity = 255
 
     fun setStroke(width: Int, color: Int) {
-        edgeWidth = width.toFloat()
+        edgeWidth = if (width <= 0) 0f else (width * Theme.border).coerceAtLeast(1f)
         edgeColor = color
         invalidateSelf()
     }
@@ -71,47 +53,11 @@ class Hex(private val fill: Int, private val cut: Float, private val style: Int)
     }
 
     /** The same shape in solid white, for where a tap's ripple may show. */
-    fun mask() = Hex(-1, cut, style)
+    fun mask() = Hex(-1, cut, style, kind, soft)
 
     private fun shape(b: Rect) {
         val half = edgeWidth / 2
-        val l = b.left + half
-        val t = b.top + half
-        val r = b.right - half
-        val bottom = b.bottom - half
-        val w = r - l
-        val h = bottom - t
-        val x = (l + r) / 2
-        val y = (t + bottom) / 2
-        var soft = 0f
-        fun points(vararg p: Float) = smooth(path, p) {
-            // The bottom of a sheet runs off the screen, so it stays square.
-            if (style == SHEET && (it == 3 || it == 4)) 0f else soft
-        }
-        when (style) {
-            POINTED -> {
-                val d = min(cut, min(h * 0.3f, w / 4))
-                soft = h * 0.17f
-                points(l, y, l + d, t, r - d, t, r, y, r - d, bottom, l + d, bottom)
-            }
-            REGULAR -> {
-                val side = min(h / 2, w / sqrt(3f))
-                val across = side * sqrt(3f) / 2
-                soft = side * 0.26f
-                points(x, y - side, x + across, y - side / 2, x + across, y + side / 2, x, y + side,
-                    x - across, y + side / 2, x - across, y - side / 2)
-            }
-            SHEET -> {
-                val c = min(cut, min(h / 2, w / 4))
-                soft = c * 0.48f
-                points(l + c, t, r - c, t, r, t + c, r, bottom, l, bottom, l, t + c)
-            }
-            else -> {
-                val c = min(cut, min(h * 0.3f, w / 4))
-                soft = c * 0.48f
-                points(l + c, t, r, t, r, bottom - c, r - c, bottom, l, bottom, l, t + c)
-            }
-        }
+        Shapes.outline(path, kind, style, b.left + half, b.top + half, b.right - half, b.bottom - half, cut, soft, DP)
     }
 
     override fun draw(canvas: Canvas) {
@@ -141,6 +87,7 @@ class Hex(private val fill: Int, private val cut: Float, private val style: Int)
             @Suppress("DEPRECATION")
             outline.setConvexPath(path)
         } catch (_: IllegalArgumentException) {
+            outline.setEmpty()
         }
     }
 
@@ -155,6 +102,62 @@ class Hex(private val fill: Int, private val cut: Float, private val style: Int)
     override fun setColorFilter(colorFilter: ColorFilter?) {
         paint.colorFilter = colorFilter
     }
+
+    @Deprecated("Deprecated in Java")
+    override fun getOpacity() = PixelFormat.TRANSLUCENT
+}
+
+/** A closed folder: a card with the edge of another one showing under it. */
+class Stacked(private val front: Hex, private val behind: Hex, private val step: Int) : Drawable() {
+    override fun onBoundsChange(b: Rect) {
+        behind.setBounds(b.left + step, b.top + step, b.right - step, b.bottom)
+        front.setBounds(b.left, b.top, b.right, b.bottom - step)
+    }
+
+    override fun draw(canvas: Canvas) {
+        behind.draw(canvas)
+        front.draw(canvas)
+    }
+
+    override fun setAlpha(alpha: Int) {}
+    override fun setColorFilter(colorFilter: ColorFilter?) {}
+
+    @Deprecated("Deprecated in Java")
+    override fun getOpacity() = PixelFormat.TRANSLUCENT
+}
+
+/** The box of a check mark, in the same shape as everything else. */
+class Tick(private val on: Boolean, private val fill: Int, line: Int, private val mark: Int, private val size: Int) : Drawable() {
+    private val shape = Hex(fill, size / 4f, Hex.REGULAR).apply { setStroke(size / 11, line) }
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+
+    override fun onBoundsChange(b: Rect) {
+        shape.bounds = b
+    }
+
+    override fun draw(canvas: Canvas) {
+        shape.draw(canvas)
+        if (!on) return
+        val b = bounds
+        val s = size.toFloat()
+        val x = b.exactCenterX()
+        val y = b.exactCenterY()
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = s * 0.11f
+        paint.strokeCap = Paint.Cap.ROUND
+        paint.strokeJoin = Paint.Join.ROUND
+        paint.color = mark
+        val p = Path()
+        p.moveTo(x - s * 0.19f, y)
+        p.lineTo(x - s * 0.05f, y + s * 0.15f)
+        p.lineTo(x + s * 0.2f, y - s * 0.15f)
+        canvas.drawPath(p, paint)
+    }
+
+    override fun getIntrinsicWidth() = size
+    override fun getIntrinsicHeight() = size
+    override fun setAlpha(alpha: Int) {}
+    override fun setColorFilter(colorFilter: ColorFilter?) {}
 
     @Deprecated("Deprecated in Java")
     override fun getOpacity() = PixelFormat.TRANSLUCENT

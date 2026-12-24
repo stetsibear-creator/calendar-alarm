@@ -48,7 +48,7 @@ class PuzzleViews(
         }
     }
 
-    private val GAP = ui.dp(4)
+    private val GAP = ui.dp(2)
 
     private fun title(s: String): TextView = ui.text(s, Theme.text, 22f, true).also { it.gravity = Gravity.CENTER }
 
@@ -87,6 +87,17 @@ class PuzzleViews(
         lp.height = h
         lp.setMargins(GAP, GAP, GAP, GAP)
         g.addView(b, lp)
+        return b
+    }
+
+    /** Shapes that touch, together making one big shape of the kind he picked. */
+    private fun board(size: Int): TileBoard {
+        val m = act.resources.displayMetrics
+        val b = TileBoard(act, Shapes.board(Theme.shape, size), Shapes.wave(Theme.shape), m.heightPixels * 50 / 100)
+        val lp = LinearLayout.LayoutParams(-1, -2)
+        lp.topMargin = ui.dp(12)
+        lp.bottomMargin = ui.dp(8)
+        box.addView(b, lp)
         return b
     }
 
@@ -138,20 +149,18 @@ class PuzzleViews(
     private fun memory(spec: String) {
         val total = Puzzles.repeats(spec)
         val board = Puzzles.memory(spec)
-        val count = board.side * board.side
+        val head = title("")
+        val cells = board(board.side - 3).tiles
+        val count = cells.size
         fun fresh() = Puzzles.pattern(size = board.squares, cells = count)
         var round = 1
         var target = fresh()
         val picked = HashSet<Int>()
         var showing = true
-        val head = title("")
-        val g = grid(board.side)
-        val size = side(board.side, board.side)
-        val cells = (0 until count).map { square(g, size, size, "") }
         fun paint() {
             cells.forEachIndexed { i, b ->
                 val lit = if (showing) i in target else i in picked
-                b.background = cellShape(if (lit) Theme.accent else Theme.raised, Hex.REGULAR)
+                b.fill = if (lit) Theme.accent else Theme.raised
                 b.contentDescription = if (lit) "lit $i" else "square $i"
             }
         }
@@ -159,12 +168,12 @@ class PuzzleViews(
             target = fresh()
             picked.clear()
             showing = true
-            head.text = note + "Round $round of $total\nRemember the squares"
+            head.text = note + "Round $round of $total\nRemember these"
             paint()
             handler.removeCallbacksAndMessages(null)
             handler.postDelayed({
                 showing = false
-                head.text = "Round $round of $total\nTap those ${target.size} squares"
+                head.text = "Round $round of $total\nTap those ${target.size}"
                 paint()
             }, board.showMs)
         }
@@ -199,13 +208,26 @@ class PuzzleViews(
             head.text = (if (total > 1) "Round $round of $total\n" else "") + "Put 1 to 8 in order, gap last"
         }
         name()
-        val g = grid(3)
-        val size = side(3, 3)
-        val cells = (0 until 9).map { square(g, size, size, "") }
+        // Shapes that sit in straight rows can touch; the others keep their corners on squares that do.
+        val joined = Theme.shape in listOf(Shapes.SQUARE, Shapes.WAVY, Shapes.DIAMOND)
+        val tiles = if (joined) board(0).tiles else emptyList()
+        val cells = tiles.ifEmpty {
+            val g = grid(3)
+            val size = side(3, 3)
+            (0 until 9).map { square(g, size, size, "", Hex.CUT) }
+        }
         fun paint() {
             cells.forEachIndexed { i, b ->
-                b.text = if (board[i] == 0) "" else board[i].toString()
-                b.background = cellShape(if (board[i] == 0) Theme.bg else Theme.raised, Hex.REGULAR)
+                val words = if (board[i] == 0) "" else board[i].toString()
+                val color = if (board[i] == 0) Theme.bg else Theme.raised
+                if (b is TileBoard.Tile) {
+                    b.label = words
+                    b.fill = color
+                    b.contentDescription = words
+                } else if (b is Button) {
+                    b.text = words
+                    b.background = cellShape(color, Hex.CUT)
+                }
             }
         }
         cells.forEachIndexed { i, b ->

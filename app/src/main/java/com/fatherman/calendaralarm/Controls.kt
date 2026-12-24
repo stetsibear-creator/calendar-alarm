@@ -27,7 +27,7 @@ fun Ui.label2(s: String, size: Float, color: Int = Theme.text, light: Boolean = 
     t.textSize = size
     t.setTextColor(Theme.fit(color, back))
     lift(t)
-    if (light) t.typeface = android.graphics.Typeface.create("sans-serif-light", android.graphics.Typeface.NORMAL)
+    t.typeface = if (light) Fonts.light else Fonts.regular
     return t
 }
 
@@ -211,18 +211,19 @@ fun <T> Ui.dragList(items: List<T>, onMove: (List<T>) -> Unit, height: Int = 52,
 }
 
 /** A panel that stands out, for the one thing on a screen that matters most. */
-fun Ui.heroCard(onClick: (() -> Unit)? = null, build: Ui.() -> Unit) {
+/** [fixed] is for what the app itself keeps on top of the alarm list: all corners cut and a thick black border. [calm] glows less. */
+fun Ui.heroCard(onClick: (() -> Unit)? = null, fixed: Boolean = false, calm: Boolean = false, build: Ui.() -> Unit) {
     val inner = LinearLayout(act)
     inner.orientation = LinearLayout.VERTICAL
-    val glow = Hex(Theme.surface, dp(34).toFloat(), Hex.CUT)
-        .gradient(Theme.blend(Theme.accent, Theme.surface, 0.55f), Theme.surface)
-    glow.setStroke(dp(3), Theme.blend(Theme.accent, Theme.surface, 0.8f))
+    val glow = Hex(Theme.surface, dp(if (fixed) 26 else 34).toFloat(), if (fixed) Hex.PLATE else Hex.CUT)
+        .gradient(Theme.blend(Theme.accent, Theme.surface, if (calm) 0.3f else 0.55f), Theme.surface)
+    if (fixed) glow.setStroke(dp(4), Color.BLACK) else glow.setStroke(dp(3), Theme.blend(Theme.accent, Theme.surface, 0.8f))
     inner.background = if (onClick == null) glow else pressable(glow, Color.WHITE)
-    inner.setPadding(dp(20), dp(18), dp(20), dp(20))
+    if (calm) inner.setPadding(dp(20), dp(14), dp(16), dp(14)) else inner.setPadding(dp(20), dp(18), dp(20), dp(20))
     if (onClick != null) inner.setOnClickListener { onClick() }
     box.addView(inner, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = dp(12) })
     // Words on it are chosen against its middle color.
-    Ui(act, inner, Theme.blend(Theme.accent, Theme.surface, 0.3f)).build()
+    Ui(act, inner, Theme.blend(Theme.accent, Theme.surface, if (calm) 0.17f else 0.3f)).build()
 }
 
 /** A panel inside a panel. */

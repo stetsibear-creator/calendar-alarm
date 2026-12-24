@@ -24,6 +24,8 @@ class MainActivity : Activity() {
 
     companion object {
         const val EXTRA_TAB = "tab"
+        /** A settings panel to open. */
+        const val EXTRA_PANEL = "panel"
         const val TONIGHT = "Tonight"
         const val ALARMS = "Alarms"
         const val CALENDAR = "Calendar"
@@ -79,6 +81,7 @@ class MainActivity : Activity() {
         Theme.bars(window)
         savedInstanceState?.getStringArrayList("open")?.let { open.addAll(it) }
         tab = savedInstanceState?.getString(EXTRA_TAB) ?: intent.getStringExtra(EXTRA_TAB) ?: ALARMS
+        if (savedInstanceState == null) intent.getStringExtra(EXTRA_PANEL)?.let { open.add(it) }
         val root = LinearLayout(this)
         root.orientation = LinearLayout.VERTICAL
         root.background = Theme.background(resources.displayMetrics.density)
@@ -93,9 +96,9 @@ class MainActivity : Activity() {
         scroll.addView(content)
         banner = LinearLayout(this)
         banner.orientation = LinearLayout.VERTICAL
-        banner.setBackgroundColor(Theme.alert)
-        banner.setPadding(pad, pad / 2, pad, pad / 2)
-        root.addView(banner)
+        banner.setPadding(pad * 5 / 4, pad * 3 / 4, pad * 5 / 4, pad)
+        root.addView(banner, LinearLayout.LayoutParams(-1, -2).also { it.setMargins(pad / 2, pad / 2, pad / 2, 0) })
+        styleBanner()
         val middle = FrameLayout(this)
         middle.addView(scroll)
         add = addButton()
@@ -114,6 +117,7 @@ class MainActivity : Activity() {
         strip.addView(tabs)
         root.addView(strip)
         setContentView(root)
+        Fonts.keep(root)
         CalendarJobService.arm(this)
     }
 
@@ -172,6 +176,11 @@ class MainActivity : Activity() {
         return v is android.view.ViewGroup && (0 until v.childCount).any { slidesSideways(v.getChildAt(it), x, y) }
     }
 
+    private fun styleBanner() {
+        val ui = Ui(this, banner)
+        banner.background = ui.rounded(Theme.alert, 22, Hex.PLATE).apply { setStroke(ui.dp(3), Theme.alertText) }
+    }
+
     private fun styleAdd(plus: ImageView) {
         val ui = Ui(this, LinearLayout(this))
         plus.setColorFilter(Theme.onAccent)
@@ -209,12 +218,18 @@ class MainActivity : Activity() {
     override fun onStart() {
         super.onStart()
         showing = true
+        Spotify.onChange = {
+            render()
+            toast(it)
+        }
     }
 
     override fun onStop() {
         super.onStop()
         showing = false
+        Spotify.onChange = null
         val screenOn = getSystemService(android.os.PowerManager::class.java).isInteractive
+        closeNote()
         if (!openedOther && !isChangingConfigurations && screenOn && AlarmEngine.ringing(this).isEmpty()) {
             AppIcon.apply(this)
         }
@@ -241,11 +256,53 @@ class MainActivity : Activity() {
         page.background = Theme.background(resources.displayMetrics.density)
         // The round button and the warning strip are only made once.
         styleAdd(add as ImageView)
-        banner.setBackgroundColor(Theme.alert)
+        styleBanner()
         render()
     }
 
-    fun toast(msg: String) = Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
+    private var note: android.app.Dialog? = null
+    private val noteGone = Runnable { closeNote() }
+
+    private fun closeNote() {
+        try {
+            note?.dismiss()
+        } catch (_: Throwable) {
+        }
+        note = null
+    }
+
+    /** A short message in the app's own look. Over the phone's own screens only the phone's kind can be seen. */
+    fun toast(msg: String) {
+        if (openedOther || !showing || isFinishing || isDestroyed) {
+            Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
+            return
+        }
+        closeNote()
+        window.decorView.removeCallbacks(noteGone)
+        val ui = Ui(this, LinearLayout(this), Theme.surface)
+        val words = ui.label2(msg, 16f)
+        words.gravity = Gravity.CENTER
+        words.setPadding(ui.dp(24), ui.dp(14), ui.dp(24), ui.dp(16))
+        words.background = ui.rounded(Theme.surface, 20, Hex.PLATE).apply { setStroke(ui.dp(3), Theme.accent) }
+        val d = android.app.Dialog(this)
+        d.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE)
+        d.setContentView(words)
+        d.window?.let {
+            it.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT))
+            it.clearFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+            // Taps go through to whatever is under it.
+            it.addFlags(android.view.WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or android.view.WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE)
+            it.setGravity(Gravity.BOTTOM)
+            it.attributes = it.attributes.also { a -> a.y = ui.dp(84) }
+        }
+        try {
+            d.show()
+            note = d
+        } catch (_: Throwable) {
+            Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
+        }
+        window.decorView.postDelayed(noteGone, 2_500L + msg.length * 35L)
+    }
 
     fun show(name: String) {
         if (name == SETTINGS && tab != SETTINGS) before = tab
@@ -332,6 +389,7 @@ class MainActivity : Activity() {
         add.visibility = if (tab == ALARMS && picked.isEmpty()) View.VISIBLE else View.GONE
         refreshActions()
         renderTabs()
+        Fonts.dress(page)
         scroll.post { scroll.scrollTo(0, y) }
     }
 
@@ -397,6 +455,7 @@ class MainActivity : Activity() {
                 AlarmEngine.syncSafely(this)
             }
             Notices.health(this)
+            EchoService.remindSignIn(this)
             // Screens with something half typed or half picked are not redrawn under his thumb.
             runOnUiThread {
                 if (isDestroyed) return@runOnUiThread
@@ -489,6 +548,8 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        window.decorView.removeCallbacks(noteGone)
+        closeNote()
         super.onDestroy()
     }
 }

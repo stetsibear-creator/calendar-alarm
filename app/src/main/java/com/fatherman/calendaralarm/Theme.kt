@@ -95,8 +95,15 @@ object Theme {
         raised = colorOf(ctx, "raised")
         accent = colorOf(ctx, "accent")
         gradient = gradientOf(ctx).toIntArray()
-        speed = Prefs(ctx).gradientSpeed
-        hexSpeed = Prefs(ctx).hexSpeed
+        val prefs = Prefs(ctx)
+        speed = prefs.gradientSpeed
+        hexSpeed = prefs.hexSpeed
+        shape = prefs.shape
+        soft = prefs.softness.coerceIn(0, 10) / 10f
+        border = prefs.borderWidth.coerceIn(1, 10) / 4f
+        ownFill = prefs.ownFill
+        folderSolid = prefs.folderSolid.coerceIn(0, 100)
+        Fonts.load(ctx, prefs)
         alarmTop = gradient.first()
         alarmBottom = gradient.last()
         page = Color.rgb(
@@ -119,12 +126,23 @@ object Theme {
     /** The middle of the gradient: what words lying straight on the background are chosen against. */
     var page = 0
         private set
-    /** The lines of the background's hexagons. */
+    /** The lines of the background's shapes. */
     private var cell = 0
     private var speed = 3
     private var hexSpeed = 3
+    private var ownFill = true
 
-    fun background(density: Float) = Honeycomb(gradient, speed, hexSpeed, cell, density)
+    /** The shape everything is drawn with, how round its corners are (0 to 1) and how wide borders are (1 is normal). */
+    var shape = Shapes.HEX
+        private set
+    var soft = 0.5f
+        private set
+    var border = 1f
+        private set
+    var folderSolid = 80
+        private set
+
+    fun background(density: Float) = Honeycomb(gradient, speed, hexSpeed, cell, shape, soft, ownFill, border, density)
 
     fun gradientOf(ctx: Context): List<Int> {
         val own = Prefs(ctx).gradient.split(',').mapNotNull { it.toIntOrNull() }

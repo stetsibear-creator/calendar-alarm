@@ -267,6 +267,44 @@ class Prefs(context: Context) {
         get() = sp.getInt("hexSpeed", gradientSpeed)
         set(v) = sp.edit().putInt("hexSpeed", v).apply()
 
+    /** Which of [Shapes.all] everything is drawn with. */
+    var shape: String
+        get() = sp.getString("shape", Shapes.HEX) ?: Shapes.HEX
+        set(v) = sp.edit().putString("shape", v).apply()
+
+    /** 0 is sharp corners, 10 as round as they go. */
+    var softness: Int
+        get() = sp.getInt("softness", 5)
+        set(v) = sp.edit().putInt("softness", v).apply()
+
+    /** 4 is the normal width. */
+    var borderWidth: Int
+        get() = sp.getInt("borderWidth", 4)
+        set(v) = sp.edit().putInt("borderWidth", v).apply()
+
+    /** Every background shape has a color of its own instead of showing the gradient through it. */
+    var ownFill: Boolean
+        get() = sp.getBoolean("ownFill", true)
+        set(v) = sp.edit().putBoolean("ownFill", v).apply()
+
+    /** How solid the backing of an open folder is, in percent. */
+    var folderSolid: Int
+        get() = sp.getInt("folderSolid", 80)
+        set(v) = sp.edit().putInt("folderSolid", v).apply()
+
+    var font: String
+        get() = sp.getString("font", "") ?: ""
+        set(v) = sp.edit().putString("font", v).apply()
+
+    /** 1 to 9; 4 is the normal weight. */
+    var boldness: Int
+        get() = sp.getInt("boldness", 4)
+        set(v) = sp.edit().putInt("boldness", v).apply()
+
+    var spotifyReminded: Long
+        get() = sp.getLong("spotifyReminded", 0L)
+        set(v) = sp.edit().putLong("spotifyReminded", v).apply()
+
     var iconIndex: Int
         get() = sp.getInt("iconIndex", IconList.DEFAULT)
         set(v) { sp.edit().putInt("iconIndex", v).apply() }

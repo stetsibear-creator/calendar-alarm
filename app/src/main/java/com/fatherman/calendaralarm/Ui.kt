@@ -2,9 +2,7 @@ package com.fatherman.calendaralarm
 
 import android.app.Activity
 import android.app.Dialog
-import android.content.res.ColorStateList
 import android.graphics.Color
-import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
 import android.os.Build
 import android.text.InputType
@@ -64,7 +62,7 @@ class Ui(val act: Activity, val box: LinearLayout, val back: Int = Theme.bg) {
         t.text = Theme.ampm(s, back)
         t.setTextColor(Theme.fit(color, back))
         t.textSize = size
-        if (bold) t.setTypeface(Typeface.DEFAULT, Typeface.BOLD)
+        t.typeface = if (bold) Fonts.bold else Fonts.regular
         t.setPadding(0, dp(3), 0, dp(3))
         lift(t)
         box.addView(t, full())
@@ -94,6 +92,7 @@ class Ui(val act: Activity, val box: LinearLayout, val back: Int = Theme.bg) {
         val b = Button(act)
         b.text = s
         b.isAllCaps = false
+        b.typeface = Fonts.medium
         b.textSize = if (main) 18f else 15f
         b.setTextColor(if (main) Theme.onAccent else Theme.ink(Theme.raised))
         b.background = pressable(outlined(if (main) Theme.accent else Theme.buttonFill(back), 16, style = Hex.POINTED), if (main) Theme.onAccent else Theme.ink(Theme.raised))
@@ -131,7 +130,7 @@ class Ui(val act: Activity, val box: LinearLayout, val back: Int = Theme.bg) {
         val b = plainButton("Fix", false)
         b.background = rounded(Color.WHITE, 14, Hex.POINTED).apply { setStroke(dp(3), Theme.alertText) }
         b.setTextColor(Theme.alert)
-        b.setTypeface(Typeface.DEFAULT, Typeface.BOLD)
+        b.typeface = Fonts.bold
         b.contentDescription = "Fix: $s"
         b.setOnClickListener { onClick() }
         r.addView(b, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).also { it.marginStart = dp(12) })
@@ -171,18 +170,19 @@ class Ui(val act: Activity, val box: LinearLayout, val back: Int = Theme.bg) {
         val w = CheckBox(act)
         w.text = s
         w.setTextColor(Theme.fit(Theme.text, back))
-        w.buttonTintList = states(Theme.fit(Theme.accent, back), Theme.fit(Theme.dim, back))
+        val size = dp(28)
+        val states = android.graphics.drawable.StateListDrawable()
+        states.addState(intArrayOf(android.R.attr.state_checked), Tick(true, Theme.accent, Theme.onAccent, Theme.onAccent, size))
+        states.addState(intArrayOf(), Tick(false, Theme.bg, Theme.line, Theme.onAccent, size))
+        w.buttonTintList = null
+        w.buttonDrawable = states
         w.isChecked = checked
         w.background = frame(8)
-        w.setPadding(dp(6), dp(8), dp(14), dp(8))
+        w.setPadding(dp(10), dp(8), dp(14), dp(8))
         w.setOnCheckedChangeListener { _, v -> onChange(v) }
         box.addView(w, full(6))
         return w
     }
-
-    private fun states(on: Int, off: Int) = ColorStateList(
-        arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()), intArrayOf(on, off)
-    )
 
     fun space(h: Int) = box.addView(View(act), LinearLayout.LayoutParams(1, dp(h)))
 
@@ -210,8 +210,10 @@ class Ui(val act: Activity, val box: LinearLayout, val back: Int = Theme.bg) {
             val ui = Ui(act, inner, Theme.surface)
             ui.text(title, Theme.text, 19f, true).gravity = Gravity.CENTER
             ui.build(d) { redraw() }
+            Fonts.dress(inner)
         }
         redraw()
+        Fonts.keep(scroll)
         d.setContentView(scroll)
         d.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
         d.window?.setGravity(if (centered) Gravity.CENTER else Gravity.BOTTOM)

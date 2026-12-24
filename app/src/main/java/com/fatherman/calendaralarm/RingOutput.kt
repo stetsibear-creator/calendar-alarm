@@ -16,7 +16,27 @@ object RingJson {
         .put("sound", r.sound).put("loudness", r.loudness).put("fade", r.fade)
         .put("snoozeMinutes", r.snoozeMinutes).put("snoozes", r.snoozes).put("again", r.again)
         .put("vibrate", r.vibrate).put("power", r.power).put("strobe", r.strobe).put("scene", r.scene)
-        .put("lightFade", r.lightFade).put("quiet", r.quiet)
+        .put("lightFade", r.lightFade).put("quiet", r.quiet).put("flash", r.flash)
+        .also { if (r.echo != Echo()) it.put("echo", write(r.echo)) }
+
+    fun write(e: Echo): JSONObject = JSONObject().put("on", e.on).put("lists", org.json.JSONArray(e.lists)).put("shuffle", e.shuffle)
+        .put("after", e.after).put("volume", e.volume).put("fade", e.fade).put("stop", e.stop)
+
+    private fun echo(o: JSONObject?): Echo {
+        val d = Echo()
+        if (o == null) return d
+        val a = o.optJSONArray("lists")
+        return Echo(
+            o.optBoolean("on"), if (a == null) emptyList() else (0 until a.length()).map { a.optString(it) }.filter { it.isNotEmpty() },
+            o.optBoolean("shuffle", d.shuffle), o.optBoolean("after", d.after), o.optInt("volume", d.volume), o.optInt("fade"), o.optInt("stop")
+        )
+    }
+
+    fun echo(s: String): Echo? = try {
+        echo(JSONObject(s))
+    } catch (_: Throwable) {
+        null
+    }
 
     fun read(o: JSONObject?): Ring? {
         if (o == null) return null
@@ -27,7 +47,8 @@ object RingJson {
             snoozes = o.optInt("snoozes", d.snoozes), again = o.optInt("again", d.again),
             vibrate = o.optString("vibrate", d.vibrate), power = o.optInt("power", d.power),
             strobe = o.optString("strobe", d.strobe), scene = o.optString("scene", d.scene),
-            lightFade = o.optInt("lightFade", -1), quiet = o.optBoolean("quiet", true)
+            lightFade = o.optInt("lightFade", -1), quiet = o.optBoolean("quiet", true),
+            flash = o.optInt("flash", d.flash), echo = echo(o.optJSONObject("echo"))
         )
     }
 
@@ -79,20 +100,37 @@ object Buzz {
 object Strobe {
     private val worker by lazy { Handler(HandlerThread("strobe").apply { start() }.looper) }
     private var camera: String? = null
-    private var lit = false
     @Volatile private var used = false
 
-    fun start(ctx: Context, type: String) {
+    /** [percent] is how bright, where the phone can dim its light. */
+    fun start(ctx: Context, type: String, percent: Int = 100) {
         if (type.isEmpty()) return
         used = true
         val app = ctx.applicationContext
-        val half = when (type) { "slow" -> 500L; "fast" -> 170L; else -> 0L }
         worker.removeCallbacksAndMessages(null)
         worker.post(object : Runnable {
+            private var beats = Ring.beats(type)
+            private var at = 0
+            private var shown = -1f
+
             override fun run() {
-                val ok = light(app, half == 0L || !lit, blinking = half > 0)
-                // Another app may be using the camera; it is tried again until the alarm is off.
-                if (half > 0 || !ok) worker.postDelayed(this, if (ok) half else 2_000L)
+                if (beats.isEmpty()) {
+                    // Another app may be using the camera; it is tried again until the alarm is off.
+                    if (!light(app, 1f, percent, blinking = false)) worker.postDelayed(this, 2_000L)
+                    return
+                }
+                if (at >= beats.size) {
+                    at = 0
+                    beats = Ring.beats(type)
+                }
+                val b = beats[at]
+                // Two dark steps in a row need only one command.
+                val ok = b.level == shown || light(app, b.level, percent, blinking = true)
+                if (ok) {
+                    shown = b.level
+                    at++
+                }
+                worker.postDelayed(this, if (ok) b.ms else 2_000L)
             }
         })
     }
@@ -102,24 +140,42 @@ object Strobe {
         used = false
         val app = ctx.applicationContext
         worker.removeCallbacksAndMessages(null)
-        worker.post { light(app, false, blinking = false) }
+        worker.post { light(app, 0f, 100, blinking = false) }
+    }
+
+    private fun find(cm: CameraManager): String = camera ?: cm.cameraIdList.first {
+        cm.getCameraCharacteristics(it).get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
+    }.also { camera = it }
+
+    /** How many steps of brightness the light has; 1 is only on and off. */
+    private fun levels(cm: CameraManager, id: String): Int = if (android.os.Build.VERSION.SDK_INT >= 33)
+        cm.getCameraCharacteristics(id).get(CameraCharacteristics.FLASH_INFO_STRENGTH_MAXIMUM_LEVEL) ?: 1 else 1
+
+    fun canDim(ctx: Context): Boolean = try {
+        val cm = ctx.getSystemService(CameraManager::class.java)
+        levels(cm, find(cm)) > 1
+    } catch (_: Throwable) {
+        false
     }
 
     /**
      * On a phone that can dim its light, a blink goes bright and dim instead of on and off: each
      * switching off made the phone drop its "Flashlight on" notice and add it again on the next flash.
      */
-    private fun light(ctx: Context, on: Boolean, blinking: Boolean): Boolean = try {
+    private fun light(ctx: Context, level: Float, percent: Int, blinking: Boolean): Boolean = try {
         val cm = ctx.getSystemService(CameraManager::class.java)
-        val id = camera ?: cm.cameraIdList.first {
-            cm.getCameraCharacteristics(it).get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
-        }.also { camera = it }
-        val levels = if (android.os.Build.VERSION.SDK_INT >= 33)
-            cm.getCameraCharacteristics(id).get(CameraCharacteristics.FLASH_INFO_STRENGTH_MAXIMUM_LEVEL) ?: 1 else 1
-        if (android.os.Build.VERSION.SDK_INT >= 33 && levels > 1 && (on || blinking)) {
-            cm.turnOnTorchWithStrengthLevel(id, if (on) levels else 1)
-        } else cm.setTorchMode(id, on)
-        lit = on
+        val id = find(cm)
+        val most = levels(cm, id)
+        if (android.os.Build.VERSION.SDK_INT >= 33 && most > 1) {
+            val top = Math.round(most * percent.coerceIn(1, 100) / 100f).coerceIn(1, most)
+            val now = Math.round(top * level)
+            when {
+                now >= 1 -> cm.turnOnTorchWithStrengthLevel(id, now)
+                // A dim light left on is only dark enough beside a much brighter one.
+                blinking && top >= 4 -> cm.turnOnTorchWithStrengthLevel(id, 1)
+                else -> cm.setTorchMode(id, false)
+            }
+        } else cm.setTorchMode(id, level >= 0.5f)
         true
     } catch (_: Throwable) {
         false
@@ -155,7 +211,7 @@ object RingTest {
         key = r.sound
         if (part == ALL || part == SOUND) sound = AlarmSound(c, r.copy(fade = 0)).also { it.start() }
         if (part == ALL || part == VIBRATION) Buzz.start(c, r.vibrate, r.power)
-        if (part == ALL || part == FLASH) Strobe.start(c, r.strobe)
+        if (part == ALL || part == FLASH) Strobe.start(c, r.strobe, r.flash)
         // Long enough to listen through a song.
         handler.postDelayed({ stop() }, if (part == SOUND) 600_000L else 20_000L)
     }

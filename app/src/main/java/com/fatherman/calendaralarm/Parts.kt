@@ -1,6 +1,5 @@
 package com.fatherman.calendaralarm
 
-import android.graphics.Typeface
 import android.view.Gravity
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -17,7 +16,7 @@ fun Ui.line(left: String, right: String, under: String = "", onClick: (() -> Uni
     t.text = Theme.ampm(left, back)
     t.textSize = 16f
     t.setTextColor(Theme.fit(Theme.accent, back))
-    t.setTypeface(Typeface.DEFAULT, Typeface.BOLD)
+    t.typeface = Fonts.bold
     r.addView(t, LinearLayout.LayoutParams(dp(92), LinearLayout.LayoutParams.WRAP_CONTENT))
     val col = LinearLayout(act)
     col.orientation = LinearLayout.VERTICAL
@@ -121,7 +120,7 @@ fun Ui.badge(at: Long, calendar: Boolean = false): TextView {
         }
     })
     tick.run()
-    t.setTypeface(Typeface.DEFAULT, Typeface.BOLD)
+    t.typeface = Fonts.bold
     t.includeFontPadding = false
     if (calendar) {
         t.setTextColor(android.graphics.Color.BLACK)

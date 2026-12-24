@@ -110,6 +110,7 @@ class AlarmActivity : Activity() {
             it.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
         }
         setContentView(root)
+        Fonts.keep(root)
         hideBars()
         render()
     }
@@ -280,6 +281,7 @@ class AlarmActivity : Activity() {
             }
         }
         footer(list, locked, asksTomorrow)
+        Fonts.dress(window.decorView)
     }
 
     private fun clock(format: String, size: Float, light: Boolean): TextClock {
@@ -290,7 +292,7 @@ class AlarmActivity : Activity() {
         t.gravity = Gravity.CENTER
         t.includeFontPadding = false
         t.setTextColor(Theme.ink(Theme.alarmTop))
-        if (light) t.typeface = android.graphics.Typeface.create("sans-serif-light", android.graphics.Typeface.NORMAL)
+        t.typeface = if (light) Fonts.light else Fonts.regular
         return t
     }
 
@@ -343,7 +345,7 @@ class AlarmActivity : Activity() {
         val ink = Theme.ink(fill)
         b.background = pressable(ui.rounded(fill, 28, Hex.POINTED).also { it.setStroke(dp(3), Theme.blend(ink, fill, 0.55f)) }, ink)
         b.textSize = if (name.length > 18) 20f else 26f
-        b.setTypeface(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD)
+        b.typeface = Fonts.bold
         b.layoutParams = (b.layoutParams as LinearLayout.LayoutParams).also {
             it.height = dp(height)
             it.topMargin = dp(12)

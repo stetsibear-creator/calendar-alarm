@@ -74,7 +74,7 @@ class AlarmService : Service() {
     private val buzzAgain = Runnable {
         if (running) {
             Buzz.start(this, ring.vibrate, ring.power)
-            Strobe.start(this, ring.strobe)
+            Strobe.start(this, ring.strobe, ring.flash)
         }
     }
 
@@ -178,7 +178,12 @@ class AlarmService : Service() {
             ACTION_RING -> {
                 val id = intent.getStringExtra(EXTRA_ID)
                 // ring() then switches to it at once, even during a quiet spell.
-                if (id != null) AlarmEngine.startRinging(this, id)
+                if (id != null && AlarmEngine.startRinging(this, id)) {
+                    val a = AlarmEngine.ringing(this).firstOrNull { it.id == id }
+                    // Music that is already playing goes on through a snooze, so it is not started again.
+                    val e = a?.ring?.echo
+                    if (e != null && !e.after && a.snoozeCount == 0 && a.label != "Not done yet") EchoService.play(this, e)
+                }
             }
             ACTION_DISMISS -> AlarmEngine.dismissRinging(
                 this, intent.getBooleanExtra(EXTRA_SOLVED, false), intent.getStringArrayExtra(EXTRA_SHOWN)?.toSet()

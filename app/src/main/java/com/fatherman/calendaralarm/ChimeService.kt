@@ -79,7 +79,7 @@ class ChimeService : Service() {
             .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "calendaralarm:chime").also { it.acquire(LASTS + 5_000L) }
         sound = AlarmSound(this, ring).also { it.start() }
         Buzz.start(this, ring.vibrate, ring.power)
-        Strobe.start(this, ring.strobe)
+        Strobe.start(this, ring.strobe, ring.flash)
         handler.postDelayed({ end() }, LASTS)
         return START_NOT_STICKY
     }

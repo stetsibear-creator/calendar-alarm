@@ -3,7 +3,6 @@ package com.fatherman.calendaralarm
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
-import android.graphics.Typeface
 import android.view.MotionEvent
 import android.view.VelocityTracker
 import android.view.View
@@ -78,7 +77,7 @@ class WheelView(
             val away = abs(row - position)
             val near = (1f - away).coerceIn(0f, 1f)
             paint.textSize = (22f + 14f * near) * density
-            paint.typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
+            paint.typeface = Fonts.light
             paint.color = when (label(i)) {
                 "AM" -> Theme.amColor(Theme.surface)
                 "PM" -> Theme.pmColor(Theme.surface)

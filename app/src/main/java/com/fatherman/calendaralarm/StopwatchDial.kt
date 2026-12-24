@@ -5,18 +5,17 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PathMeasure
-import android.graphics.Typeface
 import android.view.View
 import kotlin.math.min
-import kotlin.math.sqrt
 
-/** The stopwatch face: a big hexagon whose edge fills once a minute, one side every ten seconds. */
+/** The stopwatch face: a big shape whose edge fills once a minute. */
 class StopwatchDial(context: Context, private val back: Int) : View(context) {
     private val density = resources.displayMetrics.density
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val ring = Path()
     private val part = Path()
-    private val corners = FloatArray(12)
+    /** x, y and how far along the edge, from 0 to 1. */
+    private var marks: List<FloatArray> = emptyList()
     private var measure = PathMeasure()
 
     private var total = 0L
@@ -36,19 +35,22 @@ class StopwatchDial(context: Context, private val back: Int) : View(context) {
     }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
-        val x = w / 2f
-        val y = h / 2f
-        val r = min(h / 2f, w / sqrt(3f)) - 14 * density
-        val across = r * sqrt(3f) / 2
-        val p = floatArrayOf(x, y - r, x + across, y - r / 2, x + across, y + r / 2, x, y + r,
-            x - across, y + r / 2, x - across, y - r / 2)
-        // The marks sit on the rounded corners, not where the sharp ones would be.
-        for (i in 0 until 6) {
-            corners[i * 2] = x + (p[i * 2] - x) * 0.95f
-            corners[i * 2 + 1] = y + (p[i * 2 + 1] - y) * 0.95f
-        }
-        smooth(ring, p) { r * 0.2f }
+        val gap = 14 * density
+        val p = Shapes.regular(Theme.shape, gap, gap, w - gap, h - gap)
+        val side = kotlin.math.hypot(p[2] - p[0], p[3] - p[1])
+        val swing = if (Theme.shape == Shapes.WAVY) side * 0.045f else 0f
+        Shapes.close(ring, p, Theme.soft, side * 0.62f, amp = swing)
         measure = PathMeasure(ring, false)
+        // One mark on each corner, where the rounded edge comes closest to it.
+        val at = FloatArray(2)
+        marks = (0 until p.size / 2).map { i ->
+            val best = (0..400).minByOrNull { k ->
+                measure.getPosTan(measure.length * k / 400, at, null)
+                kotlin.math.hypot(at[0] - p[i * 2], at[1] - p[i * 2 + 1])
+            }!! / 400f
+            measure.getPosTan(measure.length * best, at, null)
+            floatArrayOf(at[0], at[1], if (best > 0.98f) 0f else best)
+        }
     }
 
     override fun onDraw(canvas: Canvas) {
@@ -59,7 +61,7 @@ class StopwatchDial(context: Context, private val back: Int) : View(context) {
         canvas.drawPath(ring, paint)
         paint.style = Paint.Style.STROKE
         paint.strokeJoin = Paint.Join.ROUND
-        paint.strokeWidth = 8 * density
+        paint.strokeWidth = 8 * density * Theme.border
         paint.color = Theme.raised
         canvas.drawPath(ring, paint)
         val share = (total % 60_000L) / 60_000f
@@ -68,9 +70,9 @@ class StopwatchDial(context: Context, private val back: Int) : View(context) {
         paint.color = accent
         canvas.drawPath(part, paint)
         paint.style = Paint.Style.FILL
-        for (i in 0 until 6) {
-            paint.color = if (share * 6 >= i && total > 0) accent else Theme.blend(ink, back, 0.5f)
-            canvas.drawCircle(corners[i * 2], corners[i * 2 + 1], 6 * density, paint)
+        for (m in marks) {
+            paint.color = if (share >= m[2] && total > 0) accent else Theme.blend(ink, back, 0.5f)
+            canvas.drawCircle(m[0], m[1], 6 * density, paint)
         }
         val head = FloatArray(2)
         if (total > 0 && measure.getPosTan(measure.length * share, head, null)) {
@@ -82,7 +84,7 @@ class StopwatchDial(context: Context, private val back: Int) : View(context) {
         val main = text.substringBeforeLast('.')
         val small = "." + text.substringAfterLast('.')
         paint.textAlign = Paint.Align.LEFT
-        paint.typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
+        paint.typeface = Fonts.light
         var size = 60f * density
         paint.textSize = size
         val room = width * 0.62f

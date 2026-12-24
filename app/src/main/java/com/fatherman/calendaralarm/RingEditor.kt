@@ -120,8 +120,14 @@ fun Ui.ringRows(current: Ring, open: MutableSet<String>, redraw: () -> Unit, can
         }
     }
 
-    expander("flash", "Flashlight", Ring.name(Ring.strobes, r.strobe), open, redraw) {
+    val dims = r.strobe.isNotEmpty() && Strobe.canDim(act)
+    fun flashText() = Ring.name(Ring.strobes, r.strobe) + if (dims) " \u00B7 ${r.flash}%" else ""
+    expander("flash", "Flashlight", flashText(), open, redraw) { shown ->
         chips(Ring.strobes, r.strobe) { set(r.copy(strobe = it), RingTest.FLASH) }
+        if (dims) slider("Brightness", r.flash, 5, 100, { set(r, RingTest.FLASH) }) {
+            r = r.copy(flash = it)
+            shown.text = flashText()
+        }
         if (r.strobe.isNotEmpty()) testButton(RingTest.FLASH, "Test flashlight")
     }
 
@@ -150,6 +156,8 @@ fun Ui.ringRows(current: Ring, open: MutableSet<String>, redraw: () -> Unit, can
             }
         }
     }
+
+    echoRow(r, open, redraw, { set(r.copy(echo = it)) }, { save(r.copy(echo = it)) })
 
     val snooze = if (r.snoozes > 0) "${r.snoozeMinutes} min \u00B7 up to ${r.snoozes} time" + (if (r.snoozes == 1) "" else "s") else "Off"
     expander("snooze", "Snooze", snooze, open, redraw) {
@@ -301,11 +309,35 @@ fun Ui.soundList(selected: String, usual: Boolean, ringOf: (String) -> Ring, red
     }
 }
 
+/** A slider in the app's own shape: a bar with ends like a button's and a small true shape to hold. */
+fun Ui.seekLook(s: SeekBar, color: Int, empty: Int, line: Int) {
+    s.progressTintList = null
+    s.thumbTintList = null
+    s.progressBackgroundTintList = null
+    val bar = android.graphics.drawable.LayerDrawable(arrayOf(
+        rounded(empty, 10, Hex.POINTED).apply { setStroke(dp(2), line) },
+        android.graphics.drawable.ClipDrawable(rounded(color, 10, Hex.POINTED).apply { setStroke(dp(2), line) }, Gravity.START, android.graphics.drawable.ClipDrawable.HORIZONTAL)
+    ))
+    bar.setId(0, android.R.id.background)
+    bar.setId(1, android.R.id.progress)
+    for (i in 0..1) {
+        bar.setLayerHeight(i, dp(14))
+        bar.setLayerGravity(i, Gravity.CENTER_VERTICAL or Gravity.FILL_HORIZONTAL)
+    }
+    s.progressDrawable = bar
+    val knob = rounded(color, 10, Hex.REGULAR).apply {
+        setStroke(dp(3), Theme.ink(color))
+        setSize(dp(30), dp(32))
+    }
+    s.thumb = knob
+    s.thumbOffset = dp(15)
+    s.splitTrack = false
+    s.minimumHeight = dp(44)
+    s.setPadding(dp(18), dp(6), dp(18), dp(6))
+}
+
 private fun Ui.tint(s: SeekBar) {
-    val color = android.content.res.ColorStateList.valueOf(Theme.fit(Theme.accent, back))
-    s.progressTintList = color
-    s.thumbTintList = color
-    s.setPadding(dp(16), dp(10), dp(16), dp(10))
+    seekLook(s, Theme.fit(Theme.accent, back), Theme.buttonFill(back), edge())
 }
 
 /** A slider with its value written above it. */

@@ -32,16 +32,20 @@ class ScreenShots {
         v.layout(0, 0, 768, high)
         val b = Bitmap.createBitmap(768, high, Bitmap.Config.ARGB_8888)
         v.draw(Canvas(b))
+        val half = Bitmap.createScaledBitmap(b, 512, high * 2 / 3, true)
         File("build/shots").mkdirs()
-        File("build/shots/$name.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        File("build/shots/$name.jpg").outputStream().use { half.compress(Bitmap.CompressFormat.JPEG, 82, it) }
     }
 
-    @Test
-    fun screens() {
-        val c = Robolectric.buildActivity(MainActivity::class.java).setup()
-        val app = c.get()
-        val p = app.prefs
-        p.gradient = listOf(0xFFFF7A3C.toInt(), 0xFF5A1BE0.toInt(), 0xFF4A2A5A.toInt()).joinToString(",")
+    private fun dialog(name: String, high: Int = 2600) {
+        ShadowLooper.idleMainLooper()
+        val d = org.robolectric.shadows.ShadowDialog.getLatestDialog() ?: return
+        d.window?.decorView?.let { save(it, name, high) }
+        d.dismiss()
+        ShadowLooper.idleMainLooper()
+    }
+
+    private fun fill(app: MainActivity) {
         val now = System.currentTimeMillis()
         fun own(i: Int, name: String, folder: String, on: Boolean) = Alarm(
             "rem:t$i@$now", Alarm.SOURCE_REMINDER, name, "Reminder", now + i * 5_400_000L, now + i * 5_400_000L,
@@ -51,28 +55,124 @@ class ScreenShots {
             "plan:x:$role:$i", Alarm.SOURCE_PLAN, name, "", now + i * 3_600_000L, now + i * 3_600_000L, group = "plan:x", role = role
         )
         Folders.save(app, Folder("f1", "Work days"))
+        Folders.save(app, Folder("f2", "Weekend"))
         AlarmStore(app).save(listOf(
             plan(5, "Wake-up warning 1/2", "wake#0"), plan(6, "Wake-up warning 2/2", "wake#1"), plan(7, "WAKE UP NOW", Planner.WAKE_FINAL),
-            own(1, "Take out the trash", "f1", true), own(2, "Call the shop", "f1", false),
+            own(1, "Take out the trash", "f1", true), own(2, "Call the shop", "f1", false), own(4, "Sleep in", "f2", true),
             own(3, "Laundry", "", true), own(30, "Dentist appointment", "", true)
         ))
-        app.open.addAll(listOf("plan:x", "folder:f1"))
-        app.reskin()
-        fun shot(name: String) {
-            ShadowLooper.idleMainLooper()
-            save(app.window.decorView, name, if (name == "settings") 5200 else 3000)
-        }
-        shot("alarms")
-        app.open.add("Color schematics")
-        app.colorKey = "cell"
-        for (t in listOf(MainActivity.TONIGHT, MainActivity.TIMER, MainActivity.STOPWATCH, MainActivity.CALENDAR, MainActivity.SETTINGS)) {
-            app.open.remove(SettingsScreen.SETUP)
-            app.show(t)
-            shot(t.lowercase())
-        }
-        // One alarm's pop-up, with one setting open.
-        AlarmsScreen(app).edit(Ui(app, android.widget.LinearLayout(app)), AlarmEngine.all(app).first { it.title == "Laundry" })
+    }
+
+    private fun puzzle(app: MainActivity, spec: String, name: String) {
+        val page = android.widget.LinearLayout(app)
+        page.orientation = android.widget.LinearLayout.VERTICAL
+        page.setPadding(40, 40, 40, 40)
+        page.background = Theme.background(2f)
+        val p = PuzzleViews(app, page, Theme.page) {}
+        p.show(spec, listOf("Take out the trash"))
+        Fonts.dress(page)
+        save(page, name, 1500)
+        p.stop()
+    }
+
+    private fun ringing(app: MainActivity, name: String) {
+        val now = System.currentTimeMillis()
+        val old = AlarmStore(app).load()
+        AlarmStore(app).save(listOf(Alarm("rem:r@$now", Alarm.SOURCE_REMINDER, "Take out the trash", "Reminder", now, now, ringing = true, ringingSince = now, puzzle = "math")))
+        val a = Robolectric.buildActivity(AlarmActivity::class.java).setup().get()
         ShadowLooper.idleMainLooper()
-        org.robolectric.shadows.ShadowDialog.getLatestDialog()?.window?.decorView?.let { save(it, "edit") }
+        save(a.window.decorView, name, 1660)
+        AlarmStore(app).save(old)
+        a.finish()
+    }
+
+    @Test
+    fun screens() {
+        val app = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        val p = app.prefs
+        p.gradient = listOf(0xFFFF7A3C.toInt(), 0xFF5A1BE0.toInt(), 0xFF12B5A5.toInt()).joinToString(",")
+        fill(app)
+        val blank = Ui(app, android.widget.LinearLayout(app))
+        fun shot(name: String, high: Int = 3000) {
+            ShadowLooper.idleMainLooper()
+            save(app.window.decorView, name, high)
+        }
+        // The normal look: every screen, with things open.
+        app.open.addAll(listOf("plan:x", "folder:f1", SettingsScreen.COLORS))
+        app.colorKey = "shape"
+        app.reskin()
+        shot("a_alarms", 3400)
+        app.picked.addAll(listOf("x"))
+        app.picked.clear()
+        app.picked.add(AlarmEngine.all(app).first { it.title == "Laundry" }.id)
+        app.render()
+        shot("a_picking", 3400)
+        app.picked.clear()
+        for (t in listOf(MainActivity.TONIGHT, MainActivity.TIMER, MainActivity.STOPWATCH, MainActivity.CALENDAR, MainActivity.SETTINGS)) {
+            app.show(t)
+            app.open.remove(SettingsScreen.SETUP)
+            shot("a_" + t.lowercase(), if (t == MainActivity.SETTINGS) 5600 else 2600)
+        }
+        app.colorKey = "font"
+        app.render()
+        shot("a_settings_font", 5600)
+        app.colorKey = "gradient"
+        app.render()
+        shot("a_settings_background", 5600)
+        app.open.addAll(listOf(SettingsScreen.SPOTIFY, SettingsScreen.CALENDAR, "Sounds", "Saved reminders", "App icon", "Top of the alarm list", "Quiet while I touch the screen"))
+        app.open.remove(SettingsScreen.COLORS)
+        app.render()
+        shot("a_settings_all", 9000)
+        app.show(MainActivity.ALARMS)
+        AlarmsScreen(app).edit(blank, AlarmEngine.all(app).first { it.title == "Laundry" })
+        dialog("a_edit")
+        blank.confirm("Delete the 3 alarms of this wake-up? Your saved loadout stays.", "Delete") {}
+        dialog("a_confirm", 700)
+        blank.askDate(System.currentTimeMillis()) {}
+        dialog("a_date", 1300)
+        blank.askNumber("Snooze length (minutes)", 5, 1, 120, listOf(5, 9, 10, 15)) {}
+        dialog("a_number", 1000)
+        app.toast("Alarm set for Tomorrow 7:30 AM")
+        dialog("a_message", 300)
+
+        // Every shape, at three softnesses.
+        for ((kind, _) in Shapes.all) for (soft in listOf(0, 5, 10)) {
+            p.shape = kind
+            p.softness = soft
+            p.ownFill = soft != 10
+            p.borderWidth = when (soft) { 0 -> 2; 5 -> 4; else -> 7 }
+            app.open.clear()
+            app.open.add("folder:f1")
+            app.reskin()
+            val name = kind + "_" + soft
+            shot(name + "_alarms", 1900)
+            if (soft == 5) {
+                app.show(MainActivity.STOPWATCH)
+                shot(name + "_stopwatch", 1660)
+                app.show(MainActivity.TONIGHT)
+                shot(name + "_tonight", 2000)
+                app.show(MainActivity.ALARMS)
+                AlarmsScreen(app).edit(blank, AlarmEngine.all(app).first { it.title == "Laundry" })
+                dialog(name + "_edit")
+                puzzle(app, "math", name + "_math")
+                puzzle(app, "tiles", name + "_tiles")
+                puzzle(app, "type", name + "_type")
+                ringing(app, name + "_ringing")
+            }
+            puzzle(app, "memory:" + (when (soft) { 0 -> "easy"; 5 -> "medium"; else -> "hard" }), name + "_memory")
+        }
+        // Fonts that are wide or bold.
+        p.shape = Shapes.HEX
+        p.softness = 5
+        p.borderWidth = 4
+        for ((font, bold) in listOf("orbitron" to 4, "oxanium" to 9, "playfair" to 1)) {
+            p.font = font
+            p.boldness = bold
+            app.reskin()
+            app.show(MainActivity.ALARMS)
+            shot("font_$font" + "_alarms", 1900)
+            app.show(MainActivity.TONIGHT)
+            shot("font_$font" + "_tonight", 2600)
+        }
     }
 }

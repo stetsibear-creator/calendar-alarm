@@ -1,0 +1,347 @@
+package com.fatherman.calendaralarm
+
+import android.graphics.Path
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.hypot
+import kotlin.math.min
+import kotlin.math.sin
+import kotlin.math.sqrt
+
+/** The shapes he can pick. Each one fills a surface with no gaps, and has its own ends for wide buttons and cards. */
+object Shapes {
+    const val HEX = "hex"
+    const val LONG = "long"
+    const val SQUARE = "square"
+    const val WAVY = "wavy"
+    const val DIAMOND = "diamond"
+    const val CAIRO = "cairo"
+    const val FLORET = "floret"
+
+    val all = listOf(
+        HEX to "Hexagon", LONG to "Long hexagon", SQUARE to "Square", WAVY to "Wavy square",
+        DIAMOND to "Cubes", CAIRO to "Pentagon", FLORET to "Petal"
+    )
+
+    private val R3 = sqrt(3f)
+
+    /**
+     * Closes corner points [p] (x, y, x, y..., clockwise) into [path]. [soft] is 0 for sharp to 1 for as round as
+     * the sides allow, never starting a bend more than [most] before a corner; [sharp] corners stay as they are.
+     * With [waves] every side swings out and back that many times, [amp] far.
+     */
+    fun close(path: Path, p: FloatArray, soft: Float, most: Float, sharp: Set<Int> = emptySet(), amp: Float = 0f, waves: (Float) -> Int = { 1 }) {
+        val n = p.size / 2
+        path.rewind()
+        fun long(i: Int): Float {
+            val j = (i + 1) % n
+            return hypot(p[j * 2] - p[i * 2], p[j * 2 + 1] - p[i * 2 + 1]).coerceAtLeast(0.01f)
+        }
+        fun bend(i: Int) = if (i in sharp) 0f else min(soft * most, min(long(i), long((i + n - 1) % n)) / 2 * soft)
+        /** The point [at] along side [i]. */
+        fun on(i: Int, at: Float, long: Float, times: Int): Pair<Float, Float> {
+            val j = (i + 1) % n
+            val dx = (p[j * 2] - p[i * 2]) / long
+            val dy = (p[j * 2 + 1] - p[i * 2 + 1]) / long
+            val out = if (amp == 0f) 0f else amp * sin(2 * PI.toFloat() * times * at / long)
+            return p[i * 2] + dx * at + dy * out to p[i * 2 + 1] + dy * at - dx * out
+        }
+        for (i in 0 until n) {
+            val size = long(i)
+            val times = waves(size)
+            val from = bend(i)
+            val to = size - bend((i + 1) % n)
+            val (ax, ay) = on(i, from, size, times)
+            if (i == 0) path.moveTo(ax, ay) else if (from > 0f) path.quadTo(p[i * 2], p[i * 2 + 1], ax, ay) else path.lineTo(ax, ay)
+            if (amp != 0f) {
+                val steps = 14 * times
+                for (k in 1 until steps) {
+                    val at = from + (to - from) * k / steps
+                    val (x, y) = on(i, at, size, times)
+                    path.lineTo(x, y)
+                }
+            }
+            val (bx, by) = on(i, to, size, times)
+            path.lineTo(bx, by)
+        }
+        val (ax, ay) = on(0, bend(0), long(0), waves(long(0)))
+        if (bend(0) > 0f) path.quadTo(p[0], p[1], ax, ay)
+        path.close()
+    }
+
+    /** The corners of a true [kind] shape, as large as fits the box. */
+    fun regular(kind: String, l: Float, t: Float, r: Float, b: Float): FloatArray {
+        val w = r - l
+        val h = b - t
+        val x = (l + r) / 2
+        val y = (t + b) / 2
+        return when (kind) {
+            SQUARE, WAVY -> {
+                val s = min(w, h) / 2 * if (kind == WAVY) 0.93f else 0.96f
+                floatArrayOf(x - s, y - s, x + s, y - s, x + s, y + s, x - s, y + s)
+            }
+            LONG -> {
+                val a = w / 2
+                val c = min(h, w * 0.88f) / 2
+                val d = min(a * 0.5f, c * 0.6f)
+                floatArrayOf(x - a + d, y - c, x + a - d, y - c, x + a, y, x + a - d, y + c, x - a + d, y + c, x - a, y)
+            }
+            DIAMOND -> {
+                // The leaning square the cubes are made of, leaning a little less so there is room inside.
+                val s = min(w, h) / 2
+                val d = s * 0.44f
+                val c = s * 0.94f
+                floatArrayOf(x - s + d, y - c, x + s, y - c, x + s - d, y + c, x - s, y + c)
+            }
+            CAIRO -> {
+                val k = min(w / R3, h / (R3 / 2 + 0.5f))
+                val top = y - k * (R3 / 2 + 0.5f) / 2
+                val side = (R3 - 1) / 2
+                floatArrayOf(x, top, x + k * R3 / 2, top + k / 2, x + k * side, top + k * (R3 / 2 + 0.5f),
+                    x - k * side, top + k * (R3 / 2 + 0.5f), x - k * R3 / 2, top + k / 2)
+            }
+            FLORET -> {
+                val k = min(w / 2, h / (1.5f * R3))
+                val top = y - k * 0.75f * R3
+                floatArrayOf(x - k / 2, top, x + k / 2, top, x + k, top + k * R3 / 2, x, top + k * 1.5f * R3, x - k, top + k * R3 / 2)
+            }
+            else -> {
+                val side = min(h / 2, w / R3)
+                val across = side * R3 / 2
+                floatArrayOf(x, y - side, x + across, y - side / 2, x + across, y + side / 2, x, y + side,
+                    x - across, y + side / 2, x - across, y - side / 2)
+            }
+        }
+    }
+
+    /** Puts the outline of one of the app's boxes into [path]. [cut] is how much of a corner is taken off; [dp] is one dp. */
+    fun outline(path: Path, kind: String, style: Int, l0: Float, t0: Float, r0: Float, b0: Float, cut: Float, soft: Float, dp: Float) {
+        // A wave swings outwards, so it starts that much further in.
+        val swing = if (kind == WAVY) min((b0 - t0) * 0.045f, 3.2f * dp) else 0f
+        val waves = { long: Float -> maxOf(1, (long / (if (style == Hex.POINTED) 46 * dp else 64 * dp)).toInt()) }
+        if (style == Hex.REGULAR) {
+            val p = regular(kind, l0, t0, r0, b0)
+            val side = (0 until p.size / 2).minOf { i ->
+                val j = (i + 1) % (p.size / 2)
+                hypot(p[j * 2] - p[i * 2], p[j * 2 + 1] - p[i * 2 + 1])
+            }
+            return close(path, p, soft, side * 0.62f, amp = if (kind == WAVY) side * 0.045f else 0f)
+        }
+        val l = l0 + swing
+        val r = r0 - swing
+        val t = t0 + swing
+        val b = b0 - swing
+        val w = r - l
+        val h = b - t
+        val y = (t + b) / 2
+        fun put(most: Float, sharp: Set<Int>, vararg p: Float) = close(path, p, soft, most, sharp, swing, waves)
+        when (style) {
+            Hex.POINTED -> {
+                val none = emptySet<Int>()
+                val room = w / 4
+                when (kind) {
+                    SQUARE, WAVY -> put(h * 0.5f, none, l, t, r, t, r, b, l, b)
+                    LONG -> min(h * 0.46f, room).let { d ->
+                        put(h * 0.4f, none, l, y, l + d, t, r - d, t, r, y, r - d, b, l + d, b)
+                    }
+                    DIAMOND -> min(h * 0.3f, room).let { d -> put(h * 0.42f, none, l + d, t, r, t, r - d, b, l, b) }
+                    CAIRO -> {
+                        val d = min(h * 0.4f, room)
+                        val e = min(h * 0.15f, room / 2)
+                        put(h * 0.36f, none, l + e, t, r - d, t, r, y, r - d, b, l + e, b, l, y + h * 0.22f, l, y - h * 0.22f)
+                    }
+                    FLORET -> {
+                        val d = min(h * 0.44f, room)
+                        val e = min(h * 0.17f, room / 2)
+                        put(h * 0.36f, none, l, y, l + d, t, r - e, t, r, t + h * 0.29f, r, b - h * 0.29f, r - e, b, l + d, b)
+                    }
+                    else -> min(cut, min(h * 0.3f, room)).let { d ->
+                        put(h * 0.36f, none, l, y, l + d, t, r - d, t, r, y, r - d, b, l + d, b)
+                    }
+                }
+            }
+            Hex.PLATE -> {
+                val c = min(cut * 0.8f, min(h * 0.3f, w / 4))
+                put(c, emptySet(), l + c, t, r - c, t, r, t + c, r, b - c, r - c, b, l + c, b, l, b - c, l, t + c)
+            }
+            Hex.SHEET -> {
+                val c = min(cut, min(h / 2, w / 4))
+                when (kind) {
+                    // The bottom runs off the screen, so it stays square.
+                    SQUARE, WAVY -> put(c, setOf(2, 3), l, t, r, t, r, b, l, b)
+                    DIAMOND -> put(c, setOf(2, 3), l + c * 0.8f, t, r, t, r, b, l, b, l, t + c * 1.3f)
+                    LONG -> put(c, setOf(3, 4), l + c * 1.7f, t, r - c * 1.7f, t, r, t + c, r, b, l, b, l, t + c)
+                    CAIRO -> put(c, setOf(3, 4), l + c, t, r - c * 1.7f, t, r, t + c, r, b, l, b, l, t + c * 0.6f)
+                    else -> put(c, setOf(3, 4), l + c, t, r - c, t, r, t + c, r, b, l, b, l, t + c)
+                }
+            }
+            else -> {
+                val c = min(cut, min(h * 0.3f, w / 4))
+                when (kind) {
+                    SQUARE, WAVY -> put(c * 1.25f, emptySet(), l, t, r, t, r, b, l, b)
+                    LONG -> put(c, emptySet(), l + c * 1.5f, t, r, t, r, b - c * 0.7f, r - c * 1.5f, b, l, b, l, t + c * 0.7f)
+                    DIAMOND -> min(c * 0.6f, 11 * dp).let { d -> put(c, emptySet(), l + d, t, r, t, r - d, b, l, b) }
+                    CAIRO -> put(c, emptySet(), l, t, r - c * 1.2f, t, r, t + c * 0.7f, r, b, l + c * 1.2f, b, l, b - c * 0.7f)
+                    FLORET -> (c * 0.8f).let { d ->
+                        put(c, emptySet(), l, t, r - d, t, r, t + d, r, b - d, r - d, b, l + d, b, l, b - d)
+                    }
+                    else -> put(c, emptySet(), l + c, t, r, t, r, b - c, r - c, b, l, b, l, t + c)
+                }
+            }
+        }
+    }
+
+    // ---------- patterns without gaps ----------
+
+    /**
+     * [cells] repeat for ever along [ux], [uy] and [vx], [vy]. [shade] makes some a little lighter or darker,
+     * which is what turns the diamonds into cubes. Every cell of a pattern has the same area.
+     */
+    class Tiling(val cells: List<FloatArray>, val ux: Float, val uy: Float, val vx: Float, val vy: Float, val shade: FloatArray, val wave: Float = 0f)
+
+    private fun hexagon() = FloatArray(12) {
+        val a = Math.toRadians(-90.0 + 60 * (it / 2))
+        (if (it % 2 == 0) cos(a) else sin(a)).toFloat()
+    }
+
+    fun turned(p: FloatArray, angle: Double, x: Float = 0f, y: Float = 0f): FloatArray {
+        val s = sin(angle).toFloat()
+        val c = cos(angle).toFloat()
+        return FloatArray(p.size) { if (it % 2 == 0) c * p[it] - s * p[it + 1] + x else s * p[it - 1] + c * p[it] + y }
+    }
+
+    fun tiling(kind: String): Tiling = when (kind) {
+        SQUARE -> Tiling(listOf(floatArrayOf(-.5f, -.5f, .5f, -.5f, .5f, .5f, -.5f, .5f)), 1f, 0f, 0f, 1f, floatArrayOf(0f))
+        WAVY -> Tiling(listOf(floatArrayOf(-.5f, -.5f, .5f, -.5f, .5f, .5f, -.5f, .5f)), 1f, 0f, 0f, 1f, floatArrayOf(0f), 0.085f)
+        LONG -> Tiling(listOf(floatArrayOf(-.8f, -.8f, .8f, -.8f, 1.4f, 0f, .8f, .8f, -.8f, .8f, -1.4f, 0f)), 2.2f, .8f, 0f, 1.6f, floatArrayOf(0f))
+        DIAMOND -> {
+            val h = hexagon()
+            fun part(a: Int, b: Int, c: Int) = floatArrayOf(0f, 0f, h[a * 2], h[a * 2 + 1], h[b * 2], h[b * 2 + 1], h[c * 2], h[c * 2 + 1])
+            Tiling(listOf(part(0, 1, 2), part(2, 3, 4), part(4, 5, 0)), R3, 0f, R3 / 2, 1.5f, floatArrayOf(0f, -0.16f, 0.16f))
+        }
+        CAIRO -> {
+            val s = (R3 - 1) / 2
+            // Clockwise on a screen, where y points down.
+            val p = floatArrayOf(-s, 0f, s, 0f, R3 / 2, R3 / 2, 0f, R3 / 2 + .5f, -R3 / 2, R3 / 2)
+            Tiling(listOf(p, turned(p, PI), turned(p, PI / 2, R3), turned(p, -PI / 2, R3)), R3, R3, R3, -R3, FloatArray(4))
+        }
+        FLORET -> {
+            val p = floatArrayOf(0f, 0f, 1f, R3, .5f, 1.5f * R3, -.5f, 1.5f * R3, -1f, R3)
+            Tiling(List(6) { turned(p, PI / 3 * it) }, 4.5f, R3 / 2, 1.5f, 2.5f * R3, FloatArray(6))
+        }
+        else -> Tiling(listOf(hexagon()), R3, 0f, R3 / 2, 1.5f, floatArrayOf(0f))
+    }
+
+    fun area(p: FloatArray): Float {
+        var sum = 0f
+        val n = p.size / 2
+        for (i in 0 until n) {
+            val j = (i + 1) % n
+            sum += p[i * 2] * p[j * 2 + 1] - p[j * 2] * p[i * 2 + 1]
+        }
+        return abs(sum) / 2
+    }
+
+    fun middle(p: FloatArray): Pair<Float, Float> {
+        val n = p.size / 2
+        var x = 0f
+        var y = 0f
+        for (i in 0 until n) {
+            x += p[i * 2]
+            y += p[i * 2 + 1]
+        }
+        return x / n to y / n
+    }
+
+    /** What is left of [p] inside [frame]; both have no inward corners. */
+    fun clip(p: FloatArray, frame: FloatArray): FloatArray {
+        val (cx, cy) = middle(frame)
+        var now = p.toList().chunked(2).map { it[0] to it[1] }
+        val n = frame.size / 2
+        for (i in 0 until n) {
+            val j = (i + 1) % n
+            val ax = frame[i * 2]
+            val ay = frame[i * 2 + 1]
+            val dx = frame[j * 2] - ax
+            val dy = frame[j * 2 + 1] - ay
+            fun side(x: Float, y: Float) = dx * (y - ay) - dy * (x - ax)
+            val sign = if (side(cx, cy) > 0) 1 else -1
+            val next = ArrayList<Pair<Float, Float>>()
+            for (k in now.indices) {
+                val a = now[k]
+                val b = now[(k + 1) % now.size]
+                val sa = side(a.first, a.second) * sign
+                val sb = side(b.first, b.second) * sign
+                if (sa >= -1e-4f) next.add(a)
+                if ((sa > 1e-4f && sb < -1e-4f) || (sa < -1e-4f && sb > 1e-4f)) {
+                    val part = sa / (sa - sb)
+                    next.add(a.first + part * (b.first - a.first) to a.second + part * (b.second - a.second))
+                }
+            }
+            now = next
+            if (now.size < 3) return FloatArray(0)
+        }
+        return now.flatMap { listOf(it.first, it.second) }.toFloatArray()
+    }
+
+    /** One cell of a puzzle board; a [filler] only completes the outline and cannot be tapped. */
+    class Cell(val corners: FloatArray, val filler: Boolean)
+
+    /** Cells that together make one big [kind] shape. [size] is 0 for few, 1 or 2 for more. */
+    fun board(kind: String, size: Int): List<Cell> {
+        val t = tiling(kind)
+        fun at(k: Int, i: Int, j: Int) = FloatArray(t.cells[k].size) {
+            t.cells[k][it] + if (it % 2 == 0) i * t.ux + j * t.vx else i * t.uy + j * t.vy
+        }
+        return when (kind) {
+            SQUARE, WAVY, DIAMOND -> {
+                val n = 3 + size
+                val cells = ArrayList<Cell>()
+                for (row in 0 until n) for (col in 0 until n) cells.add(
+                    Cell(
+                        if (kind != DIAMOND) at(0, col, row) else {
+                            // One leaning square made of leaning squares.
+                            val x = col - row * 0.42f
+                            val y = row * 0.9f
+                            floatArrayOf(x + 0.42f, y, x + 1.42f, y, x + 1f, y + 0.9f, x, y + 0.9f)
+                        }, false
+                    )
+                )
+                cells
+            }
+            CAIRO, FLORET -> {
+                // Found by trying every size and place: the ones that leave the fewest cut-off pieces.
+                val (turn, scale, ox, oy) = when (kind to size) {
+                    CAIRO to 0 -> listOf(0f, 2.9155f, 0f, -1.35f)
+                    CAIRO to 1 -> listOf(1.5708f, 3.873f, 0f, -1.5f)
+                    CAIRO to 2 -> listOf(1.5708f, 4.7958f, 0f, 0.3f)
+                    FLORET to 0 -> listOf(0.5236f, 3f, 0.5f, 0.75f)
+                    FLORET to 1 -> listOf(0.5236f, 3.937f, -0.75f, 1.5f)
+                    else -> listOf(0.5236f, 5f, -1.5f, 1.65f)
+                }
+                val base = if (kind == CAIRO) regular(CAIRO, -R3 / 2, 0f, R3 / 2, R3 / 2 + 0.5f) else regular(FLORET, -1f, 0f, 1f, 1.5f * R3)
+                val (cx, cy) = middle(base)
+                val frame = FloatArray(base.size) { if (it % 2 == 0) (base[it] - cx) * scale + ox else (base[it] - cy) * scale + oy }
+                val whole = area(t.cells[0])
+                val out = ArrayList<Cell>()
+                for (k in t.cells.indices) for (i in -5..5) for (j in -5..5) {
+                    val part = clip(turned(at(k, i, j), turn.toDouble()), frame)
+                    if (part.isEmpty()) continue
+                    val share = area(part) / whole
+                    if (share > 0.004f) out.add(Cell(part, share < 0.62f))
+                }
+                out.sortedBy { middle(it.corners).second }
+            }
+            else -> {
+                val rings = if (size == 0) 1 else 2
+                val out = ArrayList<Cell>()
+                for (i in -rings..rings) for (j in -rings..rings) if (abs(i + j) <= rings) out.add(Cell(at(0, i, j), false))
+                out.sortedBy { middle(it.corners).second }
+            }
+        }
+    }
+
+    /** How far the sides of a board's cells swing, in the board's own units. */
+    fun wave(kind: String) = tiling(kind).wave
+}

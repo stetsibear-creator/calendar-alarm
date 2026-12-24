@@ -3,7 +3,6 @@ package com.fatherman.calendaralarm
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.RadialGradient
 import android.graphics.Shader
@@ -50,13 +49,18 @@ fun Ui.colorPanel(app: MainActivity) {
         }
         box.addView(r, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = dp(8) })
     }
-    val run = android.graphics.drawable.GradientDrawable(
-        android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM, Theme.gradientOf(app).toIntArray()
-    )
-    run.cornerRadius = dp(10).toFloat()
-    option("gradient", "Background gradient", run)
+    val shades = Theme.gradientOf(app)
+    val run = rounded(shades[0], 10, Hex.REGULAR).also {
+        if (shades.size > 1) it.gradient(*shades.toIntArray())
+        it.setStroke(dp(2), Theme.dim)
+    }
+    option("gradient", "Background\nColors, movement, fill", run)
     if (key == "gradient") gradientControls(app, redraw)
-    option("cell", "Hexagon borders\nLines of the background hexagons", swatch(this, Theme.colorOf(act, "cell")))
+    option("shape", "Shapes\nShape, corners, border width", rounded(Theme.accent, 10, Hex.REGULAR).also { it.setStroke(dp(2), Theme.onAccent) })
+    if (key == "shape") shapeControls(app)
+    option("font", "Font\nLetters and boldness", Letters(this))
+    if (key == "font") fontControls(app)
+    option("cell", "Shape borders\nLines of the background shapes", swatch(this, Theme.colorOf(act, "cell")))
     if (key == "cell") {
         val hsv = FloatArray(3)
         Color.colorToHSV(Theme.colorOf(act, key), hsv)
@@ -98,11 +102,10 @@ fun Ui.colorPanel(app: MainActivity) {
         sample("Selected", mark)
         val bar = android.widget.SeekBar(act)
         bar.progress = 60
-        val tint = android.content.res.ColorStateList.valueOf(mark)
-        bar.progressTintList = tint
-        bar.thumbTintList = tint
+        seekLook(bar, mark, fill, line)
         bar.setOnTouchListener { _, _ -> true }
-        demo.addView(bar, LinearLayout.LayoutParams(-1, dp(36)).also { it.topMargin = dp(6) })
+        demo.addView(bar, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = dp(6) })
+        Fonts.dress(demo)
     }
     paintDemo()
     box.addView(demo, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = dp(12) })
@@ -171,7 +174,86 @@ private fun Ui.picker(key: String, hsv: FloatArray, redraw: () -> Unit, shown: (
     }
 }
 
-/** The moving page background: its colors and speeds. */
+/** The letters "Aa" in the font in use, as a small picture. */
+private class Letters(ui: Ui) : android.graphics.drawable.Drawable() {
+    private val box = ui.rounded(Theme.raised, 10, Hex.REGULAR).also { it.setStroke(ui.dp(2), Theme.dim) }
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Theme.ink(Theme.raised)
+        textAlign = Paint.Align.CENTER
+        typeface = Fonts.bold
+        textSize = ui.dp(15).toFloat()
+    }
+    override fun draw(canvas: Canvas) {
+        box.bounds = bounds
+        box.draw(canvas)
+        canvas.drawText("Aa", bounds.exactCenterX(), bounds.exactCenterY() - (paint.ascent() + paint.descent()) / 2, paint)
+    }
+    override fun setAlpha(alpha: Int) {}
+    override fun setColorFilter(colorFilter: android.graphics.ColorFilter?) {}
+    @Deprecated("Deprecated in Java")
+    override fun getOpacity() = android.graphics.PixelFormat.TRANSLUCENT
+}
+
+/** Which shape, how round its corners are, how wide borders are. */
+private fun Ui.shapeControls(app: MainActivity) {
+    val prefs = Prefs(act)
+    for (some in Shapes.all.chunked(4)) {
+        val r = hrow(8)
+        r.gravity = Gravity.TOP
+        for ((kind, name) in some) {
+            val on = kind == Theme.shape
+            val cell = LinearLayout(act)
+            cell.orientation = LinearLayout.VERTICAL
+            cell.gravity = Gravity.CENTER_HORIZONTAL
+            cell.contentDescription = name + if (on) ", selected" else ""
+            val color = if (on) Theme.accent else Theme.raised
+            val picture = View(act)
+            val shape = Hex(color, dp(14).toFloat(), Hex.REGULAR, kind)
+            shape.setStroke(dp(if (on) 4 else 2), if (on) Theme.onAccent else Theme.line)
+            picture.background = shape
+            cell.addView(picture, LinearLayout.LayoutParams(dp(56), dp(56)))
+            val words = label2(name, 12f, if (on) Theme.accent else Theme.text)
+            words.gravity = Gravity.CENTER
+            cell.addView(words)
+            cell.setOnClickListener {
+                prefs.shape = kind
+                app.reskin()
+            }
+            r.addView(cell, LinearLayout.LayoutParams(0, -2, 1f))
+        }
+        repeat(4 - some.size) { r.addView(View(act), LinearLayout.LayoutParams(0, 1, 1f)) }
+    }
+    var soft = prefs.softness
+    slider("Corner softness", soft, 0, 10, { prefs.softness = soft; app.reskin() }, "") { soft = it }
+    var wide = prefs.borderWidth
+    slider("Border width", wide, 1, 10, { prefs.borderWidth = wide; app.reskin() }, "") { wide = it }
+    var solid = prefs.folderSolid
+    slider("Open folder background, how solid", solid, 0, 100, { prefs.folderSolid = solid; app.reskin() }) { solid = it }
+}
+
+/** Every font by its own name, and how bold. */
+private fun Ui.fontControls(app: MainActivity) {
+    val prefs = Prefs(act)
+    var bold = prefs.boldness
+    slider("Boldness", bold, 1, 9, { prefs.boldness = bold; app.reskin() }, "") { bold = it }
+    for (two in Fonts.all.chunked(2)) {
+        val r = hrow(8)
+        two.forEachIndexed { i, face ->
+            val on = face.key == prefs.font
+            val b = plainButton(face.name, false)
+            b.typeface = Fonts.of(act, face, prefs.boldness * 100 + 100)
+            b.background = pressable(outlined(if (on) Theme.accent else Theme.buttonFill(back), 16, style = Hex.POINTED), Theme.ink(Theme.raised))
+            b.setTextColor(if (on) Theme.onAccent else Theme.ink(Theme.buttonFill(back)))
+            b.setOnClickListener {
+                prefs.font = face.key
+                app.reskin()
+            }
+            r.addView(b, LinearLayout.LayoutParams(0, -2, 1f).also { if (i > 0) it.marginStart = dp(8) })
+        }
+    }
+}
+
+/** The moving page background: its colors, its speeds and how the shapes are filled. */
 private fun Ui.gradientControls(app: MainActivity, redraw: () -> Unit) {
     val prefs = Prefs(act)
     val shades = Theme.gradientOf(app)
@@ -214,10 +296,14 @@ private fun Ui.gradientControls(app: MainActivity, redraw: () -> Unit) {
     var pace = prefs.gradientSpeed
     var cells = prefs.hexSpeed
     slider("Gradient speed", pace, 0, 10, { prefs.hexSpeed = cells; prefs.gradientSpeed = pace; app.reskin() }, "") { pace = it }
-    slider("Hexagon speed", cells, 0, 10, { prefs.hexSpeed = cells; app.reskin() }, "") { cells = it }
+    slider("Shape speed", cells, 0, 10, { prefs.hexSpeed = cells; app.reskin() }, "") { cells = it }
+    switch("Each shape has its own color", prefs.ownFill) {
+        prefs.ownFill = it
+        app.reskin()
+    }
 }
 
-private fun swatch(ui: Ui, c: Int) = ui.rounded(c, 10).also { it.setStroke(ui.dp(2), Theme.dim) }
+private fun swatch(ui: Ui, c: Int) = ui.rounded(c, 10, Hex.REGULAR).also { it.setStroke(ui.dp(2), Theme.dim) }
 
 private fun hexOf(c: Int) = String.format("#%06X", c and 0xFFFFFF)
 
@@ -268,10 +354,10 @@ internal class ValueBar(ctx: Context, private val hsv: FloatArray) : View(ctx) {
 
     override fun onDraw(c: Canvas) {
         val full = Color.HSVToColor(floatArrayOf(hsv[0], hsv[1], 1f))
-        paint.style = Paint.Style.FILL
-        paint.shader = LinearGradient(12f, 0f, width - 12f, 0f, Color.BLACK, full, Shader.TileMode.CLAMP)
-        c.drawRoundRect(2f, 4f, width - 2f, height - 4f, 20f, 20f, paint)
-        paint.shader = null
+        val bar = Hex(full, height / 3f, Hex.POINTED).gradient(Color.BLACK, full)
+        bar.setStroke((2 * resources.displayMetrics.density).toInt(), Theme.line)
+        bar.setBounds(0, 2, width, height - 2)
+        bar.draw(c)
         mark(c, paint, 12f + hsv[2] * (width - 24f), height / 2f)
     }
 

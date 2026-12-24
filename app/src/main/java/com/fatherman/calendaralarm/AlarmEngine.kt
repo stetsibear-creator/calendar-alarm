@@ -222,6 +222,9 @@ object AlarmEngine {
             )
         }
         s.save(keep)
+        // Only the last one to ring: the Echo can play one playlist at a time.
+        ringing.filter { it.ring?.echo?.let { e -> e.ready && e.after } == true }.maxByOrNull { it.ringingSince }
+            ?.let { EchoService.play(ctx, it.ring!!.echo) }
         true
     }
 

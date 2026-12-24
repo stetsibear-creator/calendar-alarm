@@ -1,5 +1,32 @@
 package com.fatherman.calendaralarm
 
+/** Spotify on the Echo for one alarm. */
+data class Echo(
+    val on: Boolean = false,
+    /** Addresses of the ticked playlists; one of them is picked at random each time. */
+    val lists: List<String> = emptyList(),
+    val shuffle: Boolean = true,
+    /** Waits until the alarm is dismissed. */
+    val after: Boolean = true,
+    /** Percent of the Echo's own volume. */
+    val volume: Int = 30,
+    /** Seconds from quiet to [volume]; 0 starts there. */
+    val fade: Int = 0,
+    /** Minutes until the music stops; 0 is never. */
+    val stop: Int = 0
+) {
+    val ready get() = on && lists.isNotEmpty()
+
+    companion object {
+        /** When to set which volume, in milliseconds from the start; never quicker than every 4 seconds. */
+        fun steps(from: Int, to: Int, seconds: Int): List<Pair<Long, Int>> {
+            val n = minOf(seconds / 4, to - from, 60)
+            if (n <= 0) return if (to > from) listOf(seconds * 1000L to to) else emptyList()
+            return (1..n).map { seconds * 1000L * it / n to from + (to - from) * it / n }
+        }
+    }
+}
+
 /** How one alarm sounds, shakes, flashes and snoozes. No Android code, so the rules can be tested. */
 data class Ring(
     /** Sound key, or "" for the sound ticked in settings. */
@@ -22,7 +49,10 @@ data class Ring(
     /** Seconds the lights take to fade in; -1 means the length once saved with the scene (builds up to 24). */
     val lightFade: Int = 0,
     /** A touch on the puzzle screen keeps it quiet for a while. */
-    val quiet: Boolean = true
+    val quiet: Boolean = true,
+    /** Brightness of the flashlight in percent, on phones that can dim it. */
+    val flash: Int = 100,
+    val echo: Echo = Echo()
 ) {
     companion object {
         const val PULSE = "pulse"
@@ -32,7 +62,30 @@ data class Ring(
         )
 
         /** Never more than 3 flashes a second: faster ones can trigger seizures. */
-        val strobes = listOf("" to "Off", "slow" to "Slow blink", "fast" to "Fast blink", "on" to "Stays on")
+        val strobes = listOf(
+            "" to "Off", "slow" to "Slow blink", "fast" to "Fast blink", "double" to "Double blink", "beacon" to "Beacon",
+            "sos" to "SOS", "breathe" to "Breathe", "random" to "Random", "on" to "Stays on"
+        )
+
+        /** One step of a flash pattern: how bright, from 0 to 1, and for how long. */
+        class Beat(val level: Float, val ms: Long)
+
+        /** One round of a pattern; an empty list is a light that just stays on. */
+        fun beats(type: String, r: kotlin.random.Random = kotlin.random.Random.Default): List<Beat> {
+            fun blink(on: Long, off: Long) = listOf(Beat(1f, on), Beat(0f, off))
+            return when (type) {
+                "slow" -> blink(500, 500)
+                "fast" -> blink(170, 170)
+                "double" -> blink(170, 170) + blink(170, 900)
+                "beacon" -> blink(200, 1800)
+                // Three short, three long, three short.
+                "sos" -> List(3) { blink(170, 200) }.flatten() + Beat(0f, 250) + List(3) { blink(520, 200) }.flatten() +
+                    Beat(0f, 250) + List(3) { blink(170, 200) }.flatten() + Beat(0f, 1300)
+                "breathe" -> (0 until 40).map { Beat(((1 - kotlin.math.cos(it / 40.0 * 2 * Math.PI)) / 2).toFloat(), 90) }
+                "random" -> List(8) { blink(r.nextLong(170, 700), r.nextLong(170, 900)) }.flatten()
+                else -> emptyList()
+            }
+        }
 
         fun name(list: List<Pair<String, String>>, key: String) = list.firstOrNull { it.first == key }?.second ?: "Off"
 
@@ -50,6 +103,6 @@ data class Ring(
     /** Everything that is heard, felt or seen from [o]; snoozing stays as it is here. */
     fun withOutputOf(o: Ring) = copy(
         sound = o.sound, loudness = o.loudness, fade = o.fade, vibrate = o.vibrate, power = o.power,
-        strobe = o.strobe, scene = o.scene, lightFade = o.lightFade
+        strobe = o.strobe, flash = o.flash, scene = o.scene, lightFade = o.lightFade
     )
 }

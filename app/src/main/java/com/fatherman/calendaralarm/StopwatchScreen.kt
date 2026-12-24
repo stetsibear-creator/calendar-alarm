@@ -3,7 +3,6 @@ package com.fatherman.calendaralarm
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
-import android.graphics.Typeface
 import android.os.SystemClock
 import android.view.Gravity
 import android.widget.LinearLayout
@@ -94,10 +93,10 @@ class StopwatchScreen(private val app: MainActivity) {
             val name = "Lap ${i + 1}" + when (i) { fastest -> "  fastest"; slowest -> "  slowest"; else -> "" }
             r.addView(row.label2(name, 14f, color), LinearLayout.LayoutParams(0, -2, 1f))
             val time = row.label2(Counting.stopwatch(times[i]), 18f, color)
-            time.typeface = Typeface.MONOSPACE
+            time.fontFeatureSettings = "tnum"
             r.addView(time)
             val total = row.label2(Counting.stopwatch(totals[i]), 13f, Theme.dim)
-            total.typeface = Typeface.MONOSPACE
+            total.fontFeatureSettings = "tnum"
             total.gravity = Gravity.END
             r.addView(total, LinearLayout.LayoutParams(ui.dp(84), -2))
         }
