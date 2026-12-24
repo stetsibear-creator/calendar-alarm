@@ -166,14 +166,9 @@ class AlarmsScreen(private val app: MainActivity) {
                 app.render()
             }
         }
-        ringButton("Sound, vibration, light, snooze", prefs.tomorrowRing ?: prefs.usualRing().copy(snoozes = 0)) {
+        ringRows(prefs.tomorrowRing ?: prefs.usualRing().copy(snoozes = 0), app.open, app::render) {
             prefs.tomorrowRing = it
-            changed()
-        }
-        puzzleButton("Puzzle", prefs.tomorrowPuzzle, prefs.tomorrowRead) { p, r ->
-            prefs.tomorrowPuzzle = p
-            prefs.tomorrowRead = r
-            changed()
+            AlarmEngine.ensureTomorrow(app)
         }
     }
 
@@ -204,6 +199,7 @@ class AlarmsScreen(private val app: MainActivity) {
         var puzzle = old?.puzzle ?: ""
         var read = old?.read ?: emptyList()
         var ring = old?.ring ?: prefs.usualRing()
+        val openRows = HashSet<String>()
 
         ui.sheet(if (old == null) "New alarm" else "Change alarm") { d, redraw ->
             val warning = text("", Theme.bad, 16f, true)
@@ -239,14 +235,10 @@ class AlarmsScreen(private val app: MainActivity) {
                 }
             }
             told()
-            ringButton("Sound, vibration, light, snooze", ring, canAgain = true) {
-                ring = it
-                redraw()
-            }
-            puzzleButton("Puzzle to turn it off", puzzle, read) { p, r ->
+            ringRows(ring, openRows, redraw, canAgain = true) { ring = it }
+            puzzleRow(puzzle, read, openRows, redraw) { p, r ->
                 puzzle = p
                 read = r
-                redraw()
             }
             button("Save", true) {
                 val alarm = make(name.ifBlank { "Alarm" }, minutes, date, repeat, days and 127, puzzle, read)

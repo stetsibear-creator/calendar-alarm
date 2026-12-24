@@ -27,8 +27,8 @@ class LightService : Service() {
         private const val CHANNEL = "lights"
         private const val NOTIF_ID = 43
 
-        /** [restart] is for the Try buttons: start over even if this scene is already fading. */
-        fun start(ctx: Context, scene: String, fade: Boolean, restart: Boolean = false) {
+        /** [fade] is in seconds; -1 uses the length once saved with the scene. [restart] is for the Try buttons: start over even if this scene is already fading. */
+        fun start(ctx: Context, scene: String, fade: Int, restart: Boolean = false) {
             try {
                 ctx.startForegroundService(
                     Intent(ctx, LightService::class.java).putExtra(EXTRA_SCENE, scene).putExtra(EXTRA_FADE, fade)
@@ -59,12 +59,12 @@ class LightService : Service() {
         if (worker != null && id == scene && intent?.getBooleanExtra(EXTRA_RESTART, false) != true) return START_NOT_STICKY
         worker?.interrupt()
         scene = id
-        val fade = intent?.getBooleanExtra(EXTRA_FADE, true) ?: true
+        val fade = intent?.getIntExtra(EXTRA_FADE, 0) ?: 0
         worker = Thread { run(id, fade) }.also { it.start() }
         return START_NOT_STICKY
     }
 
-    private fun run(id: String, wantFade: Boolean) {
+    private fun run(id: String, fade: Int) {
         val me = Thread.currentThread()
         val lock = (getSystemService(Context.POWER_SERVICE) as PowerManager)
             .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "calendaralarm:lights")
@@ -77,7 +77,7 @@ class LightService : Service() {
             val last = prefs.lightsLast.split('|')
             val recent = last.getOrNull(0) == id &&
                 System.currentTimeMillis() - (last.getOrNull(1)?.toLongOrNull() ?: 0L) < 30 * 60_000L
-            val seconds = if (wantFade && !recent) s.fadeMinutes * 60 else 0
+            val seconds = if (recent) 0 else if (fade < 0) s.fadeMinutes * 60 else fade
             lock.acquire(seconds * 1000L + 120_000L)
 
             for (b in s.bulbs) {

@@ -3,7 +3,6 @@ package com.fatherman.calendaralarm
 import android.app.Activity
 import android.content.Intent
 import android.graphics.Color
-import android.media.AudioAttributes
 import android.media.MediaMetadataRetriever
 import android.media.MediaPlayer
 import android.net.Uri
@@ -54,9 +53,6 @@ class MainActivity : Activity() {
     var timerSeconds = 0
     /** The loadout whose settings are showing on the Tonight screen. */
     var editingLoadout: String? = null
-    private var previewPlayer: MediaPlayer? = null
-    var previewKey: String? = null
-        private set
 
     /** Which folding panels are open. */
     val open = HashSet<String>()
@@ -157,7 +153,6 @@ class MainActivity : Activity() {
 
     override fun onPause() {
         RingTest.stop()
-        stopPreview()
         super.onPause()
     }
 
@@ -290,58 +285,11 @@ class MainActivity : Activity() {
         }.start()
     }
 
-    fun stopPreview() {
-        val p = previewPlayer
-        previewPlayer = null
-        previewKey = null
-        if (p != null) {
-            try {
-                p.stop()
-            } catch (_: Throwable) {
-            }
-            p.release()
-        }
-    }
+    /** What to do with the next imported sound; without it, it becomes the usual one. */
+    private var onSound: ((String) -> Unit)? = null
 
-    fun togglePreview(key: String) {
-        val same = previewKey == key
-        stopPreview()
-        if (same) {
-            render()
-            return
-        }
-        val mp = MediaPlayer()
-        try {
-            mp.setAudioAttributes(
-                AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_ALARM)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
-                    .build()
-            )
-            val file = Sounds.fileFor(this, key)
-            if (file != null) {
-                mp.setDataSource(file.absolutePath)
-            } else {
-                resources.openRawResourceFd(Sounds.builtinFor(key).resId).use {
-                    mp.setDataSource(it.fileDescriptor, it.startOffset, it.length)
-                }
-            }
-            mp.setOnCompletionListener {
-                stopPreview()
-                render()
-            }
-            mp.prepare()
-            mp.start()
-            previewPlayer = mp
-            previewKey = key
-        } catch (_: Throwable) {
-            mp.release()
-            toast("Could not play that sound")
-        }
-        render()
-    }
-
-    fun pickSound() {
+    fun pickSound(then: ((String) -> Unit)? = null) {
+        onSound = then
         val i = Intent(Intent.ACTION_OPEN_DOCUMENT)
         i.addCategory(Intent.CATEGORY_OPENABLE)
         i.type = "*/*"
@@ -402,7 +350,9 @@ class MainActivity : Activity() {
             val done = key
             runOnUiThread {
                 if (done != null) {
-                    prefs.soundKey = done
+                    val then = onSound
+                    onSound = null
+                    if (then != null) then(done) else prefs.soundKey = done
                     toast("Imported and selected: $name")
                 } else {
                     toast("That file has no sound that can be played")
@@ -419,7 +369,6 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
-        stopPreview()
         super.onDestroy()
     }
 }

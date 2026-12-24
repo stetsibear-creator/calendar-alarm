@@ -95,7 +95,7 @@ fun Ui.stepper(name: String, value: Int, min: Int, max: Int, onChange: (Int) -> 
     fun round(s: String, what: String, on: Boolean, to: Int) {
         val t = label2(s, 22f, Theme.text)
         t.gravity = Gravity.CENTER
-        t.background = pressable(rounded(Theme.raised, 20), Theme.ink(Theme.raised))
+        t.background = pressable(outlined(Theme.raised, 20), Theme.ink(Theme.raised))
         t.setTextColor(Theme.ink(Theme.raised))
         t.alpha = if (on) 1f else 0.35f
         t.contentDescription = "$what $name"
@@ -176,7 +176,7 @@ fun Ui.bareSwitch(on: Boolean, what: String, onChange: (Boolean) -> Unit): Switc
  * Rows that can be put in another order by dragging the handle on their left.
  * [fill] fills the space to the right of the handle.
  */
-fun <T> Ui.dragList(items: List<T>, onMove: (List<T>) -> Unit, fill: Ui.(T, LinearLayout) -> Unit) {
+fun <T> Ui.dragList(items: List<T>, onMove: (List<T>) -> Unit, height: Int = 52, edge: ((T) -> Drawable)? = null, fill: Ui.(T, LinearLayout) -> Unit) {
     val list = LinearLayout(act)
     list.orientation = LinearLayout.VERTICAL
     box.addView(list, LinearLayout.LayoutParams(-1, -2))
@@ -187,13 +187,14 @@ fun <T> Ui.dragList(items: List<T>, onMove: (List<T>) -> Unit, fill: Ui.(T, Line
         val handle = label2("\u2261", 26f, Theme.dim)
         handle.gravity = Gravity.CENTER
         handle.contentDescription = "Drag to move"
-        r.addView(handle, LinearLayout.LayoutParams(dp(40), dp(52)))
+        r.addView(handle, LinearLayout.LayoutParams(dp(36), dp(height)))
         val content = LinearLayout(act)
         content.orientation = LinearLayout.HORIZONTAL
         content.gravity = Gravity.CENTER_VERTICAL
         r.addView(content, LinearLayout.LayoutParams(0, -2, 1f))
         Ui(act, content, back).fill(item, content)
-        list.addView(r, LinearLayout.LayoutParams(-1, -2))
+        if (edge != null) r.background = edge(item)
+        list.addView(r, LinearLayout.LayoutParams(-1, -2).also { if (edge != null) it.topMargin = dp(4) })
 
         var startY = 0f
         var target = from
@@ -226,7 +227,7 @@ fun <T> Ui.dragList(items: List<T>, onMove: (List<T>) -> Unit, fill: Ui.(T, Line
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                     for (i in 0 until list.childCount) list.getChildAt(i).translationY = 0f
                     r.elevation = 0f
-                    r.background = null
+                    r.background = edge?.invoke(item)
                     if (e.actionMasked == MotionEvent.ACTION_UP && target != from) {
                         val new = items.toMutableList()
                         new.add(target, new.removeAt(from))

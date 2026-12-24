@@ -29,9 +29,40 @@ object Puzzles {
     val levels = listOf("easy" to "Easy", "medium" to "Medium", "hard" to "Hard")
     val kinds = listOf("add" to "Plus", "sub" to "Minus", "mul" to "Times", "mix" to "Mixed")
 
-    fun level(spec: String): String = part(spec, 1).takeIf { l -> levels.any { it.first == l } } ?: "easy"
+    /** Math starts easy; the other two start as they always were. */
+    fun level(spec: String): String = part(spec, 1).takeIf { l -> levels.any { it.first == l } }
+        ?: if (type(spec) == MATH || spec.isEmpty()) "easy" else "medium"
+
+    const val MOST_REPEATS = 10
+
+    /** How many times in a row it has to be solved. */
+    fun repeats(spec: String): Int {
+        val saved = when (type(spec)) { MATH, TYPE -> part(spec, 3); else -> part(spec, 2) }.toIntOrNull()
+        return (saved ?: when (type(spec)) { MATH, MEMORY -> 3; else -> 1 }).coerceIn(1, MOST_REPEATS)
+    }
+
+    /** The same puzzle with another level or number of repeats. */
+    fun with(spec: String, level: String = level(spec), repeats: Int = repeats(spec)): String = when (type(spec)) {
+        MATH -> mathSpec(level, kind(spec), repeats)
+        TYPE -> typeSpec(mode(spec), mistakes(spec), repeats)
+        MEMORY, TILES -> type(spec) + ":$level:$repeats"
+        else -> spec
+    }
+
+    /** Board width, squares to remember and how long they show. */
+    class Memory(val side: Int, val squares: Int, val showMs: Long)
+
+    fun memory(spec: String): Memory = when (level(spec)) {
+        "easy" -> Memory(3, 3, 2_500L)
+        "hard" -> Memory(5, 7, 2_500L)
+        else -> Memory(4, 5, 2_500L)
+    }
+
+    /** Moves the tiles are mixed by. */
+    fun mixing(spec: String): Int = when (level(spec)) { "easy" -> 8; "hard" -> 80; else -> 30 }
+
     fun kind(spec: String): String = part(spec, 2).takeIf { k -> kinds.any { it.first == k } } ?: "add"
-    fun mathSpec(level: String, kind: String) = "$MATH:$level:$kind"
+    fun mathSpec(level: String, kind: String, repeats: Int = 3) = "$MATH:$level:$kind:$repeats"
 
     class Question(val text: String, val answer: Int)
 
@@ -88,7 +119,7 @@ object Puzzles {
     fun mode(spec: String): String = part(spec, 1).takeIf { m -> modes.any { it.first == m } } ?: ALL
     /** Percent of a line's letters that may be wrong or missing. */
     fun mistakes(spec: String): Int = part(spec, 2).toIntOrNull()?.coerceIn(0, 50) ?: 10
-    fun typeSpec(mode: String, mistakes: Int) = "$TYPE:$mode:$mistakes"
+    fun typeSpec(mode: String, mistakes: Int, repeats: Int = 1) = "$TYPE:$mode:$mistakes:$repeats"
 
     fun words(text: String): List<String> = text.split(Regex("\\s+")).filter { normalize(it).isNotEmpty() }
 
@@ -169,8 +200,8 @@ object Puzzles {
         return Progress(reached, wrong, b.isNotEmpty() && full <= allowed && atEnd, d[a.length][reached], allowed)
     }
 
-    /** Squares to remember on a 4 by 4 board. */
-    fun pattern(r: Random = Random.Default, size: Int = 5): Set<Int> = (0 until 16).shuffled(r).take(size).toSet()
+    /** Squares to remember on a board of [cells]. */
+    fun pattern(r: Random = Random.Default, size: Int = 5, cells: Int = 16): Set<Int> = (0 until cells).shuffled(r).take(size).toSet()
 
     // Sliding tiles: a 3 by 3 board, 0 is the gap.
     val SOLVED = listOf(1, 2, 3, 4, 5, 6, 7, 8, 0)

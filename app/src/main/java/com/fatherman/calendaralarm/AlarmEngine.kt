@@ -224,8 +224,8 @@ object AlarmEngine {
         val daily = list.filter { it.role == Planner.TOMORROW && it.repeatDays > 0 }
         // Builds up to 10 made one of these with each night's plan.
         val old = list.filter { it.role == Planner.TOMORROW && it.group.startsWith("plan:") && !it.ringing }
-        val good = daily.size == 1 && daily[0].repeatAt == at && daily[0].puzzle == prefs.tomorrowPuzzle &&
-            daily[0].read == prefs.tomorrowRead && daily[0].days == prefs.tomorrowDays && daily[0].ring == prefs.tomorrowRing
+        val good = daily.size == 1 && daily[0].repeatAt == at && daily[0].puzzle.isEmpty() &&
+            daily[0].read.isEmpty() && daily[0].days == prefs.tomorrowDays && daily[0].ring == prefs.tomorrowRing
         if (old.isEmpty() && (good || (at < 0 && daily.isEmpty()))) return
         val gone = (old + daily.filter { !good }).map { it.id }.toSet()
         synchronized(lock) {
@@ -237,8 +237,8 @@ object AlarmEngine {
                 keep = keep + Alarm(
                     "tomorrow:" + at + "@" + next, Alarm.SOURCE_REMINDER, "Set tomorrow's alarms",
                     if (days != 0) AlarmLogic.daysLabel(days) else "Every day", next, next,
-                    puzzle = prefs.tomorrowPuzzle, role = Planner.TOMORROW, repeatDays = 1, repeatAt = at,
-                    read = prefs.tomorrowRead, days = days, ring = prefs.tomorrowRing
+                    role = Planner.TOMORROW, repeatDays = 1, repeatAt = at,
+                    days = days, ring = prefs.tomorrowRing
                 )
             }
             s.save(keep)

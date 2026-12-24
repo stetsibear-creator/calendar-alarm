@@ -35,6 +35,11 @@ class Ui(val act: Activity, val box: LinearLayout, val back: Int = Theme.bg) {
         cornerRadius = dp(radius).toFloat()
     }
 
+    /** A filled shape with a visible edge, for everything that can be tapped or typed in. */
+    fun outlined(color: Int, radius: Int = 14, on: Boolean = false) = rounded(color, radius).apply {
+        setStroke(dp(if (on) 2 else 1), if (on) Theme.fit(Theme.accent, back) else Theme.blend(Theme.ink(color), color, 0.45f))
+    }
+
     private fun full(top: Int = 0) = LinearLayout.LayoutParams(
         LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
     ).also { it.topMargin = dp(top) }
@@ -81,7 +86,7 @@ class Ui(val act: Activity, val box: LinearLayout, val back: Int = Theme.bg) {
         b.isAllCaps = false
         b.textSize = if (main) 18f else 15f
         b.setTextColor(if (main) Theme.onAccent else Theme.ink(Theme.raised))
-        b.background = pressable(rounded(if (main) Theme.accent else Theme.raised, 28), if (main) Theme.onAccent else Theme.ink(Theme.raised))
+        b.background = pressable(outlined(if (main) Theme.accent else Theme.raised, 28), if (main) Theme.onAccent else Theme.ink(Theme.raised))
         b.stateListAnimator = null
         b.minHeight = dp(if (main) 56 else 46)
         b.minimumHeight = b.minHeight
@@ -132,7 +137,7 @@ class Ui(val act: Activity, val box: LinearLayout, val back: Int = Theme.bg) {
             b.minWidth = dp(56)
             b.minimumWidth = b.minWidth
             if (value == selected) {
-                b.background = rounded(Theme.accent)
+                b.background = outlined(Theme.accent, 28)
                 b.setTextColor(Theme.onAccent)
             }
             b.setOnClickListener { onPick(value) }
@@ -184,6 +189,13 @@ class Ui(val act: Activity, val box: LinearLayout, val back: Int = Theme.bg) {
         inner.setPadding(dp(20), dp(16), dp(20), dp(20))
         val scroll = ScrollView(act)
         scroll.addView(inner)
+        // Closing a pop-up ends whatever it was testing.
+        scroll.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(v: View) {}
+            override fun onViewDetachedFromWindow(v: View) {
+                act.window.decorView.post { RingTest.stop() }
+            }
+        })
         fun redraw() {
             inner.removeAllViews()
             scroll.background = rounded(Theme.surface, 28).also {
@@ -219,7 +231,7 @@ class Ui(val act: Activity, val box: LinearLayout, val back: Int = Theme.bg) {
         input.setHintTextColor(Theme.fit(Theme.dim, Theme.raised))
         input.highlightColor = Theme.accent and 0x66FFFFFF
         if (Build.VERSION.SDK_INT >= 29) input.textCursorDrawable?.setTint(Theme.ink(Theme.raised))
-        input.background = rounded(Theme.raised, 12)
+        input.background = outlined(Theme.raised, 12)
         input.setPadding(dp(14), dp(12), dp(14), dp(12))
         box.addView(input, full(10))
         return input

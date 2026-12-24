@@ -39,8 +39,8 @@ fun Ui.lightSettings(app: MainActivity) {
     note(if (bulbs.isEmpty()) "No lights found yet." else "Lights: " + bulbs.joinToString(", ") { it.name })
     label("SCENES")
     val scenes = Govee.scenes(app)
-    if (scenes.isEmpty()) note("None yet. Make one, then pick it in any alarm under Sound, vibration, light.")
-    for (s in scenes) setting(s.name, if (s.fadeMinutes > 0) "fade ${s.fadeMinutes} min" else "at once") { sceneSheet(app, s) }
+    if (scenes.isEmpty()) note("None yet. Make one, then pick it in any alarm under Govee lights.")
+    for (s in scenes) setting(s.name, "") { sceneSheet(app, s) }
     if (bulbs.isNotEmpty()) button("+ New scene", true) {
         sceneSheet(app, LightScene(UUID.randomUUID().toString().take(8), "Scene ${scenes.size + 1}", 0, bulbs.map { it.copy(mode = "white") }))
     }
@@ -69,12 +69,6 @@ private fun Ui.sceneSheet(app: MainActivity, start: LightScene) {
         }
         val name = field(s.name, "Name")
         name.addTextChangedListener(afterText { s = s.copy(name = it.ifBlank { "Scene" }) })
-        setting("Fade in", if (s.fadeMinutes == 0) "Off" else "${s.fadeMinutes} min") {
-            askNumber("Fade in (minutes, 0 is off)", s.fadeMinutes, 0, 60, listOf(0, 5, 10, 30)) {
-                s = s.copy(fadeMinutes = it)
-                redraw()
-            }
-        }
         s.bulbs.forEachIndexed { i, b ->
             card {
                 label(b.name.uppercase())
@@ -102,10 +96,11 @@ private fun Ui.sceneSheet(app: MainActivity, start: LightScene) {
                 }
             }
         }
-        row(
-            "Try it now" to { keep(); Prefs(act).lightsLast = ""; LightService.start(act, s.id, false, restart = true) },
-            "Try with fade" to { keep(); Prefs(act).lightsLast = ""; LightService.start(act, s.id, true, restart = true) }
-        )
+        button("\u25B6  Test this scene") {
+            keep()
+            Prefs(act).lightsLast = ""
+            LightService.start(act, s.id, 0, restart = true)
+        }
         button("Delete scene") {
             deleted = true
             Govee.saveScenes(app, Govee.scenes(app).filter { it.id != s.id })

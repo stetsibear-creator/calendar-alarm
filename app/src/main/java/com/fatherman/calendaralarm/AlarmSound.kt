@@ -7,7 +7,6 @@ import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.media.MediaPlayer
 import android.media.RingtoneManager
-import android.media.audiofx.LoudnessEnhancer
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -24,7 +23,12 @@ class AlarmSound(private val ctx: Context, private val ring: Ring) {
     private val handler = Handler(Looper.getMainLooper())
 
     private var player: MediaPlayer? = null
-    private var booster: LoudnessEnhancer? = null
+    /** Percent of the phone's highest alarm volume; the Test slider moves it while it plays. */
+    var loudness = ring.loudness
+        set(v) {
+            field = v
+            if (active) keepVolumeUp()
+        }
     private var sourceIndex = 0
     private var active = false
     private var startedAt = 0L
@@ -78,11 +82,24 @@ class AlarmSound(private val ctx: Context, private val ring: Ring) {
         }
     }
 
-    private fun position(): Int = try {
+    fun position(): Int = try {
         val p = player
         if (p != null && p.isPlaying) p.currentPosition else -1
     } catch (_: Throwable) {
         -1
+    }
+
+    fun length(): Int = try {
+        player?.duration ?: 0
+    } catch (_: Throwable) {
+        0
+    }
+
+    fun seek(ms: Int) {
+        try {
+            player?.seekTo(ms)
+        } catch (_: Throwable) {
+        }
     }
 
     private fun checkMoved(before: Int) {
@@ -162,7 +179,6 @@ class AlarmSound(private val ctx: Context, private val ring: Ring) {
                 }
                 player = mp
                 applyRamp()
-                boost(mp)
                 mp.start()
                 return
             } catch (t: Throwable) {
@@ -175,11 +191,6 @@ class AlarmSound(private val ctx: Context, private val ring: Ring) {
     }
 
     private fun release() {
-        try {
-            booster?.release()
-        } catch (_: Throwable) {
-        }
-        booster = null
         val p = player
         player = null
         if (p != null) {
@@ -198,17 +209,6 @@ class AlarmSound(private val ctx: Context, private val ring: Ring) {
         val speaker = audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
             .firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER } ?: return
         mp.setPreferredDevice(speaker)
-    }
-
-    private fun boost(mp: MediaPlayer) {
-        if (!ring.boost) return
-        try {
-            val e = LoudnessEnhancer(mp.audioSessionId)
-            e.setTargetGain(1_000) // +10 dB
-            e.enabled = true
-            booster = e
-        } catch (_: Throwable) {
-        }
     }
 
     private fun rampLevel(): Float {
@@ -232,7 +232,7 @@ class AlarmSound(private val ctx: Context, private val ring: Ring) {
 
     private fun keepVolumeUp() {
         try {
-            val target = AlarmLogic.volumeStep(audio.getStreamMaxVolume(AudioManager.STREAM_ALARM), ring.loudness)
+            val target = AlarmLogic.volumeStep(audio.getStreamMaxVolume(AudioManager.STREAM_ALARM), loudness)
             val now = audio.getStreamVolume(AudioManager.STREAM_ALARM)
             if (now == target) return
             if (store.savedVolume < 0) store.savedVolume = now

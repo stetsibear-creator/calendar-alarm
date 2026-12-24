@@ -36,14 +36,16 @@ class PuzzleViews(
     fun show(spec: String, lines: List<String> = emptyList()) {
         box.removeAllViews()
         when (Puzzles.type(spec)) {
-            Puzzles.MEMORY -> memory()
-            Puzzles.TILES -> tiles()
+            Puzzles.MEMORY -> memory(spec)
+            Puzzles.TILES -> tiles(spec)
             Puzzles.TYPE -> typing(spec, lines)
             else -> math(spec)
         }
     }
 
-    private fun title(s: String): TextView = ui.text(s, Theme.text, 18f, true).also { it.gravity = Gravity.CENTER }
+    private val GAP = ui.dp(4)
+
+    private fun title(s: String): TextView = ui.text(s, Theme.text, 22f, true).also { it.gravity = Gravity.CENTER }
 
     private fun grid(columns: Int): GridLayout {
         val g = GridLayout(act)
@@ -55,46 +57,56 @@ class PuzzleViews(
         return g
     }
 
+    /** The largest square, in pixels, that lets [columns] by [rows] of them fill the screen. */
+    private fun side(columns: Int, rows: Int): Int {
+        val m = act.resources.displayMetrics
+        return minOf((m.widthPixels - ui.dp(44)) / columns, m.heightPixels / 2 / rows) - 2 * GAP
+    }
+
     private fun square(g: GridLayout, w: Int, h: Int, text: String): Button {
         val b = ui.plainButton(text, false)
-        b.textSize = 22f
+        b.background = pressable(ui.outlined(Theme.raised), Theme.ink(Theme.raised))
+        b.textSize = 28f
         b.minWidth = 0
         b.minimumWidth = 0
         b.minHeight = 0
         b.minimumHeight = 0
         b.setPadding(0, 0, 0, 0)
         val lp = GridLayout.LayoutParams()
-        lp.width = ui.dp(w)
-        lp.height = ui.dp(h)
-        lp.setMargins(ui.dp(4), ui.dp(4), ui.dp(4), ui.dp(4))
+        lp.width = w
+        lp.height = h
+        lp.setMargins(GAP, GAP, GAP, GAP)
         g.addView(b, lp)
         return b
     }
 
     private fun math(spec: String) {
+        val total = Puzzles.repeats(spec)
         var done = 0
         var q = Puzzles.math(spec)
         var typed = ""
         val head = title("")
-        val question = ui.text("", Theme.text, 30f, true)
+        val question = ui.text("", Theme.text, 44f, true)
         question.gravity = Gravity.CENTER
-        val answer = ui.text("", Theme.accent, 24f, true)
+        val answer = ui.text("", Theme.accent, 38f, true)
         answer.gravity = Gravity.CENTER
         fun draw() {
-            head.text = "Math ${done + 1} of 3"
+            head.text = "Math ${done + 1} of $total"
             question.text = q.text + " = ?"
             answer.text = typed.ifEmpty { "_" }
         }
         val g = grid(3)
+        val wide = side(3, 1)
+        val high = minOf(side(1, 5), wide)
         for (key in listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "DEL", "0", "OK")) {
-            square(g, 88, 50, key).setOnClickListener {
+            square(g, wide, high, key).setOnClickListener {
                 when (key) {
                     "DEL" -> typed = typed.dropLast(1)
                     "OK" -> {
                         if (typed.toIntOrNull() == q.answer) done++ else head.text = "Wrong, new one"
                         typed = ""
                         q = Puzzles.math(spec)
-                        if (done == 3) {
+                        if (done == total) {
                             solved()
                             return@setOnClickListener
                         }
@@ -107,33 +119,38 @@ class PuzzleViews(
         draw()
     }
 
-    private fun memory() {
+    private fun memory(spec: String) {
+        val total = Puzzles.repeats(spec)
+        val board = Puzzles.memory(spec)
+        val count = board.side * board.side
+        fun fresh() = Puzzles.pattern(size = board.squares, cells = count)
         var round = 1
-        var target = Puzzles.pattern()
+        var target = fresh()
         val picked = HashSet<Int>()
         var showing = true
         val head = title("")
-        val g = grid(4)
-        val cells = (0 until 16).map { square(g, 66, 66, "") }
+        val g = grid(board.side)
+        val size = side(board.side, board.side)
+        val cells = (0 until count).map { square(g, size, size, "") }
         fun paint() {
             cells.forEachIndexed { i, b ->
                 val lit = if (showing) i in target else i in picked
-                b.background = ui.rounded(if (lit) Theme.accent else Theme.raised)
+                b.background = ui.outlined(if (lit) Theme.accent else Theme.raised)
                 b.contentDescription = if (lit) "lit $i" else "square $i"
             }
         }
         fun startRound(note: String) {
-            target = Puzzles.pattern()
+            target = fresh()
             picked.clear()
             showing = true
-            head.text = note + "Round $round of 3: remember the squares"
+            head.text = note + "Round $round of $total\nRemember the squares"
             paint()
             handler.removeCallbacksAndMessages(null)
             handler.postDelayed({
                 showing = false
-                head.text = "Round $round of 3: tap those ${target.size} squares"
+                head.text = "Round $round of $total\nTap those ${target.size} squares"
                 paint()
-            }, 2_500L)
+            }, board.showMs)
         }
         cells.forEachIndexed { i, b ->
             b.setOnClickListener {
@@ -145,7 +162,7 @@ class PuzzleViews(
                 picked.add(i)
                 paint()
                 if (picked.size == target.size) {
-                    if (round == 3) solved() else {
+                    if (round == total) solved() else {
                         round++
                         startRound("")
                     }
@@ -155,16 +172,24 @@ class PuzzleViews(
         startRound("")
     }
 
-    private fun tiles() {
-        var board = Puzzles.shuffled()
+    private fun tiles(spec: String) {
+        val total = Puzzles.repeats(spec)
+        fun mixed() = Puzzles.shuffled(moves = Puzzles.mixing(spec))
+        var round = 1
+        var board = mixed()
         var done = false
-        title("Put 1 to 8 in order, gap last")
+        val head = title("")
+        fun name() {
+            head.text = (if (total > 1) "Round $round of $total\n" else "") + "Put 1 to 8 in order, gap last"
+        }
+        name()
         val g = grid(3)
-        val cells = (0 until 9).map { square(g, 82, 82, "") }
+        val size = side(3, 3)
+        val cells = (0 until 9).map { square(g, size, size, "") }
         fun paint() {
             cells.forEachIndexed { i, b ->
                 b.text = if (board[i] == 0) "" else board[i].toString()
-                b.background = ui.rounded(if (board[i] == 0) Theme.bg else Theme.raised)
+                b.background = ui.outlined(if (board[i] == 0) Theme.bg else Theme.raised)
             }
         }
         cells.forEachIndexed { i, b ->
@@ -173,14 +198,21 @@ class PuzzleViews(
                 board = Puzzles.slide(board, i)
                 paint()
                 if (board == Puzzles.SOLVED) {
-                    done = true
-                    solved()
+                    if (round == total) {
+                        done = true
+                        solved()
+                    } else {
+                        round++
+                        board = mixed()
+                        name()
+                        paint()
+                    }
                 }
             }
         }
         paint()
         ui.button("Mix again") {
-            board = Puzzles.shuffled()
+            board = mixed()
             paint()
         }
     }
@@ -199,13 +231,14 @@ class PuzzleViews(
         }
         val mode = Puzzles.mode(spec)
         val percent = Puzzles.mistakes(spec)
-        val targets = Puzzles.targets(mode, from)
-        if (targets.isEmpty()) return math(Puzzles.MATH)
+        val once = Puzzles.targets(mode, from)
+        if (once.isEmpty()) return math(Puzzles.MATH)
+        val targets = (1..Puzzles.repeats(spec)).flatMap { if (mode == Puzzles.ONE) Puzzles.targets(mode, from) else once }
         var index = 0
         var done = false
         val head = title("")
         // For single words the reminders stay on screen, with the words to type marked.
-        if (mode == Puzzles.ENDS || mode == Puzzles.WORDS) list(from, targets)
+        if (mode == Puzzles.ENDS || mode == Puzzles.WORDS) list(from, once)
         val line = ui.text("", Theme.text, 24f, true)
         line.gravity = Gravity.CENTER
         val input = EditText(act)

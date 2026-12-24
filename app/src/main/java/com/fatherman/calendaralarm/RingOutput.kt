@@ -13,18 +13,21 @@ import org.json.JSONObject
 
 object RingJson {
     fun write(r: Ring): JSONObject = JSONObject()
-        .put("sound", r.sound).put("loudness", r.loudness).put("boost", r.boost).put("fade", r.fade)
+        .put("sound", r.sound).put("loudness", r.loudness).put("fade", r.fade)
         .put("snoozeMinutes", r.snoozeMinutes).put("snoozes", r.snoozes).put("again", r.again)
-        .put("vibrate", r.vibrate).put("strobe", r.strobe).put("scene", r.scene)
+        .put("vibrate", r.vibrate).put("power", r.power).put("strobe", r.strobe).put("scene", r.scene)
+        .put("lightFade", r.lightFade)
 
     fun read(o: JSONObject?): Ring? {
         if (o == null) return null
         val d = Ring()
         return Ring(
-            o.optString("sound", d.sound), o.optInt("loudness", d.loudness), o.optBoolean("boost", d.boost),
-            o.optInt("fade", d.fade), o.optInt("snoozeMinutes", d.snoozeMinutes), o.optInt("snoozes", d.snoozes),
-            o.optInt("again", d.again), o.optString("vibrate", d.vibrate), o.optString("strobe", d.strobe),
-            o.optString("scene", d.scene)
+            sound = o.optString("sound", d.sound), loudness = o.optInt("loudness", d.loudness),
+            fade = o.optInt("fade", d.fade), snoozeMinutes = o.optInt("snoozeMinutes", d.snoozeMinutes),
+            snoozes = o.optInt("snoozes", d.snoozes), again = o.optInt("again", d.again),
+            vibrate = o.optString("vibrate", d.vibrate), power = o.optInt("power", d.power),
+            strobe = o.optString("strobe", d.strobe), scene = o.optString("scene", d.scene),
+            lightFade = o.optInt("lightFade", -1)
         )
     }
 
@@ -46,13 +49,20 @@ object Buzz {
         else -> longArrayOf(0, 500, 900, 500, 2500)
     }
 
-    fun start(ctx: Context, type: String) {
+    /** [power] is a percent; 100 is Android's own upper limit, so it cannot be pushed past what is safe. */
+    fun start(ctx: Context, type: String, power: Int = 100) {
         try {
             val p = pattern(type) ?: return
             val attrs = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM)
                 .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
+            val v = ctx.getSystemService(Vibrator::class.java) ?: return
+            // Every second length is a pause.
+            val strength = (255 * power.coerceIn(10, 100) / 100).coerceIn(1, 255)
+            val effect = if (v.hasAmplitudeControl())
+                VibrationEffect.createWaveform(p, IntArray(p.size) { if (it % 2 == 0) 0 else strength }, 0)
+            else VibrationEffect.createWaveform(p, 0)
             @Suppress("DEPRECATION")
-            ctx.getSystemService(Vibrator::class.java)?.vibrate(VibrationEffect.createWaveform(p, 0), attrs)
+            v.vibrate(effect, attrs)
         } catch (_: Throwable) {
         }
     }
@@ -108,32 +118,46 @@ object Strobe {
     }
 }
 
-/** The Test button: plays an alarm's settings now, at full loudness for that alarm, without the fade. */
+/** The Test buttons: one part of an alarm, or all of it, right now and without the fade. One at a time. */
 object RingTest {
+    const val ALL = "all"
+    const val SOUND = "sound"
+    const val VIBRATION = "vibration"
+    const val FLASH = "flash"
+
     private val handler = Handler(Looper.getMainLooper())
     private var sound: AlarmSound? = null
     private var app: Context? = null
     private var ended: (() -> Unit)? = null
 
-    val playing: Boolean get() = sound != null
+    /** Which test is running, or null. */
+    var what: String? = null
+        private set
+    /** The sound being tried, as an alarm names it. */
+    var key = ""
+        private set
 
-    fun start(ctx: Context, r: Ring, onEnd: () -> Unit) {
+    fun start(ctx: Context, r: Ring, part: String, onEnd: () -> Unit) {
         stop()
         if (AlarmService.running) return
         val c = ctx.applicationContext
         app = c
         ended = onEnd
-        sound = AlarmSound(c, r.copy(fade = 0)).also { it.start() }
-        Buzz.start(c, r.vibrate)
-        Strobe.start(c, r.strobe)
-        handler.postDelayed({ stop() }, 20_000L)
+        what = part
+        key = r.sound
+        if (part == ALL || part == SOUND) sound = AlarmSound(c, r.copy(fade = 0)).also { it.start() }
+        if (part == ALL || part == VIBRATION) Buzz.start(c, r.vibrate, r.power)
+        if (part == ALL || part == FLASH) Strobe.start(c, r.strobe)
+        // Long enough to listen through a song.
+        handler.postDelayed({ stop() }, if (part == SOUND) 600_000L else 20_000L)
     }
 
     fun stop() {
-        val s = sound ?: return
-        sound = null
+        if (what == null) return
+        what = null
         handler.removeCallbacksAndMessages(null)
-        s.stop()
+        sound?.stop()
+        sound = null
         app?.let {
             Buzz.stop(it)
             Strobe.stop(it)
@@ -141,5 +165,15 @@ object RingTest {
         val e = ended
         ended = null
         e?.invoke()
+    }
+
+    fun volume(percent: Int) {
+        sound?.loudness = percent
+    }
+
+    val position: Int get() = sound?.position() ?: 0
+    val length: Int get() = sound?.length() ?: 0
+    fun seek(ms: Int) {
+        sound?.seek(ms)
     }
 }

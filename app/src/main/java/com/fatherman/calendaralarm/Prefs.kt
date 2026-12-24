@@ -37,19 +37,10 @@ class Prefs(context: Context) {
         get() = sp.getInt("maxSnoozes", 3)
         set(v) { sp.edit().putInt("maxSnoozes", v).apply() }
 
-    var rampUp: Boolean
-        get() = sp.getBoolean("rampUp", true)
-        set(v) { sp.edit().putBoolean("rampUp", v).apply() }
-
     /** Percent of the phone's highest alarm volume. The phone is set to this while an alarm rings. */
     var loudness: Int
         get() = sp.getInt("loudness", 100)
         set(v) { sp.edit().putInt("loudness", v).apply() }
-
-    /** Boosts the sound past the phone's normal highest volume. */
-    var extraLoud: Boolean
-        get() = sp.getBoolean("extraLoud", true)
-        set(v) { sp.edit().putBoolean("extraLoud", v).apply() }
 
     var vibrate: Boolean
         get() = sp.getBoolean("vibrate", true)
@@ -115,7 +106,7 @@ class Prefs(context: Context) {
 
     /** What an alarm without settings of its own uses. The values are the old app-wide settings. */
     fun usualRing() = Ring(
-        "", loudness, extraLoud, if (rampUp) rampSeconds else 0, snoozeMinutes, maxSnoozes,
+        loudness = loudness, snoozeMinutes = snoozeMinutes, snoozes = maxSnoozes,
         vibrate = if (vibrate) Ring.PULSE else ""
     )
 
@@ -180,10 +171,6 @@ class Prefs(context: Context) {
         get() = sp.getInt("arriveMinutes", -1)
         set(v) { sp.edit().putInt("arriveMinutes", v).apply() }
 
-    var rampSeconds: Int
-        get() = sp.getInt("rampSeconds", 20)
-        set(v) { sp.edit().putInt("rampSeconds", v).apply() }
-
     /** How long a touch, or the quiet button, keeps a ringing alarm quiet. */
     var quietSeconds: Int
         get() = sp.getInt("quietSeconds", 15)
@@ -195,18 +182,10 @@ class Prefs(context: Context) {
 
     private fun ids(key: String) = (sp.getString(key, "") ?: "").split(',').filter { it.isNotEmpty() }
 
-    var tomorrowRead: List<String>
-        get() = Reminders.decode(sp.getString("tomorrowRead", "") ?: "")
-        set(v) { sp.edit().putString("tomorrowRead", Reminders.encode(v)).apply() }
-
     /** A reminder time he just chose, which rings even if the morning is already answered. */
     var tomorrowForce: Long
         get() = sp.getLong("tomorrowForce", 0L)
         set(v) { sp.edit().putLong("tomorrowForce", v).apply() }
-
-    var tomorrowPuzzle: String
-        get() = sp.getString("tomorrowPuzzle", "") ?: ""
-        set(v) { sp.edit().putString("tomorrowPuzzle", v).apply() }
 
     /** Minutes after midnight for "Set tomorrow's alarms", or -1 for off. */
     var tomorrowAt: Int

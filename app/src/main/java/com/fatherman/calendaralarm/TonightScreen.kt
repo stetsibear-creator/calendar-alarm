@@ -188,33 +188,34 @@ class TonightScreen(private val app: MainActivity) {
         val warning = if (role.startsWith(Planner.WAKE + "#")) role.substringAfter('#').toInt() else -1
         val name = if (warning >= 0) "Wake-up warning " + (warning + 1)
             else Planner.ringingRoles.first { it.first == role }.second
+        val openRows = HashSet<String>()
         ui.sheet(name) { d, redraw ->
             val l = Loadouts.current(app)
             val usual = prefs.usualRing()
             fun ringFor(key: String) = l.ringAt(key) ?: if (key == Planner.WAKE_FINAL) usual.copy(snoozes = 0) else usual
-            ringButton("Sound, vibration, light, snooze", ringFor(role)) { r ->
-                Loadouts.save(app, l.copy(rings = l.rings + (role to r)))
-                redraw()
-                app.render()
+            // Read again each time: a volume change saves without drawing this anew.
+            ringRows(ringFor(role), openRows, redraw) { r ->
+                val now = Loadouts.current(app)
+                Loadouts.save(app, now.copy(rings = now.rings + (role to r)))
             }
-            puzzleButton("Puzzle", l.puzzleAt(role), l.readsAt(role)) { p, r ->
-                Loadouts.save(app, l.copy(puzzles = l.puzzles + (role to p), reads = l.reads + (role to r)))
-                redraw()
-                app.render()
+            puzzleRow(l.puzzleAt(role), l.readsAt(role), openRows, redraw) { p, r ->
+                val now = Loadouts.current(app)
+                Loadouts.save(app, now.copy(puzzles = now.puzzles + (role to p), reads = now.reads + (role to r)))
             }
             button("Copy sound settings to all alarms here") {
-                val from = ringFor(role)
+                val now = Loadouts.current(app)
+                val from = now.ringAt(role) ?: ringFor(role)
                 val keys = l.warnGaps.indices.map { Planner.warning(it) } +
                     Planner.ringingRoles.map { it.first }.filter { it != Planner.WAKE }
-                Loadouts.save(app, l.copy(rings = l.rings + keys.associateWith { ringFor(it).withOutputOf(from) }))
+                Loadouts.save(app, now.copy(rings = now.rings + keys.associateWith { (now.ringAt(it) ?: ringFor(it)).withOutputOf(from) }))
                 app.toast("Copied to all ${keys.size} alarms. Snooze was not copied.")
                 app.render()
             }
             if (warning >= 0) button("Remove this warning") {
                 d.dismiss()
-                save(l.withoutWarning(warning))
+                save(Loadouts.current(app).withoutWarning(warning))
             }
             button("Done", true) { d.dismiss() }
-        }
+        }.setOnDismissListener { app.render() }
     }
 }

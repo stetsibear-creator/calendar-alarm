@@ -5,103 +5,92 @@ import android.widget.LinearLayout
 
 /** Picking a puzzle for an alarm, with its settings, its reminders and a button to try it. */
 
-private fun summary(ui: Ui, spec: String, lines: List<String>): String = when (Puzzles.type(spec)) {
-    Puzzles.MATH -> Puzzles.levels.first { it.first == Puzzles.level(spec) }.second + " \u00B7 " +
-        Puzzles.kinds.first { it.first == Puzzles.kind(spec) }.second
-    Puzzles.TYPE -> {
-        val n = Reminders.resolve(Reminders.all(ui.act), lines).size
-        (if (n == 0) "A random saved reminder" else "$n reminder" + (if (n == 1) "" else "s")) +
-            " \u00B7 " + Puzzles.modes.first { it.first == Puzzles.mode(spec) }.second
-    }
-    else -> ""
-}
-
-fun Ui.puzzleButton(label: String, spec: String, lines: List<String>, onDone: (String, List<String>) -> Unit) {
-    // Reminders attached before they became a puzzle are still typed first.
-    val extra = if (lines.isNotEmpty() && Puzzles.type(spec) != Puzzles.TYPE) "Also types its reminders first" else summary(this, spec, lines)
-    setting(label, Puzzles.name(spec), extra) { puzzleSheet(label, spec, lines, onDone) }
-}
-
-private fun Ui.puzzleSheet(title: String, current: String, currentLines: List<String>, onDone: (String, List<String>) -> Unit) {
-    var spec = current
-    var lines = Reminders.resolve(Reminders.all(act), currentLines)
-    var typed = ""
-    var changed = false
-    val d = sheet(title) { d, redraw ->
-        fun set(new: String) {
-            spec = new
-            changed = true
-            redraw()
+private fun summary(ui: Ui, spec: String, lines: List<String>): String {
+    if (spec.isEmpty()) return if (lines.isEmpty()) "Off" else "Type reminders"
+    val n = Puzzles.repeats(spec)
+    val how = when (Puzzles.type(spec)) {
+        Puzzles.TYPE -> Reminders.resolve(Reminders.all(ui.act), lines).size.let {
+            if (it == 0) "random one" else "$it reminder" + if (it == 1) "" else "s"
         }
-        chips(Puzzles.names, Puzzles.type(spec)) { if (it != Puzzles.type(spec)) set(it) }
-        if (spec.isNotEmpty()) button("\u25B6  Try this puzzle", true) { tryPuzzle(spec, lines) }
+        else -> Puzzles.levels.first { it.first == Puzzles.level(spec) }.second.lowercase()
+    }
+    return Puzzles.name(spec) + " \u00B7 " + how + if (n > 1) " \u00B7 $n times" else ""
+}
 
-        when (Puzzles.type(spec)) {
-            Puzzles.MATH -> {
-                val level = Puzzles.level(spec)
-                val kind = Puzzles.kind(spec)
-                label("LEVEL")
-                chips(Puzzles.levels, level) { set(Puzzles.mathSpec(it, kind)) }
-                label("TYPE OF MATH")
-                chips(Puzzles.kinds, kind) { set(Puzzles.mathSpec(level, it)) }
-                note("For example: " + Puzzles.math(spec).text + ". Three in a row turn it off.")
-            }
-            Puzzles.TYPE -> {
-                val mode = Puzzles.mode(spec)
-                val percent = Puzzles.mistakes(spec)
-                label("ON THIS ALARM")
-                if (lines.isEmpty()) note("Nothing added. It will ask for a random saved reminder.")
-                for (l in lines) {
-                    val r = hrow()
-                    r.addView(label2("\u2022  " + l, 16f), LinearLayout.LayoutParams(0, -2, 1f))
-                    r.addView(iconButton(R.drawable.ic_close, "Remove " + l, Theme.dim) {
-                        lines = lines - l
-                        changed = true
-                        redraw()
-                    }, LinearLayout.LayoutParams(dp(44), dp(44)))
+/** What is typed in the reminder box, kept while the settings around it are drawn again. */
+private var draft = ""
+
+/** The puzzle setting, opening in place like the others. [onChange] only has to save. */
+fun Ui.puzzleRow(
+    current: String, currentLines: List<String>, open: MutableSet<String>, redraw: () -> Unit, onChange: (String, List<String>) -> Unit
+) = expander("puzzle", "Puzzle to turn it off", summary(this, current, currentLines), open, redraw) {
+    val spec = current
+    val lines = Reminders.resolve(Reminders.all(act), currentLines)
+    fun set(new: String, texts: List<String> = lines) {
+        onChange(new, if (Puzzles.type(new) == Puzzles.TYPE) texts else emptyList())
+        redraw()
+    }
+    chips(Puzzles.names, Puzzles.type(spec)) { if (it != Puzzles.type(spec)) set(it) }
+    if (spec.isEmpty()) {
+        // Reminders attached before they became a puzzle are still typed first.
+        if (lines.isNotEmpty()) button("Remove the ${lines.size} reminders") { set("") }
+        return@expander
+    }
+    val type = Puzzles.type(spec)
+    val level = Puzzles.level(spec)
+    val times = Puzzles.repeats(spec)
+    if (type != Puzzles.TYPE) {
+        label("DIFFICULTY")
+        chips(Puzzles.levels, level) { set(Puzzles.with(spec, level = it)) }
+    }
+    if (type == Puzzles.MATH) {
+        label("TYPE OF MATH")
+        chips(Puzzles.kinds, Puzzles.kind(spec)) { set(Puzzles.mathSpec(level, it, times)) }
+        note("For example: " + Puzzles.math(spec).text)
+    }
+    if (type == Puzzles.TYPE) {
+        val mode = Puzzles.mode(spec)
+        val percent = Puzzles.mistakes(spec)
+        label("DIFFICULTY (SPELLING MISTAKES ALLOWED)")
+        chips(Puzzles.mistakeChoices.map { it to "$it%" }, percent) { set(Puzzles.typeSpec(mode, it, times)) }
+        label("YOU TYPE")
+        chips(Puzzles.modes, mode) { set(Puzzles.typeSpec(it, percent, times)) }
+        label("ON THIS ALARM")
+        if (lines.isEmpty()) note("Nothing added. It will ask for a random saved reminder.")
+        for (l in lines) {
+            val r = hrow()
+            r.addView(label2("\u2022  " + l, 16f), LinearLayout.LayoutParams(0, -2, 1f))
+            r.addView(iconButton(R.drawable.ic_close, "Remove " + l, Theme.dim) { set(spec, lines - l) },
+                LinearLayout.LayoutParams(dp(44), dp(44)))
+        }
+        val input = field(draft, "Type a reminder")
+        input.addTextChangedListener(afterText { draft = it })
+        row(
+            "Add to alarm" to {
+                val l = draft.trim()
+                if (Puzzles.normalize(l).isNotEmpty()) {
+                    draft = ""
+                    set(spec, if (l in lines) lines else lines + l)
                 }
-                val input = field(typed, "Type a reminder")
-                input.addTextChangedListener(afterText { typed = it })
-                row(
-                    "Add to alarm" to {
-                        val l = typed.trim()
-                        if (Puzzles.normalize(l).isNotEmpty()) {
-                            if (l !in lines) lines = lines + l
-                            typed = ""
-                            changed = true
-                            redraw()
-                        }
-                    },
-                    "Save for later" to {
-                        val l = typed.trim()
-                        if (Puzzles.normalize(l).isNotEmpty()) {
-                            val all = Reminders.all(act)
-                            if (all.none { it.text == l }) Reminders.save(act, all + Reminder(Reminders.newId(), l))
-                            (act as? MainActivity)?.toast("Saved to the list")
-                            redraw()
-                        }
-                    }
-                )
-                label("SAVED (TAP ONE TO PUT IT IN THE BOX)")
-                savedReminders(redraw) {
-                    typed = it.text
+            },
+            "Save for later" to {
+                val l = draft.trim()
+                if (Puzzles.normalize(l).isNotEmpty()) {
+                    val all = Reminders.all(act)
+                    if (all.none { it.text == l }) Reminders.save(act, all + Reminder(Reminders.newId(), l))
+                    (act as? MainActivity)?.toast("Saved to the list")
                     redraw()
                 }
-                setting("You type", Puzzles.modes.first { it.first == mode }.second) {
-                    pick("You type", Puzzles.modes.map { it.second }, Puzzles.modes.indexOfFirst { it.first == mode }) {
-                        set(Puzzles.typeSpec(Puzzles.modes[it].first, percent))
-                    }
-                }
-                label("SPELLING MISTAKES ALLOWED")
-                chips(Puzzles.mistakeChoices.map { it to "$it%" }, percent) { set(Puzzles.typeSpec(mode, it)) }
             }
+        )
+        label("SAVED (TAP ONE TO PUT IT IN THE BOX)")
+        savedReminders(redraw) {
+            draft = it.text
+            redraw()
         }
-        button("Done", true) { d.dismiss() }
     }
-    // Closing it any way keeps the choices.
-    d.setOnDismissListener {
-        if (changed) onDone(spec, if (Puzzles.type(spec) == Puzzles.TYPE) lines else emptyList())
-    }
+    stepper("Times to solve it", times, 1, Puzzles.MOST_REPEATS) { set(Puzzles.with(spec, repeats = it)) }
+    button("\u25B6  Test this puzzle") { tryPuzzle(spec, lines) }
 }
 
 /** The puzzle as the alarm will show it, without anything ringing. */

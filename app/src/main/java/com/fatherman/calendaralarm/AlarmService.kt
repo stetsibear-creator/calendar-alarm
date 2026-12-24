@@ -73,7 +73,7 @@ class AlarmService : Service() {
     private var ring = Ring()
     private val buzzAgain = Runnable {
         if (running) {
-            Buzz.start(this, ring.vibrate)
+            Buzz.start(this, ring.vibrate, ring.power)
             Strobe.start(this, ring.strobe)
         }
     }
@@ -212,7 +212,7 @@ class AlarmService : Service() {
             sound = AlarmSound(this, if (first) ring else ring.copy(fade = 0)).also { it.start() }
             buzzAgain.run()
             // A snoozed alarm ringing again goes straight to the full scene.
-            if (ring.scene.isNotEmpty()) LightService.start(this, ring.scene, a.snoozeCount == 0)
+            if (ring.scene.isNotEmpty()) LightService.start(this, ring.scene, if (a.snoozeCount == 0) ring.lightFade else 0)
         }
         AlarmEngine.startHeartbeat(this)
         announce()

@@ -194,4 +194,27 @@ class PlannerTest {
         assertEquals("math", l.puzzleAt(Planner.warning(0)))
         assertEquals("", l.puzzleAt(Planner.warning(1)))
     }
+
+    @Test fun puzzleLevelsAndRepeats() {
+        // Choices saved before levels and repeats existed keep working as they did.
+        assertEquals("easy", Puzzles.level("math"))
+        assertEquals(3, Puzzles.repeats("math:hard:mix"))
+        assertEquals("medium", Puzzles.level("memory"))
+        assertEquals(3, Puzzles.repeats("memory"))
+        assertEquals(1, Puzzles.repeats("tiles"))
+        assertEquals(1, Puzzles.repeats("type:ends:20"))
+        val m = Puzzles.with("math:hard:mix", repeats = 7)
+        assertEquals(7, Puzzles.repeats(m))
+        assertEquals("hard", Puzzles.level(m))
+        assertEquals("mix", Puzzles.kind(m))
+        val t = Puzzles.with("type:ends:20", repeats = 2)
+        assertEquals(20, Puzzles.mistakes(t))
+        assertEquals(Puzzles.ENDS, Puzzles.mode(t))
+        assertEquals(2, Puzzles.repeats(t))
+        val h = Puzzles.with("memory", level = "hard")
+        val b = Puzzles.memory(h)
+        assertEquals(5, b.side)
+        assertEquals(b.squares, Puzzles.pattern(size = b.squares, cells = b.side * b.side).size)
+        assertEquals(3, Puzzles.repeats(h))
+    }
 }

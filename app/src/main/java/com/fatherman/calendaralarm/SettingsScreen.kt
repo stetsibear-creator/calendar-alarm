@@ -148,52 +148,11 @@ class SettingsScreen(private val app: MainActivity) {
 
     private fun sound(ui: Ui) = ui.section("Sounds", app.open, app::render) {
         note("Tap a name to make it the usual sound. Tap the star to put it on top. Drag \u2261 to change the order. Every sound list in the app uses this order.")
-        val favorites = prefs.favoriteSounds
-        val keys = Sounds.ordered(app)
-        val current = if (prefs.soundKey in keys) prefs.soundKey else Sounds.builtins[0].key
-        val (starred, others) = keys.partition { it in favorites }
-        fun Ui.sounds(part: List<String>, all: (List<String>) -> List<String>) = dragList(part, { new ->
-            prefs.soundOrder = all(new)
+        val current = if (prefs.soundKey in Sounds.ordered(app)) prefs.soundKey else Sounds.builtins[0].key
+        soundList(current, false, { Ring(sound = it, loudness = prefs.loudness) }, app::render) {
+            prefs.soundKey = it
             app.render()
-        }) { key, r ->
-            val name = Sounds.label(app, prefs, key)
-            val on = key in favorites
-            val star = label2(if (on) "\u2605" else "\u2606", 30f, if (on) Theme.accent else Theme.dim)
-            star.gravity = android.view.Gravity.CENTER
-            star.contentDescription = (if (on) "Unstar " else "Star ") + name
-            star.setOnClickListener {
-                prefs.favoriteSounds = if (on) favorites - key else favorites + key
-                app.render()
-            }
-            r.addView(star, android.widget.LinearLayout.LayoutParams(dp(48), dp(52)))
-            val words = label2((if (key == current) "\u25CF " else "") + name, 15f, if (key == current) Theme.accent else Theme.text)
-            words.setOnClickListener {
-                prefs.soundKey = key
-                app.stopPreview()
-                app.render()
-            }
-            r.addView(words, android.widget.LinearLayout.LayoutParams(0, -2, 1f))
-            val playing = app.previewKey == key
-            r.addView(iconButton(if (playing) R.drawable.ic_stop else R.drawable.ic_play, (if (playing) "Stop " else "Play ") + name) {
-                app.togglePreview(key)
-            }, android.widget.LinearLayout.LayoutParams(dp(44), dp(44)))
-            val file = Sounds.fileFor(app, key)
-            if (file != null) r.addView(iconButton(R.drawable.ic_close, "Delete $name", Theme.dim) {
-                confirm("Delete the imported sound \"$name\"?", "Delete") {
-                    app.stopPreview()
-                    file.delete()
-                    if (prefs.soundKey == key) prefs.soundKey = Sounds.builtins[0].key
-                    app.render()
-                }
-            }, android.widget.LinearLayout.LayoutParams(dp(44), dp(44)))
         }
-        if (starred.isNotEmpty()) {
-            label("STARRED")
-            sounds(starred) { it + others }
-            label("OTHERS")
-        }
-        sounds(others) { starred + it }
-        button("Import my own sound (mp4 or audio file)") { app.pickSound() }
         note("While an alarm rings, the phone's alarm volume is held at that alarm's loudness, then put back. It plays from the phone's own speaker, even with earbuds connected.")
     }
 

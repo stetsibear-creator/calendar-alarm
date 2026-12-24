@@ -44,17 +44,22 @@ class CalendarScreen(private val app: MainActivity) {
     /** Optional alarm settings for a whole event or one reminder; [parent] is what counts until it has its own. */
     private fun edit(ui: Ui, title: String, key: String, parent: String) {
         val prefs = app.prefs
+        val openRows = HashSet<String>()
         ui.sheet(title) { d, redraw ->
             val own = CalendarExtras.get(prefs, key)
             val e = own ?: CalendarExtras.get(prefs, parent) ?: CalendarExtras.Extra()
             fun save(new: CalendarExtras.Extra?) {
                 CalendarExtras.put(prefs, key, new)
                 app.refreshAsync()
+            }
+            // Read again each time: a volume change saves without drawing this anew.
+            fun latest() = CalendarExtras.get(prefs, key) ?: e
+            ringRows(e.ring ?: prefs.usualRing().copy(snoozes = 0), openRows, redraw) { save(latest().copy(ring = it)) }
+            puzzleRow(e.puzzle, e.read, openRows, redraw) { p, r -> save(latest().copy(puzzle = p, read = r)) }
+            if (own != null) button("Remove these settings") {
+                save(null)
                 redraw()
             }
-            ringButton("Sound, vibration, light, snooze", e.ring ?: prefs.usualRing().copy(snoozes = 0)) { save(e.copy(ring = it)) }
-            puzzleButton("Puzzle to turn it off", e.puzzle, e.read) { p, r -> save(e.copy(puzzle = p, read = r)) }
-            if (own != null) button("Remove these settings") { save(null) }
             note("If the event repeats, every repeat uses these.")
             button("Done", true) { d.dismiss() }
         }
