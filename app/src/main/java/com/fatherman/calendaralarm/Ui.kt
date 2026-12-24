@@ -59,7 +59,7 @@ class Ui(val act: Activity, val box: LinearLayout, val back: Int = Theme.bg) {
 
     /** A panel that opens and closes when its title is tapped. */
     fun section(title: String, open: MutableSet<String>, redraw: () -> Unit, build: Ui.() -> Unit) =
-        fold(title, title, "", open, redraw, build)
+        fold(title, title, "", open, redraw, build = build)
 
     fun text(s: String, color: Int = Theme.text, size: Float = 15f, bold: Boolean = false): TextView {
         val t = TextView(act)
