@@ -103,7 +103,8 @@ class TonightScreen(private val app: MainActivity) {
             }
             if (already > 0) {
                 val same = waiting.filter { it.snoozeCount == 0 }.map { it.fireAt }.toSet() == future.map { it.at }.toSet()
-                if (same) text("Saved", Theme.good)
+                if (waiting.none { it.enabled }) text("These alarms are switched off in the alarm list", Theme.warn, 16f, true)
+                else if (same) text("Saved", Theme.good)
                 else text("Not saved yet", Theme.warn, 16f, true)
             }
         }

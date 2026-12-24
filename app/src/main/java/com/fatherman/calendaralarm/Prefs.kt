@@ -208,6 +208,11 @@ class Prefs(context: Context) {
         set(v) { sp.edit().putInt("nagMinutes", v).apply() }
 
     /** The morning he chose to have no alarms (see Planner.comingMorning). */
+    /** The alarm list's folders (see Folders). */
+    var foldersJson: String
+        get() = sp.getString("folders", "") ?: ""
+        set(v) { sp.edit().putString("folders", v).apply() }
+
     /** The night last set: its group, its sleep time and its loadout. */
     var countNight: String
         get() = sp.getString("countNight", "") ?: ""

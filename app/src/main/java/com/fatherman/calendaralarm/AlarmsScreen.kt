@@ -20,29 +20,144 @@ class AlarmsScreen(private val app: MainActivity) {
         tonight(ui, saved)
         tomorrow(ui, waiting)
 
+        for ((group, list) in waiting.filter { it.source == Alarm.SOURCE_PLAN }.groupBy { it.group }) wakeUps(ui, group, list)
+
         val mine = Picking.mine(waiting)
             .sortedWith(compareBy({ !it.pinned }, { AlarmLogic.clockMinutes(it) }, { it.fireAt }))
         app.picked.retainAll(mine.map { it.id }.toSet())
-        if (mine.isEmpty()) ui.note("No alarms yet").setPadding(ui.dp(4), ui.dp(16), 0, 0)
-        for (a in mine) row(ui, a)
+        val folders = Folders.all(app)
+        val known = folders.map { it.id }.toSet()
+        if (mine.isEmpty() && folders.isEmpty()) ui.note("No alarms yet").setPadding(ui.dp(4), ui.dp(16), 0, 0)
+        for (pinned in listOf(true, false)) {
+            for (f in folders) if (f.pinned == pinned) folder(ui, f, mine.filter { it.folder == f.id })
+            for (a in mine) if (a.pinned == pinned && a.folder !in known) row(ui, a)
+        }
+    }
 
-        for ((group, list) in waiting.filter { it.source == Alarm.SOURCE_PLAN }.groupBy { it.group }) {
-            val wake = list.firstOrNull { it.role == Planner.WAKE_FINAL }
-            val title = "Wake-up " + day.format(Date((wake ?: list.last()).fireAt)) + " (" + list.size + ")"
-            ui.fold(group, title, if (wake == null) "" else "Up at " + time.format(Date(wake.fireAt)), app.open, app::render, tag = ui.badge((wake ?: list.last()).fireAt)) {
-                for (a in list) line(time.format(Date(a.fireAt)), a.title, a.label) { askDelete(this, a) }
-                button("Delete all ${list.size}") {
-                    confirm("Delete the ${list.size} alarms of this wake-up?", "Delete") {
-                        AlarmEngine.remove(app, list.map { it.id }.toSet())
-                        app.render()
-                    }
-                }
+    /** A title that opens and closes, with whatever belongs at its right end. */
+    private fun Ui.head(key: String, title: String, under: String, next: Long?, end: Ui.(LinearLayout) -> Unit): LinearLayout {
+        val r = hrow()
+        val col = vcolumn(r)
+        val name = LinearLayout(act)
+        name.gravity = android.view.Gravity.CENTER_VERTICAL
+        val words = label2((if (key in app.open) "\u25BE  " else "\u25B8  ") + title, 17f)
+        words.maxLines = 2
+        name.addView(words, LinearLayout.LayoutParams(0, -2, 1f))
+        if (next != null) name.addView(badge(next), LinearLayout.LayoutParams(-2, -2).also { it.marginStart = dp(10) })
+        col.addView(name)
+        col.addView(label2(under, 13f, Theme.dim))
+        col.background = pressable(frame(), Theme.ink(back))
+        col.setPadding(dp(12), dp(8), dp(10), dp(8))
+        col.setOnClickListener {
+            if (!app.open.remove(key)) app.open.add(key)
+            app.render()
+        }
+        end(r)
+        return col
+    }
+
+    /** One night's alarms from Tonight, always right under Tonight and the reminder. */
+    private fun wakeUps(ui: Ui, group: String, list: List<Alarm>) = ui.card {
+        val wake = list.firstOrNull { it.role == Planner.WAKE_FINAL } ?: list.last()
+        val on = list.any { it.enabled }
+        val title = "Wake-up " + day.format(Date(wake.fireAt)) + " (" + list.size + ")"
+        val under = if (!on) "Off" else if (wake.role == Planner.WAKE_FINAL) "Up at " + time.format(Date(wake.fireAt)) else "On"
+        head(group, title, under, if (on) wake.fireAt else null) { r ->
+            r.addView(bareSwitch(on, "$title on or off") {
+                AlarmEngine.switchPlan(app, group, it)
+                app.render()
+            })
+        }
+        if (group !in app.open) return@card
+        for (a in list) line(time.format(Date(a.fireAt)), a.title, a.label) { askDelete(this, a) }
+        button("Delete all ${list.size}") {
+            confirm("Delete the ${list.size} alarms of this wake-up?", "Delete") {
+                AlarmEngine.remove(app, list.map { it.id }.toSet())
+                app.render()
             }
         }
     }
 
+    /** A folder: its master switch and pin, and opened, its alarms under it. */
+    private fun folder(ui: Ui, f: Folder, inside: List<Alarm>) {
+        val key = "folder:" + f.id
+        val on = inside.count { it.enabled }
+        val picked = inside.count { it.id in app.picked }
+        val under = when {
+            inside.isEmpty() -> "Empty"
+            picked > 0 -> "$picked of ${inside.size} selected"
+            on == 0 -> "Off"
+            else -> "$on of ${inside.size} on"
+        }
+        ui.card {
+            head(key, f.name, under, inside.filter { it.enabled }.minOfOrNull { it.fireAt }) { r ->
+                r.addView(iconButton(
+                    if (f.pinned) R.drawable.ic_pin_on else R.drawable.ic_pin,
+                    (if (f.pinned) "Unpin " else "Pin ") + f.name, if (f.pinned) Theme.accent else Theme.dim
+                ) {
+                    Folders.save(app, f.copy(pinned = !f.pinned))
+                    app.render()
+                }, LinearLayout.LayoutParams(dp(44), dp(44)))
+                if (inside.isNotEmpty()) r.addView(bareSwitch(on > 0, f.name + " on or off") {
+                    AlarmEngine.switchFolder(app, f, it)
+                    app.render()
+                })
+            }.setOnLongClickListener {
+                // Holding a folder picks everything in it.
+                app.open.add(key)
+                app.picked.addAll(inside.map { it.id })
+                app.render()
+                true
+            }
+            if (key !in app.open || app.picked.isNotEmpty()) return@card
+            val r = hrow(6)
+            fun small(words: String, act: () -> Unit) {
+                val b = plainButton(words, false)
+                b.setOnClickListener { act() }
+                r.addView(b, LinearLayout.LayoutParams(0, dp(48), 1f).also {
+                    it.marginStart = dp(3)
+                    it.marginEnd = dp(3)
+                })
+            }
+            small("Rename") {
+                askText("Folder name", f.name) {
+                    if (it.isNotEmpty()) Folders.save(app, f.copy(name = it))
+                    app.render()
+                }
+            }
+            small("Delete folder") { deleteFolder(this, f, inside) }
+        }
+        if (key !in app.open || inside.isEmpty()) return
+        val under2 = LinearLayout(ui.act)
+        under2.orientation = LinearLayout.VERTICAL
+        under2.setPadding(ui.dp(14), 0, 0, 0)
+        ui.box.addView(under2, LinearLayout.LayoutParams(-1, -2))
+        for (a in inside) row(Ui(ui.act, under2, ui.back), a)
+    }
+
+    private fun deleteFolder(ui: Ui, f: Folder, inside: List<Alarm>) {
+        fun only() {
+            AlarmEngine.setFolder(app, inside.map { it.id }.toSet(), "")
+            Folders.delete(app, f.id)
+            app.render()
+        }
+        if (inside.isEmpty()) return ui.confirm("Delete the folder \"${f.name}\"?", "Delete") { only() }
+        val many = if (inside.size == 1) "alarm" else "${inside.size} alarms"
+        ui.sheet("Delete the folder \"${f.name}\"?") { d, _ ->
+            button("Delete only the folder, keep its $many", true) {
+                d.dismiss()
+                only()
+            }
+            button("Delete the folder and its $many") {
+                d.dismiss()
+                Picking.trash(app, inside, f)
+            }
+            button("Cancel") { d.dismiss() }
+        }
+    }
+
     private fun tonight(ui: Ui, saved: List<Alarm>) {
-        val next = saved.filter { it.role == Planner.WAKE_FINAL }.minOfOrNull { it.fireAt }
+        val next = saved.filter { it.role == Planner.WAKE_FINAL && it.enabled }.minOfOrNull { it.fireAt }
         ui.heroCard({ app.show(MainActivity.TONIGHT) }) {
             val r = hrow()
             val moon = ImageView(act)
@@ -272,7 +387,7 @@ class AlarmsScreen(private val app: MainActivity) {
             }
             button("Save", true) {
                 val alarm = make(name.ifBlank { "Alarm" }, minutes, date, repeat, days and 127, puzzle, read)
-                    ?.copy(ring = ring, pinned = old?.pinned ?: false)
+                    ?.copy(ring = ring, pinned = old?.pinned ?: false, folder = old?.folder ?: "")
                 if (alarm == null) app.toast(if (repeat == "days") "Pick at least one day" else "That time is already past")
                 else {
                     d.dismiss()

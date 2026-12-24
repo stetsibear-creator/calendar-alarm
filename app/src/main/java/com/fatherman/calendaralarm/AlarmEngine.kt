@@ -94,6 +94,33 @@ object AlarmEngine {
         sync(ctx)
     }
 
+    /** A folder's master switch. */
+    fun switchFolder(ctx: Context, f: Folder, on: Boolean) {
+        synchronized(lock) {
+            val s = AlarmStore(ctx)
+            s.save(AlarmLogic.switchFolder(s.load(), f.id, on, System.currentTimeMillis()))
+            AlarmLog.add(ctx, (if (on) "FOLDER ON: " else "FOLDER OFF: ") + f.name)
+        }
+        sync(ctx)
+    }
+
+    /** The switch of one night's wake-up alarms. */
+    fun switchPlan(ctx: Context, group: String, on: Boolean) {
+        synchronized(lock) {
+            val s = AlarmStore(ctx)
+            s.save(AlarmLogic.switchPlan(s.load(), group, on, System.currentTimeMillis()))
+            AlarmLog.add(ctx, if (on) "Wake-up alarms SWITCHED ON" else "Wake-up alarms SWITCHED OFF", group)
+        }
+        sync(ctx)
+    }
+
+    /** Puts alarms and their repeats in a folder, or takes them out with "". On or off stays as it is. */
+    fun setFolder(ctx: Context, ids: Set<String>, folder: String) = synchronized(lock) {
+        val s = AlarmStore(ctx)
+        val names = ids.map { it.substringBefore('@') }.toSet()
+        s.save(s.load().map { if (it.id.substringBefore('@') in names) it.copy(folder = folder, held = false) else it })
+    }
+
     /** Brings back deleted alarms (Undo). */
     fun restore(ctx: Context, alarms: List<Alarm>) {
         synchronized(lock) {
@@ -203,7 +230,7 @@ object AlarmEngine {
     /** True once the coming morning has its alarms, or he said it gets none. */
     fun covered(ctx: Context, list: List<Alarm>, now: Long): Boolean {
         val morning = Planner.comingMorning(now)
-        return Prefs(ctx).skipMorning == morning || list.any { it.role == Planner.WAKE_FINAL && it.group == morning }
+        return Prefs(ctx).skipMorning == morning || list.any { it.role == Planner.WAKE_FINAL && it.group == morning && it.enabled }
     }
 
     fun answeredTomorrow(ctx: Context) {
@@ -303,7 +330,9 @@ object AlarmEngine {
             val s = AlarmStore(ctx)
             val now = System.currentTimeMillis()
             followTimeZone(ctx, s)
-            val split = AlarmLogic.splitMissed(s.load(), now, AlarmService.running)
+            val (stale, live) = s.load().partition { AlarmLogic.stalePlan(it, now) }
+            if (stale.isNotEmpty()) s.save(live)
+            val split = AlarmLogic.splitMissed(live, now, AlarmService.running)
             missed = split.missed
             var keep = split.keep
             if (missed.isNotEmpty()) {

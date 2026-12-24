@@ -38,7 +38,11 @@ data class Alarm(
     val ring: Ring? = null,
     /** Switched off in the list: kept, but it never rings. */
     val enabled: Boolean = true,
-    val pinned: Boolean = false
+    val pinned: Boolean = false,
+    /** Id of the folder it is in, or "". */
+    val folder: String = "",
+    /** It was on when its folder was switched off, so switching the folder on brings it back. */
+    val held: Boolean = false
 ) {
     companion object {
         const val SOURCE_CALENDAR = "calendar"
@@ -119,7 +123,8 @@ object AlarmLogic {
     fun staysWhenDone(a: Alarm) = a.source == Alarm.SOURCE_REMINDER && a.repeatAt < 0 && a.role != Planner.TOMORROW
 
     fun spent(a: Alarm): Alarm = a.copy(
-        enabled = false, ringing = false, ringingSince = 0L, snoozeCount = 0, fireAt = a.eventStart, label = "Reminder"
+        enabled = false, ringing = false, ringingSince = 0L, snoozeCount = 0, fireAt = a.eventStart, label = "Reminder",
+        held = false
     )
 
     /** The on/off switch of one of his alarms, snoozed and repeating copies included. */
@@ -133,19 +138,44 @@ object AlarmLogic {
         return list.filter { it.id !in drop }.map { a ->
             when {
                 series(a) != series(target) || a.ringing -> a
-                !on -> if (a.snoozeCount > 0) spent(a) else a.copy(enabled = false)
-                a.fireAt > now -> a.copy(enabled = true)
-                a.repeatDays > 0 -> nextRepeat(a, now, zone)!!.copy(enabled = true, pinned = a.pinned)
+                !on -> if (a.snoozeCount > 0) spent(a) else a.copy(enabled = false, held = false)
+                a.fireAt > now -> a.copy(enabled = true, held = false)
+                a.repeatDays > 0 -> nextRepeat(a, now, zone)!!.copy(enabled = true, pinned = a.pinned, held = false)
                 else -> {
                     val at = Planner.nextClock(now, clockMinutes(a, zone), zone)
                     a.copy(
                         id = series(a) + "@" + at, fireAt = at, eventStart = at, enabled = true,
-                        snoozeCount = 0, label = "Reminder"
+                        snoozeCount = 0, label = "Reminder", held = false
                     )
                 }
             }
         }
     }
+
+    /**
+     * A folder's master switch. Off remembers which alarms were on; on brings back just those, or all of
+     * them if none is remembered. A ringing alarm is left alone.
+     */
+    fun switchFolder(list: List<Alarm>, folder: String, on: Boolean, now: Long, zone: TimeZone = TimeZone.getDefault()): List<Alarm> {
+        fun series(a: Alarm) = a.id.substringBefore('@')
+        val inside = list.filter { it.folder == folder && folder.isNotEmpty() && !it.ringing }
+        val change = if (!on) inside.filter { it.enabled }
+            else inside.filter { it.held && !it.enabled }.ifEmpty { inside.filter { !it.enabled } }
+        val names = change.map { series(it) }.toSet()
+        var out = list
+        for (a in change.distinctBy { series(it) }) out = switchAlarm(out, a.id, on, now, zone)
+        return if (on) out else out.map { if (series(it) in names && !it.ringing) it.copy(held = true) else it }
+    }
+
+    /** The switch of one night's wake-up alarms. Times that passed while it was off are gone, never moved to another day. */
+    fun switchPlan(list: List<Alarm>, group: String, on: Boolean, now: Long): List<Alarm> {
+        fun mine(a: Alarm) = a.source == Alarm.SOURCE_PLAN && a.group == group && !a.ringing
+        return list.filter { !(on && mine(it) && !it.enabled && it.fireAt <= now) }
+            .map { if (mine(it)) it.copy(enabled = on) else it }
+    }
+
+    /** Switched-off wake-up alarms whose time is over; nothing else would ever clear them. */
+    fun stalePlan(a: Alarm, now: Long) = a.source == Alarm.SOURCE_PLAN && !a.enabled && !a.ringing && a.fireAt <= now
 
     fun canStartRinging(a: Alarm?, now: Long): Boolean =
         a != null && a.enabled && !a.ringing && a.fireAt <= now + 2_000L

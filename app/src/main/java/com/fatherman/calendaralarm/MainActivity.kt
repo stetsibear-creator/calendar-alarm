@@ -63,7 +63,11 @@ class MainActivity : Activity() {
     /** Alarms picked by tap and hold, and the ones just deleted, for Undo. */
     val picked = LinkedHashSet<String>()
     var removed: List<Alarm> = emptyList()
+    /** The folder deleted together with [removed], if any. */
+    var removedFolder: Folder? = null
     private lateinit var actions: LinearLayout
+
+    fun refreshActions() = Picking.bar(this, actions)
 
     /** Which folding panels are open. */
     val open = HashSet<String>()
@@ -322,7 +326,7 @@ class MainActivity : Activity() {
             else -> AlarmsScreen(this).render(ui)
         }
         add.visibility = if (tab == ALARMS && picked.isEmpty()) View.VISIBLE else View.GONE
-        Picking.bar(this, actions)
+        refreshActions()
         renderTabs()
         scroll.post { scroll.scrollTo(0, y) }
     }

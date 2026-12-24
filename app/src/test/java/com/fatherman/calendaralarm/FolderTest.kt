@@ -1,0 +1,73 @@
+package com.fatherman.calendaralarm
+
+import java.util.TimeZone
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class FolderTest {
+    private val utc = TimeZone.getTimeZone("UTC")
+    private val now = 1_800_000_000_000L
+    private fun alarm(id: String, folder: String = "f", on: Boolean = true, at: Long = now + AlarmLogic.HOUR) =
+        Alarm(id, Alarm.SOURCE_REMINDER, id, "", at, at, folder = folder, enabled = on)
+    private fun plan(id: String, at: Long, on: Boolean = true) =
+        Alarm(id, Alarm.SOURCE_PLAN, id, "", at, at, group = "plan:x", enabled = on)
+    private fun List<Alarm>.on() = filter { it.enabled }.map { it.title }.toSet()
+    private fun List<Alarm>.flip(on: Boolean) = AlarmLogic.switchFolder(this, "f", on, now, utc)
+
+    @Test fun offAndOnBringsBackOnlyWhatWasOn() {
+        val list = listOf(alarm("a@1"), alarm("b@1", on = false), alarm("c@1", folder = "other"))
+        val off = list.flip(false)
+        assertEquals(setOf("c@1"), off.on())
+        assertEquals(setOf("a@1", "c@1"), off.flip(true).on())
+        assertTrue(off.flip(true).none { it.held })
+    }
+
+    @Test fun onWithNothingRememberedTurnsAllOn() {
+        val list = listOf(alarm("a@1", on = false), alarm("b@1", on = false))
+        assertEquals(setOf("a@1", "b@1"), list.flip(true).on())
+    }
+
+    @Test fun ownSwitchForgetsTheFolder() {
+        val off = listOf(alarm("a@1"), alarm("b@1")).flip(false)
+        val mine = AlarmLogic.switchAlarm(AlarmLogic.switchAlarm(off, "a@1", true, now, utc), "a@1", false, now, utc)
+        assertEquals(setOf("b@1"), mine.flip(true).on())
+    }
+
+    @Test fun ringingAlarmKeepsRinging() {
+        val list = listOf(alarm("a@1").copy(ringing = true), alarm("b@1"))
+        val off = list.flip(false)
+        assertTrue(off.first { it.id == "a@1" }.let { it.ringing && it.enabled && !it.held })
+        assertFalse(off.first { it.id == "b@1" }.enabled)
+    }
+
+    @Test fun repeatingAlarmStaysInFolderAndMovesOn() {
+        val a = alarm("a@1", at = now - AlarmLogic.HOUR).copy(repeatDays = 1, repeatAt = 420, enabled = false, held = true)
+        val on = listOf(a).flip(true).single()
+        assertTrue(on.enabled && on.fireAt > now && on.folder == "f" && !on.held)
+        assertEquals("f", AlarmLogic.nextRepeat(on, on.fireAt, utc)!!.folder)
+    }
+
+    @Test fun nothingOutsideAnyFolderIsTouched() {
+        val list = listOf(alarm("a@1", folder = ""))
+        assertEquals(list, AlarmLogic.switchFolder(list, "", false, now, utc))
+    }
+
+    @Test fun wakeUpsNeverMoveToAnotherDay() {
+        val list = listOf(plan("early", now + 1000), plan("late", now + AlarmLogic.HOUR), alarm("a@1"))
+        val off = AlarmLogic.switchPlan(list, "plan:x", false, now)
+        assertEquals(setOf("a@1"), off.on())
+        val on = AlarmLogic.switchPlan(off, "plan:x", true, now + 5000)
+        assertEquals(setOf("late", "a@1"), on.on())
+        assertEquals(2, on.size)
+        assertEquals(now + AlarmLogic.HOUR, on.first { it.id == "late" }.fireAt)
+    }
+
+    @Test fun onlySwitchedOffPastWakeUpsAreCleared() {
+        assertTrue(AlarmLogic.stalePlan(plan("a", now - 1, on = false), now))
+        assertFalse(AlarmLogic.stalePlan(plan("a", now - 1), now))
+        assertFalse(AlarmLogic.stalePlan(plan("a", now + 1, on = false), now))
+        assertFalse(AlarmLogic.stalePlan(alarm("a@1", on = false, at = now - 1), now))
+    }
+}
