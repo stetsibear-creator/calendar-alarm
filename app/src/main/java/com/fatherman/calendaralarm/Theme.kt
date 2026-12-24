@@ -24,7 +24,7 @@ object Theme {
     class Part(val key: String, val name: String, val use: String)
 
     val parts = listOf(
-        Part("bg", "Primary", "Page background"),
+        Part("bg", "Primary", "Inner boxes"),
         Part("surface", "Secondary", "Panels and boxes"),
         Part("raised", "Tertiary", "Button fills, borders, sliders"),
         Part("accent", "Accent", "Selected things and highlights")

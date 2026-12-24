@@ -76,46 +76,6 @@ class SettingsScreen(private val app: MainActivity) {
 
     private fun colors(ui: Ui) = ui.section(COLORS, app.open, app::render) {
         button("App colors", true) { colorSheet(app) }
-        label("BACKGROUND GRADIENT")
-        val shades = Theme.gradientOf(app)
-        fun keep(list: List<Int>) {
-            prefs.gradient = list.joinToString(",")
-            app.reskin()
-        }
-        shades.withIndex().chunked(4).forEach { some ->
-            val r = hrow(8)
-            for ((i, color) in some) {
-                val dot = android.view.View(act)
-                dot.background = pressable(rounded(color, 20, Hex.REGULAR).apply { setStroke(dp(2), Theme.ink(Theme.surface)) }, Theme.ink(color))
-                dot.contentDescription = "Background color ${i + 1}"
-                dot.setOnClickListener {
-                    sheet("Color ${i + 1}") { d, _ ->
-                        button("Change", true) {
-                            d.dismiss()
-                            pickColor("Color ${i + 1}", color) { new -> keep(shades.mapIndexed { j, x -> if (i == j) new or -0x1000000 else x }) }
-                        }
-                        if (shades.size > 2) button("Remove") {
-                            d.dismiss()
-                            keep(shades.filterIndexed { j, _ -> j != i })
-                        }
-                        button("Cancel") { d.dismiss() }
-                    }
-                }
-                r.addView(dot, LinearLayout.LayoutParams(0, dp(56), 1f))
-            }
-            repeat(4 - some.size) { r.addView(android.view.View(act), LinearLayout.LayoutParams(0, 1, 1f)) }
-        }
-        if (shades.size < 8) button("+ Add a color") {
-            pickColor("New color", shades.last()) { keep(shades + (it or -0x1000000)) }
-        }
-        if (prefs.gradient.isNotEmpty()) button("Reset gradient") {
-            prefs.gradient = ""
-            app.reskin()
-        }
-        var pace = prefs.gradientSpeed
-        var cells = prefs.hexSpeed
-        slider("Gradient speed", pace, 0, 10, { prefs.hexSpeed = cells; prefs.gradientSpeed = pace; app.reskin() }, "") { pace = it }
-        slider("Hexagon speed", cells, 0, 10, { prefs.hexSpeed = cells; app.reskin() }, "") { cells = it }
     }
 
     private fun icons(ui: Ui) = ui.section("App icon", app.open, app::render) {

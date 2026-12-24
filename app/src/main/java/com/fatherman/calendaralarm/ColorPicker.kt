@@ -24,7 +24,6 @@ fun Ui.colorSheet(app: MainActivity) {
     var key = Theme.parts[0].key
     val before = Theme.parts.map { Theme.colorOf(app, it.key) }
     val d = sheet("Colors") { dialog, redraw ->
-        note("Pick a color to change. Text switches between white and black by itself.")
         val swatches = HashMap<String, View>()
         for (part in Theme.parts) {
             val r = LinearLayout(act)
@@ -49,6 +48,7 @@ fun Ui.colorSheet(app: MainActivity) {
                 redraw()
             }
             box.addView(r, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = dp(8) })
+            if (part.key == "bg") subfold("gradient", "Background gradient", app.open, redraw) { gradientControls(app, redraw) }
         }
 
         val hsv = FloatArray(3)
@@ -60,26 +60,55 @@ fun Ui.colorSheet(app: MainActivity) {
         hex.gravity = Gravity.CENTER
         hex.textSize = 15f
         hex.setTextColor(Theme.fit(Theme.text, Theme.surface))
-        // The alarm screen's two colors are judged together.
-        val blend = if (key.startsWith("alarm")) TextView(act).also {
-            it.text = "6:30 AM"
-            it.textSize = 34f
-            it.gravity = Gravity.CENTER
-        } else null
-        fun paintBlend() {
-            val t = blend ?: return
-            val from = Theme.colorOf(act, "alarmTop")
-            val to = Theme.colorOf(act, "alarmBottom")
-            t.background = Hex(from, dp(20).toFloat(), Hex.CUT).gradient(from, to).also { it.setStroke(dp(1), Theme.dim) }
-            t.setTextColor(Theme.ink(Theme.blend(from, to, 0.5f)))
+        // A sample of what the chosen color paints, redrawn while he drags.
+        val demo = LinearLayout(act)
+        demo.orientation = LinearLayout.VERTICAL
+        demo.setPadding(dp(12), dp(6), dp(12), dp(12))
+        fun paintDemo() {
+            demo.removeAllViews()
+            val c = Theme.colorOf(act, key)
+            val panel = Theme.colorOf(act, "surface")
+            demo.background = rounded(panel, 18).apply { setStroke(dp(1), Theme.blend(Theme.ink(panel), panel, 0.4f)) }
+            fun sample(words: String, fill: Int, line: Int, width: Int = 1) {
+                val t = TextView(act)
+                t.text = words
+                t.textSize = 15f
+                t.gravity = Gravity.CENTER
+                t.setTextColor(Theme.ink(fill))
+                t.background = rounded(fill, 14).apply { setStroke(dp(width), line) }
+                demo.addView(t, LinearLayout.LayoutParams(-1, dp(44)).also { it.topMargin = dp(6) })
+            }
+            fun bar() {
+                val s = android.widget.SeekBar(act)
+                s.progress = 60
+                s.progressTintList = android.content.res.ColorStateList.valueOf(c)
+                s.thumbTintList = android.content.res.ColorStateList.valueOf(c)
+                s.setOnTouchListener { _, _ -> true }
+                demo.addView(s, LinearLayout.LayoutParams(-1, dp(36)).also { it.topMargin = dp(6) })
+            }
+            val edge = Theme.blend(Theme.ink(c), c, 0.45f)
+            when (key) {
+                "bg" -> sample("Inner box", c, edge)
+                "surface" -> sample("Panel", c, edge)
+                "raised" -> {
+                    sample("Button", c, edge)
+                    sample("Border", panel, c, 3)
+                    bar()
+                }
+                else -> {
+                    sample("Selected", c, edge)
+                    sample("Highlight", panel, c, 3)
+                    bar()
+                }
+            }
         }
-        paintBlend()
+        paintDemo()
         fun changed(done: Boolean) {
             val c = Color.HSVToColor(hsv)
             Prefs(act).setColorOverride(key, hexOf(c))
             swatches[key]?.background = swatch(this, c)
             hex.text = hexOf(c)
-            paintBlend()
+            paintDemo()
             wheel.invalidate()
             bar.invalidate()
             if (done) {
@@ -90,6 +119,7 @@ fun Ui.colorSheet(app: MainActivity) {
         }
         wheel.onChange = { changed(it) }
         bar.onChange = { changed(it) }
+        box.addView(demo, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = dp(12) })
         box.addView(wheel, LinearLayout.LayoutParams(dp(230), dp(230)).also {
             it.gravity = Gravity.CENTER_HORIZONTAL
             it.topMargin = dp(14)
@@ -100,8 +130,6 @@ fun Ui.colorSheet(app: MainActivity) {
             it.topMargin = dp(10)
         })
         box.addView(hex, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = dp(6) })
-
-        if (blend != null) box.addView(blend, LinearLayout.LayoutParams(-1, dp(150)).also { it.topMargin = dp(10) })
 
         button("Return this color to default") {
             Prefs(act).setColorOverride(key, "")
@@ -120,6 +148,53 @@ fun Ui.colorSheet(app: MainActivity) {
     d.setOnDismissListener {
         if (before != Theme.parts.map { Theme.colorOf(app, it.key) }) app.recreate()
     }
+}
+
+/** The moving page background: its colors and speeds. */
+private fun Ui.gradientControls(app: MainActivity, redraw: () -> Unit) {
+    val prefs = Prefs(act)
+    label("BACKGROUND GRADIENT")
+    val shades = Theme.gradientOf(app)
+    fun keep(list: List<Int>) {
+        prefs.gradient = list.joinToString(",")
+        app.reskin()
+        redraw()
+    }
+    shades.withIndex().chunked(4).forEach { some ->
+        val r = hrow(8)
+        for ((i, color) in some) {
+            val dot = android.view.View(act)
+            dot.background = pressable(rounded(color, 20, Hex.REGULAR).apply { setStroke(dp(2), Theme.ink(Theme.surface)) }, Theme.ink(color))
+            dot.contentDescription = "Background color ${i + 1}"
+            dot.setOnClickListener {
+                sheet("Color ${i + 1}") { d, _ ->
+                    button("Change", true) {
+                        d.dismiss()
+                        pickColor("Color ${i + 1}", color) { new -> keep(shades.mapIndexed { j, x -> if (i == j) new or -0x1000000 else x }) }
+                    }
+                    if (shades.size > 2) button("Remove") {
+                        d.dismiss()
+                        keep(shades.filterIndexed { j, _ -> j != i })
+                    }
+                    button("Cancel") { d.dismiss() }
+                }
+            }
+            r.addView(dot, LinearLayout.LayoutParams(0, dp(56), 1f))
+        }
+        repeat(4 - some.size) { r.addView(android.view.View(act), LinearLayout.LayoutParams(0, 1, 1f)) }
+    }
+    if (shades.size < 8) button("+ Add a color") {
+        pickColor("New color", shades.last()) { keep(shades + (it or -0x1000000)) }
+    }
+    if (prefs.gradient.isNotEmpty()) button("Reset gradient") {
+        prefs.gradient = ""
+        app.reskin()
+        redraw()
+    }
+    var pace = prefs.gradientSpeed
+    var cells = prefs.hexSpeed
+    slider("Gradient speed", pace, 0, 10, { prefs.hexSpeed = cells; prefs.gradientSpeed = pace; app.reskin() }, "") { pace = it }
+    slider("Hexagon speed", cells, 0, 10, { prefs.hexSpeed = cells; app.reskin() }, "") { cells = it }
 }
 
 private fun swatch(ui: Ui, c: Int) = ui.rounded(c, 10).also { it.setStroke(ui.dp(1), Theme.dim) }
