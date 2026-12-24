@@ -122,14 +122,13 @@ object Theme {
 
 /** The home screen icon. Android only allows ready-made icons, so each color is its own entry point. */
 object AppIcon {
-    val names = listOf("Indigo", "Black", "Forest", "Ember", "Plum")
 
     /**
      * Android closes the app when the entry it was opened from is switched off, so this is only
      * called once he has left the app.
      */
     fun apply(ctx: Context) {
-        val index = Prefs(ctx).iconIndex
+        val index = Prefs(ctx).iconIndex.coerceIn(0, IconList.images.size - 1)
         val pm = ctx.packageManager
         fun component(i: Int) = ComponentName(ctx.packageName, "com.fatherman.calendaralarm.Icon$i")
         val state = pm.getComponentEnabledSetting(component(index))
@@ -138,8 +137,13 @@ object AppIcon {
         if (index == 0 && state == PackageManager.COMPONENT_ENABLED_STATE_DEFAULT) return
         // The new one is switched on first, so there is never a moment with no icon at all.
         pm.setComponentEnabledSetting(component(index), PackageManager.COMPONENT_ENABLED_STATE_ENABLED, PackageManager.DONT_KILL_APP)
-        for (i in names.indices) {
+        for (i in IconList.images.indices) {
             if (i == index) continue
+            // Only the one that is showing has to be switched off.
+            val now = pm.getComponentEnabledSetting(component(i))
+            val showing = now == PackageManager.COMPONENT_ENABLED_STATE_ENABLED ||
+                (i == 0 && now == PackageManager.COMPONENT_ENABLED_STATE_DEFAULT)
+            if (!showing) continue
             pm.setComponentEnabledSetting(component(i), PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP)
         }
     }

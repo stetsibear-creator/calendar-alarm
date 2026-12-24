@@ -1,5 +1,9 @@
 package com.fatherman.calendaralarm
 
+import android.view.Gravity
+import android.widget.FrameLayout
+import android.widget.ImageView
+import android.widget.LinearLayout
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -73,15 +77,44 @@ class SettingsScreen(private val app: MainActivity) {
     private fun colors(ui: Ui) = ui.section(COLORS, app.open, app::render) {
         button("Open color wheel (colors the whole app)", true) { colorSheet(app) }
         label("HOME SCREEN ICON ONLY")
-        ui.note("Android only allows ready-made icons. These do not change the app's colors. A new icon shows after you leave the app.")
-        for (three in AppIcon.names.indices.chunked(3)) {
-            row(*three.map { i ->
-                ((if (prefs.iconIndex == i) "✓ " else "") + AppIcon.names[i]) to {
-                    prefs.iconIndex = i
-                    app.toast("Icon will change after you leave the app.")
-                    app.render()
-                }
-            }.toTypedArray())
+        ui.note("Pick a picture, then its colors. These do not change the app's colors. A new icon shows after you leave the app.")
+        val count = IconList.colors.size
+        val picture = prefs.iconIndex / count
+        val color = prefs.iconIndex % count
+        fun choose(p: Int, c: Int) {
+            prefs.iconIndex = p * count + c
+            app.toast("Icon will change after you leave the app.")
+            app.render()
+        }
+        ui.iconGrid(listOf(prefs.iconIndex), 1, 96, { IconList.pictures[picture] + ", " + IconList.colors[color] }, { false }) {}
+        label("PICTURE")
+        ui.iconGrid(IconList.pictures.indices.map { it * count + color }, 3, 72,
+            { IconList.pictures[it / count] }, { it == prefs.iconIndex }) { choose(it / count, color) }
+        label("ICON COLORS")
+        ui.iconGrid((0 until count).map { picture * count + it }, 5, 52,
+            { IconList.colors[it % count] }, { it == prefs.iconIndex }) { choose(picture, it % count) }
+    }
+
+    /** Home screen icons shown as pictures, [across] to a row; the chosen one has a ring. */
+    private fun Ui.iconGrid(
+        icons: List<Int>, across: Int, size: Int, name: (Int) -> String, chosen: (Int) -> Boolean, onTap: (Int) -> Unit
+    ) {
+        for (some in icons.chunked(across)) {
+            val row = LinearLayout(act)
+            for (i in some) {
+                val image = ImageView(act)
+                image.setImageResource(IconList.images[i])
+                image.contentDescription = name(i)
+                image.setPadding(dp(4), dp(4), dp(4), dp(4))
+                if (chosen(i)) image.background = rounded(Theme.raised, 16).also { it.setStroke(dp(2), Theme.accent) }
+                image.setOnClickListener { onTap(i) }
+                val cell = FrameLayout(act)
+                cell.addView(image, FrameLayout.LayoutParams(dp(size), dp(size), Gravity.CENTER))
+                row.addView(cell, LinearLayout.LayoutParams(0, -2, 1f))
+            }
+            // A short last row keeps the same column width.
+            if (across > 1) repeat(across - some.size) { row.addView(FrameLayout(act), LinearLayout.LayoutParams(0, 1, 1f)) }
+            box.addView(row, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = dp(8) })
         }
     }
 
