@@ -23,14 +23,13 @@ class AlarmsScreen(private val app: MainActivity) {
         val mine = waiting.filter { it.source != Alarm.SOURCE_CALENDAR && it.source != Alarm.SOURCE_PLAN &&
             it.source != Alarm.SOURCE_TIMER && it.role != Planner.TOMORROW }
             .sortedWith(compareBy({ !it.pinned }, { AlarmLogic.clockMinutes(it) }, { it.fireAt }))
-        if (mine.isEmpty()) ui.note("No alarms of your own yet. Tap + to add one.").setPadding(ui.dp(4), ui.dp(16), 0, 0)
+        if (mine.isEmpty()) ui.note("No alarms yet").setPadding(ui.dp(4), ui.dp(16), 0, 0)
         for (a in mine) row(ui, a)
 
         for ((group, list) in waiting.filter { it.source == Alarm.SOURCE_PLAN }.groupBy { it.group }) {
             val wake = list.firstOrNull { it.role == Planner.WAKE_FINAL }
             val title = "Wake-up " + day.format(Date((wake ?: list.last()).fireAt)) + " (" + list.size + ")"
-            ui.fold(group, title, if (wake == null) "" else "Up at " + time.format(Date(wake.fireAt)), app.open, app::render) {
-                hoursBadge((wake ?: list.last()).fireAt)
+            ui.fold(group, title, if (wake == null) "" else "Up at " + time.format(Date(wake.fireAt)), app.open, app::render, tag = ui.badge((wake ?: list.last()).fireAt)) {
                 for (a in list) line(time.format(Date(a.fireAt)), a.title, a.label) { askDelete(this, a) }
                 button("Delete all ${list.size}") {
                     confirm("Delete the ${list.size} alarms of this wake-up?", "Delete") {
@@ -51,14 +50,17 @@ class AlarmsScreen(private val app: MainActivity) {
             moon.setColorFilter(Theme.ink(back))
             r.addView(moon, LinearLayout.LayoutParams(dp(30), dp(30)).also { it.marginEnd = dp(14) })
             val col = vcolumn(r)
-            col.addView(label2("Tonight", 24f, light = true))
+            val name = LinearLayout(act)
+            name.gravity = android.view.Gravity.CENTER_VERTICAL
+            name.addView(label2("Tonight", 24f, light = true))
+            if (next != null) name.addView(badge(next), LinearLayout.LayoutParams(-2, -2).also { it.marginStart = dp(12) })
+            col.addView(name)
             val status = when {
                 next != null -> "Next wake-up " + SimpleDateFormat("EEE h:mm a", Locale.getDefault()).format(Date(next))
                 AlarmEngine.covered(app, saved, System.currentTimeMillis()) -> ""
                 else -> "No wake-up alarm is set"
             }
             if (status.isNotEmpty()) col.addView(label2(status, 14f, if (next == null) Theme.warn else Theme.dim))
-            if (next != null) Ui(act, col, back).hoursBadge(next)
             r.addView(label2("\u203A", 30f, Theme.dim))
             r.contentDescription = "Tonight"
         }
@@ -66,7 +68,6 @@ class AlarmsScreen(private val app: MainActivity) {
 
     /** One alarm: a big time, its switch and its pin. */
     private fun row(ui: Ui, a: Alarm) = ui.card {
-        if (a.enabled) hoursBadge(a.fireAt)
         val r = hrow()
         val col = vcolumn(r)
         val fade = if (a.enabled) Theme.text else Theme.dim
@@ -76,6 +77,10 @@ class AlarmsScreen(private val app: MainActivity) {
         val text = clockText(minutes)
         clock.addView(label2(text.substringBefore(' '), 40f, fade, light = true))
         clock.addView(label2(" " + text.substringAfter(' '), 16f, fade).also { it.setPadding(0, 0, 0, dp(7)) })
+        if (a.enabled) clock.addView(badge(a.fireAt), LinearLayout.LayoutParams(-2, -2).also {
+            it.marginStart = ui.dp(12)
+            it.bottomMargin = ui.dp(9)
+        })
         col.addView(clock)
         val extras = ArrayList<String>()
         extras.add(a.title)
@@ -83,11 +88,10 @@ class AlarmsScreen(private val app: MainActivity) {
         if (a.snoozeCount > 0) extras.add(a.label)
         if (a.puzzle.isNotEmpty() || a.read.isNotEmpty()) extras.add("puzzle")
         if ((a.ring?.again ?: 0) > 0) extras.add("until done")
-        col.addView(label2(extras.joinToString(" · "), 13f, Theme.dim))
-        val now = System.currentTimeMillis()
-        if (a.enabled && a.repeatDays == 0 && a.snoozeCount == 0 && a.fireAt > Planner.nextClock(now, minutes)) {
-            col.addView(label2("Set for ${AlarmLogic.hoursUntil(now, a.fireAt)} hours from now", 14f, Theme.bad))
-        }
+        col.addView(label2(extras.joinToString(" · "), 13f, Theme.dim).also {
+            it.maxLines = 1
+            it.ellipsize = android.text.TextUtils.TruncateAt.END
+        })
         r.addView(iconButton(
             if (a.pinned) R.drawable.ic_pin_on else R.drawable.ic_pin,
             (if (a.pinned) "Unpin " else "Pin ") + a.title, if (a.pinned) Theme.accent else Theme.dim
@@ -128,10 +132,13 @@ class AlarmsScreen(private val app: MainActivity) {
         }
         val isOpen = "tomorrow" in app.open
         val next = waiting.filter { it.role == Planner.TOMORROW }.minOfOrNull { it.fireAt }
-        if (next != null) hoursBadge(next)
         val r = hrow()
         val col = vcolumn(r)
-        col.addView(label2((if (isOpen) "▾  " else "▸  ") + "Set alarm reminder", 17f))
+        val name = LinearLayout(ui.act)
+        name.gravity = android.view.Gravity.CENTER_VERTICAL
+        name.addView(label2((if (isOpen) "▾  " else "▸  ") + "Set alarm reminder", 17f))
+        if (next != null && at >= 0) name.addView(badge(next), LinearLayout.LayoutParams(-2, -2).also { it.marginStart = ui.dp(10) })
+        col.addView(name)
         col.addView(label2(under, 13f, Theme.dim))
         col.background = pressable(frame(), Theme.ink(back))
         col.setPadding(dp(12), dp(8), dp(10), dp(8))

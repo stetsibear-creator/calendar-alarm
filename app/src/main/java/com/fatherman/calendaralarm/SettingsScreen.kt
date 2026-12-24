@@ -17,10 +17,10 @@ import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
 
-/** Phone setup, sound, saved reminders, calendar, log and colors. */
+/** Permissions, sound, saved reminders, calendar, log and colors. */
 class SettingsScreen(private val app: MainActivity) {
     companion object {
-        const val SETUP = "Phone setup"
+        const val SETUP = "Permissions"
         const val CALENDAR = "Google Calendar alarms"
         const val LOG = "Alarm log"
         const val COLORS = "Color schematics"
@@ -32,7 +32,8 @@ class SettingsScreen(private val app: MainActivity) {
         val problems = Health.problems(app)
         if (problems.isNotEmpty()) app.open.add(SETUP)
         ui.fold(SETUP, (if (problems.isEmpty()) "" else "\u26A0  ") + SETUP,
-            if (problems.isEmpty()) "Everything is allowed" else "${problems.size} to fix", app.open, app::render) {
+            if (problems.isEmpty()) "" else "${problems.size} to fix", app.open, app::render,
+            good = if (problems.isEmpty()) "All Good" else "") {
             for (item in Health.Item.entries) {
                 if (Health.isOk(app, item)) {
                     text("OK   " + item.label, Theme.good)
@@ -40,7 +41,6 @@ class SettingsScreen(private val app: MainActivity) {
                     button("Fix: " + item.label, true) { fix(item) }
                 }
             }
-            note("Samsung tip: also add this app to Never sleeping apps in the phone's Settings > Battery.")
         }
         sound(ui)
         ui.section("Quiet while I touch the screen", app.open, app::render) {
@@ -50,7 +50,6 @@ class SettingsScreen(private val app: MainActivity) {
                     app.render()
                 }
             }
-            note("Touching a ringing alarm's screen, or typing, keeps it quiet this long. Then it sounds again until you touch it again.")
         }
         reminders(ui)
         ui.section("Govee lights", app.open, app::render) { lightSettings(app) }
@@ -62,7 +61,7 @@ class SettingsScreen(private val app: MainActivity) {
     /** By day, and inside a day by the set of alarms. */
     private fun log(ui: Ui) = ui.section(LOG, app.open, app::render) {
         val lines = AlarmLog.read(app, 300).map { AlarmLog.parse(it) }
-        if (lines.isEmpty()) note("Nothing yet.")
+        if (lines.isEmpty()) note("Nothing yet")
         for ((day, ofDay) in lines.groupBy { it.day }) {
             subfold("log:$day", "$day (${ofDay.size})", app.open, app::render) {
                 for ((group, list) in ofDay.groupBy { it.group.ifEmpty { "Other" } }) {
@@ -75,9 +74,46 @@ class SettingsScreen(private val app: MainActivity) {
     }
 
     private fun colors(ui: Ui) = ui.section(COLORS, app.open, app::render) {
-        button("Open color wheel (colors the whole app)", true) { colorSheet(app) }
-        label("HOME SCREEN ICON ONLY")
-        ui.note("Pick a picture, then its colors. These do not change the app's colors. A new icon shows after you leave the app.")
+        button("App colors", true) { colorSheet(app) }
+        label("BACKGROUND GRADIENT")
+        val shades = Theme.gradientOf(app)
+        fun keep(list: List<Int>) {
+            prefs.gradient = list.joinToString(",")
+            app.reskin()
+        }
+        shades.withIndex().chunked(4).forEach { some ->
+            val r = hrow(8)
+            for ((i, color) in some) {
+                val dot = android.view.View(act)
+                dot.background = pressable(rounded(color, 20, Hex.REGULAR).apply { setStroke(dp(2), Theme.ink(Theme.surface)) }, Theme.ink(color))
+                dot.contentDescription = "Background color ${i + 1}"
+                dot.setOnClickListener {
+                    sheet("Color ${i + 1}") { d, _ ->
+                        button("Change", true) {
+                            d.dismiss()
+                            pickColor("Color ${i + 1}", color) { new -> keep(shades.mapIndexed { j, x -> if (i == j) new or -0x1000000 else x }) }
+                        }
+                        if (shades.size > 2) button("Remove") {
+                            d.dismiss()
+                            keep(shades.filterIndexed { j, _ -> j != i })
+                        }
+                        button("Cancel") { d.dismiss() }
+                    }
+                }
+                r.addView(dot, LinearLayout.LayoutParams(0, dp(56), 1f))
+            }
+            repeat(4 - some.size) { r.addView(android.view.View(act), LinearLayout.LayoutParams(0, 1, 1f)) }
+        }
+        if (shades.size < 8) button("+ Add a color") {
+            pickColor("New color", shades.last()) { keep(shades + (it or -0x1000000)) }
+        }
+        if (prefs.gradient.isNotEmpty()) button("Reset gradient") {
+            prefs.gradient = ""
+            app.reskin()
+        }
+        var pace = prefs.gradientSpeed
+        slider("Movement speed", pace, 0, 10, { prefs.gradientSpeed = pace; app.reskin() }, "") { pace = it }
+        label("HOME SCREEN ICON")
         val count = IconList.colors.size
         val picture = prefs.iconIndex / count
         val color = prefs.iconIndex % count
@@ -121,7 +157,6 @@ class SettingsScreen(private val app: MainActivity) {
 
     /** The lines he can drop into an alarm's "Type reminders" puzzle. */
     private fun reminders(ui: Ui) = ui.section("Saved reminders", app.open, app::render) {
-        note("Add them to an alarm under Puzzle, then Type reminders. Tap one here to change or delete it.")
         savedReminders(app::render) { item ->
             sheet("Reminder") { d, _ ->
                 var text = item.text
@@ -148,13 +183,11 @@ class SettingsScreen(private val app: MainActivity) {
     }
 
     private fun sound(ui: Ui) = ui.section("Sounds", app.open, app::render) {
-        note("Tap a name to make it the usual sound. Tap the star to put it on top. Drag \u2261 to change the order. Every sound list in the app uses this order.")
         val current = if (prefs.soundKey in Sounds.ordered(app)) prefs.soundKey else Sounds.builtins[0].key
         soundList(current, false, { Ring(sound = it, loudness = prefs.loudness) }, app::render) {
             prefs.soundKey = it
             app.render()
         }
-        note("While an alarm rings, the phone's alarm volume is held at that alarm's loudness, then put back. It plays from the phone's own speaker, even with earbuds connected.")
     }
 
     private fun calendar(ui: Ui) = ui.section(CALENDAR, app.open, app::render) {
@@ -192,7 +225,6 @@ class SettingsScreen(private val app: MainActivity) {
                 }
             }.toTypedArray())
         }
-        note("Calendar alarms ring until you tap \"I read it\" or one of these. For a sound, snooze or puzzle of its own, tap the alarm in the Calendar tab.")
         calendars(this)
     }
 

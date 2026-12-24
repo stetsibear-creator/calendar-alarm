@@ -52,7 +52,7 @@ class TonightScreen(private val app: MainActivity) {
             big.background = pressable(frame(20, Hex.POINTED), Theme.ink(back))
             big.setOnClickListener { askTime(l.readyAt, "Up and ready by") { save(l.copy(readyAt = it)) } }
             box.addView(big)
-            note("Up and ready by, " + day.format(Date(ready)) + ". Tap the time to change it.").gravity = Gravity.CENTER
+            note("Up and ready by " + day.format(Date(ready))).gravity = Gravity.CENTER
             switch("I have to be somewhere", somewhere) {
                 prefs.somewhere = it
                 app.render()
@@ -62,14 +62,29 @@ class TonightScreen(private val app: MainActivity) {
                     (if (already > 0) "What replacing would set" else "What will be set") + " (" + future.size + " alarms)",
                     Theme.text, 16f, true
                 )
-                for (p in future) {
+                // Past ones stay in the list, with a red X over their time.
+                for (p in plan) {
+                    val gone = p.at <= now
                     val extras = ArrayList<String>()
                     if (p.quiet) extras.add("notification with sound")
                     if (!p.quiet && l.puzzleAt(p.key).isNotEmpty()) extras.add("puzzle: " + Puzzles.name(l.puzzleAt(p.key)))
-                    line(time.format(Date(p.at)), p.title, extras.joinToString(", "))
-                }
-                if (past.isNotEmpty()) {
-                    text("Already past, will not be set: " + past.joinToString(", ") { it.title + " " + dayTime.format(Date(it.at)) }, Theme.warn)
+                    val r = hrow(6)
+                    r.background = rounded(Theme.surface, 12).apply { setStroke(dp(1), android.graphics.Color.BLACK) }
+                    r.setPadding(dp(12), dp(8), dp(10), dp(8))
+                    val row = Ui(act, r, Theme.surface)
+                    val when_ = android.widget.FrameLayout(act)
+                    when_.addView(row.label2(time.format(Date(p.at)), 16f, Theme.accent))
+                    if (gone) {
+                        val x = row.label2("\u2715", 26f, Theme.bad)
+                        x.gravity = Gravity.CENTER
+                        x.includeFontPadding = false
+                        x.contentDescription = "Past, will not be set"
+                        when_.addView(x, android.widget.FrameLayout.LayoutParams(-1, -1))
+                    }
+                    r.addView(when_, android.widget.LinearLayout.LayoutParams(dp(80), -2))
+                    val col = row.vcolumn(r)
+                    col.addView(row.label2(p.title, 16f, if (gone) Theme.dim else Theme.text))
+                    if (extras.isNotEmpty()) col.addView(row.label2(extras.joinToString(", "), 13f, Theme.dim))
                 }
             }
             button(if (already > 0) "Replace the alarms for ${day.format(Date(wake))}" else "Set these ${future.size} alarms", true) {
@@ -85,8 +100,8 @@ class TonightScreen(private val app: MainActivity) {
             }
             if (already > 0) {
                 val same = waiting.filter { it.snoozeCount == 0 }.map { it.fireAt }.toSet() == future.map { it.at }.toSet()
-                if (same) text("Set: $already alarms are waiting.", Theme.good)
-                else text("NOT saved yet: the alarms now set are different from this list. Tap Replace to use these times.", Theme.warn, 16f, true)
+                if (same) text("Saved", Theme.good)
+                else text("Not saved yet", Theme.warn, 16f, true)
             }
         }
 
@@ -124,7 +139,6 @@ class TonightScreen(private val app: MainActivity) {
 
     /** Everything a loadout holds: its name, its numbers, and the chain from getting ready for bed to leaving. */
     private fun settings(ui: Ui, l: Loadout, ready: Long, somewhere: Boolean, count: Int) = with(ui) {
-        note("Changes save as you make them. Alarms already set keep the old choices until you set them again.")
         setting("Name", l.name) {
             askText("Loadout name", l.name) { if (it.isNotEmpty()) save(l.copy(name = it)) }
         }
@@ -136,7 +150,6 @@ class TonightScreen(private val app: MainActivity) {
         minutes("Be early", l.early, 0, 120, listOf(0, 5, 10, 15)) { l.copy(early = it) }
 
         label("THE ALARMS IN ORDER")
-        note("Tap an alarm to rename it, delete it or change its sound. Tap a time between two alarms to change it.")
         val times = Planner.times(l, ready, somewhere)
         val steps = l.steps()
         val mine = l.added.sortedBy { times.getValue(it.key) }.toMutableList()
@@ -148,7 +161,7 @@ class TonightScreen(private val app: MainActivity) {
             if (key == Planner.LEAVE_SOON) extras.add("notification with sound")
             l.puzzleAt(key).takeIf { it.isNotEmpty() && key != Planner.LEAVE_SOON }?.let { extras.add("puzzle: " + Puzzles.name(it)) }
             val r = hrow(8)
-            r.background = pressable(outlined(back, 14), Theme.ink(back))
+            r.background = pressable(frame(14), Theme.ink(back))
             r.minimumHeight = dp(56)
             r.setPadding(dp(12), dp(6), dp(10), dp(6))
             r.addView(label2(time.format(Date(times.getValue(key))), 16f, Theme.accent), android.widget.LinearLayout.LayoutParams(dp(80), -2))
@@ -270,7 +283,6 @@ class TonightScreen(private val app: MainActivity) {
                 }
                 chips(Planner.stepNames.keys.map { it to l.nameOf(it) }, own.near) { move(own.copy(near = it)) }
             }
-            if (chime) note("A notification with a sound for 10 seconds. Nothing to turn off.")
             // Read again each time: a volume change saves without drawing this anew.
             ringRows(ringFor(l, key), openRows, redraw, chime = chime) { r -> change { it.copy(rings = it.rings + (key to r)) } }
             if (!chime) puzzleRow(l.puzzleAt(key), l.readsAt(key), openRows, redraw) { p, r ->

@@ -41,9 +41,7 @@ class Ui(val act: Activity, val box: LinearLayout, val back: Int = Theme.bg) {
 
     /** A border with nothing inside, for things that can be tapped but are not filled buttons. */
     fun frame(radius: Int = 12, style: Int = Hex.CUT, on: Boolean = false) =
-        outlinedClear(radius, style).apply { setStroke(dp(if (on) 2 else 1), if (on) Theme.fit(Theme.accent, back) else edge()) }
-
-    private fun outlinedClear(radius: Int, style: Int) = rounded(Color.TRANSPARENT, radius, style)
+        rounded(Theme.buttonFill(back), radius, style).apply { setStroke(dp(if (on) 2 else 1), if (on) Theme.fit(Theme.accent, back) else edge()) }
 
     private fun full(top: Int = 0) = LinearLayout.LayoutParams(
         LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
@@ -70,8 +68,14 @@ class Ui(val act: Activity, val box: LinearLayout, val back: Int = Theme.bg) {
         t.textSize = size
         if (bold) t.setTypeface(Typeface.DEFAULT, Typeface.BOLD)
         t.setPadding(0, dp(3), 0, dp(3))
+        lift(t)
         box.addView(t, full())
         return t
+    }
+
+    /** Words lying straight on the moving background get a shadow so they stay readable. */
+    fun lift(t: TextView) {
+        if (back == Theme.page) t.setShadowLayer(dp(4).toFloat(), 0f, dp(1).toFloat(), Theme.ink(Theme.ink(back)))
     }
 
     fun note(s: String) = text(s, Theme.dim, 13f)
@@ -91,7 +95,7 @@ class Ui(val act: Activity, val box: LinearLayout, val back: Int = Theme.bg) {
         b.isAllCaps = false
         b.textSize = if (main) 18f else 15f
         b.setTextColor(if (main) Theme.onAccent else Theme.ink(Theme.raised))
-        b.background = pressable(outlined(if (main) Theme.accent else Theme.raised, 16, style = Hex.POINTED), if (main) Theme.onAccent else Theme.ink(Theme.raised))
+        b.background = pressable(outlined(if (main) Theme.accent else Theme.buttonFill(back), 16, style = Hex.POINTED), if (main) Theme.onAccent else Theme.ink(Theme.raised))
         b.stateListAnimator = null
         b.minHeight = dp(if (main) 56 else 46)
         b.minimumHeight = b.minHeight
@@ -299,7 +303,6 @@ class Ui(val act: Activity, val box: LinearLayout, val back: Int = Theme.bg) {
                 typeNumber(title, v) { set(it) }
             }) { v = it + min }
             if (presets.isNotEmpty()) chips(presets.map { it to show(it) }, v) { set(it) }
-            note("Slide up or down. Tap the middle number to type it.").gravity = Gravity.CENTER
             buttonsUnder(d, "Save") { onOk(v) }
         }
     }
@@ -364,7 +367,6 @@ class Ui(val act: Activity, val box: LinearLayout, val back: Int = Theme.bg) {
                 }
             }
             paint()
-            note("Tap a button to jump to it. Tap it twice to change it.").gravity = Gravity.CENTER
             buttonsUnder(d, "Save") { onOk(v) }
         }
     }
@@ -398,7 +400,6 @@ class Ui(val act: Activity, val box: LinearLayout, val back: Int = Theme.bg) {
         var picked = minutes
         sheet(title) { d, _ ->
             timeWheels(picked) { picked = it }
-            note("Slide up or down. Tap a middle number to type it.").gravity = Gravity.CENTER
             buttonsUnder(d, "Set time") { onOk(picked) }
         }
     }

@@ -56,7 +56,6 @@ fun Ui.puzzleRow(
         label("YOU TYPE")
         chips(Puzzles.modes, mode) { set(Puzzles.typeSpec(it, percent, times)) }
         label("ON THIS ALARM")
-        if (lines.isEmpty()) note("Nothing added. It will ask for a random saved reminder.")
         for (l in lines) {
             val r = hrow()
             r.addView(label2("\u2022  " + l, 16f), LinearLayout.LayoutParams(0, -2, 1f))
@@ -113,14 +112,16 @@ private fun Ui.tryPuzzle(spec: String, lines: List<String>) {
 fun Ui.savedReminders(redraw: () -> Unit, onTap: (Reminder) -> Unit) {
     val all = Reminders.all(act)
     if (all.isEmpty()) {
-        note("None saved yet.")
+        note("None yet")
         return
     }
     val (starred, others) = all.partition { it.star }
     fun Ui.part(list: List<Reminder>, whole: (List<Reminder>) -> List<Reminder>) =
-        dragList(list, { Reminders.save(act, whole(it)); redraw() }, edge = { outlined(back, 10) }) { item, r ->
-            val star = label2(if (item.star) "\u2605" else "\u2606", 28f, if (item.star) Theme.accent else Theme.dim)
-            star.gravity = Gravity.CENTER
+        dragList(list, { Reminders.save(act, whole(it)); redraw() }) { item, r ->
+            val star = android.widget.ImageView(act)
+            star.setImageResource(if (item.star) R.drawable.ic_star else R.drawable.ic_star_off)
+            star.setColorFilter(Theme.fit(if (item.star) Theme.accent else Theme.text, back))
+            star.setPadding(dp(10), dp(10), dp(10), dp(10))
             star.contentDescription = (if (item.star) "Unstar " else "Star ") + item.text
             star.background = pressable(frame(10, Hex.REGULAR), Theme.ink(back))
             star.setOnClickListener {
@@ -129,9 +130,10 @@ fun Ui.savedReminders(redraw: () -> Unit, onTap: (Reminder) -> Unit) {
             }
             r.addView(star, LinearLayout.LayoutParams(dp(44), dp(48)))
             val words = label2(item.text, 15f)
-            words.setPadding(dp(4), dp(10), 0, dp(10))
+            words.setPadding(dp(16), dp(10), dp(12), dp(10))
+            words.background = pressable(frame(14, Hex.POINTED), Theme.ink(back))
             words.setOnClickListener { onTap(item) }
-            r.addView(words, LinearLayout.LayoutParams(0, -2, 1f))
+            r.addView(words, LinearLayout.LayoutParams(0, -2, 1f).also { it.marginStart = dp(3) })
         }
     if (starred.isNotEmpty()) part(starred) { it + others }
     if (others.isNotEmpty()) part(others) { starred + it }

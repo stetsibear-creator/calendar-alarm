@@ -27,6 +27,7 @@ fun Ui.label2(s: String, size: Float, color: Int = Theme.text, light: Boolean = 
     t.text = Theme.ampm(s, back)
     t.textSize = size
     t.setTextColor(Theme.fit(color, back))
+    lift(t)
     if (light) t.typeface = android.graphics.Typeface.create("sans-serif-light", android.graphics.Typeface.NORMAL)
     return t
 }
@@ -91,6 +92,7 @@ fun Ui.stepper(name: String, value: Int, min: Int, max: Int, onChange: (Int) -> 
     fun round(s: String, what: String, on: Boolean, to: Int) {
         val t = label2(s, 22f, Theme.text)
         t.gravity = Gravity.CENTER
+        t.includeFontPadding = false
         t.background = pressable(outlined(Theme.raised, 20, style = Hex.REGULAR), Theme.ink(Theme.raised))
         t.setTextColor(Theme.ink(Theme.raised))
         t.alpha = if (on) 1f else 0.35f
@@ -138,14 +140,15 @@ fun Ui.styleSwitch(w: Switch) {
         setStroke(dp(1), edge())
         setSize(dp(56), dp(32))
     }
+    // Dull green when on, dull red when off.
+    val green = Theme.blend(android.graphics.Color.parseColor("#35A862"), Theme.surface, 0.45f)
+    val red = Theme.blend(android.graphics.Color.parseColor("#C24A45"), Theme.surface, 0.45f)
+    val knob = Theme.blend(Theme.ink(Theme.surface), Theme.surface, 0.8f)
     val checked = intArrayOf(android.R.attr.state_checked)
-    w.thumbDrawable = StateListDrawable().apply {
-        addState(checked, thumb(Theme.onAccent))
-        addState(intArrayOf(), thumb(Theme.fit(Theme.dim, back)))
-    }
+    w.thumbDrawable = thumb(knob)
     w.trackDrawable = StateListDrawable().apply {
-        addState(checked, track(Theme.accent))
-        addState(intArrayOf(), track(Theme.raised))
+        addState(checked, track(green))
+        addState(intArrayOf(), track(red))
     }
     w.thumbTintList = null
     w.trackTintList = null
@@ -175,10 +178,12 @@ fun <T> Ui.dragList(items: List<T>, onMove: (List<T>) -> Unit, height: Int = 52,
         val r = LinearLayout(act)
         r.orientation = LinearLayout.HORIZONTAL
         r.gravity = Gravity.CENTER_VERTICAL
-        val handle = label2("\u2261", 26f, Theme.dim)
-        handle.gravity = Gravity.CENTER
+        val handle = ImageView(act)
+        handle.setImageResource(R.drawable.ic_drag)
+        handle.setColorFilter(Theme.ink(Theme.buttonFill(back)))
+        handle.setPadding(dp(8), dp(8), dp(8), dp(8))
         handle.contentDescription = "Drag to move"
-        handle.background = frame(8)
+        handle.background = frame(10, Hex.REGULAR)
         r.addView(handle, LinearLayout.LayoutParams(dp(36), dp(height)))
         val content = LinearLayout(act)
         content.orientation = LinearLayout.HORIZONTAL
@@ -186,7 +191,7 @@ fun <T> Ui.dragList(items: List<T>, onMove: (List<T>) -> Unit, height: Int = 52,
         r.addView(content, LinearLayout.LayoutParams(0, -2, 1f))
         Ui(act, content, back).fill(item, content)
         if (edge != null) r.background = edge(item)
-        list.addView(r, LinearLayout.LayoutParams(-1, -2).also { if (edge != null) it.topMargin = dp(4) })
+        list.addView(r, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = dp(6) })
 
         var startY = 0f
         var target = from

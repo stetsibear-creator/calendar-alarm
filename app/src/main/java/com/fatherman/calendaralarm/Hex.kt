@@ -7,7 +7,6 @@ import android.graphics.Outline
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PixelFormat
-import android.graphics.RadialGradient
 import android.graphics.Rect
 import android.graphics.Shader
 import android.graphics.drawable.Drawable
@@ -130,60 +129,4 @@ class Hex(private val fill: Int, private val cut: Float, private val style: Int)
 
     @Deprecated("Deprecated in Java")
     override fun getOpacity() = PixelFormat.TRANSLUCENT
-}
-
-/** A page background: a color or a gradient with a faint honeycomb over it, glowing a little at the top. */
-class Honeycomb(
-    private val top: Int, private val bottom: Int, private val line: Int, private val glow: Int, private val density: Float
-) : Drawable() {
-    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val cells = Path()
-
-    override fun onBoundsChange(b: Rect) {
-        cells.reset()
-        val side = 30f * density
-        val across = side * sqrt(3f)
-        var row = 0
-        var y = b.top.toFloat()
-        while (y < b.bottom + side) {
-            var x = b.left + if (row % 2 == 0) 0f else across / 2
-            while (x < b.right + across) {
-                cells.moveTo(x, y - side)
-                cells.lineTo(x + across / 2, y - side / 2)
-                cells.lineTo(x + across / 2, y + side / 2)
-                cells.lineTo(x, y + side)
-                cells.lineTo(x - across / 2, y + side / 2)
-                cells.lineTo(x - across / 2, y - side / 2)
-                cells.close()
-                x += across
-            }
-            y += side * 1.5f
-            row++
-        }
-    }
-
-    override fun draw(canvas: Canvas) {
-        val b = bounds
-        paint.style = Paint.Style.FILL
-        paint.alpha = 255
-        paint.shader = LinearGradient(0f, b.top.toFloat(), 0f, b.bottom.toFloat(), top, bottom, Shader.TileMode.CLAMP)
-        canvas.drawRect(b, paint)
-        paint.shader = RadialGradient(
-            b.exactCenterX(), b.top.toFloat(), b.width() * 1.1f,
-            (glow and 0x00FFFFFF) or 0x38000000, glow and 0x00FFFFFF, Shader.TileMode.CLAMP
-        )
-        canvas.drawRect(b, paint)
-        paint.shader = null
-        paint.style = Paint.Style.STROKE
-        paint.strokeWidth = density
-        paint.color = line
-        paint.alpha = 16
-        canvas.drawPath(cells, paint)
-    }
-
-    override fun setAlpha(alpha: Int) {}
-    override fun setColorFilter(colorFilter: ColorFilter?) {}
-
-    @Deprecated("Deprecated in Java")
-    override fun getOpacity() = PixelFormat.OPAQUE
 }

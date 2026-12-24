@@ -221,6 +221,16 @@ class Prefs(context: Context) {
 
     fun setColorOverride(part: String, hex: String) = sp.edit().putString("color_$part", hex).apply()
 
+    /** The background's colors as numbers, or "" for the two that follow the app's colors. */
+    var gradient: String
+        get() = sp.getString("gradient", "") ?: ""
+        set(v) = sp.edit().putString("gradient", v).apply()
+
+    /** How fast the background moves, 0 (still) to 10. */
+    var gradientSpeed: Int
+        get() = sp.getInt("gradientSpeed", 3)
+        set(v) = sp.edit().putInt("gradientSpeed", v).apply()
+
     var iconIndex: Int
         get() = sp.getInt("iconIndex", 0)
         set(v) { sp.edit().putInt("iconIndex", v).apply() }

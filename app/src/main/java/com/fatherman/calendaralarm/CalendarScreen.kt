@@ -9,7 +9,6 @@ class CalendarScreen(private val app: MainActivity) {
     fun render(ui: Ui) {
         val prefs = app.prefs
         val fmt = SimpleDateFormat("EEE MMM d, h:mm a", Locale.getDefault())
-        val last = prefs.lastRefresh
         ui.row(
             "Check now" to {
                 app.refreshAsync()
@@ -17,17 +16,15 @@ class CalendarScreen(private val app: MainActivity) {
             },
             "Calendar settings" to { app.settings(SettingsScreen.CALENDAR) }
         )
-        ui.note("Last checked: " + if (last == 0L) "never" else fmt.format(Date(last)))
         if (prefs.lastError.isNotEmpty()) ui.text("Problem: " + prefs.lastError, Theme.bad)
 
         val waiting = AlarmEngine.all(app).filter { it.source == Alarm.SOURCE_CALENDAR && !it.ringing }.sortedBy { it.fireAt }
-        if (waiting.isEmpty()) ui.text("No calendar alarms coming up.", Theme.dim)
+        if (waiting.isEmpty()) ui.text("No calendar alarms", Theme.dim)
         // An id is event, start and ring time; the first two name the event.
         val events = waiting.groupBy { it.id.substringBeforeLast('_') }.entries.toList()
         for ((key, list) in events.take(60)) {
             val first = list[0]
-            ui.fold("cal:$key", first.title + " (" + list.size + ")", fmt.format(Date(first.eventStart)), app.open, app::render) {
-                hoursBadge(first.fireAt)
+            ui.fold("cal:$key", first.title + " (" + list.size + ")", fmt.format(Date(first.eventStart)), app.open, app::render, tag = ui.badge(first.fireAt, true)) {
                 for (a in list) line(SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(a.fireAt)), a.label,
                     SimpleDateFormat("EEE MMM d", Locale.getDefault()).format(Date(a.fireAt)) +
                         if (a.ring != null || a.puzzle.isNotEmpty() || a.read.isNotEmpty()) " · own settings" else "") {
@@ -36,7 +33,6 @@ class CalendarScreen(private val app: MainActivity) {
                 button(if (list.size == 1) "Alarm settings for this event" else "Alarm settings for all ${list.size}") {
                     edit(this, "All alarms of this event", CalendarExtras.eventKey(first), "")
                 }
-                note("Tap one alarm to set only that one. Times are changed in Google Calendar.")
             }
         }
         if (events.size > 60) ui.note("${events.size - 60} more later events not shown.")
@@ -61,7 +57,6 @@ class CalendarScreen(private val app: MainActivity) {
                 save(null)
                 redraw()
             }
-            note("If the event repeats, every repeat uses these.")
             button("Done", true) { d.dismiss() }
         }
     }

@@ -39,7 +39,7 @@ fun Ui.lightSettings(app: MainActivity) {
     note(if (bulbs.isEmpty()) "No lights found yet." else "Lights: " + bulbs.joinToString(", ") { it.name })
     label("SCENES")
     val scenes = Govee.scenes(app)
-    if (scenes.isEmpty()) note("None yet. Make one, then pick it in any alarm under Govee lights.")
+    if (scenes.isEmpty()) note("None yet")
     for (s in scenes) setting(s.name, "") { sceneSheet(app, s) }
     if (bulbs.isNotEmpty()) button("+ New scene", true) {
         sceneSheet(app, LightScene(UUID.randomUUID().toString().take(8), "Scene ${scenes.size + 1}", 0, bulbs.map { it.copy(mode = "white") }))
@@ -77,7 +77,7 @@ private fun Ui.sceneSheet(app: MainActivity, start: LightScene) {
                     redraw()
                 }
                 if (b.mode == "color") button("Pick color  \u25CF") {
-                    bulbColor(s.bulbs[i].color) {
+                    pickColor("Bulb color", s.bulbs[i].color) {
                         change(i, s.bulbs[i].copy(color = it))
                         redraw()
                     }
@@ -115,13 +115,13 @@ private fun Ui.sceneSheet(app: MainActivity, start: LightScene) {
 }
 
 /** The big block shows the color under his finger; the box below shows its code and takes a typed one. */
-private fun Ui.bulbColor(current: Int, onPick: (Int) -> Unit) {
+fun Ui.pickColor(title: String, current: Int, onPick: (Int) -> Unit) {
     var picked = current and 0xFFFFFF
     fun code(c: Int) = String.format("#%06X", c)
     val hsv = FloatArray(3)
     Color.colorToHSV(picked or 0xFF000000.toInt(), hsv)
     hsv[2] = 1f
-    sheet("Bulb color") { d, _ ->
+    sheet(title) { d, _ ->
         val preview = android.view.View(act)
         fun show() {
             preview.background = rounded(picked or 0xFF000000.toInt(), 16)
@@ -140,7 +140,6 @@ private fun Ui.bulbColor(current: Int, onPick: (Int) -> Unit) {
         val input = field(code(picked), "#FF8800")
         input.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS or
             InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
-        note("6 characters, numbers or A to F.")
 
         // True while the wheel writes the code, so that is not read back as typing.
         var writing = false

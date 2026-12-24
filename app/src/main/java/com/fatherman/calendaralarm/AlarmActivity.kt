@@ -70,7 +70,7 @@ class AlarmActivity : Activity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         Theme.load(this)
         middleBack = Theme.blend(Theme.alarmTop, Theme.alarmBottom, 0.5f)
-        window.setBackgroundDrawable(Theme.alarmBackground(resources.displayMetrics.density))
+        window.setBackgroundDrawable(Theme.background(resources.displayMetrics.density))
 
         val root = LinearLayout(this)
         root.orientation = LinearLayout.VERTICAL

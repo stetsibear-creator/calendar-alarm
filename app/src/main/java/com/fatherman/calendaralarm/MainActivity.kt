@@ -15,6 +15,7 @@ import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.widget.TextView
 import android.widget.Toast
 import java.io.File
 
@@ -46,6 +47,7 @@ class MainActivity : Activity() {
     lateinit var prefs: Prefs
         private set
     private lateinit var add: View
+    private lateinit var page: View
     private var tab = ALARMS
     /** The tab to go back to from settings. */
     private var before = ALARMS
@@ -66,7 +68,8 @@ class MainActivity : Activity() {
         tab = savedInstanceState?.getString(EXTRA_TAB) ?: intent.getStringExtra(EXTRA_TAB) ?: ALARMS
         val root = LinearLayout(this)
         root.orientation = LinearLayout.VERTICAL
-        root.background = Theme.pageBackground(resources.displayMetrics.density)
+        root.background = Theme.background(resources.displayMetrics.density)
+        page = root
         root.fitsSystemWindows = true
         scroll = ScrollView(this)
         content = LinearLayout(this)
@@ -92,7 +95,6 @@ class MainActivity : Activity() {
         tabs = LinearLayout(this)
         val strip = HorizontalScrollView(this)
         strip.isHorizontalScrollBarEnabled = false
-        strip.setBackgroundColor(Theme.surface)
         strip.addView(tabs)
         root.addView(strip)
         setContentView(root)
@@ -156,6 +158,14 @@ class MainActivity : Activity() {
         super.onPause()
     }
 
+    /** New colors or a new pace: the background is made again and the screen redrawn. */
+    fun reskin() {
+        Theme.load(this)
+        Theme.bars(window)
+        page.background = Theme.background(resources.displayMetrics.density)
+        render()
+    }
+
     fun toast(msg: String) = Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
 
     fun show(name: String) {
@@ -185,28 +195,41 @@ class MainActivity : Activity() {
 
     private fun header(ui: Ui) {
         val r = ui.hrow()
-        if (tab == TONIGHT) r.addView(ui.iconButton(R.drawable.ic_back, "Back to alarms", size = 48) { show(ALARMS) },
-            LinearLayout.LayoutParams(ui.dp(48), ui.dp(48)))
+        if (tab == TONIGHT) r.addView(knob(ui, R.drawable.ic_back, "Back to alarms") { show(ALARMS) },
+            LinearLayout.LayoutParams(ui.dp(52), ui.dp(56)).also { it.marginEnd = ui.dp(8) })
         val title = ui.label2(tab, 30f, light = true)
         r.addView(title, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         if (tab != SETTINGS && Health.problems(this).isNotEmpty()) {
             val warn = ui.label2("\u26A0", 24f, Theme.warn)
             warn.setPadding(ui.dp(10), 0, ui.dp(10), 0)
-            warn.contentDescription = "Phone setup needs attention"
+            warn.contentDescription = "Permissions need attention"
             warn.background = pressable(ui.frame(10, Hex.REGULAR), Theme.ink(Theme.bg))
             warn.setOnClickListener { settings(SettingsScreen.SETUP) }
             r.addView(warn)
         }
         val closing = tab == SETTINGS
-        r.addView(ui.iconButton(if (closing) R.drawable.ic_close else R.drawable.ic_gear,
-            if (closing) "Close settings" else "Open settings", size = 48) { show(if (closing) before else SETTINGS) },
-            LinearLayout.LayoutParams(ui.dp(48), ui.dp(48)))
+        r.addView(knob(ui, if (closing) R.drawable.ic_close else R.drawable.ic_gear,
+            if (closing) "Close settings" else "Open settings") { show(if (closing) before else SETTINGS) },
+            LinearLayout.LayoutParams(ui.dp(52), ui.dp(56)))
+    }
+
+    /** A filled hexagon of its own, like a cell of the background that can be pressed. */
+    private fun knob(ui: Ui, picture: Int, what: String, onClick: () -> Unit): ImageView {
+        val i = ImageView(this)
+        i.setImageResource(picture)
+        val color = Theme.blend(Theme.accent, Theme.surface, 0.45f)
+        i.setColorFilter(Theme.ink(color))
+        i.setPadding(ui.dp(14), ui.dp(16), ui.dp(14), ui.dp(16))
+        i.background = pressable(ui.rounded(color, 28, Hex.REGULAR).apply { setStroke(ui.dp(2), Theme.accent) }, Theme.ink(color))
+        i.contentDescription = what
+        i.setOnClickListener { onClick() }
+        return i
     }
 
     fun render() {
         val y = scroll.scrollY
         content.removeAllViews()
-        val ui = Ui(this, content)
+        val ui = Ui(this, content, Theme.page)
         header(ui)
         renderBanner()
         when (tab) {
@@ -237,22 +260,26 @@ class MainActivity : Activity() {
             val on = name == lit
             val item = LinearLayout(this)
             item.orientation = LinearLayout.VERTICAL
-            item.gravity = Gravity.CENTER_HORIZONTAL
-            item.setPadding(0, bar.dp(8), 0, bar.dp(8))
-            item.background = pressable(bar.frame(14, Hex.CUT, on), Theme.ink(Theme.surface))
+            item.gravity = Gravity.CENTER
+            val color = if (on) Theme.accent else Theme.buttonFill(Theme.bg)
+            val ink = Theme.ink(color)
+            item.background = pressable(bar.rounded(color, 22, Hex.POINTED).apply {
+                setStroke(bar.dp(2), if (on) Theme.onAccent else Theme.accent)
+            }, ink)
             val icon = ImageView(this)
             icon.setImageResource(picture)
-            icon.setColorFilter(if (on) Theme.onAccent else Theme.fit(Theme.dim, Theme.surface))
-            icon.setPadding(bar.dp(18), bar.dp(4), bar.dp(18), bar.dp(4))
-            if (on) icon.background = bar.rounded(Theme.accent, 16, Hex.POINTED)
-            item.addView(icon, LinearLayout.LayoutParams(bar.dp(60), bar.dp(32)))
-            val words = bar.label2(name, 12f, if (on) Theme.text else Theme.dim)
+            icon.setColorFilter(ink)
+            item.addView(icon, LinearLayout.LayoutParams(bar.dp(24), bar.dp(24)))
+            val words = TextView(this)
+            words.text = name
+            words.textSize = 11f
+            words.setTextColor(ink)
             words.gravity = Gravity.CENTER
-            words.setPadding(0, bar.dp(3), 0, 0)
+            words.includeFontPadding = false
             item.addView(words)
             item.setOnClickListener { show(name) }
-            tabs.addView(item, LinearLayout.LayoutParams(width - bar.dp(8), LinearLayout.LayoutParams.WRAP_CONTENT).also {
-                it.setMargins(bar.dp(4), bar.dp(5), bar.dp(4), bar.dp(5))
+            tabs.addView(item, LinearLayout.LayoutParams(width - bar.dp(6), bar.dp(58)).also {
+                it.setMargins(bar.dp(3), bar.dp(5), bar.dp(3), bar.dp(5))
             })
         }
     }

@@ -16,12 +16,13 @@ fun Ui.expander(
     val isOpen = key in open
     val inner = LinearLayout(act)
     inner.orientation = LinearLayout.VERTICAL
-    inner.background = outlined(back, 16, isOpen)
+    // A border round the whole thing only while it is open: closed, the row's own is enough.
+    if (isOpen) inner.background = rounded(android.graphics.Color.TRANSPARENT, 16).apply { setStroke(dp(1), edge()) }
     box.addView(inner, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = dp(8) })
     val r = Ui(act, inner, back).hrow()
     r.minimumHeight = dp(50)
     r.setPadding(dp(14), dp(6), dp(12), dp(6))
-    r.background = pressable(null, Theme.ink(back))
+    r.background = pressable(frame(16, on = isOpen), Theme.ink(back))
     r.addView(label2(title, 16f))
     val v = label2(value, 14f, Theme.accent)
     v.gravity = Gravity.END
@@ -124,7 +125,7 @@ fun Ui.ringRows(current: Ring, open: MutableSet<String>, redraw: () -> Unit, can
     val lightFade = if (r.lightFade >= 0) r.lightFade else (scene?.fadeMinutes ?: 0) * 60
     val lights = if (scene == null) "Off" else scene.name + if (lightFade > 0) " \u00B7 fade ${fadeText(lightFade)}" else ""
     expander("lights", "Govee lights", lights, open, redraw) {
-        if (scenes.isEmpty()) note("Make a scene first: gear, then Govee lights.")
+        if (scenes.isEmpty()) note("No scenes yet (gear, Govee lights)")
         else {
             chips(listOf("" to "Off") + scenes.map { it.id to it.name }, scene?.id ?: "") { set(r.copy(scene = it, lightFade = lightFade)) }
             if (scene != null) {
@@ -233,58 +234,57 @@ fun Ui.soundList(selected: String, usual: Boolean, ringOf: (String) -> Ring, red
     val stars = prefs.favoriteSounds
     val (starred, others) = Sounds.ordered(app).partition { it in stars }
 
-    fun edge(key: String) = outlined(back, 10, key == selected)
-
     fun Ui.fill(key: String, r: LinearLayout) {
         val name = if (key.isEmpty()) "Usual sound (" + Sounds.label(app, prefs, prefs.soundKey) + ")" else Sounds.label(app, prefs, key)
-        val words = label2(name, 15f, if (key == selected) Theme.accent else Theme.text)
+        val on = key == selected
+        fun cell() = LinearLayout.LayoutParams(dp(42), dp(44)).also { it.marginStart = dp(3) }
+        if (key.isNotEmpty()) {
+            val starred = key in stars
+            r.addView(iconButton(if (starred) R.drawable.ic_star else R.drawable.ic_star_off,
+                (if (starred) "Unstar " else "Star ") + name, if (starred) Theme.accent else Theme.text, 40) {
+                prefs.favoriteSounds = if (starred) stars - key else stars + key
+                redraw()
+            }, cell())
+        } else r.addView(android.view.View(act), cell())
+        val words = label2(name, 15f)
         words.maxLines = 1
         words.ellipsize = android.text.TextUtils.TruncateAt.MIDDLE
-        words.gravity = Gravity.CENTER_VERTICAL
-        words.setPadding(dp(4), 0, dp(4), 0)
+        words.gravity = Gravity.CENTER
+        words.setPadding(dp(14), 0, dp(14), 0)
+        val color = if (on) Theme.accent else Theme.buttonFill(back)
+        words.setTextColor(if (on) Theme.onAccent else Theme.ink(color))
+        words.background = pressable(outlined(color, 14, on, Hex.POINTED), Theme.ink(color))
         words.setOnClickListener { onPick(key) }
-        if (key.isNotEmpty()) {
-            val on = key in stars
-            val star = label2(if (on) "\u2605" else "\u2606", 24f, if (on) Theme.accent else Theme.dim)
-            star.gravity = Gravity.CENTER
-            star.contentDescription = (if (on) "Unstar " else "Star ") + name
-            star.background = pressable(frame(10, Hex.REGULAR), Theme.ink(back))
-            star.setOnClickListener {
-                prefs.favoriteSounds = if (on) stars - key else stars + key
-                redraw()
-            }
-            r.addView(star, LinearLayout.LayoutParams(dp(38), dp(38)))
-        }
-        r.addView(words, LinearLayout.LayoutParams(0, dp(38), 1f))
-        val playing = RingTest.what == RingTest.SOUND && RingTest.key == key
-        r.addView(iconButton(if (playing) R.drawable.ic_stop else R.drawable.ic_play, (if (playing) "Stop " else "Play ") + name, size = 38) {
-            if (playing) RingTest.stop() else {
-                RingTest.start(act, ringOf(key), RingTest.SOUND, redraw)
-                redraw()
-            }
-        }, LinearLayout.LayoutParams(dp(38), dp(38)))
+        r.addView(words, LinearLayout.LayoutParams(0, dp(44), 1f).also { it.marginStart = dp(3) })
         val file = Sounds.fileFor(app, key)
-        if (file != null) r.addView(iconButton(R.drawable.ic_close, "Delete $name", Theme.dim, 38) {
+        if (file != null) r.addView(iconButton(R.drawable.ic_close, "Delete $name", Theme.dim, 40) {
             confirm("Delete the imported sound \"$name\"?", "Delete") {
                 RingTest.stop()
                 file.delete()
                 if (prefs.soundKey == key) prefs.soundKey = Sounds.builtins[0].key
                 if (key == selected) onPick(if (usual) "" else Sounds.builtins[0].key) else redraw()
             }
-        }, LinearLayout.LayoutParams(dp(38), dp(38)))
+        }, cell())
+        // Play is always last, so the play buttons make one straight right edge.
+        val playing = RingTest.what == RingTest.SOUND && RingTest.key == key
+        r.addView(iconButton(if (playing) R.drawable.ic_stop else R.drawable.ic_play, (if (playing) "Stop " else "Play ") + name, size = 40) {
+            if (playing) RingTest.stop() else {
+                RingTest.start(act, ringOf(key), RingTest.SOUND, redraw)
+                redraw()
+            }
+        }, cell())
     }
 
     fun part(list: List<String>, all: (List<String>) -> List<String>) = dragList(list, {
         prefs.soundOrder = all(it)
         redraw()
-    }, 38, { edge(it) }) { key, r -> fill(key, r) }
+    }, 44) { key, r -> fill(key, r) }
 
     // In settings there is no test button above the list, so the slider comes with it.
     if (!usual && RingTest.what == RingTest.SOUND) seekBar()
     if (usual) {
-        val r = hrow(8)
-        r.background = edge("")
-        r.setPadding(dp(10), 0, 0, 0)
+        val r = hrow(6)
+        r.addView(android.view.View(act), LinearLayout.LayoutParams(dp(36), dp(1)))
         fill("", r)
     }
     if (starred.isNotEmpty()) part(starred) { it + others }
@@ -302,8 +302,8 @@ private fun Ui.tint(s: SeekBar) {
 }
 
 /** A slider with its value written above it. */
-fun Ui.slider(name: String, value: Int, min: Int, max: Int, onRelease: () -> Unit, onChange: (Int) -> Unit) {
-    val t = text("$name: $value%")
+fun Ui.slider(name: String, value: Int, min: Int, max: Int, onRelease: () -> Unit, unit: String = "%", onChange: (Int) -> Unit) {
+    val t = text("$name: $value$unit")
     val s = SeekBar(act)
     s.max = max - min
     s.progress = value - min
@@ -311,7 +311,7 @@ fun Ui.slider(name: String, value: Int, min: Int, max: Int, onRelease: () -> Uni
     tint(s)
     s.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
         override fun onProgressChanged(bar: SeekBar?, p: Int, byUser: Boolean) {
-            t.text = "$name: ${p + min}%"
+            t.text = "$name: ${p + min}$unit"
             if (byUser) onChange(p + min)
         }
         override fun onStartTrackingTouch(bar: SeekBar?) {}

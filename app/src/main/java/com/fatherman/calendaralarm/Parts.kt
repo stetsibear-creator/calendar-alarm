@@ -45,25 +45,35 @@ fun Ui.line(left: String, right: String, under: String = "", onClick: (() -> Uni
 }
 
 /** A panel with a title that opens and closes; [key] keeps two panels with one title apart. */
-fun Ui.fold(key: String, title: String, under: String, open: MutableSet<String>, redraw: () -> Unit, build: Ui.() -> Unit) = card {
-    foldHead(key, title, under, open, redraw)
+fun Ui.fold(
+    key: String, title: String, under: String, open: MutableSet<String>, redraw: () -> Unit,
+    tag: TextView? = null, good: String = "", build: Ui.() -> Unit
+) = card {
+    foldHead(key, title, under, open, redraw, tag, good)
     if (key in open) build()
 }
 
 /** The same, inside another panel. */
 fun Ui.subfold(key: String, title: String, open: MutableSet<String>, redraw: () -> Unit, build: Ui.() -> Unit) = innerCard {
-    foldHead(key, title, "", open, redraw)
+    foldHead(key, title, "", open, redraw, null, "")
     if (key in open) build()
 }
 
-private fun Ui.foldHead(key: String, title: String, under: String, open: MutableSet<String>, redraw: () -> Unit) {
+private fun Ui.foldHead(
+    key: String, title: String, under: String, open: MutableSet<String>, redraw: () -> Unit, tag: TextView?, good: String
+) {
     val r = hrow()
     r.minimumHeight = dp(46)
     r.background = pressable(frame(), Theme.ink(back))
     r.setPadding(dp(12), dp(6), dp(12), dp(6))
     val col = vcolumn(r)
-    col.addView(label2(title, 17f))
+    val top = LinearLayout(act)
+    top.gravity = Gravity.CENTER_VERTICAL
+    top.addView(label2(title, 17f))
+    if (good.isNotEmpty()) top.addView(label2(good, 13f, Theme.good).also { it.setPadding(dp(10), 0, 0, 0) })
+    col.addView(top)
     if (under.isNotEmpty()) col.addView(label2(under, 13f, Theme.dim))
+    if (tag != null) r.addView(tag, LinearLayout.LayoutParams(-2, -2).also { it.marginEnd = dp(10) })
     r.addView(label2(if (key in open) "\u25BE" else "\u25B8", 20f, Theme.dim))
     r.setOnClickListener {
         if (!open.remove(key)) open.add(key)
@@ -77,16 +87,24 @@ fun afterText(change: (String) -> Unit) = object : android.text.TextWatcher {
     override fun afterTextChanged(s: android.text.Editable?) = change(s?.toString() ?: "")
 }
 
-/** The small "rings in" number on top of an alarm: green within a day, red beyond it. */
-fun Ui.hoursBadge(at: Long) {
+/**
+ * The small "rings in" number of an alarm: green within a day, red beyond it. A calendar alarm's is
+ * black on a light tag. It goes inside a line that is there anyway, so no card grows for it.
+ */
+fun Ui.badge(at: Long, calendar: Boolean = false): TextView {
     val now = System.currentTimeMillis()
-    if (at <= now) return
-    val hours = if (at - now < AlarmLogic.HOUR) "under 1" else AlarmLogic.hoursUntil(now, at).toString()
-    val t = label2("\u23F1 $hours h", 13f,
-        if (at - now < 24 * AlarmLogic.HOUR) Theme.good else Theme.bad)
+    val hours = if (at - now < AlarmLogic.HOUR) "<1" else AlarmLogic.hoursUntil(now, at).toString()
+    val t = label2("\u23F1 $hours h", 13f, if (at - now < 24 * AlarmLogic.HOUR) Theme.good else Theme.bad)
     t.setTypeface(Typeface.DEFAULT, Typeface.BOLD)
+    t.includeFontPadding = false
+    if (calendar) {
+        t.setTextColor(android.graphics.Color.BLACK)
+        t.setShadowLayer(0f, 0f, 0f, 0)
+        t.background = rounded(android.graphics.Color.parseColor("#E9E9EE"), 10, Hex.POINTED)
+        t.setPadding(dp(10), dp(2), dp(10), dp(2))
+    }
     t.contentDescription = "Rings in $hours hours"
-    box.addView(t)
+    return t
 }
 
 fun hoursText(minutes: Int): String = when {

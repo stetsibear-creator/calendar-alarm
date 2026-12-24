@@ -27,9 +27,7 @@ object Theme {
         Part("bg", "Primary", "Page background"),
         Part("surface", "Secondary", "Panels and boxes"),
         Part("raised", "Tertiary", "Button fills, borders, sliders"),
-        Part("accent", "Accent", "Selected things and highlights"),
-        Part("alarmTop", "Alarm screen, top", "Upper color of a ringing alarm"),
-        Part("alarmBottom", "Alarm screen, bottom", "Lower color of a ringing alarm")
+        Part("accent", "Accent", "Selected things and highlights")
     )
 
     var bg = 0
@@ -79,8 +77,15 @@ object Theme {
         surface = colorOf(ctx, "surface")
         raised = colorOf(ctx, "raised")
         accent = colorOf(ctx, "accent")
-        alarmTop = colorOf(ctx, "alarmTop")
-        alarmBottom = colorOf(ctx, "alarmBottom")
+        gradient = gradientOf(ctx).toIntArray()
+        speed = Prefs(ctx).gradientSpeed
+        alarmTop = gradient.first()
+        alarmBottom = gradient.last()
+        page = Color.rgb(
+            gradient.map { Color.red(it) }.average().toInt(),
+            gradient.map { Color.green(it) }.average().toInt(),
+            gradient.map { Color.blue(it) }.average().toInt()
+        )
         text = ink(surface)
         dim = mix(text, surface, 0.66f)
         good = status(surface, "#1B7A45", "#8FE3B0")
@@ -89,9 +94,24 @@ object Theme {
         onAccent = ink(accent)
     }
 
-    fun alarmBackground(density: Float) = Honeycomb(alarmTop, alarmBottom, ink(alarmTop), accent, density)
+    /** The colors the moving background runs through, in his order. */
+    var gradient = intArrayOf()
+        private set
+    /** The middle of the gradient: what words lying straight on the background are chosen against. */
+    var page = 0
+        private set
+    private var speed = 3
 
-    fun pageBackground(density: Float) = Honeycomb(bg, bg, ink(bg), accent, density)
+    fun background(density: Float) = Honeycomb(gradient, speed, density)
+
+    fun gradientOf(ctx: Context): List<Int> {
+        val own = Prefs(ctx).gradient.split(',').mapNotNull { it.toIntOrNull() }
+        return if (own.isNotEmpty()) own else listOf(colorOf(ctx, "alarmTop"), colorOf(ctx, "alarmBottom"))
+    }
+
+    /** A color for a button on [back] that can never be mistaken for it. */
+    fun buttonFill(back: Int): Int =
+        if (kotlin.math.abs(luma(raised) - luma(back)) >= 14) raised else mix(ink(back), back, 0.2f)
 
     /** Morning is orange, afternoon and night are blue. */
     fun amColor(back: Int) = status(back, "#B35300", "#FFA23E")
@@ -129,7 +149,7 @@ object Theme {
     /** Status and navigation bar in the background color, with icons that stay visible. */
     @Suppress("DEPRECATION")
     fun bars(window: Window) {
-        window.statusBarColor = bg
+        window.statusBarColor = gradient.firstOrNull() ?: bg
         window.navigationBarColor = bg
         val dark = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
         val view = window.decorView

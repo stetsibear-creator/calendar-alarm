@@ -159,7 +159,7 @@ class TimerScreen(private val app: MainActivity) {
         edit.setOnClickListener { editPresets(this) }
         head.addView(edit)
         val list = presets()
-        if (list.isEmpty()) note("None yet. Tap Edit to add one.")
+        if (list.isEmpty()) note("None yet")
         list.chunked(3).forEach { three ->
             val r = hrow(10)
             for (i in 0 until 3) {

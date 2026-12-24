@@ -90,7 +90,7 @@ object Strobe {
         worker.removeCallbacksAndMessages(null)
         worker.post(object : Runnable {
             override fun run() {
-                val ok = light(app, half == 0L || !lit)
+                val ok = light(app, half == 0L || !lit, blinking = half > 0)
                 // Another app may be using the camera; it is tried again until the alarm is off.
                 if (half > 0 || !ok) worker.postDelayed(this, if (ok) half else 2_000L)
             }
@@ -102,15 +102,23 @@ object Strobe {
         used = false
         val app = ctx.applicationContext
         worker.removeCallbacksAndMessages(null)
-        worker.post { light(app, false) }
+        worker.post { light(app, false, blinking = false) }
     }
 
-    private fun light(ctx: Context, on: Boolean): Boolean = try {
+    /**
+     * On a phone that can dim its light, a blink goes bright and dim instead of on and off: each
+     * switching off made the phone drop its "Flashlight on" notice and add it again on the next flash.
+     */
+    private fun light(ctx: Context, on: Boolean, blinking: Boolean): Boolean = try {
         val cm = ctx.getSystemService(CameraManager::class.java)
         val id = camera ?: cm.cameraIdList.first {
             cm.getCameraCharacteristics(it).get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
         }.also { camera = it }
-        cm.setTorchMode(id, on)
+        val levels = if (android.os.Build.VERSION.SDK_INT >= 33)
+            cm.getCameraCharacteristics(id).get(CameraCharacteristics.FLASH_INFO_STRENGTH_MAXIMUM_LEVEL) ?: 1 else 1
+        if (android.os.Build.VERSION.SDK_INT >= 33 && levels > 1 && (on || blinking)) {
+            cm.turnOnTorchWithStrengthLevel(id, if (on) levels else 1)
+        } else cm.setTorchMode(id, on)
         lit = on
         true
     } catch (_: Throwable) {
