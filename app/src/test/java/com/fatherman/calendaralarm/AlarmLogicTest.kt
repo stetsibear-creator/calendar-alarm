@@ -170,7 +170,6 @@ class AlarmLogicTest {
         assertTrue(!AlarmLogic.staysWhenDone(own("a", 0).copy(role = Planner.TOMORROW)))
     }
 
-    private val utc = java.util.TimeZone.getTimeZone("UTC")
     private val hour = AlarmLogic.HOUR
     // January 1, 2027, 23:20 UTC
     private val late = 1_798_845_600_000L
