@@ -2,6 +2,7 @@ package com.fatherman.calendaralarm
 
 /** Written by tools/make_icons.py. Icon number = picture x number of colors + color. */
 object IconList {
+    const val DEFAULT = 17
     val pictures = listOf("Owl", "Alarm clock", "Rooster", "Sunrise", "Hourglass", "Stopwatch", "Pocket watch", "Hex clock", "Digital clock", "Bell", "Cuckoo clock", "Sundial")
     val colors = listOf("Indigo", "Black", "Forest", "Ember", "Plum", "Ocean", "Midnight", "Rose", "Snow", "Gold", "Red", "Sky", "Teal", "Neon", "Sand", "Slate")
     val images = intArrayOf(

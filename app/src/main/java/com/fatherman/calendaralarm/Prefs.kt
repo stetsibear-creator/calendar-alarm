@@ -237,6 +237,6 @@ class Prefs(context: Context) {
         set(v) = sp.edit().putInt("hexSpeed", v).apply()
 
     var iconIndex: Int
-        get() = sp.getInt("iconIndex", 0)
+        get() = sp.getInt("iconIndex", IconList.DEFAULT)
         set(v) { sp.edit().putInt("iconIndex", v).apply() }
 }

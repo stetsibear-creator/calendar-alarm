@@ -186,19 +186,17 @@ object AppIcon {
         val index = Prefs(ctx).iconIndex.coerceIn(0, IconList.images.size - 1)
         val pm = ctx.packageManager
         fun component(i: Int) = ComponentName(ctx.packageName, "com.fatherman.calendaralarm.Icon$i")
-        val state = pm.getComponentEnabledSetting(component(index))
-        if (state == PackageManager.COMPONENT_ENABLED_STATE_ENABLED) return
-        // Untouched since install: the first icon is already the one showing.
-        if (index == 0 && state == PackageManager.COMPONENT_ENABLED_STATE_DEFAULT) return
+        /** On the home screen now, whether switched on by the app or as installed. */
+        fun showing(i: Int): Boolean {
+            val state = pm.getComponentEnabledSetting(component(i))
+            return state == PackageManager.COMPONENT_ENABLED_STATE_ENABLED ||
+                (i == IconList.DEFAULT && state == PackageManager.COMPONENT_ENABLED_STATE_DEFAULT)
+        }
+        val others = IconList.images.indices.filter { it != index && showing(it) }
+        if (others.isEmpty() && showing(index)) return
         // The new one is switched on first, so there is never a moment with no icon at all.
         pm.setComponentEnabledSetting(component(index), PackageManager.COMPONENT_ENABLED_STATE_ENABLED, PackageManager.DONT_KILL_APP)
-        for (i in IconList.images.indices) {
-            if (i == index) continue
-            // Only the one that is showing has to be switched off.
-            val now = pm.getComponentEnabledSetting(component(i))
-            val showing = now == PackageManager.COMPONENT_ENABLED_STATE_ENABLED ||
-                (i == 0 && now == PackageManager.COMPONENT_ENABLED_STATE_DEFAULT)
-            if (!showing) continue
+        for (i in others) {
             pm.setComponentEnabledSetting(component(i), PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP)
         }
     }

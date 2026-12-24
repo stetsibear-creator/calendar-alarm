@@ -23,6 +23,9 @@ SCHEMES = [
     ("Slate", "#7B8794", "#2B333D", "#F2F4F7", "#171C22", "#4FD1C5", "#C3CCD6"),
 ]
 
+# The icon a new install shows: the alarm clock in Black.
+DEFAULT = 17
+
 def p(d, fill=None, stroke=None, w=0):
     return (d, fill, stroke, w)
 
@@ -197,7 +200,7 @@ def main():
             android:name=".Icon{k}"
             android:targetActivity=".MainActivity"
             android:icon="@mipmap/{name}"
-            android:enabled="{"true" if k == 0 else "false"}"
+            android:enabled="{"true" if k == DEFAULT else "false"}"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -216,6 +219,7 @@ def main():
 
 /** Written by tools/make_icons.py. Icon number = picture x number of colors + color. */
 object IconList {{
+    const val DEFAULT = {DEFAULT}
     val pictures = listOf({", ".join(f'"{a}"' for a, _ in PICTURES)})
     val colors = listOf({", ".join(f'"{s[0]}"' for s in SCHEMES)})
     val images = intArrayOf(
