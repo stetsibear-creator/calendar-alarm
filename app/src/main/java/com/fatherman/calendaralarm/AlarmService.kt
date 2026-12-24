@@ -126,7 +126,7 @@ class AlarmService : Service() {
         acquireWake()
         live = this
         // The newest alarm's own settings play. Switching never drops back to a quiet fade-in.
-        val a = AlarmEngine.ringing(this).lastOrNull()
+        val a = AlarmEngine.ringing(this).maxByOrNull { it.ringingSince }
         if (a != null && (first || a.id != playing)) {
             if (first) RingTest.stop()
             hushOutput()

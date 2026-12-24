@@ -58,8 +58,8 @@ class PlannerTest {
         assertEquals(listOf(Planner.WAKE_FINAL), alarms.filter { it.puzzle.isNotEmpty() }.map { it.role })
         assertEquals(listOf(Planner.BEDTIME), alarms.filter { it.read.isNotEmpty() }.map { it.role })
         val last = alarms.first { it.role == Planner.WAKE_FINAL }
-        assertFalse(AlarmLogic.canSnooze(listOf(last), 3))
-        assertTrue(AlarmLogic.canSnooze(listOf(alarms.first { it.role == Planner.WAKE }), 3))
+        assertFalse(AlarmLogic.canSnooze(listOf(last), Ring(snoozes = 3)))
+        assertTrue(AlarmLogic.canSnooze(listOf(alarms.first { it.role == Planner.WAKE }), Ring(snoozes = 3)))
         assertEquals(alarms.size, alarms.map { it.id }.toSet().size)
         assertEquals(setOf("plan:2027-1-12"), alarms.map { it.group }.toSet())
         assertTrue(alarms.first { it.role == Planner.LEAVE_SOON }.quiet)

@@ -52,10 +52,7 @@ fun Ui.ringSheet(title: String, current: Ring, canAgain: Boolean, onDone: (Ring)
                 else (if (it in prefs.favoriteSounds) "★ " else "") + Sounds.label(act, prefs, it)
             }, keys.indexOf(r.sound)) { set(r.copy(sound = keys[it])) }
         }
-        slider("Loudness", r.loudness, 10, 100) {
-            RingTest.stop()
-            r = r.copy(loudness = it)
-        }
+        slider("Loudness", r.loudness, 10, 100, { RingTest.stop() }) { r = r.copy(loudness = it) }
         switch("Louder than max", r.boost) { set(r.copy(boost = it)) }
         switch("Start quiet and get louder", r.fade > 0) { set(r.copy(fade = if (it) 20 else 0)) }
         if (r.fade > 0) button("Full loudness after ${r.fade} s") {
@@ -94,7 +91,7 @@ fun Ui.ringSheet(title: String, current: Ring, canAgain: Boolean, onDone: (Ring)
 }
 
 /** A slider with its value written above it. */
-fun Ui.slider(name: String, value: Int, min: Int, max: Int, onChange: (Int) -> Unit) {
+fun Ui.slider(name: String, value: Int, min: Int, max: Int, onRelease: () -> Unit, onChange: (Int) -> Unit) {
     val t = text("$name: $value%")
     val s = SeekBar(act)
     s.max = max - min
@@ -110,7 +107,7 @@ fun Ui.slider(name: String, value: Int, min: Int, max: Int, onChange: (Int) -> U
             if (byUser) onChange(p + min)
         }
         override fun onStartTrackingTouch(bar: SeekBar?) {}
-        override fun onStopTrackingTouch(bar: SeekBar?) {}
+        override fun onStopTrackingTouch(bar: SeekBar?) = onRelease()
     })
     box.addView(s, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
 }
