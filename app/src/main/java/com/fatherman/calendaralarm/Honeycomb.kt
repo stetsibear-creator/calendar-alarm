@@ -19,9 +19,9 @@ import kotlin.math.sqrt
 /**
  * The page background: a honeycomb of real-looking cells. Each cell takes its color from a gradient
  * through [colors] and fades within itself. The cells turn and wander together while the gradient flows
- * mostly downwards. [speed] is 0 (still) to 10.
+ * mostly downwards. [speed] moves the gradient and [hexSpeed] the cells, each 0 (still) to 10.
  */
-class Honeycomb(private val colors: IntArray, private val speed: Int, private val density: Float) : Drawable(), Runnable {
+class Honeycomb(private val colors: IntArray, private val speed: Int, private val hexSpeed: Int, private val density: Float) : Drawable(), Runnable {
     private val side = 30f * density
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
     private val edge = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
@@ -75,12 +75,14 @@ class Honeycomb(private val colors: IntArray, private val speed: Int, private va
         val h = b.height()
         if (w <= 0 || h <= 0 || colors.isEmpty()) return
         makeShaders(h)
-        val t = SystemClock.uptimeMillis() / 1000.0 * speed / 3.0
+        val seconds = SystemClock.uptimeMillis() / 1000.0
+        val t = seconds * speed / 3.0
+        val cells = seconds * hexSpeed / 3.0
         val phase = (t * 0.022 + 0.09 * sin(t * 0.037)).toFloat()
         val lean = 0.28 * sin(t * 0.021) + 0.14 * sin(t * 0.047 + 2.0)
-        val spin = t * 0.0045 + 0.3 * sin(t * 0.013)
-        val driftX = (side * 1.4 * sin(t * 0.031)).toFloat()
-        val driftY = (side * 1.4 * cos(t * 0.019)).toFloat()
+        val spin = cells * 0.0045 + 0.3 * sin(cells * 0.013)
+        val driftX = (side * 1.4 * sin(cells * 0.031)).toFloat()
+        val driftY = (side * 1.4 * cos(cells * 0.019)).toFloat()
         val turn = -lean - spin
         hexagon(outer, side * 1.01f, -turn)
         hexagon(inner, side * 0.88f, -turn)
@@ -116,7 +118,7 @@ class Honeycomb(private val colors: IntArray, private val speed: Int, private va
             canvas.restore()
         }
         unscheduleSelf(this)
-        if (speed > 0 && isVisible) scheduleSelf(this, SystemClock.uptimeMillis() + 60)
+        if ((speed > 0 || hexSpeed > 0) && isVisible) scheduleSelf(this, SystemClock.uptimeMillis() + 60)
     }
 
     override fun run() = invalidateSelf()

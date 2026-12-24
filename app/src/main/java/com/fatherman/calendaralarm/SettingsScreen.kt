@@ -112,7 +112,9 @@ class SettingsScreen(private val app: MainActivity) {
             app.reskin()
         }
         var pace = prefs.gradientSpeed
-        slider("Movement speed", pace, 0, 10, { prefs.gradientSpeed = pace; app.reskin() }, "") { pace = it }
+        var cells = prefs.hexSpeed
+        slider("Gradient speed", pace, 0, 10, { prefs.hexSpeed = cells; prefs.gradientSpeed = pace; app.reskin() }, "") { pace = it }
+        slider("Hexagon speed", cells, 0, 10, { prefs.hexSpeed = cells; app.reskin() }, "") { cells = it }
         label("HOME SCREEN ICON")
         val count = IconList.colors.size
         val picture = prefs.iconIndex / count

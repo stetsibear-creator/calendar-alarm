@@ -77,7 +77,7 @@ private fun Ui.sceneSheet(app: MainActivity, start: LightScene) {
                     redraw()
                 }
                 if (b.mode == "color") button("Pick color  \u25CF") {
-                    pickColor("Bulb color", s.bulbs[i].color) {
+                    pickColor("Bulb color", s.bulbs[i].color, darkness = false) {
                         change(i, s.bulbs[i].copy(color = it))
                         redraw()
                     }
@@ -115,12 +115,13 @@ private fun Ui.sceneSheet(app: MainActivity, start: LightScene) {
 }
 
 /** The big block shows the color under his finger; the box below shows its code and takes a typed one. */
-fun Ui.pickColor(title: String, current: Int, onPick: (Int) -> Unit) {
+fun Ui.pickColor(title: String, current: Int, darkness: Boolean = true, onPick: (Int) -> Unit) {
     var picked = current and 0xFFFFFF
     fun code(c: Int) = String.format("#%06X", c)
     val hsv = FloatArray(3)
     Color.colorToHSV(picked or 0xFF000000.toInt(), hsv)
-    hsv[2] = 1f
+    // A bulb's darkness is its own brightness setting.
+    if (!darkness) hsv[2] = 1f
     sheet(title) { d, _ ->
         val preview = android.view.View(act)
         fun show() {
@@ -136,6 +137,14 @@ fun Ui.pickColor(title: String, current: Int, onPick: (Int) -> Unit) {
             it.topMargin = dp(14)
         })
 
+        val bar = if (darkness) ValueBar(act, hsv) else null
+        if (bar != null) {
+            label("DARKNESS")
+            box.addView(bar, LinearLayout.LayoutParams(dp(230), dp(34)).also {
+                it.gravity = android.view.Gravity.CENTER_HORIZONTAL
+            })
+        }
+
         label("COLOR CODE")
         val input = field(code(picked), "#FF8800")
         input.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS or
@@ -148,19 +157,23 @@ fun Ui.pickColor(title: String, current: Int, onPick: (Int) -> Unit) {
             if (!writing && typed.matches(Regex("[0-9a-fA-F]{6}"))) {
                 picked = typed.toInt(16)
                 Color.colorToHSV(picked or 0xFF000000.toInt(), hsv)
-                hsv[2] = 1f
+                if (!darkness) hsv[2] = 1f
                 wheel.invalidate()
+                bar?.invalidate()
                 show()
             }
         })
-        wheel.onChange = {
+        fun dragged() {
             picked = Color.HSVToColor(hsv) and 0xFFFFFF
             writing = true
             input.setText(code(picked))
             writing = false
             wheel.invalidate()
+            bar?.invalidate()
             show()
         }
+        wheel.onChange = { dragged() }
+        bar?.onChange = { dragged() }
         button("Use this color", true) {
             onPick(picked)
             d.dismiss()

@@ -231,6 +231,11 @@ class Prefs(context: Context) {
         get() = sp.getInt("gradientSpeed", 3)
         set(v) = sp.edit().putInt("gradientSpeed", v).apply()
 
+    /** Until he sets it, the hexagons keep the gradient's speed, as they did when there was one slider. */
+    var hexSpeed: Int
+        get() = sp.getInt("hexSpeed", gradientSpeed)
+        set(v) = sp.edit().putInt("hexSpeed", v).apply()
+
     var iconIndex: Int
         get() = sp.getInt("iconIndex", 0)
         set(v) { sp.edit().putInt("iconIndex", v).apply() }

@@ -79,6 +79,7 @@ object Theme {
         accent = colorOf(ctx, "accent")
         gradient = gradientOf(ctx).toIntArray()
         speed = Prefs(ctx).gradientSpeed
+        hexSpeed = Prefs(ctx).hexSpeed
         alarmTop = gradient.first()
         alarmBottom = gradient.last()
         page = Color.rgb(
@@ -101,8 +102,9 @@ object Theme {
     var page = 0
         private set
     private var speed = 3
+    private var hexSpeed = 3
 
-    fun background(density: Float) = Honeycomb(gradient, speed, density)
+    fun background(density: Float) = Honeycomb(gradient, speed, hexSpeed, density)
 
     fun gradientOf(ctx: Context): List<Int> {
         val own = Prefs(ctx).gradient.split(',').mapNotNull { it.toIntOrNull() }

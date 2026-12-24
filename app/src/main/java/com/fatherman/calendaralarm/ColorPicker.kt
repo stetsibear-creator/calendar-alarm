@@ -94,6 +94,7 @@ fun Ui.colorSheet(app: MainActivity) {
             it.gravity = Gravity.CENTER_HORIZONTAL
             it.topMargin = dp(14)
         })
+        label("DARKNESS")
         box.addView(bar, LinearLayout.LayoutParams(dp(230), dp(34)).also {
             it.gravity = Gravity.CENTER_HORIZONTAL
             it.topMargin = dp(10)
@@ -166,7 +167,7 @@ internal class HueWheel(ctx: Context, private val hsv: FloatArray) : View(ctx) {
 }
 
 /** Dark to light. */
-private class ValueBar(ctx: Context, private val hsv: FloatArray) : View(ctx) {
+internal class ValueBar(ctx: Context, private val hsv: FloatArray) : View(ctx) {
     var onChange: (Boolean) -> Unit = {}
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
 
