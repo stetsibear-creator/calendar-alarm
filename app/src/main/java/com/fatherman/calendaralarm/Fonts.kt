@@ -40,8 +40,13 @@ object Fonts {
     var bold: Typeface = Typeface.DEFAULT_BOLD
         private set
 
+    /** Playfair's own numbers go up and down like letters; clock times need them level. */
+    var figures: String? = null
+        private set
+
     fun load(ctx: Context, prefs: Prefs) {
         val face = all.firstOrNull { it.key == prefs.font } ?: all[0]
+        figures = if (face.key == "playfair") "lnum" else null
         val base = prefs.boldness.coerceIn(1, 9) * 100
         regular = of(ctx, face, base)
         light = of(ctx, face, base - 100)
@@ -74,6 +79,7 @@ object Fonts {
     fun dress(v: View) {
         Hex.settle(v)
         if (v is TextView) {
+            if (v.fontFeatureSettings != figures) v.fontFeatureSettings = figures
             if (v.typeface !in ours) v.typeface = if (v is Button) medium else regular
         } else if (v is ViewGroup) for (i in 0 until v.childCount) dress(v.getChildAt(i))
     }

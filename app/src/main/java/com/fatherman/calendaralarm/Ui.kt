@@ -163,7 +163,7 @@ class Ui(val act: Activity, val box: LinearLayout, val back: Int = Theme.bg) {
         w.textSize = 15f
         w.background = frame()
         w.isChecked = checked
-        w.setPadding(dp(14), dp(10), dp(10), dp(10))
+        w.setPadding(dp(14), dp(10), dp(14), dp(10))
         w.setOnCheckedChangeListener { _, v -> onChange(v) }
         box.addView(w, full(8))
     }
@@ -174,8 +174,10 @@ class Ui(val act: Activity, val box: LinearLayout, val back: Int = Theme.bg) {
         w.setTextColor(Theme.fit(Theme.text, back))
         val size = dp(28)
         val states = android.graphics.drawable.StateListDrawable()
-        states.addState(intArrayOf(android.R.attr.state_checked), Tick(true, Theme.accent, Theme.onAccent, Theme.onAccent, size))
-        states.addState(intArrayOf(), Tick(false, Theme.bg, Theme.line, Theme.onAccent, size))
+        // The box keeps its distance from the border round the line.
+        fun away(t: Tick) = android.graphics.drawable.InsetDrawable(t, dp(12), 0, 0, 0)
+        states.addState(intArrayOf(android.R.attr.state_checked), away(Tick(true, Theme.accent, Theme.onAccent, Theme.onAccent, size)))
+        states.addState(intArrayOf(), away(Tick(false, Theme.bg, Theme.line, Theme.onAccent, size)))
         w.buttonTintList = null
         w.buttonDrawable = states
         w.isChecked = checked

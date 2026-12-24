@@ -24,6 +24,8 @@ class StopwatchDial(context: Context, private val back: Int) : View(context) {
 
     private val ends = FloatArray(2)
     private val head = FloatArray(2)
+    /** How far along the edge the minute starts, from 0 to 1. */
+    private var first = 0f
     private var total = 0L
     private var lap = -1L
 
@@ -51,14 +53,17 @@ class StopwatchDial(context: Context, private val back: Int) : View(context) {
         measure = PathMeasure(ring, false)
         // One mark on each corner, where the rounded edge comes closest to it.
         val at = FloatArray(2)
-        marks = (0 until p.size / 2).map { i ->
+        val found = (0 until p.size / 2).map { i ->
             val best = (0..400).minByOrNull { k ->
                 measure.getPosTan(measure.length * k / 400, at, null)
                 kotlin.math.hypot(at[0] - p[i * 2], at[1] - p[i * 2 + 1])
             }!! / 400f
             measure.getPosTan(measure.length * best, at, null)
-            floatArrayOf(at[0], at[1], if (best > 0.98f) 0f else best)
+            floatArrayOf(at[0], at[1], best)
         }
+        // The minute starts at the first corner, also when that is rounded.
+        first = found[0][2]
+        marks = found.map { floatArrayOf(it[0], it[1], ((it[2] - first + 1f) % 1f).let { s -> if (s > 0.99f) 0f else s }) }
     }
 
     override fun onDraw(canvas: Canvas) {
@@ -74,7 +79,9 @@ class StopwatchDial(context: Context, private val back: Int) : View(context) {
         canvas.drawPath(ring, paint)
         val share = (total % 60_000L) / 60_000f
         part.reset()
-        measure.getSegment(0f, measure.length * share, part, true)
+        val end = first + share
+        measure.getSegment(measure.length * first, measure.length * min(1f, end), part, true)
+        if (end > 1f) measure.getSegment(0f, measure.length * (end - 1f), part, first >= 1f)
         paint.color = accent
         canvas.drawPath(part, paint)
         paint.style = Paint.Style.FILL
@@ -82,7 +89,7 @@ class StopwatchDial(context: Context, private val back: Int) : View(context) {
             paint.color = if (share >= m[2] && total > 0) accent else Theme.blend(ink, back, 0.5f)
             canvas.drawCircle(m[0], m[1], 6 * density, paint)
         }
-        if (total > 0 && measure.getPosTan(measure.length * share, head, null)) {
+        if (total > 0 && measure.getPosTan(measure.length * (end % 1f), head, null)) {
             paint.color = ink
             canvas.drawCircle(head[0], head[1], 9 * density, paint)
         }
@@ -92,6 +99,7 @@ class StopwatchDial(context: Context, private val back: Int) : View(context) {
         val small = "." + text.substringAfterLast('.')
         paint.textAlign = Paint.Align.LEFT
         paint.typeface = Fonts.light
+        paint.fontFeatureSettings = Fonts.figures
         var size = 60f * density
         paint.textSize = size
         // Narrower shapes get smaller numbers; both ends of the line must fit.

@@ -78,6 +78,7 @@ class WheelView(
             val near = (1f - away).coerceIn(0f, 1f)
             paint.textSize = (22f + 14f * near) * density
             paint.typeface = Fonts.light
+            paint.fontFeatureSettings = Fonts.figures
             paint.color = when (label(i)) {
                 "AM" -> Theme.amColor(Theme.surface)
                 "PM" -> Theme.pmColor(Theme.surface)

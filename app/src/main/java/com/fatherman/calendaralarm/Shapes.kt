@@ -29,8 +29,7 @@ object Shapes {
     /**
      * Closes corner points [p] (x, y, x, y..., clockwise) into [path]. [soft] is 0 for sharp to 1 for as round as
      * the sides allow, never starting a bend more than [most] before a corner; [sharp] corners stay as they are.
-     * With [waves] every side but the [flat] ones swings out and back that many times, [amp] far. Next to a round
-     * corner the swing starts gently, so there is no kink where the two meet.
+     * With [waves] every side but the [flat] ones swings out and back that many times, [amp] far.
      */
     fun close(path: Path, p: FloatArray, soft: Float, most: Float, sharp: Set<Int> = emptySet(), amp: Float = 0f, flat: Set<Int> = emptySet(), waves: (Float) -> Int = { 1 }) {
         val n = p.size / 2
@@ -40,44 +39,47 @@ object Shapes {
             return hypot(p[j * 2] - p[i * 2], p[j * 2 + 1] - p[i * 2 + 1]).coerceAtLeast(0.01f)
         }
         fun bend(i: Int) = if (i in sharp) 0f else min(soft * most, min(long(i), long((i + n - 1) % n)) / 2 * soft)
-        /** The point [at] along side [i], whose straight part runs [from] to [to]. */
-        fun on(i: Int, at: Float, long: Float, times: Int, from: Float, to: Float): Pair<Float, Float> {
+        /** The point [at] along side [i] and the direction the line has there. */
+        fun on(i: Int, at: Float): FloatArray {
             val j = (i + 1) % n
+            val long = long(i)
             val dx = (p[j * 2] - p[i * 2]) / long
             val dy = (p[j * 2 + 1] - p[i * 2 + 1]) / long
-            val out = if (amp == 0f || i in flat) 0f else {
-                val run = (to - from).coerceAtLeast(0.01f)
-                val near = if (from <= 0f && to >= long) 1f else {
-                    val a = if (from <= 0f) 1f else min(1f, (at - from) * 4 * times / run)
-                    val b = if (to >= long) 1f else min(1f, (to - at) * 4 * times / run)
-                    min(a, b).coerceIn(0f, 1f)
+            if (amp == 0f || i in flat) return floatArrayOf(p[i * 2] + dx * at, p[i * 2 + 1] + dy * at, dx, dy)
+            val turn = 2 * PI.toFloat() * waves(long) / long
+            val out = amp * sin(turn * at)
+            val slope = amp * turn * cos(turn * at)
+            return floatArrayOf(p[i * 2] + dx * at + dy * out, p[i * 2 + 1] + dy * at - dx * out, dx + dy * slope, dy - dx * slope)
+        }
+        /** Bends round corner [i]: aims at where the lines before and after would meet, so there is no kink. */
+        fun round(i: Int) {
+            val before = (i + n - 1) % n
+            val a = on(before, long(before) - bend(i))
+            val b = on(i, bend(i))
+            var x = p[i * 2]
+            var y = p[i * 2 + 1]
+            val cross = a[2] * b[3] - a[3] * b[2]
+            if (amp != 0f && abs(cross) > 0.2f) {
+                val far = ((b[0] - a[0]) * b[3] - (b[1] - a[1]) * b[2]) / cross
+                val back = ((b[0] - a[0]) * a[3] - (b[1] - a[1]) * a[2]) / cross
+                if (far > 0f && back < 0f) {
+                    x = a[0] + a[2] * far
+                    y = a[1] + a[3] * far
                 }
-                amp * sin(2 * PI.toFloat() * times * (at - from) / run) * near * near * (3 - 2 * near)
             }
-            return p[i * 2] + dx * at + dy * out to p[i * 2 + 1] + dy * at - dx * out
+            path.quadTo(x, y, b[0], b[1])
         }
         for (i in 0 until n) {
-            val size = long(i)
-            val times = waves(size)
             val from = bend(i)
-            val to = size - bend((i + 1) % n)
-            val (ax, ay) = on(i, from, size, times, from, to)
-            if (i == 0) path.moveTo(ax, ay) else if (from > 0f) path.quadTo(p[i * 2], p[i * 2 + 1], ax, ay) else path.lineTo(ax, ay)
+            val to = long(i) - bend((i + 1) % n)
+            if (i == 0) on(0, from).let { path.moveTo(it[0], it[1]) } else if (from > 0f) round(i)
             if (amp != 0f && i !in flat) {
-                val steps = 14 * times
-                for (k in 1 until steps) {
-                    val at = from + (to - from) * k / steps
-                    val (x, y) = on(i, at, size, times, from, to)
-                    path.lineTo(x, y)
-                }
+                val steps = 14 * waves(long(i))
+                for (k in 1 until steps) on(i, from + (to - from) * k / steps).let { path.lineTo(it[0], it[1]) }
             }
-            val (bx, by) = on(i, to, size, times, from, to)
-            path.lineTo(bx, by)
+            on(i, to).let { path.lineTo(it[0], it[1]) }
         }
-        if (bend(0) > 0f) {
-            val (ax, ay) = on(0, bend(0), long(0), 1, bend(0), long(0) - bend(1 % n))
-            path.quadTo(p[0], p[1], ax, ay)
-        }
+        if (bend(0) > 0f) round(0)
         path.close()
     }
 
@@ -134,7 +136,7 @@ object Shapes {
     }
 
     /** How far the sides of a true shape are from that spot. */
-    private fun inside(kind: String, w: Float, h: Float): Float = when (kind) {
+    fun inside(kind: String, w: Float, h: Float): Float = when (kind) {
         SQUARE, WAVY -> min(w, h) / 2 * 0.95f
         LONG -> min(h, w * 0.88f) / 2
         DIAMOND -> min(w, h) / 2 * 0.8f
@@ -242,7 +244,7 @@ object Shapes {
                 when (kind) {
                     SQUARE, WAVY -> put(c * 1.25f, emptySet(), l, t, r, t, r, b, l, b)
                     LONG -> put(c, emptySet(), l + c * 1.5f, t, r, t, r, b - c * 0.7f, r - c * 1.5f, b, l, b, l, t + c * 0.7f)
-                    DIAMOND -> min(c * 0.6f, 11 * dp).let { d -> put(c, emptySet(), l + d, t, r, t, r - d, b, l, b) }
+                    DIAMOND -> min(c * 0.6f, 8 * dp).let { d -> put(c, emptySet(), l + d, t, r, t, r - d, b, l, b) }
                     CAIRO -> put(c, emptySet(), l, t, r - c * 1.2f, t, r, t + c * 0.7f, r, b, l + c * 1.2f, b, l, b - c * 0.7f)
                     FLORET -> (c * 0.8f).let { d ->
                         put(c, emptySet(), l, t, r - d, t, r, t + d, r, b - d, r - d, b, l + d, b, l, b - d)

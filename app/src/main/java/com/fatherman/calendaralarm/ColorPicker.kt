@@ -181,11 +181,12 @@ private class Letters(ui: Ui) : android.graphics.drawable.Drawable() {
         color = Theme.ink(Theme.raised)
         textAlign = Paint.Align.CENTER
         typeface = Fonts.bold
-        textSize = ui.dp(15).toFloat()
     }
+    private val full = ui.dp(15).toFloat()
     override fun draw(canvas: Canvas) {
         box.bounds = bounds
         box.draw(canvas)
+        paint.textSize = minOf(full, Shapes.inside(Theme.shape, bounds.width().toFloat(), bounds.height().toFloat()) * 0.95f)
         canvas.drawText("Aa", bounds.exactCenterX(), bounds.exactCenterY() + Shapes.low(Theme.shape, bounds.width().toFloat(), bounds.height().toFloat()) - (paint.ascent() + paint.descent()) / 2, paint)
     }
     override fun setAlpha(alpha: Int) {}

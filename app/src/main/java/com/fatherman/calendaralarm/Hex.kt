@@ -155,7 +155,8 @@ class Stacked(private val front: Hex, private val behind: Hex, private val step:
 
 /** The box of a check mark, in the same shape as everything else. */
 class Tick(private val on: Boolean, private val fill: Int, line: Int, private val mark: Int, private val size: Int) : Drawable() {
-    private val shape = Hex(fill, size / 4f, Hex.REGULAR).apply { setStroke(size / 11, line) }
+    private val DP = android.content.res.Resources.getSystem().displayMetrics.density
+    private val shape = Hex(fill, size / 4f, Hex.REGULAR).apply { setStroke(size / 13, line) }
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
 
     override fun onBoundsChange(b: Rect) {
@@ -166,7 +167,8 @@ class Tick(private val on: Boolean, private val fill: Int, line: Int, private va
         shape.draw(canvas)
         if (!on) return
         val b = bounds
-        val s = size.toFloat()
+        // Smaller where the shape leaves less room.
+        val s = size * min(1f, (Shapes.inside(Theme.shape, b.width().toFloat(), b.height().toFloat()) - 2.2f * Theme.border * DP) / (size * 0.36f))
         val x = b.exactCenterX()
         val y = b.exactCenterY() + Shapes.low(Theme.shape, b.width().toFloat(), b.height().toFloat())
         paint.style = Paint.Style.STROKE

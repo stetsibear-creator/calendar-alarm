@@ -219,7 +219,7 @@ class ScreenShots {
             p.shape = kind
             p.softness = soft
             p.borderWidth = wide
-            page("c_${kind}_${soft}_$wide", 2200)
+            page("c_${kind}_${soft}_$wide", 2700)
         }
         p.shape = Shapes.LONG
         p.softness = 5
