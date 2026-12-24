@@ -10,8 +10,11 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import android.os.PowerManager
+import android.os.SystemClock
 
 /**
  * Starts a playlist on the Echo, raises its volume and stops it later. Its own service, so nothing about the
@@ -22,34 +25,45 @@ class EchoService : Service() {
     companion object {
         private const val EXTRA_ECHO = "echo"
         private const val EXTRA_LIST = "list"
+        private const val EXTRA_TURN = "turn"
         private const val ACTION_PLAY = "com.fatherman.calendaralarm.ECHO_PLAY"
         private const val ACTION_PAUSE = "com.fatherman.calendaralarm.ECHO_PAUSE"
         /** The end of "stop after": only stops the playlist this app started. */
         private const val ACTION_END = "com.fatherman.calendaralarm.ECHO_END"
         private const val CHANNEL = "echo"
-        private const val NOTIF_ID = 46
+        private const val NOTIF_ID = 48
         private const val NOTIF_FAILED = 47
         /** A speaker that has been idle can take a while to answer. */
         private const val KEEP_TRYING = 120_000L
 
         private fun send(ctx: Context, i: Intent) {
             try {
-                ctx.startForegroundService(i)
+                try {
+                    // Android ends the whole app, a ringing alarm included, when a service started the other way is
+                    // late with its notice. This way needs the app to be in use, which it is during an alarm.
+                    ctx.startService(i)
+                } catch (_: IllegalStateException) {
+                    ctx.startForegroundService(i)
+                }
             } catch (t: Throwable) {
                 AlarmLog.add(ctx, "Echo music not started: " + t.javaClass.simpleName)
             }
         }
 
+        internal fun playIntent(ctx: Context, e: Echo): Intent =
+            Intent(ctx, EchoService::class.java).setAction(ACTION_PLAY).putExtra(EXTRA_ECHO, RingJson.write(e).toString())
+
+        internal fun endIntent(ctx: Context, list: String, turn: Long): Intent =
+            Intent(ctx, EchoService::class.java).setAction(ACTION_END).putExtra(EXTRA_LIST, list).putExtra(EXTRA_TURN, turn)
+
         fun play(ctx: Context, e: Echo) {
-            if (!e.ready) return
-            send(ctx, Intent(ctx, EchoService::class.java).setAction(ACTION_PLAY).putExtra(EXTRA_ECHO, RingJson.write(e).toString()))
+            if (e.ready) send(ctx, playIntent(ctx, e))
         }
 
         fun pause(ctx: Context) = send(ctx, Intent(ctx, EchoService::class.java).setAction(ACTION_PAUSE))
 
-        private fun endPending(ctx: Context, list: String) = PendingIntent.getForegroundService(
-            ctx, 12, Intent(ctx, EchoService::class.java).setAction(ACTION_END).putExtra(EXTRA_LIST, list),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        private fun endPending(ctx: Context, list: String = "", turn: Long = 0L) = PendingIntent.getForegroundService(
+            ctx, 12, endIntent(ctx, list, turn), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
 
         /** A notice that stays until he sees it; tapping it opens the Spotify settings. */
@@ -76,150 +90,279 @@ class EchoService : Service() {
             val prefs = Prefs(ctx)
             if (System.currentTimeMillis() - prefs.spotifyReminded < 24 * AlarmLogic.HOUR) return
             prefs.spotifyReminded = System.currentTimeMillis()
-            tell(ctx, "Spotify ends its sign-in every 6 months. Sign in again so the music keeps working.")
+            tell(ctx, "Your Spotify sign-in ends soon. Tap to sign in again.")
         }
     }
 
+    private val main = Handler(Looper.getMainLooper())
+    /** The one thread that may talk to the Echo; an older one stops at its next step. */
     @Volatile
     private var worker: Thread? = null
+    /** Which start of the music [worker] is busy with, or 0. */
+    private var busyWith = 0L
+    /** A "stop after" that came while newer music was starting. It counts only if that music fails. */
+    private var late: Intent? = null
+    private var lastStart = 0
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         goForeground()
-        val work: (() -> Unit)? = when (intent?.action) {
-            ACTION_PLAY -> RingJson.echo(intent.getStringExtra(EXTRA_ECHO) ?: "")?.let { e -> { start(e) } }
-            ACTION_PAUSE -> ({ stop("") })
-            ACTION_END -> ({ stop(intent.getStringExtra(EXTRA_LIST) ?: "") })
-            else -> null
+        lastStart = startId
+        try {
+            take(intent)
+        } catch (t: Throwable) {
+            AlarmLog.add(this, "Echo music: " + t.javaClass.simpleName)
         }
-        if (work == null) {
-            if (worker == null) stopSelf()
-            return START_NOT_STICKY
-        }
-        // The end of an earlier alarm's music must not break off a newer one that is still fading in.
-        worker?.interrupt()
-        worker = Thread { run(work) }.also { it.start() }
+        // With an id, music asked for this instant is not cut off.
+        if (worker == null) stopSelf(startId)
         return START_NOT_STICKY
     }
 
-    private fun run(work: () -> Unit) {
-        val me = Thread.currentThread()
+    private fun take(i: Intent?) {
+        when (i?.action) {
+            ACTION_PLAY -> {
+                val e = RingJson.echo(i.getStringExtra(EXTRA_ECHO) ?: "")?.takeIf { it.ready } ?: return
+                val turn = maxOf(System.currentTimeMillis(), busyWith + 1)
+                begin(turn, "Music did not start. ", e.fade * 1000L + 5 * KEEP_TRYING) { start(e, turn) }
+            }
+            ACTION_PAUSE -> {
+                late = null
+                getSystemService(AlarmManager::class.java).cancel(endPending(this))
+                begin(0L, "Music did not stop. ", 2 * KEEP_TRYING) { stop("", 20_000L) }
+            }
+            ACTION_END -> {
+                val turn = i.getLongExtra(EXTRA_TURN, 0L)
+                if (worker != null && busyWith != turn) late = i
+                else begin(turn, "Music did not stop. ", 3 * KEEP_TRYING) {
+                    if (turn == Spotify.turn(this)) stop(i.getStringExtra(EXTRA_LIST) ?: "", KEEP_TRYING)
+                }
+            }
+        }
+    }
+
+    private fun begin(turn: Long, failed: String, atMost: Long, work: () -> Unit) {
+        // Held from here on, so the phone cannot fall asleep before the thread runs.
         val lock = (getSystemService(Context.POWER_SERVICE) as PowerManager).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "calendaralarm:echo")
+        lock.setReferenceCounted(false)
+        lock.acquire(atMost)
+        val before = worker
+        busyWith = turn
+        val next = Thread { run(before, lock, failed, work) }
+        worker = next
+        before?.interrupt()
+        next.start()
+    }
+
+    private fun run(before: Thread?, lock: PowerManager.WakeLock, failed: String, work: () -> Unit) {
+        val me = Thread.currentThread()
         try {
-            lock.acquire(3 * AlarmLogic.HOUR)
+            // Two at once would undo each other's steps.
+            before?.join(15_000L)
+            alive()
             work()
         } catch (_: InterruptedException) {
         } catch (t: Throwable) {
-            if (!me.isInterrupted) {
-                val why = t.message ?: t.javaClass.simpleName
-                AlarmLog.add(this, "ECHO music failed: $why")
-                tell(this, "The music did not start. $why")
+            if (worker === me) {
+                val words = failed + Spotify.why(t)
+                AlarmLog.add(this, "ECHO: $words")
+                tell(this, words)
+                if (MainActivity.showing) main.post { android.widget.Toast.makeText(this, words, android.widget.Toast.LENGTH_LONG).show() }
             }
         } finally {
-            if (lock.isHeld) lock.release()
-            if (worker === me) {
-                worker = null
-                stopSelf()
-            }
+            lock.release()
+            main.post { ended(me) }
         }
+    }
+
+    private fun ended(me: Thread) {
+        if (worker !== me) return
+        worker = null
+        late?.let {
+            late = null
+            take(it)
+        }
+        if (worker == null) stopSelf(lastStart)
+    }
+
+    /** Going online can swallow an interruption, so this is asked before every step instead. */
+    private fun alive() {
+        if (worker !== Thread.currentThread()) throw InterruptedException()
+    }
+
+    private fun pause(ms: Long) {
+        alive()
+        if (ms > 0) Thread.sleep(ms)
+        alive()
     }
 
     /** Steps that help but are not needed: an answer of "no" does not stop the rest. */
-    private fun maybe(step: () -> Unit) {
+    private fun maybe(step: () -> Unit): Boolean {
+        alive()
         try {
             step()
+            return true
         } catch (_: Spotify.Refused) {
         } catch (_: java.io.IOException) {
         }
-    }
-
-    private fun start(e: Echo) {
-        val list = e.lists.random()
-        val known = Spotify.playlists(this).firstOrNull { it.uri == list }
-        // Spotify always begins a shuffled playlist with its first song, so a random one is asked for.
-        val songs = known?.count ?: 0
-        var first = if (e.shuffle && songs > 1) (0 until songs).random() else -1
-        val quiet = if (e.fade > 0) minOf(5, e.volume) else e.volume
-        val until = System.currentTimeMillis() + KEEP_TRYING
-        var speaker: Speaker
-        var wait = 3_000L
-        while (true) {
-            var problem: Exception
-            try {
-                speaker = Spotify.findSpeaker(this)
-                maybe { Spotify.wake(this, speaker.id) }
-                Thread.sleep(1_200)
-                // Before the music, so it never starts too loud.
-                maybe { Spotify.volume(this, speaker.id, quiet) }
-                maybe { Spotify.shuffle(this, speaker.id, e.shuffle) }
-                Spotify.play(this, speaker.id, list, first)
-                Thread.sleep(1_000)
-                maybe { Spotify.shuffle(this, speaker.id, e.shuffle) }
-                maybe { Spotify.volume(this, speaker.id, quiet) }
-                if (playing(speaker)) break
-                problem = IllegalStateException("The speaker did not start playing")
-            } catch (x: Spotify.SignIn) {
-                throw x
-            } catch (x: Spotify.Refused) {
-                // The playlist may have become shorter since it was loaded.
-                if (x.code == 400) first = -1
-                problem = x
-            } catch (x: java.io.IOException) {
-                problem = IllegalStateException("No internet, or Spotify did not answer")
-            }
-            if (System.currentTimeMillis() > until) throw problem
-            Thread.sleep(wait)
-            wait = minOf(wait * 2, 15_000L)
-        }
-        AlarmLog.add(this, "ECHO music started: " + (known?.name ?: "playlist") + if (e.shuffle) ", shuffled" else "")
-        val am = getSystemService(AlarmManager::class.java)
-        am.cancel(endPending(this, list))
-        if (e.stop > 0) {
-            val at = System.currentTimeMillis() + e.stop * AlarmLogic.MINUTE
-            try {
-                am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, endPending(this, list))
-            } catch (_: SecurityException) {
-                am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, endPending(this, list))
-            }
-        }
-        if (e.fade > 0) fade(speaker, list, quiet, e.volume, e.fade)
-    }
-
-    private fun playing(s: Speaker): Boolean {
-        repeat(4) {
-            val now = try { Spotify.now(this) } catch (_: java.io.IOException) { null }
-            if (now != null && now.playing && (now.speaker == s.id || now.name == s.name)) return true
-            Thread.sleep(1_500)
-        }
+        alive()
         return false
     }
 
-    /** Louder in small steps. If he changes the volume or the music himself, his choice stays. */
-    private fun fade(s: Speaker, list: String, from: Int, to: Int, seconds: Int) {
-        val steps = Echo.steps(from, to, seconds)
-        val begin = android.os.SystemClock.elapsedRealtime()
-        var last = from
-        for ((ms, volume) in steps) {
-            val wait = begin + ms - android.os.SystemClock.elapsedRealtime()
-            if (wait > 0) Thread.sleep(wait)
-            val now = try { Spotify.now(this) } catch (_: Exception) { null }
-            if (now != null) {
-                if (!now.playing || (now.from.isNotEmpty() && now.from != list)) return
-                if (now.volume >= 0 && kotlin.math.abs(now.volume - last) > 4) return
+    private fun look(): Spotify.Now? {
+        var now: Spotify.Now? = null
+        maybe { now = Spotify.now(this) }
+        return now
+    }
+
+    private fun on(s: Speaker, now: Spotify.Now) = now.speaker == s.id || now.name.equals(s.name, true)
+
+    private fun start(e: Echo, turn: Long) {
+        val list = e.lists.random()
+        val known = Spotify.playlists(this).firstOrNull { it.uri == list }
+        val quiet = if (e.fade > 0) minOf(5, e.volume) else e.volume
+        val (speaker, now) = reach(e, list, known?.count ?: 0, quiet)
+
+        Spotify.setTurn(this, turn)
+        AlarmLog.add(this, "ECHO music started: " + (known?.name ?: "playlist") + if (e.shuffle) ", shuffled" else "")
+        getSystemService(NotificationManager::class.java).cancel(NOTIF_FAILED)
+        // Replaces the end of whatever played before.
+        val am = getSystemService(AlarmManager::class.java)
+        am.cancel(endPending(this))
+        if (e.stop > 0) {
+            val at = System.currentTimeMillis() + e.stop * AlarmLogic.MINUTE
+            // Spotify may not say what is playing; then it cannot be compared later either.
+            val end = endPending(this, if (now.from.isEmpty()) "" else now.from, turn)
+            try {
+                am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, end)
+            } catch (_: SecurityException) {
+                am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, end)
             }
-            maybe { Spotify.volume(this, s.id, volume) }
-            last = volume
+        }
+        if (now.volume >= 0 && now.volume != quiet) maybe { Spotify.volume(this, speaker.id, quiet) }
+        if (e.fade > 0) fade(speaker, now.from, quiet, e.volume, e.fade)
+    }
+
+    /** Tries until the playlist really plays. */
+    private fun reach(e: Echo, list: String, songs: Int, quiet: Int): Pair<Speaker, Spotify.Now> {
+        val until = SystemClock.elapsedRealtime() + KEEP_TRYING
+        var wait = 3_000L
+        var tries = 0
+        var asked = false
+        while (true) {
+            alive()
+            tries++
+            val problem: Exception = try {
+                val speaker = Spotify.findSpeaker(this)
+                // It may have begun after all since the last try; asking again would jump to another song.
+                if (asked) playing(speaker, list, 1)?.let { return speaker to it }
+                maybe { Spotify.wake(this, speaker.id) }
+                pause(1_200)
+                // Before the music, so it never starts too loud.
+                maybe { Spotify.volume(this, speaker.id, quiet) }
+                maybe { Spotify.shuffle(this, speaker.id, e.shuffle) }
+                // Spotify begins a shuffled playlist with its first song, so a random one is asked for. That one
+                // may be gone or not playable, so later tries leave it out.
+                val first = if (e.shuffle && songs > 1 && tries <= 3) (0 until songs).random() else -1
+                alive()
+                Spotify.play(this, speaker.id, list, first)
+                asked = true
+                pause(1_000)
+                maybe { Spotify.shuffle(this, speaker.id, e.shuffle) }
+                maybe { Spotify.volume(this, speaker.id, quiet) }
+                if (e.shuffle && first < 0 && songs != 1) maybe { Spotify.next(this, speaker.id) }
+                playing(speaker, list, 4)?.let { return speaker to it }
+                IllegalStateException("The Echo did not play it")
+            } catch (x: Spotify.SignIn) {
+                throw x
+            } catch (x: Spotify.Refused) {
+                x
+            } catch (x: java.io.IOException) {
+                x
+            }
+            if (SystemClock.elapsedRealtime() > until) throw problem
+            pause(wait)
+            wait = minOf(wait * 2, 15_000L)
+        }
+    }
+
+    /** What the Echo plays once it plays, looking up to [looks] times. */
+    private fun playing(s: Speaker, list: String, looks: Int): Spotify.Now? {
+        var other: Spotify.Now? = null
+        for (i in 1..looks) {
+            if (i > 1) pause(1_500)
+            val now = look() ?: continue
+            if (!now.playing || !on(s, now)) continue
+            if (now.from.isEmpty() || Echo.same(now.from, list)) return now
+            other = now
+        }
+        // Asked for and playing, only under another name.
+        return if (looks > 1) other else null
+    }
+
+    /** Louder in small steps. If he changes the volume or the music himself, his choice stays. */
+    private fun fade(s: Speaker, from: String, low: Int, high: Int, seconds: Int) {
+        val steps = Echo.steps(low, high, seconds)
+        val begin = SystemClock.elapsedRealtime()
+        var before = low
+        var last = low
+        var silent = 0
+        for ((ms, volume) in steps) {
+            pause(maxOf(0L, begin + ms - SystemClock.elapsedRealtime()))
+            val now = look()
+            if (now != null) {
+                // A short gap between two songs is not him.
+                silent = if (now.playing) 0 else silent + 1
+                if (silent >= 3 || !on(s, now) || (now.from.isNotEmpty() && from.isNotEmpty() && !Echo.same(now.from, from))) return
+                if (Echo.touched(now.volume, before, last)) return
+            }
+            var set = maybe { Spotify.volume(this, s.id, volume) }
+            // The last one is the volume he chose, so it is worth more tries.
+            if (volume == high) repeat(3) {
+                if (!set) {
+                    pause(3_000)
+                    set = maybe { Spotify.volume(this, s.id, volume) }
+                }
+            }
+            if (set) {
+                before = last
+                last = volume
+            }
         }
     }
 
     /** [list] is the only playlist that may be stopped, or "" for whatever is playing on the Echo. */
-    private fun stop(list: String) {
+    private fun stop(list: String, keepTrying: Long) {
+        val until = SystemClock.elapsedRealtime() + keepTrying
+        while (true) {
+            alive()
+            try {
+                halt(list)
+                // Music that was only just asked for starts a moment later.
+                pause(2_500)
+                halt(list)
+                return
+            } catch (x: Spotify.Refused) {
+                if (SystemClock.elapsedRealtime() > until) throw x
+            } catch (x: java.io.IOException) {
+                if (SystemClock.elapsedRealtime() > until) throw x
+            }
+            pause(4_000)
+        }
+    }
+
+    private fun halt(list: String) {
         val now = Spotify.now(this) ?: return
         val s = Spotify.speaker(this) ?: return
-        if (!now.playing || (now.speaker != s.id && now.name != s.name)) return
-        if (list.isNotEmpty() && now.from != list) return
-        Spotify.pause(this, now.speaker)
+        if (!now.playing || !on(s, now)) return
+        if (list.isNotEmpty() && !Echo.same(now.from, list)) return
+        alive()
+        try {
+            Spotify.pause(this, now.speaker)
+        } catch (x: Spotify.Refused) {
+            // The answer when it has just stopped by itself.
+            if (x.code != 403) throw x
+        }
         AlarmLog.add(this, "ECHO music stopped")
     }
 
@@ -233,16 +376,26 @@ class EchoService : Service() {
             )
             val n = Notification.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_stat).setContentTitle("Echo music")
                 .addAction(Notification.Action.Builder(null, "Stop music", stop).build()).build()
-            if (Build.VERSION.SDK_INT >= 34) startForeground(NOTIF_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SYSTEM_EXEMPTED)
-            else startForeground(NOTIF_ID, n)
+            if (Build.VERSION.SDK_INT < 34) {
+                startForeground(NOTIF_ID, n)
+                return
+            }
+            try {
+                startForeground(NOTIF_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SYSTEM_EXEMPTED)
+            } catch (_: SecurityException) {
+                // Only alarm apps may use that type; if Android ever takes that away, this one still works.
+                startForeground(NOTIF_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
+            }
         } catch (t: Throwable) {
             AlarmLog.add(this, "Echo notice refused: " + t.javaClass.simpleName)
         }
     }
 
     override fun onDestroy() {
-        worker?.interrupt()
+        val w = worker
         worker = null
+        late = null
+        w?.interrupt()
         super.onDestroy()
     }
 }

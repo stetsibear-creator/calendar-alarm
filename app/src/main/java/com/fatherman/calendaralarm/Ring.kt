@@ -24,6 +24,24 @@ data class Echo(
             if (n <= 0) return if (to > from) listOf(seconds * 1000L to to) else emptyList()
             return (1..n).map { seconds * 1000L * it / n to from + (to - from) * it / n }
         }
+
+        /**
+         * True if he changed the volume himself while it was rising from [before] to [last]. Spotify can
+         * still tell the step before, and an Echo rounds to its own ten steps.
+         */
+        fun touched(now: Int, before: Int, last: Int) = now >= 0 && (now < minOf(before, last) - 10 || now > maxOf(before, last) + 10)
+
+        /** One playlist can have an old and a new address, with the same end. */
+        fun same(a: String, b: String) = a.substringAfterLast(':') == b.substringAfterLast(':')
+
+        /** The music that starts together with [a]. Snoozed or put off, it was already started the first time. */
+        fun atRing(a: Alarm): Echo? = a.ring?.echo?.takeIf {
+            it.ready && !it.after && a.snoozeCount == 0 && a.label != "Not done yet" && !a.id.startsWith("nag:")
+        }
+
+        /** The music that starts when these are dismissed. Only the last one's: the Echo plays one playlist at a time. */
+        fun atDismiss(list: List<Alarm>): Echo? =
+            list.filter { it.ring?.echo?.let { e -> e.ready && e.after } == true }.maxByOrNull { it.ringingSince }?.ring?.echo
     }
 }
 
