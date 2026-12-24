@@ -126,4 +126,47 @@ class AlarmLogicTest {
         assertEquals(1, AlarmLogic.volumeStep(7, 0))
         assertEquals(16, AlarmLogic.volumeStep(16, 100))
     }
+
+    private val utc = java.util.TimeZone.getTimeZone("UTC")
+
+    private fun mine(id: String, inMin: Long, repeat: Int = 0) = Alarm(
+        "$id@1", Alarm.SOURCE_REMINDER, id, "Reminder", now + inMin * min, now + inMin * min,
+        repeatDays = repeat, repeatAt = if (repeat > 0) 600 else -1
+    )
+
+    @Test fun switchedOffAlarmIsNeverHandedToAndroidOrRung() {
+        val off = AlarmLogic.switchAlarm(listOf(mine("a", 5)), "a@1", false, now, utc)
+        assertTrue(AlarmLogic.toRegister(off).isEmpty())
+        assertEquals(null, AlarmLogic.guardTime(off, now))
+        assertTrue(!AlarmLogic.canStartRinging(off[0], now + 6 * min))
+    }
+
+    @Test fun switchedOffAlarmIsNeverDroppedAsMissed() {
+        val old = mine("a", -600).copy(enabled = false)
+        val s = AlarmLogic.splitMissed(listOf(old), now, false)
+        assertEquals(1, s.keep.size)
+        assertTrue(s.missed.isEmpty())
+    }
+
+    @Test fun switchingAPastOneTimeAlarmBackOnGivesItAComingTime() {
+        val old = AlarmLogic.spent(mine("a", -60))
+        val on = AlarmLogic.switchAlarm(listOf(old), old.id, true, now, utc).single()
+        assertTrue(on.enabled && on.fireAt > now && on.fireAt <= now + 24 * 60 * min)
+        assertEquals(AlarmLogic.clockMinutes(old, utc), AlarmLogic.clockMinutes(on, utc))
+    }
+
+    @Test fun switchingARepeatingAlarmOffDropsItsSnoozedCopy() {
+        val snoozed = mine("a", 4).copy(snoozeCount = 1)
+        val series = mine("a", 1000, repeat = 1).copy(id = "a@2", pinned = true)
+        val off = AlarmLogic.switchAlarm(listOf(snoozed, series), snoozed.id, false, now, utc)
+        assertEquals(listOf("a@2"), off.map { it.id })
+        assertTrue(!off[0].enabled && off[0].pinned)
+    }
+
+    @Test fun onlyHisOneTimeAlarmsStayInTheListAfterRinging() {
+        assertTrue(AlarmLogic.staysWhenDone(mine("a", 0)))
+        assertTrue(!AlarmLogic.staysWhenDone(mine("a", 0, repeat = 1)))
+        assertTrue(!AlarmLogic.staysWhenDone(mine("a", 0).copy(source = Alarm.SOURCE_PLAN)))
+        assertTrue(!AlarmLogic.staysWhenDone(mine("a", 0).copy(role = Planner.TOMORROW)))
+    }
 }

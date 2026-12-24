@@ -119,7 +119,7 @@ front() { adb shell dumpsys window | tr -d '\r' | grep -m1 mCurrentFocus; }
 tab Tonight; shot main
 check "no red banner when everything is fine" '! dump | grep -q "Alarms may not work right"'
 banner() { # name, text shown
-  for t in Tonight Alarms Calendar Loadouts Settings; do tab $t; dump | grep -q "text=\"$2" || { echo "missing on $t" >> $R; return 1; }; done
+  for t in Tonight Alarms Calendar Settings; do tab $t; dump | grep -q "text=\"$2" || { echo "missing on $t" >> $R; return 1; }; done
   tab Tonight; [ $1 = battery ] && shot banner_one
   tap Fix || return 1
   sleep 4; echo "      $1 -> $(front)" | tee -a $R; shot fix_$1
@@ -354,15 +354,15 @@ check "Tonight screen sets alarms from its button" 'tap "Set these [0-9]+ alarms
 tab Tonight; shot tab_tonight_set
 check "the time picker is the app\'s own pop-up" 'tap "[0-9]+:[0-9]+ [AP]M  ·  [A-Za-z]+" && sleep 2 && shot sheet_time && dump | grep -q "text=\"Set time\""'
 adb shell input keyevent BACK; sleep 1
-for t in Alarms Calendar Loadouts Settings; do tab $t; shot tab_$t; done
+for t in Alarms Calendar Settings; do tab $t; shot tab_$t; done
 tab Calendar
 check "calendar alarms are grouped per event with a count" 'dump | grep -q "groupme (2)"'
 tap ".*groupme \(2\)"; sleep 2; shot calendar_open
 tab Alarms; tap "Add alarm"; sleep 2; shot sheet_alarm; adb shell input keyevent BACK; adb shell input keyevent BACK; sleep 1
-tab Loadouts; tap "Edit gaps"; sleep 2; shot settings_plan
+tab Tonight; tap "Edit this loadout"; sleep 2; shot loadout_edit
 check "gap editor opens from a loadout" 'dump | grep -q "Add a wake-up warning\|Get ready for bed"'
 tab Tonight
-check "gear opens settings" 'tap "⚙" && sleep 2 && dump | grep -q "Wake-up plan"'
+check "gear opens settings" 'tap "Open settings" ; sleep 2; dump | grep -q "Phone setup"'
 for i in 1 2 3 4; do adb shell input swipe 500 1700 500 300 200; done; sleep 2; shot settings_bottom
 check "Color schematics is at the bottom" 'tap ".*Color schematics" && sleep 2 && adb shell input swipe 500 1700 500 300 200 && sleep 2 && shot colors && dump | grep -q "APP ICON"'
 check "a theme can be picked" 'tap "Forest" && sleep 3 && shot forest'

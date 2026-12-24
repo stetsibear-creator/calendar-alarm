@@ -9,13 +9,17 @@ import android.media.MediaPlayer
 import android.net.Uri
 import android.os.Bundle
 import android.provider.OpenableColumns
+import android.view.Gravity
 import android.view.View
+import android.widget.FrameLayout
+import android.widget.HorizontalScrollView
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.Toast
 import java.io.File
 
-/** The app's frame: four tabs and a gear for settings, each drawn by its own screen file. */
+/** The app's frame: the tabs along the bottom and a gear for settings, each drawn by its own screen file. */
 class MainActivity : Activity() {
 
     companion object {
@@ -23,7 +27,6 @@ class MainActivity : Activity() {
         const val TONIGHT = "Tonight"
         const val ALARMS = "Alarms"
         const val CALENDAR = "Calendar"
-        const val LOADOUTS = "Loadouts"
         const val SETTINGS = "Settings"
         const val TIMER = "Timer"
         const val STOPWATCH = "Stopwatch"
@@ -38,11 +41,14 @@ class MainActivity : Activity() {
     private lateinit var banner: LinearLayout
     lateinit var prefs: Prefs
         private set
-    private var tab = TONIGHT
+    private lateinit var add: View
+    private var tab = ALARMS
     /** The tab to go back to from settings. */
-    private var before = TONIGHT
-    /** What has been typed on the timer keypad. */
-    var timerDigits = ""
+    private var before = ALARMS
+    /** What the timer wheels stand at, in seconds. */
+    var timerSeconds = 0
+    /** The loadout whose settings are showing on the Tonight screen. */
+    var editingLoadout: String? = null
     private var previewPlayer: MediaPlayer? = null
     var previewKey: String? = null
         private set
@@ -56,7 +62,7 @@ class MainActivity : Activity() {
         Theme.load(this)
         Theme.bars(window)
         savedInstanceState?.getStringArrayList("open")?.let { open.addAll(it) }
-        tab = savedInstanceState?.getString(EXTRA_TAB) ?: intent.getStringExtra(EXTRA_TAB) ?: TONIGHT
+        tab = savedInstanceState?.getString(EXTRA_TAB) ?: intent.getStringExtra(EXTRA_TAB) ?: ALARMS
         val root = LinearLayout(this)
         root.orientation = LinearLayout.VERTICAL
         root.setBackgroundColor(Theme.bg)
@@ -65,20 +71,46 @@ class MainActivity : Activity() {
         content = LinearLayout(this)
         content.orientation = LinearLayout.VERTICAL
         val pad = (16 * resources.displayMetrics.density).toInt()
-        content.setPadding(pad, pad, pad, pad * 2)
+        // Room at the end so the round add button never covers the last row.
+        content.setPadding(pad, pad, pad, pad * 7)
         scroll.addView(content)
         banner = LinearLayout(this)
         banner.orientation = LinearLayout.VERTICAL
         banner.setBackgroundColor(Theme.alert)
         banner.setPadding(pad, pad / 2, pad, pad / 2)
         root.addView(banner)
-        root.addView(scroll, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
+        val middle = FrameLayout(this)
+        middle.addView(scroll)
+        add = addButton()
+        val side = (64 * resources.displayMetrics.density).toInt()
+        middle.addView(add, FrameLayout.LayoutParams(side, side, Gravity.BOTTOM or Gravity.END).also {
+            it.marginEnd = pad
+            it.bottomMargin = pad
+        })
+        root.addView(middle, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
         tabs = LinearLayout(this)
-        tabs.orientation = LinearLayout.VERTICAL
-        tabs.setPadding(pad / 2, 0, pad / 2, pad / 2)
-        root.addView(tabs)
+        val strip = HorizontalScrollView(this)
+        strip.isHorizontalScrollBarEnabled = false
+        strip.setBackgroundColor(Theme.surface)
+        strip.addView(tabs)
+        root.addView(strip)
         setContentView(root)
         CalendarJobService.arm(this)
+    }
+
+    /** The round "+" in the corner of the alarm list. */
+    private fun addButton(): View {
+        val ui = Ui(this, LinearLayout(this))
+        val plus = ImageView(this)
+        plus.setImageResource(R.drawable.ic_add)
+        plus.setColorFilter(Theme.onAccent)
+        val pad = ui.dp(18)
+        plus.setPadding(pad, pad, pad, pad)
+        plus.background = pressable(ui.rounded(Theme.accent, 32), Theme.onAccent)
+        plus.elevation = ui.dp(6).toFloat()
+        plus.contentDescription = "Add alarm"
+        plus.setOnClickListener { AlarmsScreen(this).edit(Ui(this, content), null) }
+        return plus
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -135,28 +167,33 @@ class MainActivity : Activity() {
 
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
-        if (tab == SETTINGS) show(before) else {
-            @Suppress("DEPRECATION")
-            super.onBackPressed()
+        when (tab) {
+            SETTINGS -> show(before)
+            TONIGHT -> show(ALARMS)
+            else -> {
+                @Suppress("DEPRECATION")
+                super.onBackPressed()
+            }
         }
     }
 
     private fun header(ui: Ui) {
-        val r = LinearLayout(this)
-        r.orientation = LinearLayout.HORIZONTAL
-        r.gravity = android.view.Gravity.CENTER_VERTICAL
-        val title = android.widget.TextView(this)
-        title.text = tab
-        title.textSize = 28f
-        title.setTextColor(Theme.ink(Theme.bg))
-        title.setTypeface(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD)
+        val r = ui.hrow()
+        if (tab == TONIGHT) r.addView(ui.iconButton(R.drawable.ic_back, "Back to alarms", size = 48) { show(ALARMS) },
+            LinearLayout.LayoutParams(ui.dp(48), ui.dp(48)))
+        val title = ui.label2(tab, 30f, light = true)
         r.addView(title, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-        val gear = ui.plainButton(if (tab == SETTINGS) "\u2715" else "\u2699", false)
-        gear.textSize = 24f
-        gear.contentDescription = if (tab == SETTINGS) "Close settings" else "Open settings"
-        gear.setOnClickListener { show(if (tab == SETTINGS) before else SETTINGS) }
-        r.addView(gear, LinearLayout.LayoutParams(ui.dp(52), ui.dp(48)))
-        ui.box.addView(r)
+        if (tab != SETTINGS && Health.problems(this).isNotEmpty()) {
+            val warn = ui.label2("\u26A0", 24f, Theme.warn)
+            warn.setPadding(ui.dp(10), 0, ui.dp(10), 0)
+            warn.contentDescription = "Phone setup needs attention"
+            warn.setOnClickListener { settings(SettingsScreen.SETUP) }
+            r.addView(warn)
+        }
+        val closing = tab == SETTINGS
+        r.addView(ui.iconButton(if (closing) R.drawable.ic_close else R.drawable.ic_gear,
+            if (closing) "Close settings" else "Open settings", size = 48) { show(if (closing) before else SETTINGS) },
+            LinearLayout.LayoutParams(ui.dp(48), ui.dp(48)))
     }
 
     fun render() {
@@ -166,32 +203,49 @@ class MainActivity : Activity() {
         header(ui)
         renderBanner()
         when (tab) {
-            ALARMS -> AlarmsScreen(this).render(ui)
+            TONIGHT -> TonightScreen(this).render(ui)
             CALENDAR -> CalendarScreen(this).render(ui)
-            LOADOUTS -> LoadoutScreen(this).render(ui)
             SETTINGS -> SettingsScreen(this).render(ui)
             TIMER -> TimerScreen(this).render(ui)
             STOPWATCH -> StopwatchScreen(this).render(ui)
-            else -> TonightScreen(this).render(ui)
+            else -> AlarmsScreen(this).render(ui)
         }
-        tabs.removeAllViews()
-        val bar = Ui(this, tabs)
-        for (three in listOf(TONIGHT, ALARMS, CALENDAR, LOADOUTS, TIMER, STOPWATCH).chunked(3)) {
-            val r = LinearLayout(this)
-            three.forEachIndexed { i, name ->
-                val b = bar.plainButton(name, false)
-                if (name == tab) {
-                    b.background = bar.rounded(Theme.accent)
-                    b.setTextColor(Theme.onAccent)
-                }
-                b.setOnClickListener { show(name) }
-                r.addView(b, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).also {
-                    if (i > 0) it.marginStart = bar.dp(6)
-                })
-            }
-            tabs.addView(r, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = bar.dp(6) })
-        }
+        add.visibility = if (tab == ALARMS) View.VISIBLE else View.GONE
+        renderTabs()
         scroll.post { scroll.scrollTo(0, y) }
+    }
+
+    /** One line along the bottom; more tabs than fit would scroll sideways. */
+    private fun renderTabs() {
+        tabs.removeAllViews()
+        val bar = Ui(this, tabs, Theme.surface)
+        val items = listOf(
+            ALARMS to R.drawable.ic_tab_alarm, CALENDAR to R.drawable.ic_tab_calendar,
+            TIMER to R.drawable.ic_tab_timer, STOPWATCH to R.drawable.ic_tab_stopwatch
+        )
+        val width = resources.displayMetrics.widthPixels / minOf(items.size, 4)
+        // Tonight is opened from the alarm list, so that tab stays lit on it.
+        val lit = if (tab == TONIGHT) ALARMS else tab
+        for ((name, picture) in items) {
+            val on = name == lit
+            val item = LinearLayout(this)
+            item.orientation = LinearLayout.VERTICAL
+            item.gravity = Gravity.CENTER_HORIZONTAL
+            item.setPadding(0, bar.dp(10), 0, bar.dp(10))
+            item.background = pressable(null, Theme.ink(Theme.surface))
+            val icon = ImageView(this)
+            icon.setImageResource(picture)
+            icon.setColorFilter(if (on) Theme.onAccent else Theme.fit(Theme.dim, Theme.surface))
+            icon.setPadding(bar.dp(18), bar.dp(4), bar.dp(18), bar.dp(4))
+            if (on) icon.background = bar.rounded(Theme.accent, 16)
+            item.addView(icon, LinearLayout.LayoutParams(bar.dp(60), bar.dp(32)))
+            val words = bar.label2(name, 12f, if (on) Theme.text else Theme.dim)
+            words.gravity = Gravity.CENTER
+            words.setPadding(0, bar.dp(3), 0, 0)
+            item.addView(words)
+            item.setOnClickListener { show(name) }
+            tabs.addView(item, LinearLayout.LayoutParams(width, LinearLayout.LayoutParams.WRAP_CONTENT))
+        }
     }
 
     /** Red and pinned above every tab while any phone setting could stop an alarm. */

@@ -89,9 +89,27 @@ object AlarmEngine {
             val (gone, keep) = s.load().partition { it.id in ids && !it.ringing }
             s.save(keep)
             s.addDone(gone.map { it.id }, System.currentTimeMillis())
-            for (a in gone) AlarmLog.add(ctx, "DELETED: " + a.title)
+            for (a in gone) AlarmLog.add(ctx, "DELETED: " + a.title, AlarmLog.group(a))
         }
         sync(ctx)
+    }
+
+    /** The list's on/off switch. */
+    fun setEnabled(ctx: Context, id: String, on: Boolean) {
+        synchronized(lock) {
+            val s = AlarmStore(ctx)
+            val list = s.load()
+            s.save(AlarmLogic.switchAlarm(list, id, on, System.currentTimeMillis()))
+            list.firstOrNull { it.id == id }?.let { AlarmLog.add(ctx, (if (on) "SWITCHED ON: " else "SWITCHED OFF: ") + it.title, AlarmLog.group(it)) }
+        }
+        sync(ctx)
+    }
+
+    /** Keeps an alarm and its repeats at the top of the list. */
+    fun setPinned(ctx: Context, id: String, pinned: Boolean) = synchronized(lock) {
+        val s = AlarmStore(ctx)
+        val series = id.substringBefore('@')
+        s.save(s.load().map { if (it.id.substringBefore('@') == series) it.copy(pinned = pinned) else it })
     }
 
     fun replaceCalendar(ctx: Context, fresh: List<Alarm>) {
@@ -113,7 +131,7 @@ object AlarmEngine {
         if (a.role == Planner.TOMORROW && covered(ctx, list, now)) {
             s.addDone(listOf(id), now)
             s.save(list.filter { it.id != id } + listOfNotNull(AlarmLogic.nextRepeat(a, now)))
-            AlarmLog.add(ctx, "Not needed, tomorrow is already set")
+            AlarmLog.add(ctx, "Not needed, tomorrow is already set", AlarmLog.group(a))
             return false
         }
         val lateMs = now - a.fireAt
@@ -123,14 +141,15 @@ object AlarmEngine {
         if (a.quiet) {
             s.addDone(listOf(id), now)
             s.save(rest)
-            AlarmLog.add(ctx, "NOTIFIED: " + a.title)
+            AlarmLog.add(ctx, "NOTIFIED: " + a.title, AlarmLog.group(a))
             Notices.headsUp(ctx, a)
             return false
         }
         s.save(rest + a.copy(ringing = true, ringingSince = now, repeatDays = 0))
         AlarmLog.add(
             ctx, "RANG: " + a.title +
-                (if (lateMs > 5_000) " (" + lateMs / 1000 + " seconds late)" else " (on time)")
+                (if (lateMs > 5_000) " (" + lateMs / 1000 + " seconds late)" else " (on time)"),
+            AlarmLog.group(a)
         )
         true
     }
@@ -150,8 +169,9 @@ object AlarmEngine {
         }
         val extra = AlarmLogic.leftoverWakes(rest, ringing)
         s.addDone(ringing.map { it.id } + extra, System.currentTimeMillis())
-        var keep = rest.filter { it.id !in extra }
-        for (a in ringing) AlarmLog.add(ctx, "DISMISSED: " + a.title)
+        var keep = rest.filter { it.id !in extra } +
+            ringing.filter { AlarmLogic.staysWhenDone(it) }.map { AlarmLogic.spent(it) }
+        for (a in ringing) AlarmLog.add(ctx, "DISMISSED: " + a.title, AlarmLog.group(a))
         // Turning off "Set tomorrow's alarms" is not an answer, so it comes back.
         val nag = ringing.firstOrNull { it.role == Planner.TOMORROW }
         val prefs = Prefs(ctx)
@@ -226,14 +246,14 @@ object AlarmEngine {
         val now = System.currentTimeMillis()
         val minutes = AlarmLogic.snoozeMinutes(ringing, usual)
         s.save(list.map { if (it.ringing) AlarmLogic.snooze(it, now, minutes, usual) else it })
-        for (a in ringing) AlarmLog.add(ctx, "SNOOZED $minutes min: " + a.title)
+        for (a in ringing) AlarmLog.add(ctx, "SNOOZED $minutes min: " + a.title, AlarmLog.group(a))
         true
     }
 
     /** Puts off the ringing calendar alarms in [ids]; any other ringing alarm keeps ringing. */
     fun remindLater(ctx: Context, ids: Set<String>, minutes: Int) =
         putOff(ctx, { it.id in ids && it.source == Alarm.SOURCE_CALENDAR }) { a, now ->
-            AlarmLog.add(ctx, "REMIND LATER, ${hoursText(minutes)}: " + a.title)
+            AlarmLog.add(ctx, "REMIND LATER, ${hoursText(minutes)}: " + a.title, AlarmLog.group(a))
             AlarmLogic.later(a, now, minutes)
         }
 
@@ -241,7 +261,7 @@ object AlarmEngine {
     fun notDoneYet(ctx: Context, ids: Set<String>) {
         val usual = Prefs(ctx).usualRing()
         putOff(ctx, { it.id in ids && Ring.of(it, usual).again > 0 }) { a, now ->
-            AlarmLog.add(ctx, "NOT DONE YET: " + a.title)
+            AlarmLog.add(ctx, "NOT DONE YET: " + a.title, AlarmLog.group(a))
             AlarmLogic.notDone(a, now, usual)
         }
     }
@@ -296,7 +316,7 @@ object AlarmEngine {
             // An alarm was ringing when the phone or app died: start it again.
             if (keep.any { it.ringing } && !AlarmService.running) startHeartbeat(ctx, 1_000L)
         }
-        for (a in missed) AlarmLog.add(ctx, "MISSED (phone was off or app was stopped): " + a.title)
+        for (a in missed) AlarmLog.add(ctx, "MISSED (phone was off or app was stopped): " + a.title, AlarmLog.group(a))
         if (missed.isNotEmpty()) Notices.missed(ctx, missed)
     }
 

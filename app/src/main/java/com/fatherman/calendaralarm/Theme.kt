@@ -13,7 +13,7 @@ object Theme {
 
     /** The old ready-made themes, kept only so a theme he had picked stays until he changes a color. */
     private val schemes = listOf(
-        Scheme("Midnight", "#0B1020", "#141B33", "#222C50", "#7F8CFF"),
+        Scheme("Midnight", "#0A0D18", "#151A2E", "#252D4D", "#8E97FF"),
         Scheme("Black", "#000000", "#121212", "#262626", "#9DB4FF"),
         Scheme("Forest", "#08140F", "#10231B", "#1D3A2D", "#6FD6A0"),
         Scheme("Ember", "#160C0A", "#261412", "#42221D", "#FF9466"),
@@ -110,6 +110,8 @@ object Theme {
     private fun luma(c: Int) = (Color.red(c) * 299 + Color.green(c) * 587 + Color.blue(c) * 114) / 1000
 
     private fun bright(c: Int) = luma(c) > 140
+
+    fun blend(a: Int, b: Int, share: Float) = mix(a, b, share)
 
     private fun mix(a: Int, b: Int, share: Float) = Color.rgb(
         (Color.red(a) * share + Color.red(b) * (1 - share)).toInt(),

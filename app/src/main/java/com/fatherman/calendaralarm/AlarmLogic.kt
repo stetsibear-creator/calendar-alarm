@@ -35,7 +35,10 @@ data class Alarm(
     /** For a daily alarm: which weekdays ring, bit 0 = Sunday. 0 means all of them. */
     val days: Int = 0,
     /** Its own sound, loudness, snooze and so on; null means the usual ones. */
-    val ring: Ring? = null
+    val ring: Ring? = null,
+    /** Switched off in the list: kept, but it never rings. */
+    val enabled: Boolean = true,
+    val pinned: Boolean = false
 ) {
     companion object {
         const val SOURCE_CALENDAR = "calendar"
@@ -71,7 +74,8 @@ object AlarmLogic {
     /** Separates alarms that should still ring from ones too old to be useful. */
     fun splitMissed(alarms: List<Alarm>, now: Long, serviceRunning: Boolean): Split {
         val (missed, keep) = alarms.partition {
-            if (it.ringing) !serviceRunning && now - it.ringingSince > MAX_LATE
+            if (!it.enabled) false
+            else if (it.ringing) !serviceRunning && now - it.ringingSince > MAX_LATE
             else now - it.fireAt > MAX_LATE
         }
         return Split(keep, missed)
@@ -103,8 +107,48 @@ object AlarmLogic {
         return out.sortedBy { it.fireAt }
     }
 
+    /** The clock time of an alarm, in minutes after midnight. */
+    fun clockMinutes(a: Alarm, zone: TimeZone = TimeZone.getDefault()): Int {
+        if (a.repeatAt >= 0) return a.repeatAt
+        val c = Calendar.getInstance(zone)
+        c.timeInMillis = a.eventStart
+        return c.get(Calendar.HOUR_OF_DAY) * 60 + c.get(Calendar.MINUTE)
+    }
+
+    /** A one-time alarm of his stays in the list, switched off, after it has rung, as in other clock apps. */
+    fun staysWhenDone(a: Alarm) = a.source == Alarm.SOURCE_REMINDER && a.repeatAt < 0 && a.role != Planner.TOMORROW
+
+    fun spent(a: Alarm): Alarm = a.copy(
+        enabled = false, ringing = false, ringingSince = 0L, snoozeCount = 0, fireAt = a.eventStart, label = "Reminder"
+    )
+
+    /** The on/off switch of one of his alarms, snoozed and repeating copies included. */
+    fun switchAlarm(list: List<Alarm>, id: String, on: Boolean, now: Long, zone: TimeZone = TimeZone.getDefault()): List<Alarm> {
+        fun series(a: Alarm) = a.id.substringBefore('@')
+        val target = list.firstOrNull { it.id == id } ?: return list
+        val mine = list.filter { series(it) == series(target) && !it.ringing }
+        // A snoozed copy of a repeating alarm goes; the series itself stays.
+        val repeats = mine.any { it.repeatDays > 0 }
+        val drop = if (repeats) mine.filter { it.repeatDays == 0 }.map { it.id }.toSet() else emptySet()
+        return list.filter { it.id !in drop }.map { a ->
+            when {
+                series(a) != series(target) || a.ringing -> a
+                !on -> if (a.snoozeCount > 0) spent(a) else a.copy(enabled = false)
+                a.fireAt > now -> a.copy(enabled = true)
+                a.repeatDays > 0 -> nextRepeat(a, now, zone)!!.copy(enabled = true, pinned = a.pinned)
+                else -> {
+                    val at = Planner.nextClock(now, clockMinutes(a, zone), zone)
+                    a.copy(
+                        id = series(a) + "@" + at, fireAt = at, eventStart = at, enabled = true,
+                        snoozeCount = 0, label = "Reminder"
+                    )
+                }
+            }
+        }
+    }
+
     fun canStartRinging(a: Alarm?, now: Long): Boolean =
-        a != null && !a.ringing && a.fireAt <= now + 2_000L
+        a != null && a.enabled && !a.ringing && a.fireAt <= now + 2_000L
 
     /** Snooze is offered only when every ringing alarm can be snoozed, so none is dropped. */
     fun canSnooze(ringing: List<Alarm>, usual: Ring): Boolean =
@@ -213,11 +257,11 @@ object AlarmLogic {
 
     /** Alarms waiting to ring, soonest first, limited to what Android accepts. */
     fun toRegister(alarms: List<Alarm>): List<Alarm> =
-        alarms.filter { !it.ringing }.sortedBy { it.fireAt }.take(MAX_REGISTERED)
+        alarms.filter { it.enabled && !it.ringing }.sortedBy { it.fireAt }.take(MAX_REGISTERED)
 
     /** When the backup check should run, or null if nothing is waiting. */
     fun guardTime(alarms: List<Alarm>, now: Long): Long? {
-        val next = alarms.filter { !it.ringing }.minOfOrNull { it.fireAt } ?: return null
+        val next = alarms.filter { it.enabled && !it.ringing }.minOfOrNull { it.fireAt } ?: return null
         return maxOf(next, now) + GUARD_DELAY
     }
 

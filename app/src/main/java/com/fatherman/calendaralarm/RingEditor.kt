@@ -22,8 +22,7 @@ private fun soundName(ui: Ui, key: String): String {
 
 /** [canAgain] adds "keep ringing until done"; alarms with their own "later" buttons leave it out. */
 fun Ui.ringButton(label: String, current: Ring, canAgain: Boolean = false, onDone: (Ring) -> Unit) {
-    button(label) { ringSheet(label, current, canAgain, onDone) }
-    note(ringSummary(this, current))
+    setting(label, "", ringSummary(this, current)) { ringSheet(label, current, canAgain, onDone) }
 }
 
 fun Ui.ringSheet(title: String, current: Ring, canAgain: Boolean, onDone: (Ring) -> Unit) {
@@ -44,7 +43,7 @@ fun Ui.ringSheet(title: String, current: Ring, canAgain: Boolean, onDone: (Ring)
         note("Plays right away at this alarm's loudness, without the fade. Stops by itself after 20 s.")
 
         label("SOUND")
-        button(soundName(this, r.sound) + (if (r.sound.isEmpty()) "  (usual sound)" else "")) {
+        setting("Sound", soundName(this, r.sound), if (r.sound.isEmpty()) "The usual sound" else "") {
             val prefs = Prefs(act)
             val keys = listOf("") + Sounds.ordered(act)
             pick("Sound", keys.map {
@@ -55,7 +54,7 @@ fun Ui.ringSheet(title: String, current: Ring, canAgain: Boolean, onDone: (Ring)
         slider("Loudness", r.loudness, 10, 100, { RingTest.stop() }) { r = r.copy(loudness = it) }
         switch("Louder than max", r.boost) { set(r.copy(boost = it)) }
         switch("Start quiet and get louder", r.fade > 0) { set(r.copy(fade = if (it) 20 else 0)) }
-        if (r.fade > 0) button("Full loudness after ${r.fade} s") {
+        if (r.fade > 0) setting("Full loudness after", "${r.fade} s") {
             askNumber("Seconds to reach full loudness", r.fade, 5, 600, listOf(10, 20, 60, 120)) { set(r.copy(fade = it)) }
         }
 
@@ -66,18 +65,16 @@ fun Ui.ringSheet(title: String, current: Ring, canAgain: Boolean, onDone: (Ring)
 
         label("SNOOZE")
         switch("Allow snooze", r.snoozes > 0) { set(r.copy(snoozes = if (it) 3 else 0)) }
-        if (r.snoozes > 0) row(
-            "${r.snoozeMinutes} min each" to {
+        if (r.snoozes > 0) {
+            setting("Snooze length", "${r.snoozeMinutes} min") {
                 askNumber("Snooze length (minutes)", r.snoozeMinutes, 1, 120, listOf(5, 9, 10, 15)) { set(r.copy(snoozeMinutes = it)) }
-            },
-            "Up to ${r.snoozes}" + (if (r.snoozes == 1) " time" else " times") to {
-                askNumber("Snoozes allowed", r.snoozes, 1, 20) { set(r.copy(snoozes = it)) }
             }
-        )
+            stepper("Snoozes allowed", r.snoozes, 1, 20) { set(r.copy(snoozes = it)) }
+        }
         if (canAgain) {
             label("UNTIL IT IS DONE")
             switch("Keep ringing again until I mark it done", r.again > 0) { set(r.copy(again = if (it) 10 else 0)) }
-            if (r.again > 0) button("Rings again every " + hoursText(r.again)) {
+            if (r.again > 0) setting("Rings again every", hoursText(r.again)) {
                 askNumber("Ring again every (minutes)", r.again, 1, 600, listOf(5, 10, 15, 30, 60)) { set(r.copy(again = it)) }
             }
         }

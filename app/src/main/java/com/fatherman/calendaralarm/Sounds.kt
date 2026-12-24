@@ -26,10 +26,13 @@ object Sounds {
         (if (hasCustom(context)) listOf("custom") else emptyList()) +
             (dir(context).listFiles()?.filter { it.length() > 0 }?.map { "file:" + it.name }?.sorted() ?: emptyList())
 
-    /** Every sound in the one order used all over the app: starred first. */
+    /** Every sound in the one order used all over the app: starred first, each part in the order he dragged it to. */
     fun ordered(context: Context): List<String> {
-        val stars = Prefs(context).favoriteSounds
-        return (builtins.map { it.key } + imported(context)).sortedBy { it !in stars }
+        val prefs = Prefs(context)
+        val stars = prefs.favoriteSounds
+        val order = prefs.soundOrder
+        fun place(key: String) = order.indexOf(key).let { if (it < 0) Int.MAX_VALUE else it }
+        return (builtins.map { it.key } + imported(context)).sortedWith(compareBy({ it !in stars }, { place(it) }))
     }
 
     fun fileFor(context: Context, key: String): File? = when {

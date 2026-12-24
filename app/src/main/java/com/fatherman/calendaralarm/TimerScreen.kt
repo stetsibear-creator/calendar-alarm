@@ -1,15 +1,16 @@
 package com.fatherman.calendaralarm
 
 import android.content.Context
-import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
+import android.widget.LinearLayout
 import android.widget.TextView
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
 
 /**
- * Timers like Samsung's: a keypad, saved presets and several at once. A running timer is a real
+ * Timers like other clock apps: wheels, saved presets and several at once. A running timer is a real
  * alarm, so it rings with the app closed, through the same path as every other alarm.
  */
 class TimerScreen(private val app: MainActivity) {
@@ -47,7 +48,7 @@ class TimerScreen(private val app: MainActivity) {
     ).map { Preset(it.optString("name"), it.optInt("s")) }
 
     private fun savePresets(list: List<Preset>) =
-        write("presets", list.sortedBy { it.seconds }.map { JSONObject().put("name", it.name).put("s", it.seconds) })
+        write("presets", list.map { JSONObject().put("name", it.name).put("s", it.seconds) })
 
     private fun lengthName(seconds: Int) = Counting.countdown(seconds * 1000L)
 
@@ -82,7 +83,7 @@ class TimerScreen(private val app: MainActivity) {
             saveTimers(live)
         }
         for (t in live) card(ui, t, alarms[t.id])
-        keypad(ui)
+        picker(ui)
         presetList(ui)
     }
 
@@ -122,72 +123,97 @@ class TimerScreen(private val app: MainActivity) {
         )
     }
 
-    private fun keypad(ui: Ui) = ui.card {
-        val shown = text("", Theme.text, 40f, true)
-        shown.gravity = Gravity.CENTER
-        shown.typeface = Typeface.create(Typeface.MONOSPACE, Typeface.NORMAL)
-        fun paint() {
-            val (h, m, s) = Counting.keypadParts(app.timerDigits)
-            shown.text = String.format("%02dh %02dm %02ds", h, m, s)
-            shown.textSize = 34f
+    /** Hour, minute and second wheels. */
+    private fun durationWheels(ui: Ui, seconds: Int, onChange: (Int) -> Unit): Unit = with(ui) {
+        var h = seconds / 3600
+        var m = seconds / 60 % 60
+        var s = seconds % 60
+        val names = hrow()
+        for (name in listOf("Hours", "Minutes", "Seconds")) {
+            val t = label2(name, 13f, Theme.dim)
+            t.gravity = Gravity.CENTER
+            names.addView(t, LinearLayout.LayoutParams(0, -2, 1f))
         }
-        fun type(d: String) {
-            val next = (app.timerDigits + d).trimStart('0')
-            if (next.length <= 6) app.timerDigits = next
-            paint()
-        }
-        for (three in listOf("1", "2", "3", "4", "5", "6", "7", "8", "9").chunked(3)) {
-            row(*three.map { d -> d to { type(d) } }.toTypedArray())
-        }
-        row("00" to { type("00") }, "0" to { type("0") }, "\u232B" to {
-            app.timerDigits = app.timerDigits.dropLast(1)
-            paint()
-        })
+        val r = columns()
+        val two = { n: Int -> (if (n < 10) "0" else "") + n }
+        fun told() = onChange(h * 3600 + m * 60 + s)
+        wheel(r, 100, h, true, "Hours", two) { h = it; told() }
+        wheel(r, 60, m, true, "Minutes", two) { m = it; told() }
+        wheel(r, 60, s, true, "Seconds", two) { s = it; told() }
+        Unit
+    }
+
+    private fun picker(ui: Ui) = ui.card {
+        durationWheels(this, app.timerSeconds) { app.timerSeconds = it }
         button("Start", true) {
-            val seconds = Counting.keypadSeconds(app.timerDigits)
-            if (seconds <= 0) app.toast("Type a time first")
-            else {
-                app.timerDigits = ""
-                begin("", seconds)
-            }
+            if (app.timerSeconds <= 0) app.toast("Set a time first")
+            else begin("", app.timerSeconds)
         }
-        button("Save as preset") {
-            val seconds = Counting.keypadSeconds(app.timerDigits)
-            if (seconds <= 0) app.toast("Type a time first")
-            else askText("Name this preset (can be blank)", "") { name ->
-                savePresets(presets() + Preset(name, seconds))
-                app.render()
-            }
-        }
-        paint()
     }
 
     private fun presetList(ui: Ui) = ui.card {
-        label("PRESETS")
+        val head = hrow()
+        head.addView(label2("Presets", 17f), LinearLayout.LayoutParams(0, -2, 1f))
+        val edit = label2("Edit", 16f, Theme.accent)
+        edit.setPadding(dp(14), dp(8), dp(4), dp(8))
+        edit.setOnClickListener { editPresets(this) }
+        head.addView(edit)
         val list = presets()
-        if (list.isEmpty()) note("None saved.")
-        list.forEachIndexed { i, p ->
-            row(
-                (if (p.name.isEmpty()) lengthName(p.seconds) else p.name + "  " + lengthName(p.seconds)) to { begin(p.name, p.seconds) },
-                "Edit" to {
-                    sheet("Preset " + lengthName(p.seconds)) { d, _ ->
-                        button("Rename") {
-                            d.dismiss()
-                            askText("Preset name", p.name) { name ->
-                                savePresets(list.mapIndexed { j, x -> if (j == i) Preset(name, x.seconds) else x })
-                                app.render()
-                            }
-                        }
-                        button("Delete") {
-                            d.dismiss()
-                            savePresets(list.filterIndexed { j, _ -> j != i })
-                            app.render()
-                        }
-                        button("Cancel") { d.dismiss() }
-                    }
+        if (list.isEmpty()) note("None yet. Tap Edit to add one.")
+        list.chunked(3).forEach { three ->
+            val r = hrow(10)
+            for (i in 0 until 3) {
+                val p = three.getOrNull(i)
+                val cell = LinearLayout(act)
+                cell.gravity = Gravity.CENTER
+                if (p != null) {
+                    val b = label2(if (p.name.isEmpty()) lengthName(p.seconds) else p.name + "\n" + lengthName(p.seconds), 15f)
+                    b.gravity = Gravity.CENTER
+                    b.setTextColor(Theme.ink(Theme.raised))
+                    b.background = pressable(GradientDrawable().apply {
+                        shape = GradientDrawable.OVAL
+                        setColor(Theme.raised)
+                    }, Theme.ink(Theme.raised))
+                    b.setOnClickListener { begin(p.name, p.seconds) }
+                    cell.addView(b, LinearLayout.LayoutParams(dp(86), dp(86)))
                 }
-            )
+                r.addView(cell, LinearLayout.LayoutParams(0, -2, 1f))
+            }
         }
-        note("Tap a preset to start it.")
+    }
+
+    /** Choose which presets there are and drag them into order. */
+    private fun editPresets(ui: Ui) {
+        ui.sheet("Presets") { d, redraw ->
+            val list = presets()
+            dragList(list, { savePresets(it); redraw() }) { p, r ->
+                r.addView(label2(if (p.name.isEmpty()) lengthName(p.seconds) else p.name + "  " + lengthName(p.seconds), 16f),
+                    LinearLayout.LayoutParams(0, -2, 1f))
+                r.addView(iconButton(R.drawable.ic_close, "Delete preset " + lengthName(p.seconds), Theme.dim) {
+                    savePresets(presets().filterIndexed { j, _ -> j != list.indexOf(p) })
+                    redraw()
+                }, LinearLayout.LayoutParams(dp(44), dp(44)))
+            }
+            button("Add a preset") { addPreset(this) { redraw() } }
+            button("Done", true) { d.dismiss() }
+        }.setOnDismissListener { app.render() }
+    }
+
+    private fun addPreset(ui: Ui, done: () -> Unit) {
+        var seconds = 300
+        var name = ""
+        ui.sheet("New preset") { d, _ ->
+            durationWheels(this, seconds) { seconds = it }
+            field(name, "Name (can be blank)").addTextChangedListener(afterText { name = it })
+            button("Save", true) {
+                if (seconds <= 0) app.toast("Set a time first")
+                else {
+                    savePresets(presets() + Preset(name.trim(), seconds))
+                    d.dismiss()
+                    done()
+                }
+            }
+            button("Cancel") { d.dismiss() }
+        }
     }
 }

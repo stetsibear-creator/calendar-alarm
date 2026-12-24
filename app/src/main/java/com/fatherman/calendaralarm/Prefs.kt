@@ -104,6 +104,11 @@ class Prefs(context: Context) {
         get() = sp.getStringSet("favoriteSounds", emptySet())?.toSet() ?: emptySet()
         set(v) { sp.edit().putStringSet("favoriteSounds", HashSet(v)).apply() }
 
+    /** The order he dragged the sounds into. */
+    var soundOrder: List<String>
+        get() = ids("soundOrder")
+        set(v) { sp.edit().putString("soundOrder", v.joinToString(",")).apply() }
+
     /** What an alarm without settings of its own uses. The values are the old app-wide settings. */
     fun usualRing() = Ring(
         "", loudness, extraLoud, if (rampUp) rampSeconds else 0, snoozeMinutes, maxSnoozes,

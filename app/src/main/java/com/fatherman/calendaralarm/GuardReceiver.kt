@@ -15,8 +15,8 @@ class GuardReceiver : BroadcastReceiver() {
         context.getSystemService(PowerManager::class.java)
             ?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "calendaralarm:guard")?.acquire(20_000L)
         val now = System.currentTimeMillis()
-        val late = AlarmEngine.all(context).filter { !it.ringing && it.fireAt < now - 10_000L }
-        for (a in late) AlarmLog.add(context, "BACKUP used, first try did not ring: " + a.title)
+        val late = AlarmEngine.all(context).filter { it.enabled && !it.ringing && it.fireAt < now - 10_000L }
+        for (a in late) AlarmLog.add(context, "BACKUP used, first try did not ring: " + a.title, AlarmLog.group(a))
         // sync first: it drops alarms that are far too late, and those must not ring.
         AlarmEngine.syncSafely(context)
         val still = AlarmEngine.all(context).filter { !it.ringing }.mapTo(HashSet()) { it.id }

@@ -41,20 +41,31 @@ fun Ui.line(left: String, right: String, under: String = "", onClick: (() -> Uni
 
 /** A panel with a title that opens and closes; [key] keeps two panels with one title apart. */
 fun Ui.fold(key: String, title: String, under: String, open: MutableSet<String>, redraw: () -> Unit, build: Ui.() -> Unit) = card {
-    val isOpen = key in open
-    val head = text((if (isOpen) "▾  " else "▸  ") + title, Theme.text, 17f, true)
-    head.setPadding(0, dp(6), 0, dp(2))
-    val flip = {
+    foldHead(key, title, under, open, redraw)
+    if (key in open) build()
+}
+
+/** The same, inside another panel. */
+fun Ui.subfold(key: String, title: String, open: MutableSet<String>, redraw: () -> Unit, build: Ui.() -> Unit) = innerCard {
+    foldHead(key, title, "", open, redraw)
+    if (key in open) build()
+}
+
+private fun Ui.foldHead(key: String, title: String, under: String, open: MutableSet<String>, redraw: () -> Unit) {
+    val r = hrow()
+    r.minimumHeight = dp(40)
+    val col = vcolumn(r)
+    col.addView(label2(title, 17f))
+    if (under.isNotEmpty()) col.addView(label2(under, 13f, Theme.dim))
+    r.addView(label2(if (key in open) "\u25BE" else "\u25B8", 20f, Theme.dim))
+    r.setOnClickListener {
         if (!open.remove(key)) open.add(key)
         redraw()
     }
-    head.setOnClickListener { flip() }
-    if (under.isNotEmpty()) note(under).setOnClickListener { flip() }
-    if (isOpen) build()
 }
 
 fun Ui.puzzleButton(label: String, current: String, onPick: (String) -> Unit) =
-    button("$label: " + Puzzles.name(current)) {
+    setting(label, Puzzles.name(current)) {
         pick("Puzzle", Puzzles.names.map { it.second }, Puzzles.names.indexOfFirst { it.first == current }) {
             onPick(Puzzles.names[it].first)
         }
@@ -62,7 +73,7 @@ fun Ui.puzzleButton(label: String, current: String, onPick: (String) -> Unit) =
 
 fun Ui.readButton(current: List<String>, onDone: (List<String>) -> Unit) {
     val n = Reminders.pick(Reminders.all(act), current).size
-    button("Must read before it stops: " + if (n == 0) "nothing" else "$n reminder" + (if (n == 1) "" else "s")) {
+    setting("Must read before it stops", if (n == 0) "Nothing" else "$n reminder" + (if (n == 1) "" else "s")) {
         reminderList(current, onDone)
     }
 }

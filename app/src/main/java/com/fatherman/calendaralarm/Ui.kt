@@ -43,23 +43,15 @@ class Ui(val act: Activity, val box: LinearLayout, val back: Int = Theme.bg) {
     fun card(build: Ui.() -> Unit) {
         val inner = LinearLayout(act)
         inner.orientation = LinearLayout.VERTICAL
-        inner.background = rounded(Theme.surface, 18).also { it.setStroke(dp(1), Theme.raised) }
-        inner.setPadding(dp(14), dp(12), dp(14), dp(14))
+        inner.background = rounded(Theme.surface, 24)
+        inner.setPadding(dp(18), dp(14), dp(18), dp(16))
         box.addView(inner, full(12))
         Ui(act, inner, Theme.surface).build()
     }
 
     /** A panel that opens and closes when its title is tapped. */
-    fun section(title: String, open: MutableSet<String>, redraw: () -> Unit, build: Ui.() -> Unit) = card {
-        val isOpen = title in open
-        val head = text((if (isOpen) "▾  " else "▸  ") + title, Theme.text, 17f, true)
-        head.setPadding(0, dp(6), 0, dp(6))
-        head.setOnClickListener {
-            if (!open.remove(title)) open.add(title)
-            redraw()
-        }
-        if (isOpen) build()
-    }
+    fun section(title: String, open: MutableSet<String>, redraw: () -> Unit, build: Ui.() -> Unit) =
+        fold(title, title, "", open, redraw, build)
 
     fun text(s: String, color: Int = Theme.text, size: Float = 15f, bold: Boolean = false): TextView {
         val t = TextView(act)
@@ -89,7 +81,7 @@ class Ui(val act: Activity, val box: LinearLayout, val back: Int = Theme.bg) {
         b.isAllCaps = false
         b.textSize = if (main) 18f else 15f
         b.setTextColor(if (main) Theme.onAccent else Theme.ink(Theme.raised))
-        b.background = rounded(if (main) Theme.accent else Theme.raised)
+        b.background = pressable(rounded(if (main) Theme.accent else Theme.raised, 28), if (main) Theme.onAccent else Theme.ink(Theme.raised))
         b.stateListAnimator = null
         b.minHeight = dp(if (main) 56 else 46)
         b.minimumHeight = b.minHeight
@@ -159,10 +151,9 @@ class Ui(val act: Activity, val box: LinearLayout, val back: Int = Theme.bg) {
         w.text = s
         w.setTextColor(Theme.fit(Theme.text, back))
         w.textSize = 15f
+        styleSwitch(w)
         w.isChecked = checked
-        w.thumbTintList = states(Theme.accent, Theme.fit(Theme.dim, back))
-        w.trackTintList = states(Theme.accent, Theme.raised)
-        w.setPadding(0, dp(8), 0, dp(8))
+        w.setPadding(0, dp(10), 0, dp(10))
         w.setOnCheckedChangeListener { _, v -> onChange(v) }
         box.addView(w, full())
     }
@@ -195,7 +186,11 @@ class Ui(val act: Activity, val box: LinearLayout, val back: Int = Theme.bg) {
         scroll.addView(inner)
         fun redraw() {
             inner.removeAllViews()
-            scroll.background = rounded(Theme.surface, 24).also { it.setStroke(dp(1), Theme.raised) }
+            scroll.background = rounded(Theme.surface, 28).also {
+                val r = dp(28).toFloat()
+                it.cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f)
+                it.setStroke(dp(1), Theme.raised)
+            }
             val ui = Ui(act, inner, Theme.surface)
             ui.text(title, Theme.text, 19f, true).gravity = Gravity.CENTER
             ui.build(d) { redraw() }
@@ -203,8 +198,9 @@ class Ui(val act: Activity, val box: LinearLayout, val back: Int = Theme.bg) {
         redraw()
         d.setContentView(scroll)
         d.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+        d.window?.setGravity(Gravity.BOTTOM)
         d.show()
-        d.window?.setLayout((act.resources.displayMetrics.widthPixels * 0.92f).toInt(), WindowManager.LayoutParams.WRAP_CONTENT)
+        d.window?.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.WRAP_CONTENT)
         return d
     }
 
@@ -242,34 +238,21 @@ class Ui(val act: Activity, val box: LinearLayout, val back: Int = Theme.bg) {
         }
     }
 
-    /** One column of a picker: a bigger button, the value, a smaller button. */
-    private fun wheel(row: LinearLayout, value: String, up: () -> Unit, down: () -> Unit, name: String, onType: (() -> Unit)? = null) {
-        val col = LinearLayout(act)
-        col.orientation = LinearLayout.VERTICAL
-        fun step(label: String, what: String, click: () -> Unit) {
-            val b = plainButton(label, false)
-            b.textSize = 22f
-            b.contentDescription = "$what $name"
-            b.setOnClickListener { click() }
-            col.addView(b, full(0))
-        }
-        step("+", "More", up)
-        val t = TextView(act)
-        t.text = value
-        t.setTextColor(Theme.fit(Theme.text, back))
-        t.textSize = 40f
-        t.gravity = Gravity.CENTER
-        t.setPadding(0, dp(8), 0, dp(8))
-        if (onType != null) t.setOnClickListener { onType() }
-        col.addView(t, full(0))
-        step("\u2212", "Less", down)
-        row.addView(col, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).also {
-            it.marginStart = dp(5)
-            it.marginEnd = dp(5)
+    /** A wheel in [row], as wide as its share. */
+    fun wheel(
+        row: LinearLayout, count: Int, initial: Int, wraps: Boolean, name: String,
+        label: (Int) -> String, onType: (() -> Unit)? = null, onChange: (Int) -> Unit
+    ): WheelView {
+        val w = WheelView(act, count, initial, wraps, Theme.fit(Theme.text, back), Theme.raised and 0x66FFFFFF, label, onType, onChange)
+        w.contentDescription = name
+        row.addView(w, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).also {
+            it.marginStart = dp(4)
+            it.marginEnd = dp(4)
         })
+        return w
     }
 
-    private fun columns(): LinearLayout {
+    fun columns(): LinearLayout {
         val r = LinearLayout(act)
         r.orientation = LinearLayout.HORIZONTAL
         box.addView(r, full(12))
@@ -288,36 +271,50 @@ class Ui(val act: Activity, val box: LinearLayout, val back: Int = Theme.bg) {
     fun askNumber(title: String, current: Int, min: Int, max: Int, presets: List<Int> = emptyList(), onOk: (Int) -> Unit) {
         var v = current.coerceIn(min, max)
         sheet(title) { d, redraw ->
-            val r = columns()
             fun set(n: Int) {
                 v = n.coerceIn(min, max)
                 redraw()
             }
-            wheel(r, v.toString(), { set(v + 1) }, { set(v - 1) }, "by one") {
+            wheel(columns(), max - min + 1, v - min, false, title, { (it + min).toString() }, {
                 typeNumber(title, v) { set(it) }
-            }
-            wheel(r, "5", { set(v + 5) }, { set(v - 5) }, "by five")
+            }) { v = it + min }
             if (presets.isNotEmpty()) chips(presets.map { it to it.toString() }, v) { set(it) }
-            note("Tap the big number to type it.").gravity = Gravity.CENTER
+            note("Slide up or down. Tap the middle number to type it.").gravity = Gravity.CENTER
             buttonsUnder(d, "Save") { onOk(v) }
         }
     }
 
-    fun askTime(minutes: Int, title: String = "Pick a time", onOk: (Int) -> Unit) {
+    /** Hour, minute and AM/PM wheels, as in other clock apps. */
+    fun timeWheels(minutes: Int, onChange: (Int) -> Unit) {
         var h = minutes / 60
         var m = minutes % 60
-        sheet(title) { d, redraw ->
-            val r = columns()
-            val h12 = if (h % 12 == 0) 12 else h % 12
-            wheel(r, h12.toString(), { h = (h + 1) % 24; redraw() }, { h = (h + 23) % 24; redraw() }, "hour") {
-                typeNumber("Hour (1 to 12)", h12) { h = (it % 12) + (if (h >= 12) 12 else 0); redraw() }
+        val r = columns()
+        lateinit var hour: WheelView
+        lateinit var minute: WheelView
+        fun told() = onChange(h * 60 + m)
+        hour = wheel(r, 12, h % 12, true, "Hour", { (if (it == 0) 12 else it).toString() }, {
+            typeNumber("Hour (1 to 12)", if (h % 12 == 0) 12 else h % 12) {
+                h = (it % 12) + (if (h >= 12) 12 else 0)
+                hour.value = h % 12
+                told()
             }
-            wheel(r, (if (m < 10) "0" else "") + m, { m = (m / 5 * 5 + 5) % 60; redraw() }, { m = ((m + 59) / 5 * 5 + 55) % 60; redraw() }, "minute") {
-                typeNumber("Minute (0 to 59)", m) { m = it.coerceIn(0, 59); redraw() }
+        }) { h = it + (if (h >= 12) 12 else 0); told() }
+        minute = wheel(r, 60, m, true, "Minute", { (if (it < 10) "0" else "") + it }, {
+            typeNumber("Minute (0 to 59)", m) {
+                m = it.coerceIn(0, 59)
+                minute.value = m
+                told()
             }
-            wheel(r, if (h >= 12) "PM" else "AM", { h = (h + 12) % 24; redraw() }, { h = (h + 12) % 24; redraw() }, "half of day")
-            note("Tap a big number to type it.").gravity = Gravity.CENTER
-            buttonsUnder(d, "Set time") { onOk(h * 60 + m) }
+        }) { m = it; told() }
+        wheel(r, 2, h / 12, false, "AM or PM", { if (it == 0) "AM" else "PM" }) { h = h % 12 + it * 12; told() }
+    }
+
+    fun askTime(minutes: Int, title: String = "Pick a time", onOk: (Int) -> Unit) {
+        var picked = minutes
+        sheet(title) { d, _ ->
+            timeWheels(picked) { picked = it }
+            note("Slide up or down. Tap a middle number to type it.").gravity = Gravity.CENTER
+            buttonsUnder(d, "Set time") { onOk(picked) }
         }
     }
 

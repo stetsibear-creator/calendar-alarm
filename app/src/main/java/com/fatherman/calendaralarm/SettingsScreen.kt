@@ -18,7 +18,6 @@ class SettingsScreen(private val app: MainActivity) {
     companion object {
         const val SETUP = "Phone setup"
         const val CALENDAR = "Google Calendar alarms"
-        const val PLAN = "Wake-up plan"
         const val LOG = "Alarm log"
         const val COLORS = "Color schematics"
     }
@@ -28,7 +27,8 @@ class SettingsScreen(private val app: MainActivity) {
     fun render(ui: Ui) {
         val problems = Health.problems(app)
         if (problems.isNotEmpty()) app.open.add(SETUP)
-        ui.section(SETUP, app.open, app::render) {
+        ui.fold(SETUP, (if (problems.isEmpty()) "" else "\u26A0  ") + SETUP,
+            if (problems.isEmpty()) "Everything is allowed" else "${problems.size} to fix", app.open, app::render) {
             for (item in Health.Item.entries) {
                 if (Health.isOk(app, item)) {
                     text("OK   " + item.label, Theme.good)
@@ -38,10 +38,9 @@ class SettingsScreen(private val app: MainActivity) {
             }
             note("Samsung tip: also add this app to Never sleeping apps in the phone's Settings > Battery.")
         }
-        plan(ui)
         sound(ui)
         ui.section("Quiet while I touch the screen", app.open, app::render) {
-            button("One touch keeps it quiet for ${prefs.quietSeconds} s") {
+            setting("One touch keeps it quiet for", "${prefs.quietSeconds} s") {
                 askNumber("Quiet for (seconds)", prefs.quietSeconds, 5, 120, listOf(10, 15, 30, 60)) {
                     prefs.quietSeconds = it
                     app.render()
@@ -69,106 +68,22 @@ class SettingsScreen(private val app: MainActivity) {
             }
         }
         calendar(ui)
-        ui.section(LOG, app.open, app::render) {
-            val lines = AlarmLog.read(app, 60)
-            if (lines.isEmpty()) note("Nothing yet.")
-            for (line in lines) note(line)
-        }
+        log(ui)
         colors(ui)
     }
 
-    /** The chain of one loadout: each step with its clock time, and the gap to the next one. */
-    private fun plan(ui: Ui) = ui.section(PLAN, app.open, app::render) {
-        val l = Loadouts.current(app)
-        fun save(new: Loadout) {
-            Loadouts.save(app, new)
-            app.render()
-        }
-        chips(Loadouts.all(app).map { it.id to it.name }, l.id) {
-            prefs.lastLoadout = it
-            app.render()
-        }
-        note("Ready by " + clockText(l.readyAt) + ". Tap a gap to change it. Tap a step for its sound, snooze, puzzle and reading.")
-        val somewhere = prefs.somewhere
-        val ready = Planner.nextReady(System.currentTimeMillis(), l, l.readyAt, somewhere)
-        val wake = Planner.wakeAt(l, ready, somewhere)
-        val offsets = Planner.offsets(l.warnGaps)
-        val m = AlarmLogic.MINUTE
-        val bedtime = wake - (offsets.first() + l.sleep) * m
-        val fmt = SimpleDateFormat("h:mm a", Locale.getDefault())
-        fun Ui.step(at: Long, name: String, role: String) {
-            val extras = ArrayList<String>()
-            l.puzzleAt(role).takeIf { it.isNotEmpty() }?.let { extras.add("puzzle: " + Puzzles.name(it)) }
-            if (l.readsAt(role).isNotEmpty()) extras.add("read first")
-            line(fmt.format(Date(at)), name, extras.joinToString(", ")) { stepSheet(this, role) }
-        }
-        fun Ui.gap(minutes: Int, what: String, min: Int, max: Int, presets: List<Int>, set: (Int) -> Loadout) {
-            button("↓  " + (if (minutes == 0) "off" else hoursText(minutes)) + "   " + what) {
-                askNumber("$what (minutes)", minutes, min, max, presets) { save(set(it)) }
-            }
-        }
-        step(bedtime - (l.wind + l.windWarn) * m, "Get ready for bed", Planner.BED_WARN)
-        gap(l.windWarn, "until get in bed", 0, 180, listOf(0, 10, 15, 30)) { l.copy(windWarn = it) }
-        step(bedtime - l.wind * m, "Get in bed", Planner.BED_WIND)
-        gap(l.wind, "until sleep time", 0, 240, listOf(0, 30, 45, 60)) { l.copy(wind = it) }
-        step(bedtime, "Sleep time", Planner.BEDTIME)
-        gap(l.sleep, "of sleep", 30, 960, listOf(450, 480, 510, 540)) { l.copy(sleep = it) }
-        l.warnGaps.forEachIndexed { i, g ->
-            step(wake - offsets[i] * m, "Wake-up warning ${i + 1}", Planner.warning(i))
-            row(
-                "↓  ${hoursText(g)}" to {
-                    askNumber("Gap after warning ${i + 1} (minutes)", g, 1, 240, listOf(5, 10, 15, 30)) { n ->
-                        save(l.copy(warnGaps = l.warnGaps.mapIndexed { j, x -> if (i == j) n else x }))
+    /** By day, and inside a day by the set of alarms. */
+    private fun log(ui: Ui) = ui.section(LOG, app.open, app::render) {
+        val lines = AlarmLog.read(app, 300).map { AlarmLog.parse(it) }
+        if (lines.isEmpty()) note("Nothing yet.")
+        for ((day, ofDay) in lines.groupBy { it.day }) {
+            subfold("log:$day", "$day (${ofDay.size})", app.open, app::render) {
+                for ((group, list) in ofDay.groupBy { it.group.ifEmpty { "Other" } }) {
+                    subfold("log:$day:$group", "$group (${list.size})", app.open, app::render) {
+                        for (l in list) line(l.time.substringBeforeLast(':') + " " + l.time.substringAfter(' ', ""), l.text)
                     }
-                },
-                "Remove warning ${i + 1}" to { save(l.withoutWarning(i)) }
-            )
-        }
-        button("+  Add a wake-up warning") { save(l.copy(warnGaps = l.warnGaps + 5)) }
-        step(wake, "WAKE UP NOW", Planner.WAKE_FINAL)
-        gap(l.getReady, "to get ready", 0, 240, listOf(10, 20, 30, 45)) { l.copy(getReady = it) }
-        gap(l.extra, "more when you have to be somewhere", 0, 600, listOf(10, 15, 30, 45)) { l.copy(extra = it) }
-        step(ready - l.early * m, "LEAVE NOW", Planner.LEAVE)
-        button(if (l.leaveWarn == 0) "Heads-up before leaving: off" else "Heads-up ${l.leaveWarn} min before leaving") {
-            askNumber("Heads-up before leaving (0 is off)", l.leaveWarn, 0, 60, listOf(0, 5, 10, 15)) { save(l.copy(leaveWarn = it)) }
-        }
-        button(if (l.early == 0) "Be early: off" else "Be early by ${l.early} min") {
-            askNumber("Be early by (0 is off)", l.early, 0, 120, listOf(0, 5, 10, 15)) { save(l.copy(early = it)) }
-        }
-    }
-
-    private fun stepSheet(ui: Ui, role: String) {
-        val name = if (role.startsWith(Planner.WAKE + "#")) "Wake-up warning " + (role.substringAfter('#').toInt() + 1)
-            else Planner.ringingRoles.first { it.first == role }.second
-        ui.sheet(name) { d, redraw ->
-            val l = Loadouts.current(app)
-            val usual = prefs.usualRing()
-            fun ringFor(key: String) = l.ringAt(key) ?: if (key == Planner.WAKE_FINAL) usual.copy(snoozes = 0) else usual
-            ringButton("Sound, vibration, light, snooze", ringFor(role)) { r ->
-                Loadouts.save(app, l.copy(rings = l.rings + (role to r)))
-                redraw()
-                app.render()
+                }
             }
-            button("Copy to all alarms in this loadout") {
-                val from = ringFor(role)
-                val keys = l.warnGaps.indices.map { Planner.warning(it) } +
-                    Planner.ringingRoles.map { it.first }.filter { it != Planner.WAKE }
-                Loadouts.save(app, l.copy(rings = l.rings + keys.associateWith { ringFor(it).withOutputOf(from) }))
-                app.toast("Copied to all ${keys.size} alarms. Snooze was not copied.")
-                app.render()
-            }
-            puzzleButton("Puzzle", l.puzzleAt(role)) { t ->
-                Loadouts.save(app, l.copy(puzzles = l.puzzles + (role to t)))
-                redraw()
-                app.render()
-            }
-            readButton(l.readsAt(role)) { ids ->
-                Loadouts.save(app, l.copy(reads = l.reads + (role to ids)))
-                redraw()
-                app.render()
-            }
-            note("Alarms already set keep the old choice until you set them again.")
-            button("Done", true) { d.dismiss() }
         }
     }
 
@@ -199,39 +114,52 @@ class SettingsScreen(private val app: MainActivity) {
     }
 
     private fun sound(ui: Ui) = ui.section("Sounds", app.open, app::render) {
-        note("The ticked sound is the usual one, for alarms without a sound of their own. Loudness, fade, vibration and flashlight are set on each alarm.")
+        note("Tap a name to make it the usual sound. Tap the star to put it on top. Drag \u2261 to change the order. Every sound list in the app uses this order.")
         val favorites = prefs.favoriteSounds
         val keys = Sounds.ordered(app)
         val current = if (prefs.soundKey in keys) prefs.soundKey else Sounds.builtins[0].key
-        for (key in keys) {
+        val (starred, others) = keys.partition { it in favorites }
+        fun Ui.sounds(part: List<String>, all: (List<String>) -> List<String>) = dragList(part, { new ->
+            prefs.soundOrder = all(new)
+            app.render()
+        }) { key, r ->
             val name = Sounds.label(app, prefs, key)
-            button((if (key == current) "● " else "○ ") + (if (key in favorites) "★ " else "") + name) {
+            val on = key in favorites
+            val star = label2(if (on) "\u2605" else "\u2606", 30f, if (on) Theme.accent else Theme.dim)
+            star.gravity = android.view.Gravity.CENTER
+            star.contentDescription = (if (on) "Unstar " else "Star ") + name
+            star.setOnClickListener {
+                prefs.favoriteSounds = if (on) favorites - key else favorites + key
+                app.render()
+            }
+            r.addView(star, android.widget.LinearLayout.LayoutParams(dp(48), dp(52)))
+            val words = label2((if (key == current) "\u25CF " else "") + name, 15f, if (key == current) Theme.accent else Theme.text)
+            words.setOnClickListener {
                 prefs.soundKey = key
                 app.stopPreview()
                 app.render()
             }
-            if (key == current) {
-                val items = mutableListOf(
-                    (if (app.previewKey == key) "Stop" else "Play") to { app.togglePreview(key) },
-                    (if (key in favorites) "Unstar" else "Star") to {
-                        prefs.favoriteSounds = if (key in favorites) favorites - key else favorites + key
-                        app.render()
-                    }
-                )
-                val file = Sounds.fileFor(app, key)
-                if (file != null) {
-                    items.add("Delete" to {
-                        confirm("Delete the imported sound \"$name\"?", "Delete") {
-                            app.stopPreview()
-                            file.delete()
-                            prefs.soundKey = Sounds.builtins[0].key
-                            app.render()
-                        }
-                    })
+            r.addView(words, android.widget.LinearLayout.LayoutParams(0, -2, 1f))
+            val playing = app.previewKey == key
+            r.addView(iconButton(if (playing) R.drawable.ic_stop else R.drawable.ic_play, (if (playing) "Stop " else "Play ") + name) {
+                app.togglePreview(key)
+            }, android.widget.LinearLayout.LayoutParams(dp(44), dp(44)))
+            val file = Sounds.fileFor(app, key)
+            if (file != null) r.addView(iconButton(R.drawable.ic_close, "Delete $name", Theme.dim) {
+                confirm("Delete the imported sound \"$name\"?", "Delete") {
+                    app.stopPreview()
+                    file.delete()
+                    if (prefs.soundKey == key) prefs.soundKey = Sounds.builtins[0].key
+                    app.render()
                 }
-                row(*items.toTypedArray())
-            }
+            }, android.widget.LinearLayout.LayoutParams(dp(44), dp(44)))
         }
+        if (starred.isNotEmpty()) {
+            label("STARRED")
+            sounds(starred) { it + others }
+            label("OTHERS")
+        }
+        sounds(others) { starred + it }
         button("Import my own sound (mp4 or audio file)") { app.pickSound() }
         note("While an alarm rings, the phone's alarm volume is held at that alarm's loudness, then put back. It plays from the phone's own speaker, even with earbuds connected.")
     }
@@ -249,7 +177,7 @@ class SettingsScreen(private val app: MainActivity) {
             prefs.allDayEnabled = it
             app.refreshAsync()
         }
-        button("All-day alarm time: " + clockText(prefs.allDayMinutes)) {
+        setting("All-day alarm time", clockText(prefs.allDayMinutes)) {
             askTime(prefs.allDayMinutes) {
                 prefs.allDayMinutes = it
                 app.refreshAsync()
@@ -339,7 +267,6 @@ class SettingsScreen(private val app: MainActivity) {
     }
 
     private fun calendars(ui: Ui) {
-        ui.label("WHICH CALENDARS RING")
         val cals = CalendarList.load(app)
         if (cals.isEmpty()) {
             ui.text("No calendars found. Allow calendar access, then add your Google account to the phone.", Theme.warn)
@@ -347,15 +274,18 @@ class SettingsScreen(private val app: MainActivity) {
             return
         }
         val selected = CalendarList.selectedIds(app, prefs).toMutableSet()
-        for (cal in cals.sortedBy { !it.defaultOn }) {
-            val name = if (cal.defaultOn) cal.displayName + "  (" + cal.account + ")" else cal.rawName + "  (" + cal.account + ")"
-            ui.check(name, cal.id in selected) { on ->
-                if (on) selected.add(cal.id) else selected.remove(cal.id)
-                prefs.calendarIds = HashSet(selected)
-                app.refreshAsync()
+        val count = cals.count { it.id in selected }
+        ui.subfold("calendars", "Which calendars ring ($count selected)", app.open, app::render) {
+            for (cal in cals.sortedBy { !it.defaultOn }) {
+                val name = if (cal.defaultOn) cal.displayName + "  (" + cal.account + ")" else cal.rawName + "  (" + cal.account + ")"
+                check(name, cal.id in selected) { on ->
+                    if (on) selected.add(cal.id) else selected.remove(cal.id)
+                    prefs.calendarIds = HashSet(selected)
+                    app.refreshAsync()
+                }
             }
+            button("Add a Google account") { addGoogleAccount() }
         }
-        ui.button("Add a Google account") { addGoogleAccount() }
     }
 
     private fun addGoogleAccount() {
