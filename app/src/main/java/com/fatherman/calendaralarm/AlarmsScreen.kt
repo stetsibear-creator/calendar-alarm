@@ -78,8 +78,7 @@ class AlarmsScreen(private val app: MainActivity) {
         extras.add(a.title)
         extras.add(if (a.repeatDays > 0 || !a.enabled) repeatText(a) else day.format(Date(a.fireAt)))
         if (a.snoozeCount > 0) extras.add(a.label)
-        if (a.puzzle.isNotEmpty()) extras.add("puzzle")
-        if (a.read.isNotEmpty()) extras.add("read first")
+        if (a.puzzle.isNotEmpty() || a.read.isNotEmpty()) extras.add("puzzle")
         if ((a.ring?.again ?: 0) > 0) extras.add("until done")
         col.addView(label2(extras.joinToString(" · "), 13f, Theme.dim))
         r.addView(iconButton(
@@ -160,12 +159,9 @@ class AlarmsScreen(private val app: MainActivity) {
             prefs.tomorrowRing = it
             changed()
         }
-        puzzleButton("Puzzle", prefs.tomorrowPuzzle) {
-            prefs.tomorrowPuzzle = it
-            changed()
-        }
-        readButton(prefs.tomorrowRead) {
-            prefs.tomorrowRead = it
+        puzzleButton("Puzzle", prefs.tomorrowPuzzle, prefs.tomorrowRead) { p, r ->
+            prefs.tomorrowPuzzle = p
+            prefs.tomorrowRead = r
             changed()
         }
     }
@@ -219,12 +215,9 @@ class AlarmsScreen(private val app: MainActivity) {
                 ring = it
                 redraw()
             }
-            puzzleButton("Puzzle to turn it off", puzzle) {
-                puzzle = it
-                redraw()
-            }
-            readButton(read) {
-                read = it
+            puzzleButton("Puzzle to turn it off", puzzle, read) { p, r ->
+                puzzle = p
+                read = r
                 redraw()
             }
             button("Save", true) {

@@ -78,14 +78,12 @@ class PlannerTest {
         assertEquals(at(1, 18, 7, 0), AlarmLogic.firstOnDay(at(1, 16, 9, 0), 420, 0b0111110, zone))
     }
 
-    @Test fun mustReadUsesFirstAndLastWordInCategoryOrder() {
-        val all = listOf(
-            Reminder("1", "Breathe slowly.", Reminder.MIND), Reminder("2", "Take out the trash", Reminder.TODO)
+    @Test fun oldReminderIdsBecomeTheirWordsAndNewLinesAreKept() {
+        val saved = listOf(Reminder("0a1b2c3d", "Take out the trash"))
+        assertEquals(
+            listOf("Take out the trash", "Call mom, then eat"),
+            Reminders.resolve(saved, listOf("0a1b2c3d", "ffffffff", "Call mom, then eat"))
         )
-        val picked = Reminders.pick(all, listOf("1", "2", "gone"))
-        assertEquals(listOf("2", "1"), picked.map { it.id })
-        assertEquals("Take" to "slowly.", Reminders.keyWords(picked))
-        assertTrue(Reminders.matches("Slowly ", "slowly."))
     }
 
     @Test fun repeatsKeepTheClockTimeAcrossDaylightSaving() {
@@ -133,8 +131,40 @@ class PlannerTest {
     }
 
     @Test fun typingIgnoresCapitalsAndPunctuation() {
-        assertTrue(Puzzles.matches("  i'm up,  NOW ", "I\u2019m up now."))
-        assertFalse(Puzzles.matches("im up", "I'm up now."))
+        assertTrue(Puzzles.progress("  i'm up,  NOW ", "I\u2019m up now.", 0).done)
+        assertFalse(Puzzles.progress("im up", "I'm up now.", 0).done)
+    }
+
+    @Test fun oneMissedLetterDoesNotSpoilTheRestOfTheLine() {
+        val p = Puzzles.progress("tke out the", "Take out the trash", 10)
+        assertEquals("take out the".length, p.reached)
+        assertEquals(setOf(1), p.wrong)
+        assertTrue(Puzzles.progress("tke out the trash", "Take out the trash", 10).done)
+        assertFalse(Puzzles.progress("tke out the trash", "Take out the trash", 0).done)
+    }
+
+    @Test fun allowedMistakesDoNotEndTheLineEarly() {
+        val line = "Feet on the floor, lights on, no going back."
+        assertFalse(Puzzles.progress("Feet on the floor lights on no going ba", line, 20).done)
+        assertTrue(Puzzles.progress("Feet on the floor lights on no going back", line, 20).done)
+    }
+
+    @Test fun eachTypingChoiceAsksForItsOwnWords() {
+        val lines = listOf("Breathe slowly.", "Take out the trash")
+        assertEquals(lines, Puzzles.targets(Puzzles.ALL, lines, Random(1)))
+        assertEquals(listOf("Breathe", "trash"), Puzzles.targets(Puzzles.ENDS, lines, Random(1)))
+        assertEquals(1, Puzzles.targets(Puzzles.ONE, lines, Random(1)).size)
+        assertEquals(3, Puzzles.targets(Puzzles.WORDS, lines, Random(1)).size)
+    }
+
+    @Test fun easyMathStaysSmall() {
+        for (seed in 0..50) {
+            assertTrue(Puzzles.math("math", Random(seed)).answer in 4..18)
+            assertTrue(Puzzles.math("math:easy:sub", Random(seed)).answer > 0)
+            assertTrue(Puzzles.math("math:medium:mix", Random(seed)).answer > 0)
+        }
+        assertEquals(Puzzles.MATH, Puzzles.type("math:hard:mix"))
+        assertEquals("Math", Puzzles.name("math:hard:mix"))
     }
 
     @Test fun removingAWarningKeepsTheOthersSettings() {

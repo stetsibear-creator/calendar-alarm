@@ -65,7 +65,6 @@ class TonightScreen(private val app: MainActivity) {
                     val extras = ArrayList<String>()
                     if (p.quiet) extras.add("notification only")
                     if (!p.quiet && l.puzzleAt(p.key).isNotEmpty()) extras.add("puzzle: " + Puzzles.name(l.puzzleAt(p.key)))
-                    if (!p.quiet && l.readsAt(p.key).isNotEmpty()) extras.add("read first")
                     line(time.format(Date(p.at)), p.title, extras.joinToString(", "))
                 }
                 if (past.isNotEmpty()) {
@@ -147,7 +146,6 @@ class TonightScreen(private val app: MainActivity) {
         fun Ui.step(at: Long, name: String, key: String) {
             val extras = ArrayList<String>()
             l.puzzleAt(key).takeIf { it.isNotEmpty() }?.let { extras.add("puzzle: " + Puzzles.name(it)) }
-            if (l.readsAt(key).isNotEmpty()) extras.add("read first")
             line(time.format(Date(at)), "$name  \u203A", extras.joinToString(", ")) { stepSheet(this, key) }
         }
         fun Ui.gap(minutes: Int, what: String, min: Int, max: Int, presets: List<Int>, set: (Int) -> Loadout) {
@@ -199,13 +197,8 @@ class TonightScreen(private val app: MainActivity) {
                 redraw()
                 app.render()
             }
-            puzzleButton("Puzzle", l.puzzleAt(role)) { t ->
-                Loadouts.save(app, l.copy(puzzles = l.puzzles + (role to t)))
-                redraw()
-                app.render()
-            }
-            readButton(l.readsAt(role)) { ids ->
-                Loadouts.save(app, l.copy(reads = l.reads + (role to ids)))
+            puzzleButton("Puzzle", l.puzzleAt(role), l.readsAt(role)) { p, r ->
+                Loadouts.save(app, l.copy(puzzles = l.puzzles + (role to p), reads = l.reads + (role to r)))
                 redraw()
                 app.render()
             }

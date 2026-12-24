@@ -45,7 +45,7 @@ object Loadouts {
         val p = JSONObject()
         for ((role, type) in l.puzzles) p.put(role, type)
         val r = JSONObject()
-        for ((role, ids) in l.reads) r.put(role, ids.joinToString(","))
+        for ((role, lines) in l.reads) r.put(role, Reminders.encode(lines))
         val rings = JSONObject()
         for ((key, ring) in l.rings) rings.put(key, RingJson.write(ring))
         return JSONObject()
@@ -60,7 +60,7 @@ object Loadouts {
         val p = o.optJSONObject("puzzles")
         val puzzles = if (p == null) d.puzzles else p.keys().asSequence().associateWith { p.getString(it) }
         val r = o.optJSONObject("reads")
-        val reads = r?.keys()?.asSequence()?.associateWith { k -> r.getString(k).split(',').filter { it.isNotEmpty() } }
+        val reads = r?.keys()?.asSequence()?.associateWith { k -> Reminders.decode(r.getString(k)) }
         val rings = o.optJSONObject("rings")?.let { all ->
             all.keys().asSequence().mapNotNull { k -> RingJson.read(all.optJSONObject(k))?.let { k to it } }.toMap()
         }

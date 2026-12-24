@@ -24,7 +24,7 @@ object CalendarExtras {
 
     private fun parse(o: JSONObject?): Extra? = if (o == null) null else Extra(
         RingJson.read(o.optJSONObject("ring")), o.optString("puzzle"),
-        o.optString("read").split(',').filter { it.isNotEmpty() }
+        Reminders.decode(o.optString("read"))
     )
 
     fun get(prefs: Prefs, key: String): Extra? = parse(load(prefs).optJSONObject(key))
@@ -34,7 +34,7 @@ object CalendarExtras {
         val all = load(prefs)
         if ('|' !in key) for (k in all.keys().asSequence().toList()) if (k.startsWith("$key|")) all.remove(k)
         if (e == null) all.remove(key) else {
-            val o = JSONObject().put("puzzle", e.puzzle).put("read", e.read.joinToString(","))
+            val o = JSONObject().put("puzzle", e.puzzle).put("read", Reminders.encode(e.read))
             if (e.ring != null) o.put("ring", RingJson.write(e.ring))
             all.put(key, o)
         }

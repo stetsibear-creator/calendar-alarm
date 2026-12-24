@@ -5,7 +5,12 @@ import android.os.Handler
 import android.os.Looper
 import android.text.Editable
 import android.text.InputType
+import android.text.SpannableString
+import android.text.Spanned
 import android.text.TextWatcher
+import android.text.style.BackgroundColorSpan
+import android.text.style.ForegroundColorSpan
+import android.text.style.UnderlineSpan
 import android.view.ActionMode
 import android.view.Gravity
 import android.view.Menu
@@ -18,20 +23,23 @@ import android.widget.LinearLayout
 import android.widget.TextView
 
 /** Builds one puzzle into [box] and calls [solved] once it is done. */
-class PuzzleViews(private val act: Activity, private val box: LinearLayout, private val solved: () -> Unit) {
-    private val ui = Ui(act, box)
+class PuzzleViews(
+    private val act: Activity, private val box: LinearLayout,
+    private val back: Int = Theme.bg, private val solved: () -> Unit
+) {
+    private val ui = Ui(act, box, back)
     private val handler = Handler(Looper.getMainLooper())
 
     fun stop() = handler.removeCallbacksAndMessages(null)
 
-    fun show(type: String) {
+    /** [spec] is the puzzle with its settings; [lines] are the reminders for the typing one. */
+    fun show(spec: String, lines: List<String> = emptyList()) {
         box.removeAllViews()
-        when (type) {
+        when (Puzzles.type(spec)) {
             Puzzles.MEMORY -> memory()
             Puzzles.TILES -> tiles()
-            // The keyboard may not be available before the first unlock after a restart.
-            Puzzles.TYPE -> if (Storage.isUnlocked(act)) typing() else math()
-            else -> math()
+            Puzzles.TYPE -> typing(spec, lines)
+            else -> math(spec)
         }
     }
 
@@ -63,9 +71,9 @@ class PuzzleViews(private val act: Activity, private val box: LinearLayout, priv
         return b
     }
 
-    private fun math() {
+    private fun math(spec: String) {
         var done = 0
-        var q = Puzzles.math()
+        var q = Puzzles.math(spec)
         var typed = ""
         val head = title("")
         val question = ui.text("", Theme.text, 30f, true)
@@ -85,7 +93,7 @@ class PuzzleViews(private val act: Activity, private val box: LinearLayout, priv
                     "OK" -> {
                         if (typed.toIntOrNull() == q.answer) done++ else head.text = "Wrong, new one"
                         typed = ""
-                        q = Puzzles.math()
+                        q = Puzzles.math(spec)
                         if (done == 3) {
                             solved()
                             return@setOnClickListener
@@ -177,44 +185,109 @@ class PuzzleViews(private val act: Activity, private val box: LinearLayout, priv
         }
     }
 
-    private fun typing() {
-        val sentence = Prefs(act).sentences.random()
+    private fun typing(spec: String, lines: List<String>) {
+        // The keyboard may not be available before the first unlock after a restart.
+        if (!Storage.isUnlocked(act)) {
+            if (lines.isEmpty()) return math(Puzzles.MATH)
+            list(lines, emptyList())
+            ui.button("I read it", true) { solved() }
+            return
+        }
+        // With nothing added to the alarm, one saved reminder is asked for.
+        val from = lines.ifEmpty {
+            listOf(Reminders.all(act).map { it.text }.ifEmpty { Puzzles.DEFAULT_SENTENCES }.random())
+        }
+        val mode = Puzzles.mode(spec)
+        val percent = Puzzles.mistakes(spec)
+        val targets = Puzzles.targets(mode, from)
+        if (targets.isEmpty()) return math(Puzzles.MATH)
+        var index = 0
         var done = false
-        title("Type this to turn it off")
-        val target = ui.text(sentence, Theme.accent, 22f, true)
-        target.gravity = Gravity.CENTER
+        val head = title("")
+        // For single words the reminders stay on screen, with the words to type marked.
+        if (mode == Puzzles.ENDS || mode == Puzzles.WORDS) list(from, targets)
+        val line = ui.text("", Theme.text, 24f, true)
+        line.gravity = Gravity.CENTER
         val input = EditText(act)
-        input.setTextColor(Theme.ink(Theme.bg))
-        input.setHintTextColor(Theme.fit(Theme.dim, Theme.bg))
-        input.backgroundTintList = android.content.res.ColorStateList.valueOf(Theme.fit(Theme.accent, Theme.bg))
+        input.setTextColor(Theme.ink(back))
+        input.setHintTextColor(Theme.fit(Theme.dim, back))
+        input.backgroundTintList = android.content.res.ColorStateList.valueOf(Theme.fit(Theme.accent, back))
         input.hint = "Type here"
         input.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or
             InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
         input.imeOptions = EditorInfo.IME_FLAG_NO_EXTRACT_UI
-        // No pasting the sentence in.
+        // No pasting the line in.
         input.isLongClickable = false
         input.setTextIsSelectable(false)
         input.customSelectionActionModeCallback = NoMenu
         input.customInsertionActionModeCallback = NoMenu
         box.addView(input)
-        val status = ui.note("Capitals and punctuation do not matter.")
+        val status = ui.note("")
+
+        fun paint(typed: String) {
+            val target = targets[index]
+            val p = Puzzles.progress(typed, target, percent)
+            val places = Puzzles.plain(target).second
+            val shown = SpannableString(target)
+            var from0 = 0
+            for (k in 0 until p.reached) {
+                val end = places[k] + 1
+                val wrong = k in p.wrong
+                val color = if (wrong) Theme.alert else Theme.accent
+                shown.setSpan(BackgroundColorSpan(color), from0, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                shown.setSpan(ForegroundColorSpan(if (wrong) Theme.alertText else Theme.onAccent), from0, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                from0 = end
+            }
+            // The next letter to type is underlined.
+            places.getOrNull(p.reached)?.let { shown.setSpan(UnderlineSpan(), it, it + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE) }
+            line.text = shown
+            head.text = if (targets.size > 1) "Type it: ${index + 1} of ${targets.size}" else "Type this"
+            val over = p.mistakes > p.allowed
+            status.text = if (p.mistakes == 0) "Capitals and punctuation do not matter."
+                else "Mistakes: ${p.mistakes}. Allowed in this line: ${p.allowed}."
+            status.setTextColor(Theme.fit(if (over) Theme.warn else Theme.dim, back))
+        }
+
         input.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
             override fun afterTextChanged(s: Editable?) {
                 (act as? AlarmActivity)?.touched()
                 val typed = s?.toString() ?: ""
-                if (!done && Puzzles.matches(typed, sentence)) {
-                    done = true
-                    solved()
+                if (done) return
+                if (Puzzles.progress(typed, targets[index], percent).done) {
+                    if (index == targets.size - 1) {
+                        done = true
+                        solved()
+                        return
+                    }
+                    index++
+                    s?.clear()
                     return
                 }
-                val ok = Puzzles.normalize(sentence).startsWith(Puzzles.normalize(typed))
-                status.text = if (ok) "Capitals and punctuation do not matter." else "Something is wrong, check your typing."
-                status.setTextColor(Theme.fit(if (ok) Theme.dim else Theme.warn, Theme.bg))
+                paint(typed)
             }
         })
+        paint("")
         input.requestFocus()
+    }
+
+    /** The reminders as bullets, with [marked] words highlighted. */
+    private fun list(lines: List<String>, marked: List<String>) = ui.card {
+        val left = marked.toMutableList()
+        for (r in lines) {
+            val s = SpannableString("\u2022  " + r)
+            var from = 3
+            while (left.isNotEmpty()) {
+                val at = s.indexOf(left.first(), from)
+                if (at < 0) break
+                val end = at + left.removeAt(0).length
+                s.setSpan(BackgroundColorSpan(Theme.accent), at, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                s.setSpan(ForegroundColorSpan(Theme.onAccent), at, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                from = end
+            }
+            text("", Theme.text, 17f).text = s
+        }
     }
 
     private object NoMenu : ActionMode.Callback {

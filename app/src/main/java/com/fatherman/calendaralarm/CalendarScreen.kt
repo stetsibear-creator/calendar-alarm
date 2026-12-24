@@ -53,8 +53,7 @@ class CalendarScreen(private val app: MainActivity) {
                 redraw()
             }
             ringButton("Sound, vibration, light, snooze", e.ring ?: prefs.usualRing().copy(snoozes = 0)) { save(e.copy(ring = it)) }
-            puzzleButton("Puzzle to turn it off", e.puzzle) { save(e.copy(puzzle = it)) }
-            readButton(e.read) { save(e.copy(read = it)) }
+            puzzleButton("Puzzle to turn it off", e.puzzle, e.read) { p, r -> save(e.copy(puzzle = p, read = r)) }
             if (own != null) button("Remove these settings") { save(null) }
             note("If the event repeats, every repeat uses these.")
             button("Done", true) { d.dismiss() }

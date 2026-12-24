@@ -134,11 +134,11 @@ class Prefs(context: Context) {
         get() = RingJson.parse(sp.getString("tomorrowRing", "") ?: "")
         set(v) { sp.edit().putString("tomorrowRing", if (v == null) "" else RingJson.write(v).toString()).apply() }
 
-    /** The sentences the typing puzzle picks from, one per line. */
-    var sentences: List<String>
-        get() = (sp.getString("sentences", null) ?: "").split('\n').filter { Puzzles.normalize(it).isNotEmpty() }
-            .ifEmpty { Puzzles.DEFAULT_SENTENCES }
-        set(v) { sp.edit().putString("sentences", v.joinToString("\n")).apply() }
+    /** Sentences of the old typing puzzle, until they are moved into the saved reminders. */
+    val oldSentences: List<String>
+        get() = (sp.getString("sentences", null) ?: "").split('\n').map { it.trim() }.filter { Puzzles.normalize(it).isNotEmpty() }
+
+    fun forgetOldSentences() = sp.edit().remove("sentences").apply()
 
     var loadoutsJson: String
         get() = sp.getString("loadouts", "") ?: ""
@@ -174,8 +174,8 @@ class Prefs(context: Context) {
     private fun ids(key: String) = (sp.getString(key, "") ?: "").split(',').filter { it.isNotEmpty() }
 
     var tomorrowRead: List<String>
-        get() = ids("tomorrowRead")
-        set(v) { sp.edit().putString("tomorrowRead", v.joinToString(",")).apply() }
+        get() = Reminders.decode(sp.getString("tomorrowRead", "") ?: "")
+        set(v) { sp.edit().putString("tomorrowRead", Reminders.encode(v)).apply() }
 
     var tomorrowPuzzle: String
         get() = sp.getString("tomorrowPuzzle", "") ?: ""

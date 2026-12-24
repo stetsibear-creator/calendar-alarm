@@ -13,7 +13,7 @@ import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
 
-/** Phone setup, sound, snooze, puzzles, calendar. */
+/** Phone setup, sound, saved reminders, calendar, log and colors. */
 class SettingsScreen(private val app: MainActivity) {
     companion object {
         const val SETUP = "Phone setup"
@@ -48,25 +48,7 @@ class SettingsScreen(private val app: MainActivity) {
             }
             note("Touching a ringing alarm's screen, or typing, keeps it quiet this long. Then it sounds again until you touch it again.")
         }
-        ui.section("Reminders to read", app.open, app::render) {
-            note("Attach them to any alarm with \"Must read before it stops\".")
-            button("Add, edit or delete (${Reminders.all(app).size})") {
-                reminderList(emptyList(), null)
-            }
-        }
-        ui.section("Puzzles", app.open, app::render) {
-            button("Edit typing sentences (${prefs.sentences.size})") {
-                askText("One sentence per line", prefs.sentences.joinToString("\n"), lines = true) { text ->
-                    prefs.sentences = text.split('\n').map { it.trim() }.filter { it.isNotEmpty() }
-                    app.render()
-                }
-            }
-            for (s in prefs.sentences) note(s)
-            label("TRY ONE (rings a real alarm in 5 seconds)")
-            for ((type, name) in Puzzles.names.drop(1)) {
-                button(name) { test(5, type) }
-            }
-        }
+        reminders(ui)
         calendar(ui)
         log(ui)
         colors(ui)
@@ -102,15 +84,32 @@ class SettingsScreen(private val app: MainActivity) {
         }
     }
 
-    private fun test(seconds: Int, puzzle: String) {
-        val at = System.currentTimeMillis() + seconds * 1000L
-        AlarmEngine.put(
-            app, Alarm(
-                "test_$at", Alarm.SOURCE_TEST, "Test alarm",
-                "If you can see and hear this, it works", at, at, puzzle = puzzle
-            )
-        )
-        app.toast("Test alarm in $seconds seconds. You can lock the phone.")
+    /** The lines he can drop into an alarm's "Type reminders" puzzle. */
+    private fun reminders(ui: Ui) = ui.section("Saved reminders", app.open, app::render) {
+        note("Add them to an alarm under Puzzle, then Type reminders. Tap one here to change or delete it.")
+        savedReminders(app::render) { item ->
+            sheet("Reminder") { d, _ ->
+                var text = item.text
+                field(text).addTextChangedListener(afterText { text = it })
+                button("Save", true) {
+                    d.dismiss()
+                    if (text.isNotBlank()) Reminders.save(app, Reminders.all(app).map { if (it.id == item.id) it.copy(text = text.trim()) else it })
+                    app.render()
+                }
+                button("Delete") {
+                    d.dismiss()
+                    Reminders.save(app, Reminders.all(app).filter { it.id != item.id })
+                    app.render()
+                }
+                button("Cancel") { d.dismiss() }
+            }
+        }
+        button("Add a reminder") {
+            askText("New reminder", "") { text ->
+                if (text.isNotEmpty()) Reminders.save(app, Reminders.all(app) + Reminder(Reminders.newId(), text))
+                app.render()
+            }
+        }
     }
 
     private fun sound(ui: Ui) = ui.section("Sounds", app.open, app::render) {

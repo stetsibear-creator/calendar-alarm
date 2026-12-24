@@ -199,6 +199,8 @@ class Ui(val act: Activity, val box: LinearLayout, val back: Int = Theme.bg) {
         d.setContentView(scroll)
         d.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
         d.window?.setGravity(Gravity.BOTTOM)
+        @Suppress("DEPRECATION")
+        d.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         d.show()
         d.window?.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.WRAP_CONTENT)
         return d

@@ -33,7 +33,7 @@ class CiReceiver : BroadcastReceiver() {
             "read" -> {
                 Reminders.save(
                     context, listOf(
-                        Reminder("m", "Breathe slowly", Reminder.MIND), Reminder("t", "Take out the trash", Reminder.TODO)
+                        Reminder("m", "Breathe slowly"), Reminder("t", "Take out the trash")
                     )
                 )
                 val at = System.currentTimeMillis() + intent.getIntExtra("s", 10) * 1000L
@@ -63,7 +63,7 @@ class CiReceiver : BroadcastReceiver() {
                 }
                 AlarmLog.add(context, "CI HAVE END")
             }
-            "sentence" -> Prefs(context).sentences = listOf("Feet on the floor, lights on.")
+            "sentence" -> Reminders.save(context, listOf(Reminder("s", "Feet on the floor, lights on.")))
             "addlost" -> {
                 val at = System.currentTimeMillis() + intent.getIntExtra("s", 10) * 1000L
                 val id = intent.getStringExtra("id") ?: "ci"

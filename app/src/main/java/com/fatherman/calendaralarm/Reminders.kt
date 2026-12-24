@@ -3,54 +3,63 @@ package com.fatherman.calendaralarm
 import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
+import java.util.UUID
 
-/** One line he can attach to any alarm, to be read before the alarm turns off. */
-data class Reminder(val id: String, val text: String, val category: String) {
-    companion object {
-        const val TODO = "todo"
-        const val MIND = "mind"
-        val categories = listOf(TODO to "To do", MIND to "Keep in mind")
-    }
-}
+/** A saved line he can drop into an alarm's typing puzzle. Starred ones are listed first. */
+data class Reminder(val id: String, val text: String, val star: Boolean = false)
 
-/** The saved list of reminders, and the words that prove one set was read. No screens here. */
+/** The saved reminders, and the lines an alarm carries. No screens here. */
 object Reminders {
     fun all(ctx: Context): List<Reminder> {
         val out = ArrayList<Reminder>()
+        val prefs = Prefs(ctx)
         try {
-            val arr = JSONArray(Prefs(ctx).remindersJson)
+            val arr = JSONArray(prefs.remindersJson)
             for (i in 0 until arr.length()) {
                 val o = arr.getJSONObject(i)
-                out.add(Reminder(o.getString("id"), o.getString("text"), o.optString("category", Reminder.TODO)))
+                out.add(Reminder(o.getString("id"), o.getString("text"), o.optBoolean("star")))
             }
         } catch (_: Throwable) {
+        }
+        // Sentences he wrote for the old typing puzzle are saved reminders now.
+        val old = prefs.oldSentences
+        if (old.isNotEmpty()) {
+            for (line in old) if (out.none { it.text == line }) out.add(Reminder(newId(), line))
+            save(ctx, out)
+            prefs.forgetOldSentences()
         }
         return out
     }
 
+    fun newId() = UUID.randomUUID().toString().take(8)
+
     fun save(ctx: Context, list: List<Reminder>) {
         val arr = JSONArray()
-        for (r in list) arr.put(JSONObject().put("id", r.id).put("text", r.text).put("category", r.category))
+        for (r in list) arr.put(JSONObject().put("id", r.id).put("text", r.text).put("star", r.star))
         Prefs(ctx).remindersJson = arr.toString()
     }
 
-    /** The chosen reminders that still exist, To do first, in the saved order. */
-    fun pick(all: List<Reminder>, ids: Collection<String>): List<Reminder> {
-        val wanted = ids.toHashSet()
-        return Reminder.categories.flatMap { (key, _) -> all.filter { it.category == key && it.id in wanted } }
+    /** Builds up to 16 stored an alarm's reminders by id; now the words themselves are stored. */
+    fun resolve(saved: List<Reminder>, entries: List<String>): List<String> {
+        val byId = saved.associate { it.id to it.text }
+        val oldId = Regex("[0-9a-f]{8}")
+        return entries.mapNotNull { byId[it] ?: it.takeUnless { e -> oldId.matches(e) } }.distinct()
     }
 
-    fun forAlarms(ctx: Context, alarms: List<Alarm>): List<Reminder> {
-        val ids = alarms.flatMap { it.read }
-        return if (ids.isEmpty()) emptyList() else pick(all(ctx), ids)
+    fun forAlarms(ctx: Context, alarms: List<Alarm>): List<String> {
+        val entries = alarms.flatMap { it.read }
+        return if (entries.isEmpty()) emptyList() else resolve(all(ctx), entries)
     }
 
-    fun words(text: String): List<String> = text.split(Regex("\\s+")).filter { Puzzles.normalize(it).isNotEmpty() }
+    /** A list of lines as one string; lines may hold commas, so it is JSON. */
+    fun encode(lines: List<String>): String = JSONArray().also { for (l in lines) it.put(l) }.toString()
 
-    /** The first word of the first bullet and the last word of the last one. */
-    fun keyWords(list: List<Reminder>): Pair<String, String> =
-        (list.firstOrNull()?.let { words(it.text).firstOrNull() } ?: "") to
-            (list.lastOrNull()?.let { words(it.text).lastOrNull() } ?: "")
-
-    fun matches(typed: String, word: String): Boolean = Puzzles.normalize(typed) == Puzzles.normalize(word)
+    fun decode(saved: String): List<String> = if (saved.startsWith("[")) {
+        try {
+            val a = JSONArray(saved)
+            (0 until a.length()).map { a.getString(it) }
+        } catch (_: Throwable) {
+            saved.split(',').filter { it.isNotEmpty() }
+        }
+    } else saved.split(',').filter { it.isNotEmpty() }
 }

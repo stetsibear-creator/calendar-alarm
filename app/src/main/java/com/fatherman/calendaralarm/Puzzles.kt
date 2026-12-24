@@ -9,9 +9,14 @@ object Puzzles {
     const val TILES = "tiles"
     const val TYPE = "type"
 
-    val names = listOf("" to "None", MATH to "Math", MEMORY to "Memory pattern", TILES to "Sliding tiles", TYPE to "Type a sentence")
+    val names = listOf("" to "None", MATH to "Math", MEMORY to "Memory pattern", TILES to "Sliding tiles", TYPE to "Type reminders")
 
-    fun name(type: String): String = names.firstOrNull { it.first == type }?.second ?: "None"
+    /** A saved puzzle choice is its type, then its settings: "math:easy:add", "type:all:10". */
+    fun type(spec: String): String = spec.substringBefore(':')
+
+    private fun part(spec: String, i: Int) = spec.split(':').getOrNull(i) ?: ""
+
+    fun name(spec: String): String = names.firstOrNull { it.first == type(spec) }?.second ?: "None"
 
     val DEFAULT_SENTENCES = listOf(
         "I am awake and I am getting out of bed.",
@@ -19,13 +24,149 @@ object Puzzles {
         "Today starts now, not in five minutes."
     )
 
+    // ---------- math ----------
+
+    val levels = listOf("easy" to "Easy", "medium" to "Medium", "hard" to "Hard")
+    val kinds = listOf("add" to "Plus", "sub" to "Minus", "mul" to "Times", "mix" to "Mixed")
+
+    fun level(spec: String): String = part(spec, 1).takeIf { l -> levels.any { it.first == l } } ?: "easy"
+    fun kind(spec: String): String = part(spec, 2).takeIf { k -> kinds.any { it.first == k } } ?: "add"
+    fun mathSpec(level: String, kind: String) = "$MATH:$level:$kind"
+
     class Question(val text: String, val answer: Int)
 
-    fun math(r: Random = Random.Default): Question {
-        val a = r.nextInt(12, 30)
-        val b = r.nextInt(3, 10)
-        val c = r.nextInt(11, 90)
-        return Question("$a x $b + $c", a * b + c)
+    /** Easy is like 7 + 8, medium like 46 + 38, hard like 347 + 485 (mixed hard: 23 x 7 + 45). */
+    fun math(spec: String = MATH, r: Random = Random.Default): Question {
+        val level = level(spec)
+        var kind = kind(spec)
+        if (kind == "mix") {
+            if (level == "hard") {
+                val a = r.nextInt(12, 30)
+                val b = r.nextInt(3, 10)
+                val c = r.nextInt(11, 90)
+                return Question("$a \u00D7 $b + $c", a * b + c)
+            }
+            kind = listOf("add", "sub", "mul").random(r)
+        }
+        return when (kind) {
+            "add" -> {
+                val (lo, hi) = when (level) { "easy" -> 2 to 10; "medium" -> 12 to 90; else -> 120 to 900 }
+                val a = r.nextInt(lo, hi)
+                val b = r.nextInt(lo, hi)
+                Question("$a + $b", a + b)
+            }
+            "sub" -> {
+                val (a, b) = when (level) {
+                    "easy" -> r.nextInt(11, 19) to r.nextInt(2, 10)
+                    "medium" -> r.nextInt(41, 100) to r.nextInt(12, 40)
+                    else -> r.nextInt(400, 1000) to r.nextInt(120, 300)
+                }
+                Question("$a \u2212 $b", a - b)
+            }
+            else -> {
+                val (a, b) = when (level) {
+                    "easy" -> r.nextInt(2, 6) to r.nextInt(2, 6)
+                    "medium" -> r.nextInt(3, 10) to r.nextInt(3, 13)
+                    else -> r.nextInt(12, 30) to r.nextInt(3, 10)
+                }
+                Question("$a \u00D7 $b", a * b)
+            }
+        }
+    }
+
+    // ---------- typing ----------
+
+    const val ALL = "all"
+    const val ENDS = "ends"
+    const val ONE = "one"
+    const val WORDS = "words"
+    val modes = listOf(
+        ALL to "Every reminder in full", ENDS to "First and last word", ONE to "One random reminder", WORDS to "3 random words"
+    )
+    val mistakeChoices = listOf(0, 5, 10, 20, 30)
+
+    fun mode(spec: String): String = part(spec, 1).takeIf { m -> modes.any { it.first == m } } ?: ALL
+    /** Percent of a line's letters that may be wrong or missing. */
+    fun mistakes(spec: String): Int = part(spec, 2).toIntOrNull()?.coerceIn(0, 50) ?: 10
+    fun typeSpec(mode: String, mistakes: Int) = "$TYPE:$mode:$mistakes"
+
+    fun words(text: String): List<String> = text.split(Regex("\\s+")).filter { normalize(it).isNotEmpty() }
+
+    /** What has to be typed, one piece at a time. */
+    fun targets(mode: String, texts: List<String>, r: Random = Random.Default): List<String> {
+        val lines = texts.filter { normalize(it).isNotEmpty() }
+        if (lines.isEmpty()) return emptyList()
+        return when (mode) {
+            ENDS -> listOf(words(lines.first()).first(), words(lines.last()).last())
+            ONE -> listOf(lines.random(r))
+            WORDS -> {
+                val all = lines.flatMap { words(it) }
+                all.indices.shuffled(r).take(3).sorted().map { all[it] }
+            }
+            else -> lines
+        }
+    }
+
+    /** [text] as it is compared, and for each of its letters the place it has in [text]. */
+    fun plain(text: String): Pair<String, List<Int>> {
+        val out = StringBuilder()
+        val at = ArrayList<Int>()
+        text.forEachIndexed { i, c ->
+            if (c.isLetterOrDigit()) {
+                out.append(c.lowercaseChar())
+                at.add(i)
+            } else if (c.isWhitespace() && out.isNotEmpty() && out.last() != ' ') {
+                out.append(' ')
+                at.add(i)
+            }
+        }
+        if (out.endsWith(" ")) {
+            out.setLength(out.length - 1)
+            at.removeAt(at.size - 1)
+        }
+        return out.toString() to at
+    }
+
+    /**
+     * How far along he is. [reached] letters of the line are behind him, [wrong] of those were mistyped or
+     * skipped, so one missed letter does not turn everything after it wrong.
+     */
+    class Progress(val reached: Int, val wrong: Set<Int>, val done: Boolean, val mistakes: Int, val allowed: Int)
+
+    fun progress(typed: String, target: String, percent: Int): Progress {
+        val a = plain(typed).first
+        val b = plain(target).first
+        val d = Array(a.length + 1) { IntArray(b.length + 1) }
+        for (i in 0..a.length) d[i][0] = i
+        for (j in 0..b.length) d[0][j] = j
+        for (i in 1..a.length) for (j in 1..b.length) {
+            d[i][j] = minOf(d[i - 1][j - 1] + if (a[i - 1] == b[j - 1]) 0 else 1, d[i - 1][j] + 1, d[i][j - 1] + 1)
+        }
+        var reached = 0
+        for (j in 0..b.length) {
+            val better = d[a.length][j] - d[a.length][reached]
+            if (better < 0 || (better == 0 && kotlin.math.abs(j - a.length) < kotlin.math.abs(reached - a.length))) reached = j
+        }
+        val wrong = HashSet<Int>()
+        var i = a.length
+        var j = reached
+        while (j > 0) {
+            if (i > 0 && d[i][j] == d[i - 1][j - 1] + if (a[i - 1] == b[j - 1]) 0 else 1) {
+                if (a[i - 1] != b[j - 1]) wrong.add(j - 1)
+                i--
+                j--
+            } else if (i > 0 && d[i][j] == d[i - 1][j] + 1) {
+                i--
+            } else {
+                wrong.add(j - 1)
+                j--
+            }
+        }
+        val allowed = b.length * percent / 100
+        val full = d[a.length][b.length]
+        // Allowed mistakes must not let him stop before the end of the line.
+        val atEnd = a.length >= b.length || a.endsWith(b.takeLast(2))
+        return Progress(reached, wrong, b.isNotEmpty() && full <= allowed && atEnd, d[a.length][reached], allowed)
     }
 
     /** Squares to remember on a 4 by 4 board. */
@@ -70,6 +211,4 @@ object Puzzles {
     fun normalize(s: String): String = s.lowercase()
         .filter { it.isLetterOrDigit() || it.isWhitespace() }
         .trim().replace(Regex("\\s+"), " ")
-
-    fun matches(typed: String, sentence: String): Boolean = normalize(typed) == normalize(sentence)
 }

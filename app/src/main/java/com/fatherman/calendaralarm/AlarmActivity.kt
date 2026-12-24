@@ -234,7 +234,7 @@ class AlarmActivity : Activity() {
         val asksTomorrow = list.any { it.role == Planner.TOMORROW }
         showQuiet()
         val puzzle = AlarmLogic.puzzleFor(list)
-        val wanted = puzzle + "|" + reading.joinToString(",") { it.id + it.text } + "|" + asksTomorrow
+        val wanted = puzzle + "|" + reading.joinToString("\n") + "|" + asksTomorrow
         if (wanted == shownPuzzle) return
         // Only rebuilt when what is asked changes, so a new alarm does not reset progress.
         shownPuzzle = wanted
@@ -246,14 +246,10 @@ class AlarmActivity : Activity() {
             bottom.removeAllViews()
             if (asksTomorrow) tomorrowChoices() else if (puzzle.isEmpty() && reading.isEmpty()) plainDismiss() else turnOff()
         }
-        fun puzzleStep() {
-            bottom.removeAllViews()
-            if (puzzle.isEmpty()) {
-                finishStep()
-                return
-            }
+        fun show(spec: String, then: () -> Unit) {
             try {
-                puzzleViews = PuzzleViews(this, bottom) { if (asksTomorrow) finishStep() else turnOff() }.also { it.show(puzzle) }
+                puzzleViews?.stop()
+                puzzleViews = PuzzleViews(this, bottom) { then() }.also { it.show(spec, reading) }
             } catch (t: Throwable) {
                 // A broken puzzle must never leave an alarm that cannot be turned off.
                 AlarmLog.add(this, "Puzzle failed: " + t.javaClass.simpleName)
@@ -261,17 +257,14 @@ class AlarmActivity : Activity() {
                 plainDismiss()
             }
         }
-        if (reading.isEmpty()) {
-            puzzleStep()
-            return
-        }
-        try {
-            ReadView(this, bottom, reading) { puzzleStep() }.show()
-        } catch (t: Throwable) {
-            AlarmLog.add(this, "Reading screen failed: " + t.javaClass.simpleName)
+        fun puzzleStep() {
             bottom.removeAllViews()
-            plainDismiss()
+            if (puzzle.isEmpty()) finishStep()
+            else show(puzzle) { if (asksTomorrow) finishStep() else turnOff() }
         }
+        // Reminders of one alarm are typed even when another alarm's puzzle is the one asked.
+        if (reading.isEmpty() || Puzzles.type(puzzle) == Puzzles.TYPE) puzzleStep()
+        else show(Puzzles.typeSpec(Puzzles.ENDS, 0)) { puzzleStep() }
     }
 
     private fun showQuiet() {
