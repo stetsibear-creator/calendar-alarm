@@ -388,7 +388,8 @@ class ScreenShots {
         AlarmsScreen(app).edit(blank, late)
         dialog("b_zero_edit", 1700)
         Notices.missed(app, listOf(late))
-        val sent = org.robolectric.Shadows.shadowOf(app.getSystemService(android.app.NotificationManager::class.java)).allNotifications.last()
+        val sent = org.robolectric.Shadows.shadowOf(app.getSystemService(android.app.NotificationManager::class.java))
+            .allNotifications.single { it.extras.getCharSequence(android.app.Notification.EXTRA_TITLE).toString() == "Missed alarm" }
         org.junit.Assert.assertEquals(IconList.stats[0], sent.smallIcon.resId)
         org.junit.Assert.assertNotNull(sent.getLargeIcon())
         org.junit.Assert.assertTrue(sent.extras.getCharSequence(android.app.Notification.EXTRA_TEXT).toString().startsWith("00:30 AM"))
