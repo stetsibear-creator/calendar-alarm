@@ -29,6 +29,8 @@ class AlarmService : Service() {
         const val EXTRA_ID = "id"
         /** Set only by the alarm screen after the puzzle. The service is private to this app. */
         const val EXTRA_SOLVED = "solved"
+        /** "Ask me again" on the set-alarm reminder: put off, not done with. */
+        const val EXTRA_ASK_AGAIN = "askAgain"
         /** The alarms that were on screen when the button was tapped. */
         const val EXTRA_SHOWN = "shown"
 
@@ -71,6 +73,8 @@ class AlarmService : Service() {
     /** The alarm whose settings are playing, and those settings. */
     private var playing = ""
     private var ring = Ring()
+    /** The Echo music of an alarm that just began to ring. */
+    private var music: Echo? = null
     private val buzzAgain = Runnable {
         if (running) {
             Buzz.start(this, ring.vibrate, ring.power)
@@ -170,6 +174,9 @@ class AlarmService : Service() {
             return START_NOT_STICKY
         }
         ring()
+        // Last, so nothing about it can hold up the sound.
+        music?.let { EchoService.play(this, it) }
+        music = null
         return START_STICKY
     }
 
@@ -179,14 +186,12 @@ class AlarmService : Service() {
                 val id = intent.getStringExtra(EXTRA_ID)
                 // ring() then switches to it at once, even during a quiet spell.
                 if (id != null && AlarmEngine.startRinging(this, id)) {
-                    val a = AlarmEngine.ringing(this).firstOrNull { it.id == id }
-                    // Music that is already playing goes on through a snooze, so it is not started again.
-                    val e = a?.ring?.echo
-                    if (e != null && !e.after && a.snoozeCount == 0 && a.label != "Not done yet") EchoService.play(this, e)
+                    music = AlarmEngine.ringing(this).firstOrNull { it.id == id }?.let { Echo.atRing(it) }
                 }
             }
             ACTION_DISMISS -> AlarmEngine.dismissRinging(
-                this, intent.getBooleanExtra(EXTRA_SOLVED, false), intent.getStringArrayExtra(EXTRA_SHOWN)?.toSet()
+                this, intent.getBooleanExtra(EXTRA_SOLVED, false), intent.getStringArrayExtra(EXTRA_SHOWN)?.toSet(),
+                intent.getBooleanExtra(EXTRA_ASK_AGAIN, false)
             )
             ACTION_SNOOZE -> AlarmEngine.snoozeRinging(this)
             ACTION_SHOW -> {}

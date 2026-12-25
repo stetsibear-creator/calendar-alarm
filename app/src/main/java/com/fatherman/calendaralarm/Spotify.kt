@@ -13,6 +13,9 @@ import java.net.URL
 import java.net.URLEncoder
 import java.security.MessageDigest
 import java.security.SecureRandom
+import java.util.concurrent.Callable
+import java.util.concurrent.ExecutionException
+import java.util.concurrent.Executors
 
 /** A playlist of his. [count] is how many songs it has, or 0 if Spotify does not say. */
 data class Playlist(val uri: String, val name: String, val count: Int)
@@ -34,8 +37,14 @@ object Spotify {
     /** Spotify answered, but not with what was asked. */
     class Refused(val code: Int, why: String) : IllegalStateException(why)
 
+    /** A problem in his words. */
+    fun why(t: Throwable): String = if (t is java.io.IOException) "No internet, or Spotify did not answer" else t.message ?: t.javaClass.simpleName
+
     private fun sp(ctx: Context) = Storage.ctx(ctx).getSharedPreferences("spotify", Context.MODE_PRIVATE)
     private fun get(ctx: Context, key: String) = sp(ctx).getString(key, "") ?: ""
+
+    /** Android turns an empty (null) value into the word "null". */
+    private fun words(o: JSONObject, key: String) = if (o.isNull(key)) "" else o.optString(key)
 
     fun clientId(ctx: Context) = get(ctx, "client")
     fun setClientId(ctx: Context, id: String) = sp(ctx).edit().putString("client", id).apply()
@@ -46,6 +55,13 @@ object Spotify {
     /** Told when a sign-in ends, well or not, while the app is open. */
     @Volatile
     var onChange: ((String) -> Unit)? = null
+
+    /** The Spotify pop-up of an alarm, drawn again after a sign-in. */
+    var onSheet: (() -> Unit)? = null
+
+    /** Which start of the music was the last one, so an old "stop after" cannot stop newer music. */
+    fun turn(ctx: Context) = sp(ctx).getLong("turn", 0L)
+    fun setTurn(ctx: Context, turn: Long) = sp(ctx).edit().putLong("turn", turn).commit()
 
     // ---------- signing in ----------
 
@@ -78,18 +94,19 @@ object Spotify {
         val wanted = get(ctx, "state")
         if (wanted.isEmpty() || back.getQueryParameter("state") != wanted) throw IllegalStateException("That sign-in was not started here")
         sp(ctx).edit().remove("state").apply()
-        val code = back.getQueryParameter("code") ?: throw IllegalStateException("Spotify said no: " + (back.getQueryParameter("error") ?: "no reason given"))
-        val o = token(mapOf(
-            "grant_type" to "authorization_code", "code" to code, "redirect_uri" to BACK,
-            "client_id" to clientId(ctx), "code_verifier" to get(ctx, "verifier")
-        ))
-        keep(ctx, o)
+        val code = back.getQueryParameter("code") ?: throw IllegalStateException("Not signed in to Spotify")
+        onKeys {
+            keep(ctx, token(mapOf(
+                "grant_type" to "authorization_code", "code" to code, "redirect_uri" to BACK,
+                "client_id" to clientId(ctx), "code_verifier" to get(ctx, "verifier")
+            )))
+        }
         sp(ctx).edit().remove("verifier").putLong("signedAt", System.currentTimeMillis()).apply()
     }
 
     private fun token(form: Map<String, String>): JSONObject {
         val body = form.entries.joinToString("&") { it.key + "=" + URLEncoder.encode(it.value, "UTF-8") }
-        val (code, text) = send("POST", "https://accounts.spotify.com/api/token", body, "application/x-www-form-urlencoded", null)
+        val (code, text) = wire("POST", "https://accounts.spotify.com/api/token", body, "application/x-www-form-urlencoded", null)
         val o = try { JSONObject(text) } catch (_: Throwable) { JSONObject() }
         if (code == 400 && o.optString("error") == "invalid_grant") throw SignIn()
         if (code !in 200..299) throw Refused(code, "Spotify sign-in error $code " + o.optString("error_description", o.optString("error")))
@@ -100,23 +117,43 @@ object Spotify {
         val e = sp(ctx).edit().putString("access", o.getString("access_token"))
             .putLong("until", System.currentTimeMillis() + (o.optLong("expires_in", 3600) - 120) * 1000)
         // Each one may only be used once, so a new one replaces it.
-        o.optString("refresh_token").takeIf { it.isNotEmpty() }?.let { e.putString("refresh", it) }
+        words(o, "refresh_token").takeIf { it.isNotEmpty() }?.let { e.putString("refresh", it) }
         // On disk before it is used: a lost one would mean signing in again.
         e.commit()
     }
 
-    @Synchronized
-    private fun access(ctx: Context, fresh: Boolean = false): String {
-        val now = get(ctx, "access")
-        if (!fresh && now.isNotEmpty() && System.currentTimeMillis() < sp(ctx).getLong("until", 0L)) return now
-        val refresh = get(ctx, "refresh")
-        if (refresh.isEmpty()) throw SignIn()
-        try {
-            keep(ctx, token(mapOf("grant_type" to "refresh_token", "refresh_token" to refresh, "client_id" to clientId(ctx))))
+    /**
+     * Keys are only fetched on this one thread. Two fetches at once would use the same key twice, and breaking
+     * one off (a newer alarm does that to the older one's music) would lose the new key; both end the sign-in.
+     */
+    private val keys = Executors.newSingleThreadExecutor { Thread(it, "spotify-keys").also { t -> t.isDaemon = true } }
+
+    private fun <T> onKeys(work: () -> T): T = try {
+        keys.submit(Callable { work() }).get()
+    } catch (e: ExecutionException) {
+        throw e.cause ?: e
+    }
+
+    /** [refused] is a key Spotify just turned down. */
+    private fun access(ctx: Context, refused: String = ""): String =
+        good(ctx, refused) ?: onKeys { good(ctx, refused) ?: refresh(ctx) }
+
+    private fun good(ctx: Context, refused: String): String? = get(ctx, "access").takeIf {
+        it.isNotEmpty() && it != refused && System.currentTimeMillis() < sp(ctx).getLong("until", 0L)
+    }
+
+    private fun refresh(ctx: Context): String {
+        val sent = get(ctx, "refresh")
+        if (sent.isEmpty()) throw SignIn()
+        val o = try {
+            token(mapOf("grant_type" to "refresh_token", "refresh_token" to sent, "client_id" to clientId(ctx)))
         } catch (e: SignIn) {
-            signOut(ctx)
+            if (get(ctx, "refresh") == sent) signOut(ctx)
             throw e
         }
+        // He signed out while it was on its way.
+        if (get(ctx, "refresh") != sent) throw SignIn()
+        keep(ctx, o)
         return get(ctx, "access")
     }
 
@@ -127,6 +164,10 @@ object Spotify {
     }
 
     // ---------- asking ----------
+
+    /** What goes online; tests put their own answers here. */
+    @Volatile
+    internal var wire: (String, String, String?, String, String?) -> Pair<Int, String> = { method, url, body, type, access -> send(method, url, body, type, access) }
 
     private fun send(method: String, url: String, body: String?, type: String, access: String?): Pair<Int, String> {
         val c = URL(url).openConnection() as HttpURLConnection
@@ -156,17 +197,23 @@ object Spotify {
         val url = if (path.startsWith("https://")) path else API + path
         // Only ever Spotify gets the key.
         if (!url.startsWith("$API/")) throw IllegalStateException("Unexpected address")
-        var (code, text) = send(method, url, body?.toString(), "application/json", access(ctx))
-        if (code == 401) send(method, url, body?.toString(), "application/json", access(ctx, true)).let { code = it.first; text = it.second }
-        if (code == 429) send(method, url, body?.toString(), "application/json", access(ctx)).let { code = it.first; text = it.second }
+        var key = access(ctx)
+        fun go() = wire(method, url, body?.toString(), "application/json", key)
+        var (code, text) = go()
+        if (code == 401) {
+            key = access(ctx, key)
+            go().let { code = it.first; text = it.second }
+        }
+        if (code == 429) go().let { code = it.first; text = it.second }
         if (code == 401) throw SignIn()
         val o = try { JSONObject(text) } catch (_: Throwable) { null }
         if (code !in 200..299) {
             val e = o?.optJSONObject("error")
             throw Refused(code, when {
                 e?.optString("reason") == "PREMIUM_REQUIRED" -> "Spotify Premium is needed"
-                code == 404 -> "The speaker did not answer"
-                code == 403 -> "Spotify refused: " + (e?.optString("message") ?: "not allowed")
+                code == 404 -> "The Echo did not answer"
+                code >= 500 -> "Spotify did not answer ($code)"
+                code == 403 -> "Spotify refused: " + (e?.optString("message") ?: text.take(120).ifBlank { "not allowed" })
                 else -> "Spotify error $code " + (e?.optString("message") ?: "")
             })
         }
@@ -192,7 +239,7 @@ object Spotify {
                 val uri = p.optString("uri")
                 // Newer answers call the songs "items", older ones "tracks".
                 val songs = p.optJSONObject("items") ?: p.optJSONObject("tracks")
-                if (uri.isNotEmpty()) out[uri] = Playlist(uri, p.optString("name").ifBlank { "No name" }, songs?.optInt("total") ?: 0)
+                if (uri.isNotEmpty()) out[uri] = Playlist(uri, words(p, "name").ifBlank { "No name" }, songs?.optInt("total") ?: 0)
             }
             next = if (o.isNull("next")) "" else o.optString("next")
             if (next.isEmpty()) break
@@ -206,7 +253,7 @@ object Spotify {
     fun speakers(ctx: Context): List<Speaker> {
         val a = ask(ctx, "GET", "/me/player/devices")?.optJSONArray("devices") ?: return emptyList()
         return (0 until a.length()).map { a.getJSONObject(it) }.map {
-            Speaker(if (it.isNull("id")) "" else it.optString("id"), it.optString("name"), it.optBoolean("is_restricted"))
+            Speaker(words(it, "id"), words(it, "name"), it.optBoolean("is_restricted"))
         }
     }
 
@@ -232,7 +279,7 @@ object Spotify {
     fun now(ctx: Context): Now? {
         val o = ask(ctx, "GET", "/me/player") ?: return null
         val d = o.optJSONObject("device") ?: return null
-        return Now(d.optString("id"), d.optString("name"), o.optJSONObject("context")?.optString("uri") ?: "",
+        return Now(words(d, "id"), words(d, "name"), o.optJSONObject("context")?.let { words(it, "uri") } ?: "",
             o.optBoolean("is_playing"), if (d.isNull("volume_percent")) -1 else d.optInt("volume_percent", -1))
     }
 
@@ -255,6 +302,10 @@ object Spotify {
         ask(ctx, "PUT", "/me/player/play?device_id=" + Uri.encode(id), body)
     }
 
+    fun next(ctx: Context, id: String) {
+        ask(ctx, "POST", "/me/player/next?device_id=" + Uri.encode(id))
+    }
+
     fun pause(ctx: Context, id: String) {
         ask(ctx, "PUT", "/me/player/pause?device_id=" + Uri.encode(id))
     }
@@ -275,13 +326,20 @@ class SpotifyLogin : Activity() {
         Thread {
             val said = try {
                 Spotify.finish(app, back)
-                try { Spotify.loadPlaylists(app) } catch (_: Throwable) {}
-                "Signed in to Spotify"
+                try {
+                    Spotify.loadPlaylists(app)
+                    "Signed in to Spotify"
+                } catch (t: Throwable) {
+                    "Signed in, but no playlists: " + Spotify.why(t)
+                }
             } catch (t: Throwable) {
                 AlarmLog.add(app, "Spotify sign-in: " + (t.message ?: t.javaClass.simpleName))
-                t.message ?: "Sign-in did not work"
+                Spotify.why(t)
             }
-            android.os.Handler(android.os.Looper.getMainLooper()).post { Spotify.onChange?.invoke(said) }
+            android.os.Handler(android.os.Looper.getMainLooper()).post {
+                Spotify.onChange?.invoke(said)
+                Spotify.onSheet?.invoke()
+            }
         }.start()
     }
 }

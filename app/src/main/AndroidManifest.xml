@@ -2363,8 +2363,9 @@
 
         <service
             android:name=".EchoService"
+            android:directBootAware="true"
             android:exported="false"
-            android:foregroundServiceType="systemExempted" />
+            android:foregroundServiceType="systemExempted|mediaPlayback" />
 
         <activity
             android:name=".SpotifyLogin"

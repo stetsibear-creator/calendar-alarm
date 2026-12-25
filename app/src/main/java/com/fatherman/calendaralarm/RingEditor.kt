@@ -89,7 +89,7 @@ fun Ui.ringRows(current: Ring, open: MutableSet<String>, redraw: () -> Unit, can
         if (again && off) RingTest.stop()
         if (again && !off) test(part) else redraw()
     }
-    fun Ui.testButton(part: String, name: String) = button(if (RingTest.what == part) "\u25A0  Stop" else "\u25B6  $name") {
+    fun Ui.testButton(part: String, name: String) = wideButton(if (RingTest.what == part) R.drawable.ic_stop else R.drawable.ic_play, if (RingTest.what == part) "Stop" else name) {
         if (RingTest.what == part) RingTest.stop() else test(part)
     }
     fun soundText() = soundName(this, r.sound) + " \u00B7 ${r.loudness}%" + if (r.fade > 0) " \u00B7 fade ${fadeText(r.fade)}" else ""
@@ -149,7 +149,7 @@ fun Ui.ringRows(current: Ring, open: MutableSet<String>, redraw: () -> Unit, can
                 setting("Light change time", fadeText(lightFade)) {
                     askLength("Light change time", lightFade, 60) { set(r.copy(lightFade = it)) }
                 }
-                button("\u25B6  Test lights") {
+                wideButton(R.drawable.ic_play, "Test lights") {
                     Prefs(act).lightsLast = ""
                     LightService.start(act, scene.id, lightFade, restart = true)
                 }
@@ -272,7 +272,7 @@ fun Ui.soundList(selected: String, usual: Boolean, ringOf: (String) -> Ring, red
         words.setOnClickListener { onPick(key) }
         r.addView(words, LinearLayout.LayoutParams(0, dp(44), 1f).also { it.marginStart = dp(3) })
         val file = Sounds.fileFor(app, key)
-        if (file != null) r.addView(iconButton(R.drawable.ic_close, "Delete $name", Theme.dim, 40) {
+        if (file != null) r.addView(iconButton(R.drawable.ic_trash, "Delete $name", Theme.dim, 40) {
             confirm("Delete the imported sound \"$name\"?", "Delete") {
                 RingTest.stop()
                 file.delete()

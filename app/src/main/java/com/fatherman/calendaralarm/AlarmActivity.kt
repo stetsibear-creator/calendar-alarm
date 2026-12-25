@@ -220,19 +220,20 @@ class AlarmActivity : Activity() {
 
     // ---------- actions ----------
 
-    private fun send(action: String, minutes: Int = 0, solved: Boolean = false) {
+    private fun send(action: String, minutes: Int = 0, solved: Boolean = false, askAgain: Boolean = false) {
         startService(
             Intent(this, AlarmService::class.java).setAction(action).putExtra(AlarmService.EXTRA_SOLVED, solved)
                 .putExtra(AlarmService.EXTRA_SHOWN, shownIds).putExtra(AlarmService.EXTRA_MINUTES, minutes)
+                .putExtra(AlarmService.EXTRA_ASK_AGAIN, askAgain)
         )
     }
 
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
 
-    private fun turnOff() {
+    private fun turnOff(askAgain: Boolean = false) {
         // If another alarm is still ringing afterwards, it starts over with its own puzzle.
         shownPuzzle = null
-        send(AlarmService.ACTION_DISMISS, solved = true)
+        send(AlarmService.ACTION_DISMISS, solved = true, askAgain = askAgain)
     }
 
     private fun stopPuzzle() {
@@ -428,7 +429,7 @@ class AlarmActivity : Activity() {
             if (locked) {
                 stage = Stage.PUZZLE
                 render()
-            } else turnOff()
+            } else turnOff(askAgain = choosing && wait > 0)
         }
     }
 

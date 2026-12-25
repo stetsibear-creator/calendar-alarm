@@ -195,15 +195,24 @@ object AlarmEngine {
     /**
      * Turns off the ringing alarms in [ids], or all of them if null. An alarm that started after the
      * button was drawn is not in [ids], so it keeps ringing.
-     * Returns false, changing nothing, if a puzzle is needed and was not solved.
+     * Returns false, changing nothing, if a puzzle is needed and was not solved. [askAgain] only puts off
+     * the set-alarm reminder, so its music waits.
      */
-    fun dismissRinging(ctx: Context, solved: Boolean, ids: Set<String>? = null): Boolean = synchronized(lock) {
+    fun dismissRinging(ctx: Context, solved: Boolean, ids: Set<String>? = null, askAgain: Boolean = false): Boolean {
+        val done = turnOff(ctx, solved, ids) ?: return false
+        // Outside the lock, so a slow start of the music cannot hold up another alarm.
+        Echo.atDismiss(done.filter { !askAgain || it.role != Planner.TOMORROW })?.let { EchoService.play(ctx, it) }
+        return true
+    }
+
+    /** The alarms that were turned off, or null if none was. */
+    private fun turnOff(ctx: Context, solved: Boolean, ids: Set<String>?): List<Alarm>? = synchronized(lock) {
         val s = AlarmStore(ctx)
         val (ringing, rest) = s.load().partition { it.ringing && (ids == null || it.id in ids) }
-        if (ringing.isEmpty()) return false
+        if (ringing.isEmpty()) return null
         if (!solved && (AlarmLogic.puzzleFor(ringing).isNotEmpty() || Reminders.forAlarms(ctx, ringing).isNotEmpty())) {
             AlarmLog.add(ctx, "Not turned off: solve the puzzle or do the reading first")
-            return false
+            return null
         }
         val extra = AlarmLogic.leftoverWakes(rest, ringing)
         s.addDone(ringing.map { it.id } + extra, System.currentTimeMillis())
@@ -222,10 +231,7 @@ object AlarmEngine {
             )
         }
         s.save(keep)
-        // Only the last one to ring: the Echo can play one playlist at a time.
-        ringing.filter { it.ring?.echo?.let { e -> e.ready && e.after } == true }.maxByOrNull { it.ringingSince }
-            ?.let { EchoService.play(ctx, it.ring!!.echo) }
-        true
+        ringing
     }
 
     // ---------- "Set alarm reminder" ----------

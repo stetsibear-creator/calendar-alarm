@@ -101,12 +101,15 @@ object Strobe {
     private val worker by lazy { Handler(HandlerThread("strobe").apply { start() }.looper) }
     private var camera: String? = null
     @Volatile private var used = false
+    /** Goes up with every start and stop, so a blinking that is just busy cannot carry on beside the new one. */
+    @Volatile private var turn = 0
 
     /** [percent] is how bright, where the phone can dim its light. */
     fun start(ctx: Context, type: String, percent: Int = 100) {
         if (type.isEmpty()) return
         used = true
         val app = ctx.applicationContext
+        val mine = ++turn
         worker.removeCallbacksAndMessages(null)
         worker.post(object : Runnable {
             private var beats = Ring.beats(type)
@@ -114,6 +117,7 @@ object Strobe {
             private var shown = -1f
 
             override fun run() {
+                if (mine != turn) return
                 if (beats.isEmpty()) {
                     // Another app may be using the camera; it is tried again until the alarm is off.
                     if (!light(app, 1f, percent, blinking = false)) worker.postDelayed(this, 2_000L)
@@ -138,6 +142,7 @@ object Strobe {
     fun stop(ctx: Context) {
         if (!used) return
         used = false
+        turn++
         val app = ctx.applicationContext
         worker.removeCallbacksAndMessages(null)
         worker.post { light(app, 0f, 100, blinking = false) }

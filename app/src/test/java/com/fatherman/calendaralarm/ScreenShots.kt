@@ -319,4 +319,64 @@ class ScreenShots {
             }
         }
     }
+
+    /** Echo music, the Spotify settings and the flashlight. */
+    @Test
+    fun echo() {
+        val wire = Spotify.wire
+        Spotify.wire = { _, _, _, _, _ -> 500 to "" }
+        val app = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        val cm = app.getSystemService(android.hardware.camera2.CameraManager::class.java)
+        val light = org.robolectric.shadows.ShadowCameraCharacteristics.newCameraCharacteristics()
+        org.robolectric.Shadows.shadowOf(light).set(android.hardware.camera2.CameraCharacteristics.FLASH_INFO_AVAILABLE, true)
+        org.robolectric.Shadows.shadowOf(light).set(android.hardware.camera2.CameraCharacteristics.FLASH_INFO_STRENGTH_MAXIMUM_LEVEL, 45)
+        org.robolectric.Shadows.shadowOf(cm).addCamera("0", light)
+        val ui = Ui(app, android.widget.LinearLayout(app))
+        fun rows(name: String, key: String, r: Ring, high: Int = 1500) {
+            ui.sheet("Change alarm") { _, redraw -> ringRows(r, hashSetOf(key), redraw) {} }
+            dialog(name, high)
+        }
+        fun settings(name: String) {
+            ui.sheet(SettingsScreen.SPOTIFY) { _, redraw -> spotifySettings(app, redraw) }
+            dialog(name, 1300)
+        }
+        fun tap(v: View, words: String): Boolean {
+            if (v is android.widget.TextView && v.text.toString() == words) {
+                var at: View? = v
+                while (at != null && !at.hasOnClickListeners()) at = at.parent as? View
+                return at?.performClick() ?: false
+            }
+            return v is ViewGroup && (0 until v.childCount).any { tap(v.getChildAt(it), words) }
+        }
+        val one = Echo(true, listOf("spotify:playlist:p1"))
+        rows("e_row_new", "echo", Ring())
+        settings("e_settings_new")
+        val sp = Storage.ctx(app).getSharedPreferences("spotify", android.content.Context.MODE_PRIVATE)
+        val lists = org.json.JSONArray()
+        listOf("Morning coffee", "Chill", "Songs to wake up to when it is still dark outside in winter", "Piano", "80s", "Focus", "Rain", "Gym", "Road trip", "Jazz").forEachIndexed { i, n ->
+            lists.put(org.json.JSONObject().put("uri", "spotify:playlist:p$i").put("name", n).put("count", 12 * i))
+        }
+        sp.edit().putString("client", "0123456789abcdef0123456789abcdef").putString("refresh", "r").putString("access", "a")
+            .putLong("until", Long.MAX_VALUE).putLong("signedAt", 1L).commit()
+        settings("e_settings_signed")
+        sp.edit().putString("speakerId", "e").putString("speakerName", "Echo Dot").putString("lists", lists.toString())
+            .putLong("signedAt", System.currentTimeMillis()).commit()
+        settings("e_settings_ready")
+        rows("e_row_off", "echo", Ring())
+        rows("e_row_one", "echo", Ring(echo = one), 2000)
+        rows("e_row_many", "echo", Ring(echo = one.copy(lists = listOf("spotify:playlist:p1", "spotify:playlist:p2", "spotify:playlist:p5"), fade = 300, stop = 45, volume = 55)), 2000)
+        ui.sheet("Change alarm") { _, redraw -> ringRows(Ring(echo = one), hashSetOf("echo"), redraw) {} }
+        ShadowLooper.idleMainLooper()
+        org.robolectric.shadows.ShadowDialog.getLatestDialog().window?.let { tap(it.decorView, "Playlist") }
+        dialog("e_playlists", 1900)
+        org.robolectric.shadows.ShadowDialog.reset()
+        rows("e_flash", "flash", Ring(strobe = "sos", flash = 60))
+        sp.edit().remove("refresh").commit()
+        rows("e_row_signed_out", "echo", Ring(echo = one), 2000)
+        ui.sheet("Change alarm") { _, redraw -> ringRows(Ring(), hashSetOf("echo"), redraw) {} }
+        ShadowLooper.idleMainLooper()
+        org.robolectric.shadows.ShadowDialog.getLatestDialog().window?.let { tap(it.decorView, "Sign in to Spotify") }
+        dialog("e_set_up", 1300)
+        Spotify.wire = wire
+    }
 }

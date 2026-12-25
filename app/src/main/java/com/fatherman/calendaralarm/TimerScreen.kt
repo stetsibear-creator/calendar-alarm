@@ -184,7 +184,7 @@ class TimerScreen(private val app: MainActivity) {
             dragList(list, { savePresets(it); redraw() }) { p, r ->
                 r.addView(label2(if (p.name.isEmpty()) lengthName(p.seconds) else p.name + "  " + lengthName(p.seconds), 16f),
                     LinearLayout.LayoutParams(0, -2, 1f))
-                r.addView(iconButton(R.drawable.ic_close, "Delete preset " + lengthName(p.seconds), Theme.dim) {
+                r.addView(iconButton(R.drawable.ic_trash, "Delete preset " + lengthName(p.seconds), Theme.dim) {
                     savePresets(presets().filterIndexed { j, _ -> j != list.indexOf(p) })
                     redraw()
                 }, LinearLayout.LayoutParams(dp(44), dp(44)))

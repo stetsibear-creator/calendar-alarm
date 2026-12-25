@@ -65,7 +65,7 @@ fun Ui.puzzleRow(
         for (l in lines) {
             val r = hrow()
             r.addView(label2("\u2022  " + l, 16f), LinearLayout.LayoutParams(0, -2, 1f))
-            r.addView(iconButton(R.drawable.ic_close, "Remove " + l, Theme.dim) { set(spec, lines - l) },
+            r.addView(iconButton(R.drawable.ic_trash, "Remove " + l, Theme.dim) { set(spec, lines - l) },
                 LinearLayout.LayoutParams(dp(44), dp(44)))
         }
         val input = field(draft, "Type a reminder")

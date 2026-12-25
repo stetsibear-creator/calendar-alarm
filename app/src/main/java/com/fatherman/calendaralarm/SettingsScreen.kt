@@ -37,7 +37,7 @@ class SettingsScreen(private val app: MainActivity) {
             good = if (problems.isEmpty()) "All Good" else "") {
             for (item in Health.Item.entries) {
                 if (Health.isOk(app, item)) {
-                    text("OK   " + item.label, Theme.good)
+                    text("", Theme.good).text = pictured(R.drawable.ic_check, item.label, Theme.fit(Theme.good, back), 18)
                 } else {
                     button("Fix: " + item.label, true) { fix(item) }
                 }
@@ -200,17 +200,19 @@ class SettingsScreen(private val app: MainActivity) {
             sheet("Reminder") { d, _ ->
                 var text = item.text
                 field(text).addTextChangedListener(afterText { text = it })
-                button("Save", true) {
-                    d.dismiss()
-                    if (text.isNotBlank()) Reminders.save(app, Reminders.all(app).map { if (it.id == item.id) it.copy(text = text.trim()) else it })
-                    app.render()
-                }
-                button("Delete") {
-                    d.dismiss()
-                    Reminders.save(app, Reminders.all(app).filter { it.id != item.id })
-                    app.render()
-                }
-                button("Cancel") { d.dismiss() }
+                pictureRow(
+                    Choice(R.drawable.ic_close, "", "Cancel") { d.dismiss() },
+                    Choice(R.drawable.ic_trash, "", "Delete reminder") {
+                        d.dismiss()
+                        Reminders.save(app, Reminders.all(app).filter { it.id != item.id })
+                        app.render()
+                    },
+                    Choice(0, "Save", main = true) {
+                        d.dismiss()
+                        if (text.isNotBlank()) Reminders.save(app, Reminders.all(app).map { if (it.id == item.id) it.copy(text = text.trim()) else it })
+                        app.render()
+                    }, high = 56
+                )
             }
         }
         button("Add a reminder") {

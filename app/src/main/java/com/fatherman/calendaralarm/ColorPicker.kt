@@ -277,15 +277,16 @@ private fun Ui.gradientControls(app: MainActivity, redraw: () -> Unit) {
             dot.contentDescription = "Background color ${i + 1}"
             dot.setOnClickListener {
                 sheet("Color ${i + 1}") { d, _ ->
-                    button("Change", true) {
-                        d.dismiss()
-                        pickColor("Color ${i + 1}", color) { new -> keep(shades.mapIndexed { j, x -> if (i == j) new or -0x1000000 else x }) }
-                    }
-                    if (shades.size > 2) button("Remove") {
+                    val buttons = arrayListOf(Choice(R.drawable.ic_close, "", "Cancel") { d.dismiss() })
+                    if (shades.size > 2) buttons.add(Choice(R.drawable.ic_trash, "", "Remove this color") {
                         d.dismiss()
                         keep(shades.filterIndexed { j, _ -> j != i })
-                    }
-                    button("Cancel") { d.dismiss() }
+                    })
+                    buttons.add(Choice(0, "Change", main = true) {
+                        d.dismiss()
+                        pickColor("Color ${i + 1}", color) { new -> keep(shades.mapIndexed { j, x -> if (i == j) new or -0x1000000 else x }) }
+                    })
+                    pictureRow(*buttons.toTypedArray(), high = 56)
                 }
             }
             r.addView(dot, LinearLayout.LayoutParams(0, dp(56), 1f))
