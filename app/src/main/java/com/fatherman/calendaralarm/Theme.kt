@@ -237,8 +237,12 @@ object Theme {
             Color.HSVToColor(c)
         }
 
-    /** The second border of what takes a double tap: his Accent color, duller; on something in that color itself, the one of buttons. */
-    fun inner(fill: Int): Int = blend(if (apart(accent, fill) >= 90) accent else if (apart(raised, fill) >= 60) raised else ink(fill), fill, 0.6f)
+    /**
+     * The second border of what takes two taps: his Accent color, duller; on something in that color itself, the one of buttons.
+     * A button whose color is not his to pick (green for yes, red for danger) has its own color, halfway to white.
+     */
+    fun inner(fill: Int): Int = if (fill == go || fill == bad) blend(Color.WHITE, fill, 0.5f)
+    else blend(if (apart(accent, fill) >= 90) accent else if (apart(raised, fill) >= 60) raised else ink(fill), fill, 0.6f)
 
     private fun apart(a: Int, b: Int) =
         kotlin.math.abs(Color.red(a) - Color.red(b)) + kotlin.math.abs(Color.green(a) - Color.green(b)) + kotlin.math.abs(Color.blue(a) - Color.blue(b))

@@ -513,7 +513,7 @@ class ScreenShots {
         app.editingLoadout = Loadouts.current(app).id
         app.render()
         shot("b_loadout_edit", 5600)
-        // The first press of "Start now from" fills in the time, the second settles it; until then nothing can be set.
+        // The first press of "Start now from" fills in the time, the second sets the alarms.
         Loadouts.save(app, Loadouts.current(app).copy(from = Planner.BEDTIME))
         app.render()
         shot("b_now", 2600)
@@ -527,12 +527,9 @@ class ScreenShots {
         ShadowLooper.idleMainLooper()
         tap("Start now from")
         shot("b_now_confirm", 2600)
-        tap("Set these")
         org.junit.Assert.assertTrue(nights().isEmpty())
-        ShadowLooper.idleMainLooper(600, java.util.concurrent.TimeUnit.MILLISECONDS)
-        tap("Confirm")
+        // The same button, now with the words of the one at the bottom, sets them.
         tap("Set these")
-        tap("Confirm")
         org.junit.Assert.assertEquals(1, nights().size)
         org.junit.Assert.assertEquals(listOf(Planner.BED_WARN, Planner.BED_WIND, Planner.BEDTIME), AlarmEngine.all(app).filter { Picking.isPlan(it) && !it.enabled }.map { it.role })
         app.show(MainActivity.ALARMS)

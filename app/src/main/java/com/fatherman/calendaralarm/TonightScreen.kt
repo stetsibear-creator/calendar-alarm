@@ -163,7 +163,9 @@ class TonightScreen(private val app: MainActivity) {
                 }
             }
             box.addView(big)
-            startNow(this, l, asking)
+            // What the button at the bottom does, for the second tap up here.
+            var settle = {}
+            startNow(this, l, if (asking) "Set these " + count(rings.size) else "") { settle() }
             early(this, l)
             innerCard {
                 if (there.isNotEmpty()) text(clash, Theme.bad, 12f, true)
@@ -173,13 +175,15 @@ class TonightScreen(private val app: MainActivity) {
             status()
             fun set(old: Set<String>) {
                 app.askedNight = ""
+                // Some time after the first tap, "now" is a little later.
+                val fresh = if (asking) Planner.build(l, Planner.readyFrom(System.currentTimeMillis(), l)) else plan
                 val new = AlarmEngine.addGroup(app, old) { taken ->
                     val free = Planner.freeGroup(group, taken)
                     val alive = taken + free
                     // A deleted group of this day may have left its name behind.
                     prefs.namePlan(free, "", alive)
-                    prefs.noteNight(free, plan.first().at, l.id, alive)
-                    Planner.toAlarms(plan, System.currentTimeMillis(), taken = taken)
+                    prefs.noteNight(free, fresh.first().at, l.id, alive)
+                    Planner.toAlarms(fresh, System.currentTimeMillis(), taken = taken)
                 }
                 // Tomorrow is now set, so it stops asking.
                 AlarmEngine.answeredTomorrow(app)
@@ -193,16 +197,21 @@ class TonightScreen(private val app: MainActivity) {
             }
             // Asked about exactly this; anything changed since then asks anew.
             val night = "$l|$ready|${there.keys}"
-            if (asking) {
-                // The time above is not settled until he confirms it.
-                val wait = button("Set these " + count(rings.size), true) { app.toast("Press Confirm first") }
-                wait.alpha = 0.4f
-            } else if (there.isEmpty()) twice(button("Set these " + count(rings.size), true) {}, "Confirm") { set(emptySet()) }
-            // Here the first tap asks what to do with the group that is there.
-            else if (app.askedNight != night) button("Set these " + count(rings.size), true) {
+            fun question() {
                 app.askedNight = night
                 app.render()
-            } else {
+            }
+            settle = {
+                if (there.isEmpty()) set(emptySet()) else {
+                    question()
+                    // The choices are further down.
+                    app.toast(clash)
+                }
+            }
+            if (there.isEmpty()) twice(button("Set these " + count(rings.size), true) {}, "Confirm") { set(emptySet()) }
+            // Here the first tap asks what to do with the group that is there.
+            else if (app.askedNight != night) button("Set these " + count(rings.size), true) { question() }.twice(true)
+            else {
                 val sure = button("$clash, are you sure?", true) { set(emptySet()) }
                 sure.background = pressable(outlined(Theme.bad, 16, style = Hex.POINTED), Theme.ink(Theme.bad))
                 sure.setTextColor(Theme.ink(Theme.bad))
@@ -243,10 +252,10 @@ class TonightScreen(private val app: MainActivity) {
         if (at - System.currentTimeMillis() > 7 * 24 * AlarmLogic.HOUR) SimpleDateFormat("MMM d", Locale.getDefault()).format(Date(at)) else day.format(Date(at))
 
     /**
-     * Fills in the time above so that the picked alarm is right now and the last one comes as long after it as in the loadout.
-     * The first press fills it in, the second confirms it. Two quick taps, or none picked yet, choose the alarm.
+     * "Start now from ...": the first tap puts the time at the top, so that the picked alarm is now, and turns the button into
+     * [ready], "Set these 6 alarms"; the second tap does that with [set]. Only the pencil picks another alarm to start from.
      */
-    private fun startNow(ui: Ui, l: Loadout, asking: Boolean) = with(ui) {
+    private fun startNow(ui: Ui, l: Loadout, ready: String, set: () -> Unit) = with(ui) {
         val from = l.step(l.from)
         fun choose() {
             sheet("Start now from") { d, _ ->
@@ -258,50 +267,38 @@ class TonightScreen(private val app: MainActivity) {
                 closeButton(d)
             }
         }
-        fun fill(pressed: Boolean) {
-            val at = Planner.readyFrom(System.currentTimeMillis(), l)
-            Draft.ready = at
-            Draft.readyFor = l.id
-            Draft.pressed = pressed
-            pick { it.copy(readyAt = minutes(at)) }
-        }
+        val asking = ready.isNotEmpty()
         val words = when {
             from == null -> "Start now from\u2026"
-            asking -> "Confirm"
+            asking -> ready
             else -> "Start now from " + l.nameOf(from) + " (" + hoursText(l.toEnd(from.id)).replace(' ', '\u00A0') + ")"
         }
-        /** Picks another alarm; a time that was filled in but not confirmed goes back first. */
-        fun change() {
-            Draft.undoFill()?.let { old -> pick { it.copy(readyAt = old) } }
-            choose()
-        }
         val start = Choice(0, words, main = asking) {
-            val t = android.os.SystemClock.uptimeMillis()
-            val twice = t - Draft.tapped < 400L
-            Draft.tapped = t
             when {
                 from == null -> choose()
-                // The first of the two taps had already filled in the time.
-                twice -> change()
+                asking -> set()
                 else -> {
-                    if (!asking) Draft.before = l.readyAt
-                    fill(!asking)
+                    val at = Planner.readyFrom(System.currentTimeMillis(), l)
+                    Draft.before = l.readyAt
+                    Draft.ready = at
+                    Draft.readyFor = l.id
+                    Draft.pressed = true
+                    pick { it.copy(readyAt = minutes(at)) }
                 }
             }
         }
         val r = if (from == null) pictureRow(start, high = 56)
-        else pictureRow(start, Choice(R.drawable.ic_edit, "", "Change the alarm it starts from") { change() }, high = 56)
+        else pictureRow(start, Choice(R.drawable.ic_edit, "", "Change the alarm it starts from") {
+            // A time that was filled in but not set goes back first.
+            Draft.undoFill()?.let { old -> pick { it.copy(readyAt = old) } }
+            choose()
+        }, high = 56)
         (r.getChildAt(0) as android.widget.Button).let {
-            // Two quick taps pick another alarm; while it says "Confirm" one more tap means just that.
             it.twice(from != null && !asking)
             // Beside the pencil a long name goes onto a second line, a little smaller.
             it.maxLines = 2
             it.setPadding(dp(14), 0, dp(14), 0)
             it.setAutoSizeTextTypeUniformWithConfiguration(11, 16, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
-            it.setOnLongClickListener {
-                change()
-                true
-            }
         }
     }
 
@@ -572,9 +569,8 @@ internal object Draft {
     /** The moment the last alarm is for after "Start now from", or 0, and the loadout that was for. */
     var ready = 0L
     var readyFor = ""
-    /** Filled in, waiting for "Confirm". */
+    /** Filled in, waiting for the second tap. */
     var pressed = false
-    var tapped = 0L
     /** The time that was at the top before the first press. */
     var before = -1
 

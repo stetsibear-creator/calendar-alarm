@@ -203,6 +203,7 @@ class TimerScreen(private val app: MainActivity) {
             val r = hrow(6)
             r.minimumHeight = dp(56)
             r.background = pressable(frame(14), Theme.ink(back))
+            r.twice(true)
             r.setPadding(dp(10), dp(6), dp(10), dp(6))
             describe(this, t, r)
             buttons(r)
@@ -240,7 +241,7 @@ class TimerScreen(private val app: MainActivity) {
             }, cell())
         }
         val (pinned, loose) = all.partition { it.pinned }
-        if (pinned.isNotEmpty()) dragList(pinned, { change(it + loose) }, 42, { frame(14) }, null, { question(this, it) }) { t, r ->
+        if (pinned.isNotEmpty()) dragList(pinned, { change(it + loose) }, 42, { frame(14).also { f -> f.twice = true } }, null, { question(this, it) }) { t, r ->
             describe(this, t, r)
             buttons(t, r)
         }
