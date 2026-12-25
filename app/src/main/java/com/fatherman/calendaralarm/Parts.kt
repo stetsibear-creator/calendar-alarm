@@ -86,12 +86,11 @@ fun Ui.closeTab(whole: LinearLayout, key: String, title: String, isOpen: Boolean
     val mark = "fold:$key"
     whole.tag = mark
     if (!isOpen) return
-    val t = label2("\u25B4", 30f)
-    t.gravity = Gravity.CENTER
-    t.includeFontPadding = false
+    val t = android.view.View(act)
     t.contentDescription = "Close $title"
     t.background = pressable(outlined(Theme.buttonFill(back), 12, style = Hex.POINTED, fine = true), Theme.ink(back))
-    t.setTextColor(Theme.ink(Theme.buttonFill(back)))
+    // The arrow pointing up: back to the title.
+    t.foreground = Triangle(Theme.ink(Theme.buttonFill(back)), dp(13).toFloat(), dp(18).toFloat(), -90f)
     t.visibility = android.view.View.GONE
     box.addView(t, LinearLayout.LayoutParams(dp(200), dp(48)).also {
         it.gravity = Gravity.CENTER_HORIZONTAL
@@ -179,7 +178,7 @@ fun Ui.arrow(isOpen: Boolean) = android.view.View(act).also {
 }
 
 /** Points to the right, in the middle of its bounds; drawn so its size does not depend on the font. */
-private class Triangle(color: Int, private val long: Float, private val high: Float) : android.graphics.drawable.Drawable() {
+private class Triangle(color: Int, private val long: Float, private val high: Float, private val turn: Float = 0f) : android.graphics.drawable.Drawable() {
     private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).also { it.color = color }
 
     override fun draw(canvas: android.graphics.Canvas) {
@@ -190,7 +189,10 @@ private class Triangle(color: Int, private val long: Float, private val high: Fl
         p.lineTo(x + long / 2, y)
         p.lineTo(x - long / 2, y + high / 2)
         p.close()
+        canvas.save()
+        canvas.rotate(turn, x, y)
         canvas.drawPath(p, paint)
+        canvas.restore()
     }
 
     override fun setAlpha(alpha: Int) {}

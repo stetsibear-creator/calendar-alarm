@@ -62,7 +62,8 @@ class SettingsScreen(private val app: MainActivity) {
         }
         calendar(ui)
         topEntries(ui)
-        ui.fold(COLORS, COLORS, "Colors, background, shapes, borders, font, app icon", app.open, app::render) {
+        val under = if (prefs.customLook) "Colors, background, shapes, borders, font, app icon" else "Custom look, app icon"
+        ui.fold(COLORS, COLORS, under, app.open, app::render) {
             appearance(app) { icons(this) }
         }
         log(ui)

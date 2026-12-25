@@ -214,6 +214,7 @@ object Fonts {
         bold = of(ctx, face, base + 300)
         if (!prefs.customLook) {
             // The app's own look: halfway between regular and heavy.
+            light = of(ctx, face, 400)
             regular = of(ctx, face, 500)
             medium = of(ctx, face, 550)
             clock = of(ctx, face, 500)

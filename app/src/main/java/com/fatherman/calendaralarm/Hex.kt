@@ -80,7 +80,8 @@ class Hex(
             FINE -> width * Theme.fineBorder
             else -> width * Theme.border
         }.coerceAtLeast(1f)
-        edgeColor = color
+        // The app's own look has no black borders anywhere.
+        edgeColor = if (!Theme.custom && color == android.graphics.Color.BLACK) Theme.fineLine else color
         invalidateSelf()
     }
 
