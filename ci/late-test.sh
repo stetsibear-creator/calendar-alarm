@@ -79,7 +79,7 @@ ci --es do snooze; sleep 3
 check "no snooze on the last wake-up alarm" '! alog | grep -q "SNOOZED 1 min: WAKE UP NOW" && sounding'
 check "solving turns the last alarm off" '(solvemath || solvemath) && waitlog "DISMISSED: WAKE UP NOW" 8 && silent'
 check "snoozed early alarm is dropped after the last one" '! have | grep "| wake |" | grep -q " on$"'
-check "heads-up before leaving is a notification" 'waitlog "NOTIFIED: Almost time to leave" 100 && ! sounding'
+check "heads-up before leaving is a notification" 'waitlog "NOTIFIED: Heads-up before leaving" 100 && ! sounding'
 check "leave alarm is waiting" 'have | grep "| leave |" | grep -q " on$"'
 
 
