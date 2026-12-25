@@ -258,7 +258,34 @@ object AlarmEngine {
         Prefs(ctx).skipMorning = Planner.comingMorning(System.currentTimeMillis())
         Prefs(ctx).tomorrowForce = 0L
         AlarmLog.add(ctx, "No alarm tomorrow")
+        val morning = Prefs(ctx).skipMorning
+        val off = all(ctx).filter {
+            it.source == Alarm.SOURCE_PLAN && Planner.sameDay(it.group, morning) && it.enabled && !it.ringing
+        }.map { it.group }.toSet()
+        for (g in off) switchPlan(ctx, g, false)
+        Prefs(ctx).skipped = off
         answeredTomorrow(ctx)
+    }
+
+    /** Takes "No wake-up alarm" back: its alarms are on again, and if there are none he is asked again. */
+    fun alarmTomorrowAfterAll(ctx: Context) {
+        val prefs = Prefs(ctx)
+        prefs.skipMorning = ""
+        for (g in prefs.skipped) switchPlan(ctx, g, true)
+        prefs.skipped = emptySet()
+        val now = System.currentTimeMillis()
+        val list = all(ctx)
+        val daily = list.firstOrNull { it.role == Planner.TOMORROW && it.repeatDays > 0 } ?: return
+        val noon = java.util.Calendar.getInstance().also {
+            if (it.get(java.util.Calendar.HOUR_OF_DAY) >= 12) it.add(java.util.Calendar.DAY_OF_MONTH, 1)
+            it.set(java.util.Calendar.HOUR_OF_DAY, 12)
+            it.set(java.util.Calendar.MINUTE, 0)
+        }.timeInMillis
+        // Tonight's question has already been asked, so it comes back by itself.
+        if (prefs.nagMinutes > 0 && daily.fireAt > noon && !covered(ctx, list, now)) {
+            val at = now + prefs.nagMinutes * AlarmLogic.MINUTE
+            put(ctx, daily.copy(id = "nag:$at", fireAt = at, eventStart = at, repeatDays = 0, repeatAt = -1, label = "Still not set", snoozeCount = 0))
+        }
     }
 
     /** Call after he picks the reminder's time or switches it on: the next one must be heard. */

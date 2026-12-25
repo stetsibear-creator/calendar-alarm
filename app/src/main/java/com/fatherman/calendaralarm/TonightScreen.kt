@@ -13,6 +13,31 @@ class TonightScreen(private val app: MainActivity) {
     private val time = ClockFormat("h:mm a")
     private val dayTime = ClockFormat("EEE h:mm a")
 
+    /**
+     * "No wake-up alarm" for the coming morning. It only holds for that one: the next day starts with it off again,
+     * as a day whose alarms are simply not set yet.
+     */
+    private fun skip(ui: Ui, saved: List<Alarm>) {
+        // Named by its day: after midnight, "tomorrow" would be unclear.
+        val c = java.util.Calendar.getInstance()
+        if (c.get(java.util.Calendar.HOUR_OF_DAY) >= 12) c.add(java.util.Calendar.DAY_OF_MONTH, 1)
+        val name = day.format(c.time)
+        val morning = Planner.comingMorning(System.currentTimeMillis())
+        val set = saved.filter { Picking.isPlan(it) && Planner.sameDay(it.group, morning) && !it.ringing }
+        ui.switch("No wake-up alarm $name", prefs.skipMorning == morning) { on ->
+            val running = set.filter { it.enabled }
+            when {
+                !on -> AlarmEngine.alarmTomorrowAfterAll(app)
+                running.isEmpty() -> AlarmEngine.noAlarmTomorrow(app)
+                else -> ui.confirm("Turn off the ${running.size} wake-up alarms set for $name? Turning this switch off again brings them back.", "Turn off") {
+                    AlarmEngine.noAlarmTomorrow(app)
+                    app.render()
+                }
+            }
+            app.render()
+        }
+    }
+
     /** As wide as the widest time in the chosen font, with a gap before the name. */
     private fun timeColumn(ui: Ui) =
         maxOf(ui.dp(80), ui.label2("", 16f).paint.measureText("12:00 PM").toInt() + ui.dp(12))
@@ -33,6 +58,8 @@ class TonightScreen(private val app: MainActivity) {
         val plan = Planner.build(l, ready, somewhere)
         val saved = AlarmEngine.all(app)
         val editing = app.editingLoadout == l.id
+
+        skip(ui, saved)
 
         // On a plate, so it can be read over the moving background.
         ui.label("LOADOUTS").let {
@@ -146,27 +173,6 @@ class TonightScreen(private val app: MainActivity) {
             foldHead("Edit loadout", "", editing) { toggle() }
             if (editing) settings(this, l, ready, somewhere, all.size)
             closeTab(box, "loadout:edit", "Edit loadout", editing) { toggle() }
-        }
-
-        // Named by its day: after midnight, "tomorrow" would be unclear.
-        val c = java.util.Calendar.getInstance()
-        if (c.get(java.util.Calendar.HOUR_OF_DAY) >= 12) c.add(java.util.Calendar.DAY_OF_MONTH, 1)
-        val morningDay = day.format(c.time)
-        val morning = Planner.comingMorning(System.currentTimeMillis())
-        val hasSet = saved.any { Planner.sameDay(it.group, morning) }
-        ui.wideButton(if (hasSet) R.drawable.ic_trash else R.drawable.ic_off,
-            if (hasSet) "$morningDay wake-up alarms" else "No wake-up alarm $morningDay",
-            if (hasSet) "Delete $morningDay's wake-up alarms" else "No wake-up alarm $morningDay, stop reminding me") {
-            val set = AlarmEngine.all(app).filter { Planner.sameDay(it.group, morning) }.map { it.id }.toSet()
-            ui.confirm(
-                if (set.isEmpty()) "No wake-up alarm on $morningDay? \"${prefs.reminderName}\" stops asking."
-                else "Delete the ${set.size} alarms set for $morningDay morning? \"${prefs.reminderName}\" stops asking.",
-                if (set.isEmpty()) "No alarm" else "Delete"
-            ) {
-                if (set.isNotEmpty()) AlarmEngine.remove(app, set)
-                AlarmEngine.noAlarmTomorrow(app)
-                app.render()
-            }
         }
     }
 

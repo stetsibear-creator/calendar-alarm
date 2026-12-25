@@ -274,6 +274,11 @@ class Prefs(context: Context) {
         sp.edit().putString("countNight", all.joinToString(";") { it.joinToString("|") }).apply()
     }
 
+    /** The groups of alarms that "No wake-up alarm" turned off, to be turned on again with it. */
+    var skipped: Set<String>
+        get() = sp.getStringSet("skipped", emptySet()) ?: emptySet()
+        set(v) { sp.edit().putStringSet("skipped", HashSet(v)).apply() }
+
     var skipMorning: String
         get() = sp.getString("skipMorning", "") ?: ""
         set(v) { sp.edit().putString("skipMorning", v).apply() }
