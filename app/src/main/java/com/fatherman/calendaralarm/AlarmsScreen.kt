@@ -446,7 +446,7 @@ class AlarmsScreen(private val app: MainActivity) {
         var days = old?.days?.takeIf { it != 0 } ?: 0b0111110
         var puzzle = old?.puzzle ?: ""
         var read = old?.read ?: emptyList()
-        var ring = old?.ring ?: prefs.usualRing()
+        var ring = old?.let { Ring.of(it, prefs.usualRing()) } ?: prefs.usualRing()
         val openRows = HashSet<String>()
 
         val plan = old != null && Picking.isPlan(old)
@@ -498,8 +498,10 @@ class AlarmsScreen(private val app: MainActivity) {
                 }
             }
             told()
-            ringRows(ring, openRows, redraw, canAgain = true) { ring = it }
-            puzzleRow(puzzle, read, openRows, redraw, ring.quiet, { ring = ring.copy(quiet = it) }) { p, r ->
+            // The heads-up before leaving is only a notification with sound.
+            val chime = plan && old!!.quiet
+            ringRows(ring, openRows, redraw, canAgain = !plan, chime = chime) { ring = it }
+            if (!chime) puzzleRow(puzzle, read, openRows, redraw, ring.quiet, { ring = ring.copy(quiet = it) }) { p, r ->
                 puzzle = p
                 read = r
             }

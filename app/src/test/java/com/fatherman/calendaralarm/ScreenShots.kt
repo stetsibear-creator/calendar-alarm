@@ -352,12 +352,18 @@ class ScreenShots {
             org.junit.Assert.assertEquals("Up", it.title)
             org.junit.Assert.assertEquals(one.group, it.group)
             org.junit.Assert.assertEquals(one.role, it.role)
+            // The last wake-up still cannot be snoozed.
+            org.junit.Assert.assertEquals(0, it.ring!!.snoozes)
         }
         app.show(MainActivity.TONIGHT)
         tap("Set these")
         tap("Add it and remove")
         org.junit.Assert.assertEquals(1, nights().size)
         AlarmStore(app).save(emptyList())
+        app.editingLoadout = Loadouts.current(app).id
+        app.render()
+        shot("b_loadout_edit", 5600)
+        app.editingLoadout = null
         app.show(MainActivity.ALARMS)
         app.show(MainActivity.CALENDAR)
         shot("b_calendar")
