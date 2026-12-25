@@ -760,7 +760,7 @@ class ScreenShots {
         org.junit.Assert.assertEquals(closed, whole().height)
     }
 
-    /** Every shape as something solid. */
+    /** Every shape in the background; only the diamonds become cubes. */
     @Test
     fun solid() {
         val app = Robolectric.buildActivity(MainActivity::class.java).setup().get()
@@ -770,13 +770,14 @@ class ScreenShots {
             p.shape = kind
             p.depth = true
             p.ownFill = kind != Shapes.LONG
+            org.junit.Assert.assertEquals(kind == Shapes.DIAMOND, p.depth)
             Theme.load(app)
             val v = View(app)
             v.background = Theme.background(2f)
             save(v, "3d_$kind", 900)
         }
         // The light on them gets darker along with the colors.
-        for (kind in listOf(Shapes.DIAMOND, Shapes.HEX, Shapes.SQUARE)) for (light in listOf(100, 150, 175)) for (own in listOf(true, false)) {
+        for (kind in listOf(Shapes.DIAMOND)) for (light in listOf(100, 150, 175)) for (own in listOf(true, false)) {
             p.shape = kind
             p.depth = true
             p.ownFill = own
@@ -787,8 +788,6 @@ class ScreenShots {
             save(v, "3d_${kind}_${light}_$own", 900)
         }
         p.gradientLight = 100
-        p.shape = Shapes.HEX
-        org.junit.Assert.assertTrue(p.depth)
     }
 
     /** The countdown's notice is a colored one of a service, and goes when its alarms go. */
