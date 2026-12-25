@@ -309,12 +309,16 @@ object AlarmLogic {
     /** Whole hours until [at], rounded, for "set for 31 hours from now". */
     fun hoursUntil(now: Long, at: Long): Long = (at - now + HOUR / 2) / HOUR
 
+    fun shortDays(days: Int): String = when (days and 127) {
+        0, 127 -> "Every day"
+        0b0111110 -> "Weekdays"
+        0b1000001 -> "Weekends"
+        else -> "Custom"
+    }
+
     /** The days it rings, as short as possible. */
     fun shortRepeat(a: Alarm, zone: TimeZone = TimeZone.getDefault()): String = when {
-        a.days and 127 == 0b0111110 -> "Weekdays"
-        a.days and 127 == 0b1000001 -> "Weekends"
-        a.days and 127 == 127 -> "Every day"
-        a.days != 0 -> daysLabel(a.days)
+        a.days != 0 -> shortDays(a.days)
         a.repeatDays == 7 -> {
             val c = Calendar.getInstance(zone)
             c.timeInMillis = a.eventStart

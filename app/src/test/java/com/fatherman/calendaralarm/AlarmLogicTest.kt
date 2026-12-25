@@ -193,7 +193,7 @@ class AlarmLogicTest {
     @Test fun repeatDaysAreShort() {
         val a = Alarm("r", Alarm.SOURCE_REMINDER, "r", "", late, late, repeatDays = 1, repeatAt = 5)
         assertEquals("Weekdays", AlarmLogic.shortRepeat(a.copy(days = 0b0111110), utc))
-        assertEquals("Mon Wed", AlarmLogic.shortRepeat(a.copy(days = 0b0001010), utc))
+        assertEquals("Custom", AlarmLogic.shortRepeat(a.copy(days = 0b0001010), utc))
         assertEquals("Every day", AlarmLogic.shortRepeat(a, utc))
         assertEquals("Every Fri", AlarmLogic.shortRepeat(a.copy(repeatDays = 7), utc))
     }

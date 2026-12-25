@@ -301,14 +301,9 @@ class AlarmsScreen(private val app: MainActivity) {
         val r = hrow()
         val col = vcolumn(r)
         clockLine(this, col, a, folder.isEmpty())
-        val extras = ArrayList<String>()
-        extras.add(a.title)
-        extras.add(if (a.repeatDays > 0 || !a.enabled) AlarmLogic.shortRepeat(a) else dayText(a.fireAt))
-        if (a.snoozeCount > 0) extras.add(a.label)
-        if (a.puzzle.isNotEmpty() || a.read.isNotEmpty()) extras.add("puzzle")
-        if ((a.ring?.again ?: 0) > 0) extras.add("\"Not done yet\"")
-        // The same color as the time above it.
-        col.addView(label2(extras.joinToString(" · "), 14.3f, if (a.enabled) Theme.text else Theme.dim).also {
+        // Its name and when it rings, nothing else, in the color of the time above it.
+        val day = if (a.repeatDays > 0 || !a.enabled) AlarmLogic.shortRepeat(a) else dayText(a.fireAt)
+        col.addView(label2(a.title + " · " + day, 14.3f, if (a.enabled) Theme.text else Theme.dim).also {
             it.maxLines = 2
             it.ellipsize = android.text.TextUtils.TruncateAt.END
         })
@@ -358,7 +353,7 @@ class AlarmsScreen(private val app: MainActivity) {
         val under = when {
             again != null -> "Asking again at " + time.format(Date(again.fireAt))
             at < 0 -> "Off"
-            else -> clockText(at) + " \u00B7 " + if (days == 0) "Every day" else AlarmLogic.daysLabel(days)
+            else -> clockText(at) + " \u00B7 " + AlarmLogic.shortDays(days)
         }
         val next = waiting.filter { it.role == Planner.TOMORROW }.minOfOrNull { it.fireAt }
         val r = hrow()
