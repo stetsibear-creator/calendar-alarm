@@ -316,7 +316,7 @@ class RingChecksTest {
 
     // ---------- the power button ----------
 
-    private fun wait(s: Long) = ShadowLooper.idleMainLooper(s, TimeUnit.SECONDS)
+    private fun idle(s: Long) = ShadowLooper.idleMainLooper(s, TimeUnit.SECONDS)
 
     private fun press(on: Boolean) {
         shadowOf(app.getSystemService(PowerManager::class.java)).turnScreenOn(on)
@@ -337,47 +337,47 @@ class RingChecksTest {
         AlarmService.screenShown()
         assertEquals(42, shown())
         press(false)
-        wait(9)
+        idle(9)
         assertEquals("Not yet", 42, shown())
-        wait(2)
+        idle(2)
         assertEquals("A new notice", 52, shown())
         assertNotNull(shadowOf(s.get()).lastForegroundNotification.fullScreenIntent)
         assertTrue("And it still rings", AlarmService.running)
         press(true)
         AlarmService.screenShown()
-        wait(30)
+        idle(30)
         assertEquals("Left alone while lit", 52, shown())
         // Every time.
         press(false)
-        wait(11)
+        idle(11)
         assertEquals(42, shown())
         press(true)
         // Lit again by himself before that.
         press(false)
-        wait(5)
+        idle(5)
         press(true)
-        wait(10)
+        idle(10)
         assertEquals(42, shown())
         // Not during a call, but after it.
         val audio = app.getSystemService(AudioManager::class.java)
         audio.mode = AudioManager.MODE_IN_CALL
         press(false)
-        wait(25)
+        idle(25)
         assertEquals(42, shown())
         audio.mode = AudioManager.MODE_NORMAL
-        wait(10)
+        idle(10)
         assertEquals(52, shown())
         press(true)
         Prefs(app).relight = false
         press(false)
-        wait(25)
+        idle(25)
         assertEquals("Switched off", 52, shown())
         press(true)
         Prefs(app).relight = true
         press(false)
-        wait(5)
+        idle(5)
         s.withIntent(Intent(app, AlarmService::class.java).setAction(AlarmService.ACTION_DISMISS).putExtra(AlarmService.EXTRA_SOLVED, true)).startCommand(0, 2)
-        wait(30)
+        idle(30)
         assertFalse(AlarmService.running)
         assertFalse("Nothing after it is off", lights(42) || lights(52))
         s.destroy()
