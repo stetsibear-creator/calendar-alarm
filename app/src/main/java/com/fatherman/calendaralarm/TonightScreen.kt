@@ -268,7 +268,7 @@ class TonightScreen(private val app: MainActivity) {
         val words = when {
             from == null -> "Start now from\u2026"
             asking -> "Confirm"
-            else -> "Start now from " + l.nameOf(from) + " (" + hoursText(l.toEnd(from.id)) + ")"
+            else -> "Start now from " + l.nameOf(from) + " (" + hoursText(l.toEnd(from.id)).replace(' ', '\u00A0') + ")"
         }
         /** Picks another alarm; a time that was filled in but not confirmed goes back first. */
         fun change() {
