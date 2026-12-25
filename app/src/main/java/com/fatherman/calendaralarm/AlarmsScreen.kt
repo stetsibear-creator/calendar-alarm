@@ -515,7 +515,7 @@ class AlarmsScreen(private val app: MainActivity) {
                 ring = it
                 changed = true
             }
-            copyTo(CopyTargets.alarms(app, reminder = false) + loadoutTargets(app), {
+            copyTo(CopyTargets.alarms(app, reminder = false) + loadoutTargets(app), { Twin(name, minutes, repeat, days) }, {
                 CalendarExtras.Extra(ring.copy(up = maxOf(ring.up, 0)))
             }, puzzle = false, up = false) {
                 app.render()
@@ -635,7 +635,7 @@ class AlarmsScreen(private val app: MainActivity) {
                 read = r
             }
             copyTo(
-                CopyTargets.alarms(app, old?.let { ListOrder.key(it) } ?: "") + loadoutTargets(app),
+                CopyTargets.alarms(app, old?.let { ListOrder.key(it) } ?: "") + loadoutTargets(app), { Twin(name.ifBlank { "Alarm" }, minutes, repeat, days, date) },
                 { CalendarExtras.Extra(ring.copy(up = if (ring.up >= 0) ring.up else upNow), puzzle, read) }, puzzle = !chime, again = !plan, chime = chime
             ) {
                 app.render()
@@ -679,6 +679,14 @@ class AlarmsScreen(private val app: MainActivity) {
             buttons.add(Choice(0, "Save", main = true) { save() })
             pictureRow(*buttons.toTypedArray(), high = 56)
         }
+    }
+
+    /** A new alarm of his own beside the one its settings [c] come from. Switched off, so the two never ring together unasked. */
+    internal fun addTwin(title: String, t: Twin, c: Copied): Boolean {
+        val start = prefs.alarmDefault
+        val a = make(title, t.minutes, t.date, t.repeat, t.days and 127, c.puzzle(start.puzzle), c.read(start.read)) ?: return false
+        AlarmEngine.put(app, a.copy(ring = c.ring(start.ring!!, again = true, up = true), enabled = false))
+        return true
     }
 
     private fun make(

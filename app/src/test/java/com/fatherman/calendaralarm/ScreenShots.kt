@@ -703,6 +703,40 @@ class ScreenShots {
         app.prefs.customLook = false
     }
 
+    /** "Copy settings to..." a new alarm: named one further, the same time, days and settings, and switched off. */
+    @Test
+    fun copyToANewAlarm() {
+        org.junit.Assert.assertEquals("Stonks 2", Twin.next("Stonks", listOf("Stonks")))
+        org.junit.Assert.assertEquals("Stonks 3", Twin.next("Stonks 2", listOf("Stonks", "Stonks 2")))
+        org.junit.Assert.assertEquals("Stonks 4", Twin.next("Stonks", listOf("Stonks", "stonks 2", "Stonks 3")))
+        org.junit.Assert.assertEquals("Alarm 2", Twin.next("", emptyList()))
+        val app = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        val at = Planner.nextClock(System.currentTimeMillis(), 860)
+        val old = Alarm("rem:z@$at", Alarm.SOURCE_REMINDER, "Stonks", "Weekdays", at, at, puzzle = "math:hard:mix", repeatDays = 1, repeatAt = 860, days = 0b0111110,
+            ring = Ring(loudness = 23, fade = 15, power = 30, pace = 150, snoozes = 1))
+        AlarmStore(app).save(listOf(old))
+        app.show(MainActivity.ALARMS)
+        AlarmsScreen(app).edit(Ui(app, android.widget.LinearLayout(app)), old)
+        fun tap(words: String) {
+            ShadowLooper.idleMainLooper()
+            find(org.robolectric.shadows.ShadowDialog.getLatestDialog().window!!.decorView) { it.text.toString().endsWith(words) }!!.performClick()
+            ShadowLooper.idleMainLooper()
+        }
+        tap("Copy settings to...")
+        save(org.robolectric.shadows.ShadowDialog.getLatestDialog().window!!.decorView, "n_copy", 1660)
+        tap("New alarm")
+        save(org.robolectric.shadows.ShadowDialog.getLatestDialog().window!!.decorView, "n_name", 1660)
+        org.junit.Assert.assertNotNull(find(org.robolectric.shadows.ShadowDialog.getLatestDialog().window!!.decorView) { it.text.toString() == "Stonks 2" })
+        tap("Save")
+        val all = AlarmEngine.all(app).filter { it.title.startsWith("Stonks") }
+        val new = all.single { it.title == "Stonks 2" }
+        org.junit.Assert.assertEquals(2, all.size)
+        org.junit.Assert.assertFalse(new.enabled)
+        org.junit.Assert.assertTrue(all.single { it.title == "Stonks" }.enabled)
+        org.junit.Assert.assertEquals(listOf(860, 0b0111110, 1, "math:hard:mix"), listOf(AlarmLogic.clockMinutes(new), new.days, new.repeatDays, new.puzzle))
+        org.junit.Assert.assertEquals(old.ring!!.copy(up = 0), new.ring!!.copy(up = 0))
+    }
+
     /** The timer tab in every shape, and what one and two taps on a preset do. */
     @Test
     fun presets() {

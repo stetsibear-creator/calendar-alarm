@@ -530,6 +530,8 @@ class TonightScreen(private val app: MainActivity) {
                 change { it.copy(ring = ringOf(now()).copy(quiet = q)) }
             }) { p, r -> change { it.copy(puzzle = p, read = r) } }
             copyTo(loadoutTargets(app, id) + CopyTargets.alarms(app), {
+                Twin(name(), Math.floorMod(shown().let { it.readyAt - it.lead - it.toEnd(id) }, 24 * 60))
+            }, {
                 val x = now()
                 CalendarExtras.Extra(ringOf(x).let { it.copy(up = if (it.up >= 0) it.up else upNow) }, x.puzzle, x.read)
             }, puzzle = !s.notify, chime = s.notify) { unsavedWords(app) }

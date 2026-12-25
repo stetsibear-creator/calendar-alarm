@@ -16,18 +16,32 @@ class Copied(val e: CalendarExtras.Extra, private val puzzle: Boolean, private v
     fun read(old: List<String>) = if (puzzle) e.read else old
 }
 
+/** What a new alarm made from another one takes over besides the settings: its [name], to be counted on, and when it rings. */
+class Twin(val name: String, val minutes: Int, val repeat: String = "once", val days: Int = 0, val date: Long? = null) {
+    companion object {
+        /** "Stonks" becomes "Stonks 2", "Stonks 2" becomes "Stonks 3", and so on past every name in [taken]. */
+        fun next(name: String, taken: Collection<String>): String {
+            val old = Regex("^(.*\\S)\\s+(\\d{1,4})$").find(name.trim())
+            val base = old?.groupValues?.get(1) ?: name.trim().ifEmpty { "Alarm" }
+            var n = (old?.groupValues?.get(2)?.toInt() ?: 1) + 1
+            while (taken.any { it.trim().equals("$base $n", true) }) n++
+            return "$base $n"
+        }
+    }
+}
+
 /** A set of drop-down names whose rows can stand on one page with others of the same name. */
 class Rows(val mark: String) : HashSet<String>()
 
 /**
  * "Copy settings to...": a list to tick alarms in, which then get exactly the settings [from] this one. Only names, times
  * and days stay their own. [puzzle], [again] and [up] are false for one that can't have them, [chime] is one that only notifies. [after] is for what has to happen once, after the last of them.
+ * "New alarm" makes another one of his own with these settings, at the time of [twin], switched off.
  */
 fun Ui.copyTo(
-    targets: List<CopyTarget>, from: () -> CalendarExtras.Extra, puzzle: Boolean = true, again: Boolean = false,
+    targets: List<CopyTarget>, twin: () -> Twin, from: () -> CalendarExtras.Extra, puzzle: Boolean = true, again: Boolean = false,
     up: Boolean = true, chime: Boolean = false, after: () -> String = { "" }
 ) {
-    if (targets.isEmpty()) return
     wideButton(R.drawable.ic_copy, "Copy settings to...", "Copy all these settings to other alarms") {
         val app = act as MainActivity
         val picked = HashSet<CopyTarget>()
@@ -41,6 +55,19 @@ fun Ui.copyTo(
                 redraw()
             }
             told()
+            wideButton(R.drawable.ic_add, "New alarm", "Copy to a new alarm") {
+                val t = twin()
+                val taken = AlarmEngine.all(app).map { it.title } + app.prefs.reminderName
+                askText("Name of the new alarm", Twin.next(t.name, taken)) { name ->
+                    val title = name.ifEmpty { Twin.next(t.name, taken) }
+                    if (AlarmsScreen(app).addTwin(title, t, Copied(from(), puzzle, again, up, chime))) {
+                        // Others that are ticked still wait for "Copy".
+                        if (picked.isEmpty()) d.dismiss()
+                        app.toast("\"$title\" added to your alarms, switched off")
+                        app.render()
+                    } else app.toast("Pick at least one day")
+                }
+            }
             for ((part, list) in targets.groupBy { it.part }) {
                 label(part.uppercase())
                 for (t in list) check(t.name, t in picked) { on ->

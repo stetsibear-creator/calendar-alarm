@@ -60,7 +60,10 @@ class CalendarScreen(private val app: MainActivity) {
             puzzleRow(now.puzzle, now.read, openRows, redraw, now.ring?.quiet ?: true, { q ->
                 change(now.copy(ring = ring().copy(quiet = q)))
             }) { p, r -> change(now.copy(puzzle = p, read = r)) }
-            copyTo(CopyTargets.events(app, a), { now.copy(ring = ring()) }) {
+            copyTo(CopyTargets.events(app, a), {
+                val c = java.util.Calendar.getInstance().also { it.timeInMillis = a.fireAt }
+                Twin(a.title, c.get(java.util.Calendar.HOUR_OF_DAY) * 60 + c.get(java.util.Calendar.MINUTE), date = a.fireAt)
+            }, { now.copy(ring = ring()) }) {
                 app.refreshAsync()
                 ""
             }
