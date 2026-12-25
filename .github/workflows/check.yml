@@ -17,11 +17,22 @@ jobs:
         with: { distribution: temurin, java-version: '17' }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: '8.9' }
-      # The test's own Android is a large download that sometimes fails.
-      - uses: actions/cache@v4
+      # The test's own Android is a large download that sometimes fails, so it is kept and tried again.
+      - uses: actions/cache/restore@v4
         with: { path: ~/.m2/repository, key: test-android-34 }
-      - run: gradle :app:testDebugUnitTest :app:compileCiKotlin --no-daemon
+      - run: |
+          for n in 1 2 3 4; do
+            gradle :app:testDebugUnitTest :app:compileCiKotlin --no-daemon 2>&1 | tee /tmp/log
+            [ "${PIPESTATUS[0]}" = 0 ] && exit 0
+            grep -q MavenArtifactFetcher /tmp/log || exit 1
+            sleep 15
+          done
+          exit 1
         env: { SHOTS: '1' }
+      - uses: actions/cache/save@v4
+        if: always()
+        continue-on-error: true
+        with: { path: ~/.m2/repository, key: test-android-34 }
       - name: Save the screen pictures to a branch named shots- and this branch
         if: always()
         run: |

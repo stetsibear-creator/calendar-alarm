@@ -42,8 +42,8 @@ data class Loadout(
     /** Steps he deleted. The times around them stay as they were. */
     val removed: Set<String> = emptySet(),
     val added: List<Added> = emptyList(),
-    /** A notification with the time left to WAKE UP NOW, from sleep time on. */
-    val countdown: Boolean = true
+    /** The steps the countdown notification runs to, one after the other, from the moment the night is set. */
+    val countTo: Set<String> = setOf(Planner.BED_WIND, Planner.BEDTIME, Planner.WAKE_FINAL)
 ) {
     // A step key is its role; each warning has its own, "wake#0" being the first. Without one, the role counts.
     private fun <T> Map<String, T>.at(key: String): T? = this[key] ?: this[key.substringBefore('#')]
@@ -106,6 +106,8 @@ object Planner {
     const val LEAVE = "leave"
     const val TOMORROW = "tomorrow"
     const val ADDED = "added"
+    /** The steps he can have a countdown to. */
+    val counted = listOf(BED_WARN, BED_WIND, BEDTIME, WAKE_FINAL, LEAVE)
     /** The time between getting up and leaving. */
     const val READY = "ready"
 

@@ -172,7 +172,9 @@ class TonightScreen(private val app: MainActivity) {
             }
         minutes("Extra when you have to be somewhere", l.extra, 0, 600, listOf(10, 15, 30, 45)) { l.copy(extra = it) }
         minutes("Be early", l.early, 0, 120, listOf(0, 5, 10, 15)) { l.copy(early = it) }
-        check("Countdown notification from sleep time to wake-up", l.countdown) { save(l.copy(countdown = it)) }
+        label("COUNTDOWN NOTIFICATION")
+        for (key in Planner.counted) if (key == Planner.WAKE_FINAL || key !in l.removed)
+            check("Until " + l.nameOf(key), key in l.countTo) { save(l.copy(countTo = if (it) l.countTo + key else l.countTo - key)) }
 
         label("THE ALARMS IN ORDER")
         val times = Planner.times(l, ready, somewhere)

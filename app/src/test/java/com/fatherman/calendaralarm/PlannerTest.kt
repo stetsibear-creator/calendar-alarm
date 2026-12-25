@@ -263,4 +263,21 @@ class FadeTest {
         org.junit.Assert.assertTrue(Fade.steps(50, 50, 80).isEmpty())
         org.junit.Assert.assertEquals(4, Fade.steps(50, 50, 60, true).size)
     }
+
+    @Test fun theCountdownGoesFromStepToStep() {
+        fun a(role: String, at: Long, ringing: Boolean = false, snoozed: Int = 0) =
+            Alarm("p:$role$at", Alarm.SOURCE_PLAN, role, "", at, at, group = "plan:1", role = role, ringing = ringing, snoozeCount = snoozed)
+        val all = listOf(a(Planner.BED_WARN, 5_000), a(Planner.BED_WIND, 10_000), a(Planner.BEDTIME, 20_000), a("wake", 30_000), a(Planner.WAKE_FINAL, 40_000))
+        val picks = load.countTo
+        fun next(list: List<Alarm>, now: Long, p: Set<String> = picks) = Countdown.next(list, now) { p }?.role
+        assertEquals(Planner.BED_WIND, next(all, 0))
+        assertEquals(Planner.BEDTIME, next(all, 10_000))
+        assertEquals(Planner.WAKE_FINAL, next(all, 20_000))
+        assertEquals(null, next(all, 40_000))
+        // Ringing or snoozed, it makes way for the next one.
+        assertEquals(Planner.BEDTIME, next(all.map { if (it.role == Planner.BED_WIND) it.copy(ringing = true) else it }, 0))
+        assertEquals(Planner.BEDTIME, next(all.map { if (it.role == Planner.BED_WIND) it.copy(snoozeCount = 1) else it }, 0))
+        assertEquals(Planner.WAKE_FINAL, next(all, 0, setOf(Planner.WAKE_FINAL)))
+        assertEquals(null, next(all, 0, emptySet()))
+    }
 }

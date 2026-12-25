@@ -14,10 +14,21 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/** The time left until WAKE UP NOW, shown from sleep time on. */
+/** The time left until the next step of the night: get in bed, then sleep time, then WAKE UP NOW, or what he picked. */
 object Countdown {
     private const val CHANNEL = "night_count"
     private const val ID = 45
+
+    /** The alarm to count down to: the first one still to come, of the first night, that is of a kind he picked. */
+    internal fun next(alarms: List<Alarm>, now: Long, kinds: (String) -> Set<String>): Alarm? {
+        val night = alarms.filter {
+            // A snoozed one has had its time.
+            it.source == Alarm.SOURCE_PLAN && it.enabled && !it.ringing && it.snoozeCount == 0 && it.fireAt > now + 1000L
+        }.sortedBy { it.fireAt }
+        val first = night.firstOrNull() ?: return null
+        val picked = kinds(first.group)
+        return night.firstOrNull { it.group == first.group && it.role in picked }
+    }
 
     /** Shows, plans or removes the countdown to match the alarms. Safe to call at any time. */
     fun update(ctx: Context) {
@@ -29,24 +40,20 @@ object Countdown {
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
             )
             val now = System.currentTimeMillis()
-            val wake = AlarmStore(ctx).load()
-                .filter { it.role == Planner.WAKE_FINAL && it.enabled && !it.ringing && it.fireAt > now + 1000L }
-                .minByOrNull { it.fireAt }
-            // What was noted when the night was set; an older night is worked out from the current loadout.
-            val noted = Prefs(ctx).countNight.split('|').takeIf { it.size == 3 && it[0] == wake?.group }
-            val l = Loadouts.all(ctx).firstOrNull { it.id == noted?.get(2) } ?: Loadouts.current(ctx)
-            if (wake == null || !l.countdown) {
+            val alarms = AlarmStore(ctx).load()
+            val next = next(alarms, now) { group ->
+                // The loadout noted when the night was set; an older night goes by the current one.
+                val noted = Prefs(ctx).countNight.split('|').takeIf { it.size == 3 && it[0] == group }
+                (Loadouts.all(ctx).firstOrNull { it.id == noted?.get(2) } ?: Loadouts.current(ctx)).countTo
+            }
+            if (next == null) {
                 am.cancel(again)
                 nm.cancel(ID)
                 return
             }
-            val bedAt = noted?.get(1)?.toLongOrNull() ?: (wake.fireAt - (l.sleep + l.warnGaps.sum()) * AlarmLogic.MINUTE)
-            if (now < bedAt) {
-                nm.cancel(ID)
-                am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, bedAt, again)
-                return
-            }
-            val channel = NotificationChannel(CHANNEL, "Countdown to wake-up", NotificationManager.IMPORTANCE_DEFAULT)
+            // Its turn is over then, whether or not the alarm itself comes through here.
+            am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next.fireAt + 1_500L, again)
+            val channel = NotificationChannel(CHANNEL, "Night countdown", NotificationManager.IMPORTANCE_DEFAULT)
             channel.setSound(null, null)
             channel.enableVibration(false)
             channel.lockscreenVisibility = Notification.VISIBILITY_PUBLIC
@@ -56,14 +63,14 @@ object Countdown {
             )
             // Its own layout, so the ticking time can be the big line.
             val view = RemoteViews(ctx.packageName, R.layout.countdown)
-            view.setTextViewText(R.id.count_title, "Time left until " + wake.title)
+            view.setTextViewText(R.id.count_title, "Time left until " + next.title)
             view.setChronometerCountDown(R.id.count_time, true)
-            view.setChronometer(R.id.count_time, SystemClock.elapsedRealtime() + (wake.fireAt - now), null, true)
-            view.setTextViewText(R.id.count_at, "(rings at " + SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(wake.fireAt)) + ")")
+            view.setChronometer(R.id.count_time, SystemClock.elapsedRealtime() + (next.fireAt - now), null, true)
+            view.setTextViewText(R.id.count_at, "(rings at " + SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(next.fireAt)) + ")")
             nm.notify(
                 ID, Notification.Builder(ctx, CHANNEL)
                     .setSmallIcon(R.drawable.ic_stat)
-                    .setContentTitle("Time left until " + wake.title)
+                    .setContentTitle("Time left until " + next.title)
                     .setStyle(Notification.DecoratedCustomViewStyle())
                     .setCustomContentView(view)
                     .setCustomBigContentView(view)
@@ -74,7 +81,7 @@ object Countdown {
                     .setVisibility(Notification.VISIBILITY_PUBLIC)
                     // Android lets it be swiped away, so it is put back when that happens.
                     .setDeleteIntent(again)
-                    .setTimeoutAfter(wake.fireAt - now)
+                    .setTimeoutAfter(next.fireAt - now)
                     .build()
             )
         } catch (_: Throwable) {
