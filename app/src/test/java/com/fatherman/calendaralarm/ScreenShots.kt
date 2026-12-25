@@ -1070,7 +1070,7 @@ class ScreenShots {
             org.junit.Assert.assertEquals(kind != Shapes.SQUARE && kind != Shapes.WAVY, p.depth)
             // Gentle: no side is nearly black or white, but the sides can be told apart.
             val all = Shapes.shades(kind).flatMap { it.toList() }
-            org.junit.Assert.assertTrue(kind, all.all { it in -0.25f..0.3f } && all.max() - all.min() > 0.25f)
+            org.junit.Assert.assertTrue(kind, all.all { it in -0.35f..0.4f } && all.max() - all.min() > 0.25f)
             Theme.load(app)
             val v = View(app)
             v.background = Theme.background(2f)

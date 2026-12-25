@@ -325,11 +325,16 @@ object Shapes {
      * Hexagons, diamonds, pentagons and petals do it by the direction they point in. Long hexagons can't, all being alike: there
      * [EDGE] by [EDGE] of them make one side of a cube, a little darker the further from its front corner.
      */
-    fun shades(kind: String): Array<FloatArray> = when (kind) {
+    fun shades(kind: String): Array<FloatArray> = plain(kind).onEach { for (i in it.indices) it[i] *= DEEP }
+
+    /** How strong the 3D look of every shape is; 1 is what the cubes of diamonds had at first. */
+    private const val DEEP = 1.17f
+
+    private fun plain(kind: String): Array<FloatArray> = when (kind) {
         DIAMOND -> tiling(kind).shade.map { floatArrayOf(it) }.toTypedArray()
         CAIRO -> arrayOf(floatArrayOf(0.2f), floatArrayOf(-0.2f), floatArrayOf(0.07f), floatArrayOf(-0.07f))
         FLORET -> Array(6) { floatArrayOf(0.2f * cos(PI * (0.5 + it / 3.0) + 2.0).toFloat()) }
-        HEX -> arrayOf(floatArrayOf(0.26f), floatArrayOf(-0.2f), floatArrayOf(0.03f), floatArrayOf(0.12f))
+        HEX -> arrayOf(floatArrayOf(0.3f), floatArrayOf(-0.26f), floatArrayOf(0.02f), floatArrayOf(-0.13f))
         else -> {
             val n = span(kind)
             arrayOf(FloatArray(n * n) { cube(it / n, it % n) })
