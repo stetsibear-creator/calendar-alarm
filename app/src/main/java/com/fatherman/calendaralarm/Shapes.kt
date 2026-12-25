@@ -296,8 +296,53 @@ object Shapes {
         else -> Tiling(listOf(hexagon()), R3, 0f, R3 / 2, 1.5f, floatArrayOf(0f))
     }
 
-    /** True for patterns whose shapes, each in its own shade, look like the sides of something solid. */
-    fun solid(kind: String) = kind == DIAMOND
+    /** How many shapes lie along one edge of a cube made of whole shapes (see [shades]). */
+    private const val EDGE = 2
+
+    /**
+     * How much lighter or darker each whole shape is, so that the ones meeting at a corner look like they stand out or go in. Nothing
+     * is drawn inside a shape. The first index is the shape's place in [Tiling.cells], the second its place in the pattern, which
+     * repeats every [span] shapes both ways: i * span + j.
+     *
+     * Diamonds, pentagons and petals do it by the direction they point in. The others can't, all of theirs being alike: there
+     * [EDGE] by [EDGE] of them make one side of a cube, a little darker the further from its front corner.
+     */
+    fun shades(kind: String): Array<FloatArray> = when (kind) {
+        DIAMOND -> tiling(kind).shade.map { floatArrayOf(it) }.toTypedArray()
+        CAIRO -> arrayOf(floatArrayOf(0.2f), floatArrayOf(-0.2f), floatArrayOf(0.07f), floatArrayOf(-0.07f))
+        FLORET -> Array(6) { floatArrayOf(0.2f * cos(PI * (0.5 + it / 3.0) + 2.0).toFloat()) }
+        else -> {
+            val n = span(kind)
+            arrayOf(FloatArray(n * n) { cube(it / n, it % n) })
+        }
+    }
+
+    fun span(kind: String) = if (kind == DIAMOND || kind == CAIRO || kind == FLORET) 1 else 3 * EDGE
+
+    /** The shade of shape [i], [j] in the cubes. Worked out on hexagons; every pattern of like shapes has the same neighbors. */
+    private fun cube(i: Int, j: Int): Float {
+        // A little off, so that no shape lies on an edge between two sides.
+        val x = i * R3 + j * R3 / 2 + 0.07f
+        val y = j * 1.5f + 0.11f
+        val r = R3 * EDGE
+        var dx = 0f
+        var dy = 0f
+        var best = Float.MAX_VALUE
+        for (a in -9..9) for (b in -9..9) {
+            val ex = x - 1.5f * r * a
+            val ey = y - R3 * r * (b + a / 2f)
+            if (ex * ex + ey * ey < best) {
+                best = ex * ex + ey * ey
+                dx = ex
+                dy = ey
+            }
+        }
+        val turn = (Math.toDegrees(kotlin.math.atan2(dy, dx).toDouble()) + 360) % 360
+        val side = (turn / 120).toInt()
+        val mid = Math.toRadians(side * 120.0 + 60)
+        val far = ((dx * cos(mid) + dy * sin(mid)) / (R3 * EDGE)).toFloat().coerceIn(0f, 1f)
+        return floatArrayOf(-0.15f, 0.01f, 0.2f)[side] + 0.06f - 0.12f * far
+    }
 
     fun area(p: FloatArray): Float {
         var sum = 0f

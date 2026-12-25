@@ -629,7 +629,7 @@ class ScreenShots {
         find(app.window.decorView) { it.text.toString().endsWith("Save as default") }!!.performClick()
         ShadowLooper.idleMainLooper()
         org.junit.Assert.assertNotEquals("calm_kalimba", TimerScreen(app).usual.sound)
-        find(org.robolectric.shadows.ShadowDialog.getLatestDialog().window!!.decorView) { it.text.toString() == "Save as default" }!!.performClick()
+        find(app.window.decorView) { it.text.toString() == "Save as default?" }!!.performClick()
         find(app.window.decorView) { it.contentDescription == "Start" }!!.performClick()
         shot("b_timer", 2800)
         // The alarm carries the name and sound, and the next timer starts from the new default.
@@ -1057,7 +1057,7 @@ class ScreenShots {
         org.junit.Assert.assertEquals(closed, whole().height)
     }
 
-    /** Every shape in the background; only the diamonds become cubes. */
+    /** Every shape in the background, looking solid by the shade of whole shapes alone. */
     @Test
     fun solid() {
         val app = Robolectric.buildActivity(MainActivity::class.java).setup().get()
@@ -1067,7 +1067,10 @@ class ScreenShots {
             p.shape = kind
             p.depth = true
             p.ownFill = kind != Shapes.LONG
-            org.junit.Assert.assertEquals(kind == Shapes.DIAMOND, p.depth)
+            org.junit.Assert.assertTrue(p.depth)
+            // Gentle: no side is nearly black or white, but the sides can be told apart.
+            val all = Shapes.shades(kind).flatMap { it.toList() }
+            org.junit.Assert.assertTrue(kind, all.all { it in -0.25f..0.3f } && all.max() - all.min() > 0.25f)
             Theme.load(app)
             val v = View(app)
             v.background = Theme.background(2f)
@@ -1085,6 +1088,52 @@ class ScreenShots {
             save(v, "3d_${kind}_${light}_$own", 900)
         }
         p.gradientLight = 100
+        // Close to his own colors.
+        p.gradient = listOf("#2A0A6E", "#7A0C12", "#8A4A10", "#3A0730").joinToString(",") { android.graphics.Color.parseColor(it).toString() }
+        p.ownFill = true
+        for ((kind, _) in Shapes.all) {
+            p.shape = kind
+            Theme.load(app)
+            val v = View(app)
+            v.background = Theme.background(2f)
+            save(v, "3e_$kind", 1200)
+        }
+    }
+
+    /** Default settings only count once saved, and say so. */
+    @Test
+    fun defaultsAreSavedOnPurpose() {
+        val app = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        app.open.addAll(listOf(SettingsScreen.RINGING, SettingsScreen.DEFAULTS))
+        app.alarmRows.add("vibration")
+        app.show(MainActivity.SETTINGS)
+        fun find(s: String) = find(app.window.decorView) { it.text.toString() == s }
+        fun tap(s: String) {
+            find(s)!!.performClick()
+            ShadowLooper.idleMainLooper(50, java.util.concurrent.TimeUnit.MILLISECONDS)
+        }
+        org.junit.Assert.assertNotNull(find("Status: default"))
+        tap("Heartbeat")
+        org.junit.Assert.assertNotNull(find("Status: not default"))
+        org.junit.Assert.assertEquals("", app.prefs.alarmDefault.ring!!.vibrate)
+        save(app.window.decorView, "d_changed", 3400)
+        tap("Load default")
+        tap("Load default?")
+        org.junit.Assert.assertNotNull(find("Status: default"))
+        tap("Heartbeat")
+        tap("Save as default")
+        tap("Save as default?")
+        org.junit.Assert.assertNotNull(find("Status: default"))
+        org.junit.Assert.assertEquals("heartbeat", app.prefs.alarmDefault.ring!!.vibrate)
+        val p = app.prefs
+        p.customLook = true
+        org.junit.Assert.assertFalse(p.isDefaultLook())
+        p.saveDefaultLook()
+        org.junit.Assert.assertTrue(p.isDefaultLook())
+        p.softness = 9
+        org.junit.Assert.assertFalse(p.isDefaultLook())
+        p.loadDefaultLook()
+        org.junit.Assert.assertTrue(p.isDefaultLook())
     }
 
     /** The countdown's notice is a colored one of a service, and goes when its alarms go. */

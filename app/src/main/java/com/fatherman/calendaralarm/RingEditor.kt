@@ -128,9 +128,9 @@ fun Ui.ringRows(
         if (usual) {
             label("TAP A SOUND TO MAKE IT THE USUAL ONE. EVERY ALARM SET TO \"USUAL\" PLAYS IT.")
             val prefs = Prefs(act)
-            soundList(prefs.soundKey, false, { r.copy(sound = it) }, redraw) {
-                prefs.soundKey = it
-                set(r.copy(sound = ""), RingTest.SOUND)
+            // Until it is saved as default, the new one only stands in [r].
+            soundList(r.sound.ifEmpty { prefs.soundKey }, false, { r.copy(sound = it) }, redraw) {
+                set(r.copy(sound = if (it == prefs.soundKey) "" else it), RingTest.SOUND)
             }
             return@expander
         }

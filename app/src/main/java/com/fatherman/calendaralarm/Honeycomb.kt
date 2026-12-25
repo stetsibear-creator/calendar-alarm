@@ -27,7 +27,7 @@ import kotlin.random.Random
  * The page background. Below, a gradient through [colors] that slides, turns, bends and twists; above, a
  * pattern of [kind] shapes that drifts, turns, leans and breathes. Both wander at random and neither follows
  * the other. With [own] every shape takes the one color behind its middle, with a slight fade inside.
- * With [depth] each shape gets the shade its pattern has for it, which turns the diamonds into cubes.
+ * With [depth] each shape gets the shade its pattern has for it, which makes it look solid (see Shapes.shades).
  * [speed] and [cellSpeed] are 0 (still) to 10.
  */
 class Honeycomb(
@@ -37,6 +37,8 @@ class Honeycomb(
     size: Float = 1f
 ) : Drawable(), Runnable {
     private val tiling = Shapes.tiling(kind)
+    private val shades = Shapes.shades(kind)
+    private val span = Shapes.span(kind)
     /** Pixels for one unit of the pattern, so that every kind of shape covers about the same area. */
     private val unit = sqrt((if (kind == Shapes.FLORET || kind == Shapes.DIAMOND) 1900f else 2340f) / Shapes.area(tiling.cells[0])) * density * size
     private val paths = tiling.cells.map { p ->
@@ -107,8 +109,13 @@ class Honeycomb(
         val dx = Drift.cellX * dense
         val dy = Drift.cellY * dense
         val turned = (ux * vy - uy * vx).toDouble()
-        val u = Drift.part((dx * vy - dy * vx) / turned)
-        val v = Drift.part((dy * ux - dx * uy) / turned)
+        val farU = (dx * vy - dy * vx) / turned
+        val farV = (dy * ux - dx * uy) / turned
+        val u = Drift.part(farU)
+        val v = Drift.part(farV)
+        // Which shape of the endless pattern stands at 0, 0, so each keeps its shade while they drift.
+        val firstI = floor(farU).toLong()
+        val firstJ = floor(farV).toLong()
         place.postTranslate(u * ux + v * vx, u * uy + v * vy)
         place.postSkew(Drift.leanX, Drift.leanY)
         place.postScale(zoom, zoom)
@@ -131,7 +138,7 @@ class Honeycomb(
                 if (at[0] < b.left - clear || at[0] > b.right + clear || at[1] < b.top - clear || at[1] > b.bottom + clear) continue
                 canvas.save()
                 canvas.translate(x, y)
-                val side = if (depth) tiling.shade[k] else 0f
+                val side = if (depth) shades[k][Math.floorMod(i - firstI, span) * span + Math.floorMod(j - firstJ, span)] else 0f
                 val here = if (own || depth) palette(field.at((at[0] - b.exactCenterX()) / h, (at[1] - b.exactCenterY()) / h)) else 0
                 val glow = if (depth) Theme.glow(here) else 0
                 if (own) {

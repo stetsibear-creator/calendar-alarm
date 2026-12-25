@@ -162,7 +162,7 @@ fun Ui.appearance(app: MainActivity, icons: Ui.() -> Unit) {
         }
     }
     if (own) part("background", "Background", "Colors, movement, how shapes are filled") { gradientControls(app) }
-    if (own) part("shapes", "Shapes", if (Shapes.solid(Theme.shape)) "Which shape, corner softness, 3D" else "Which shape, corner softness") { shapeControls(app) }
+    if (own) part("shapes", "Shapes", "Which shape, corner softness, 3D") { shapeControls(app) }
     if (own) part("borders", "Borders", "Width and color of each kind") { borderControls(app) }
     if (own) part("glass", "See-through cards", "How solid they are") { glassControls(app) }
     if (own) part("font", "Font", "Boldness, size, every font") { fontControls(app) }
@@ -174,18 +174,11 @@ fun Ui.appearance(app: MainActivity, icons: Ui.() -> Unit) {
         app.render()
     }
     if (own) panel("Everything in Appearance") {
-        val r = hrow(8)
-        fun half(words: String, run: () -> Unit) {
-            val b = plainButton(words, false)
-            twice(b, "$words?", run)
-            r.addView(b, LinearLayout.LayoutParams(0, -1, 1f).also { if (r.childCount > 0) it.marginStart = dp(8) })
-        }
-        half("Save as default") {
+        defaultBar(Prefs(act).isDefaultLook(), Prefs(act).hasDefaultLook, {
             Prefs(act).saveDefaultLook()
             app.toast("Saved as default")
             app.reskin()
-        }
-        if (Prefs(act).hasDefaultLook) half("Load default") {
+        }) {
             Prefs(act).loadDefaultLook()
             app.resize()
         }
@@ -276,7 +269,7 @@ private fun Ui.shapeControls(app: MainActivity) {
         size = it
         app.shapeSize(it)
     }
-    if (Shapes.solid(prefs.shape)) switch("3D cubes in the background", prefs.depth) {
+    switch(if (prefs.shape == Shapes.DIAMOND) "3D cubes in the background" else "3D look in the background", prefs.depth) {
         prefs.depth = it
         app.reskin()
     }

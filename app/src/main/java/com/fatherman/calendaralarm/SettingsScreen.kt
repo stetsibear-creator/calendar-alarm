@@ -239,26 +239,57 @@ class SettingsScreen(private val app: MainActivity) {
 
     /** Every setting an alarm has, as what a new one starts with. */
     private fun defaults(ui: Ui) = ui.subfold(DEFAULTS, DEFAULTS, app.open, app::render, forNew("alarms")) {
-        val now = prefs.alarmDefault
-        ringRows(now.ring!!, app.alarmRows, app::render, canAgain = true, upNow = 0, usual = true) { prefs.alarmDefault = prefs.alarmDefault.copy(ring = it) }
-        puzzleRow(now.puzzle, now.read, app.alarmRows, app::render, now.ring.quiet, { q ->
-            prefs.alarmDefault = prefs.alarmDefault.let { it.copy(ring = it.ring!!.copy(quiet = q)) }
-        }) { p, r -> prefs.alarmDefault = prefs.alarmDefault.copy(puzzle = p, read = r) }
+        // What he changes waits here until "Save as default".
+        fun now() = app.alarmDraft ?: prefs.alarmDefault
+        fun put(new: CalendarExtras.Extra) {
+            val same = app.alarmDraft == null
+            app.alarmDraft = new.takeIf { it != prefs.alarmDefault }
+            if ((app.alarmDraft == null) != same) app.renderSoon()
+        }
+        val n = now()
+        ringRows(n.ring!!, app.alarmRows, app::render, canAgain = true, upNow = 0, usual = true) { put(now().copy(ring = it)) }
+        puzzleRow(n.puzzle, n.read, app.alarmRows, app::render, n.ring.quiet, { q -> put(now().copy(ring = now().ring!!.copy(quiet = q))) }) { p, r ->
+            put(now().copy(puzzle = p, read = r))
+        }
+        defaultBar(app.alarmDraft == null, save = {
+            val ring = now().ring!!
+            // The sound picked here is the usual one, for every alarm set to it.
+            if (ring.sound.isNotEmpty()) prefs.soundKey = ring.sound
+            prefs.alarmDefault = now().copy(ring = ring.copy(sound = ""))
+            app.alarmDraft = null
+            app.toast("Saved as default")
+            app.render()
+        }) {
+            app.alarmDraft = null
+            app.render()
+        }
     }
 
     /** The same for calendar alarms, which follow it until they get settings of their own. */
     private fun calendarDefaults(ui: Ui) = ui.subfold(
         CALENDAR_DEFAULTS, CALENDAR_DEFAULTS, app.open, app::render, forNew("calendar alarms")
     ) {
-        fun save(change: (CalendarExtras.Extra) -> CalendarExtras.Extra) {
-            prefs.calendarDefault = change(prefs.calendarDefault)
-            app.refreshAsync()
+        fun now() = app.calendarDraft ?: prefs.calendarDefault
+        fun put(new: CalendarExtras.Extra) {
+            val same = app.calendarDraft == null
+            app.calendarDraft = new.takeIf { it != prefs.calendarDefault }
+            if ((app.calendarDraft == null) != same) app.renderSoon()
         }
-        val now = prefs.calendarDefault
-        ringRows(now.ring!!, app.calendarRows, app::render) { r -> save { it.copy(ring = r) } }
-        puzzleRow(now.puzzle, now.read, app.calendarRows, app::render, now.ring.quiet, { q ->
-            save { it.copy(ring = it.ring!!.copy(quiet = q)) }
-        }) { p, r -> save { it.copy(puzzle = p, read = r) } }
+        val n = now()
+        ringRows(n.ring!!, app.calendarRows, app::render) { put(now().copy(ring = it)) }
+        puzzleRow(n.puzzle, n.read, app.calendarRows, app::render, n.ring.quiet, { q -> put(now().copy(ring = now().ring!!.copy(quiet = q))) }) { p, r ->
+            put(now().copy(puzzle = p, read = r))
+        }
+        defaultBar(app.calendarDraft == null, save = {
+            prefs.calendarDefault = now()
+            app.calendarDraft = null
+            app.toast("Saved as default")
+            app.render()
+            app.refreshAsync()
+        }) {
+            app.calendarDraft = null
+            app.render()
+        }
     }
 
     private fun calendar(ui: Ui) = ui.fold(CALENDAR, CALENDAR, forNew("calendar alarms"), app.open, app::render) {

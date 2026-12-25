@@ -324,31 +324,41 @@ class TimerScreen(private val app: MainActivity) {
         var r = app.timerRing ?: usual
         ui.expander(SOUND, "Settings", ui.soundWords(r), app.open, { RingTest.stop(); app.render() }) {
             ringRows(r, app.timerRows, app::render, timer = true) {
+                val same = r == usual
                 r = it
                 app.timerRing = it
+                if ((it == usual) != same) app.renderSoon()
             }
             wideButton(R.drawable.ic_add, "Add to loadouts") { addLoadout(r) }
-            if (r == usual) text("").text = pictured(R.drawable.ic_check, "Default for new timers", Theme.fit(Theme.good, back), 18)
-            else {
-                wideButton(R.drawable.ic_check, "Save as default") {
-                    confirm("Use these settings for every new timer?", "Save as default") {
-                        usual = r
-                        app.timerRing = null
-                        app.render()
-                    }
-                }
-                wideButton(R.drawable.ic_reset, "Load default") {
-                    app.timerRing = null
-                    app.render()
-                }
+            defaultBar(r == usual, save = {
+                usual = r
+                app.timerRing = null
+                app.toast("Saved as default")
+                app.render()
+            }) {
+                app.timerRing = null
+                app.render()
             }
         }
     }
 
-    /** The same settings under the gear, where a change counts at once for every new timer. */
+    /** The same settings under the gear. */
     internal fun defaults(ui: Ui) {
         vibrationIsNew()
-        ui.ringRows(usual, app.timerDefaultRows, app::render, timer = true) { usual = it }
+        ui.ringRows(app.timerDraft ?: usual, app.timerDefaultRows, app::render, timer = true) { new ->
+            val same = app.timerDraft == null
+            app.timerDraft = new.takeIf { it != usual }
+            if ((app.timerDraft == null) != same) app.renderSoon()
+        }
+        ui.defaultBar(app.timerDraft == null, save = {
+            app.timerDraft?.let { usual = it }
+            app.timerDraft = null
+            app.toast("Saved as default")
+            app.render()
+        }) {
+            app.timerDraft = null
+            app.render()
+        }
     }
 
     /** Hour, minute and second wheels. */

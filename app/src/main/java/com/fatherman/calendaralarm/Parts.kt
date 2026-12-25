@@ -308,3 +308,29 @@ fun hoursText(minutes: Int): String = when {
     minutes % 60 == 0 -> "${minutes / 60} h"
     else -> "${minutes / 60} h ${minutes % 60} min"
 }
+
+/**
+ * "Status: default" or "not default", and under it the buttons that make what is set now the default, or bring the default back.
+ * Everything that has a default has this. [saved] is false while there is none to load.
+ */
+fun Ui.defaultBar(same: Boolean, saved: Boolean = true, save: () -> Unit, load: () -> Unit) {
+    val words = if (same) "default" else "not default"
+    val t = android.text.SpannableString("Status: $words")
+    t.setSpan(
+        android.text.style.ForegroundColorSpan(Theme.fit(if (same) Theme.good else Theme.bad, back)), t.length - words.length, t.length,
+        android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+    )
+    text("", Theme.text, 12.5f).also { it.text = t }.setPadding(0, dp(10), 0, 0)
+    val r = hrow(6)
+    fun half(name: String, on: Boolean, run: () -> Unit) {
+        val b = plainButton(name, false)
+        // Nothing to save or to bring back.
+        if (on) twice(b, "$name?", run) else {
+            b.isEnabled = false
+            b.dimIf(true)
+        }
+        r.addView(b, LinearLayout.LayoutParams(0, -1, 1f).also { if (r.childCount > 0) it.marginStart = dp(8) })
+    }
+    half("Save as default", !same, save)
+    half("Load default", !same && saved, load)
+}

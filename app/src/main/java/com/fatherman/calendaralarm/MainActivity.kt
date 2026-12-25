@@ -97,6 +97,10 @@ class MainActivity : Activity() {
     val alarmRows = Rows("default:")
     val calendarRows = Rows("calendar default:")
     val timerRows = Rows("timer:")
+    /** Changed default settings that are not saved yet; null while they are as saved. */
+    var alarmDraft: CalendarExtras.Extra? = null
+    var calendarDraft: CalendarExtras.Extra? = null
+    var timerDraft: Ring? = null
     val timerDefaultRows = Rows("timer default:")
 
     override fun attachBaseContext(base: android.content.Context) {
@@ -483,6 +487,11 @@ class MainActivity : Activity() {
             Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
         }
         window.decorView.postDelayed(noteGone, 2_500L + msg.length * 35L)
+    }
+
+    /** After the tap or slide that is being handled. */
+    fun renderSoon() {
+        window.decorView.post { if (!isDestroyed) render() }
     }
 
     /** The timer screen always starts closed, with the default sound. */

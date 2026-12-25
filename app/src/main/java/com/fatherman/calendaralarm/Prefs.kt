@@ -415,10 +415,13 @@ class Prefs(context: Context) {
         get() = if (!customLook) 100 else sp.getInt("cellSize", 100).coerceIn(50, 250)
         set(v) = sp.edit().putInt("cellSize", v).apply()
 
-    /** The diamonds of the background look like cubes: each of their three sides has its own darkness. */
+    /** The shapes of the background look like the sides of something solid (see Shapes.shades). */
     var depth: Boolean
-        get() = customLook && Shapes.solid(shape) && sp.getBoolean("depth", true)
-        set(v) = sp.edit().putBoolean("depth", v).apply()
+        get() = customLook && sp.getBoolean(depthOf(shape), true)
+        set(v) = sp.edit().putBoolean(depthOf(shape), v).apply()
+
+    /** Every shape remembers its own; the one of the diamonds is older. */
+    private fun depthOf(kind: String) = if (kind == Shapes.DIAMOND) "depth" else "depth_$kind"
 
     /** Every background shape has a color of its own instead of showing the gradient through it. */
     var ownFill: Boolean
@@ -442,9 +445,21 @@ class Prefs(context: Context) {
     /** Everything set under "Appearance", but not the app icon. */
     private val look = listOf("surface", "raised", "field", "line", "line2", "line3", "accent", "bg", "cell", "alarmTop", "alarmBottom").map { "color_$it" } +
         listOf("scheme", "gradient", "gradientLight", "gradientSpeed", "hexSpeed", "ownFill", "font", "boldness", "fontSize")
-    private val forms = listOf("shape", "softness", "borderWidth", "fineBorder", "thickBorder", "cellBorder", "cellSize", "folderSolid", "depth", "zeroHour")
+    private val forms = listOf("shape", "softness", "borderWidth", "fineBorder", "thickBorder", "cellBorder", "cellSize", "folderSolid", "depth", "zeroHour") +
+        Shapes.all.map { "depth_" + it.first }
 
     val hasDefaultLook get() = sp.contains("defaultLook")
+
+    /** Whether everything in "Appearance" is as in his saved default. */
+    fun isDefaultLook(): Boolean {
+        val o = try {
+            org.json.JSONObject(sp.getString("defaultLook", "") ?: "")
+        } catch (_: Throwable) {
+            return false
+        }
+        val now = sp.all
+        return (if (o.has("forms")) look + forms else look).all { (now[it] ?: "").toString() == (o.opt(it) ?: "").toString() }
+    }
 
     fun saveDefaultLook() {
         val o = org.json.JSONObject()
