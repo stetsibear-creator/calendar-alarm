@@ -159,7 +159,7 @@ fun Ui.ringRows(
     fun flashText() = Ring.name(Ring.strobes, r.strobe) + if (dims) " \u00B7 ${r.flash}%" else ""
     expander("flash", "Flashlight", flashText(), open, redraw) { shown ->
         chips(Ring.strobes, r.strobe) { set(r.copy(strobe = it), RingTest.FLASH) }
-        if (dims) slider("Brightness", r.flash, 5, 100, { set(r, RingTest.FLASH) }) {
+        if (dims) slider("Brightness", r.flash, 1, 100, { set(r, RingTest.FLASH) }) {
             r = r.copy(flash = it)
             shown.text = flashText()
         }
