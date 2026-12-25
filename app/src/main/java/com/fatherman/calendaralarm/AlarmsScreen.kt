@@ -77,6 +77,9 @@ class AlarmsScreen(private val app: MainActivity) {
         val r = LinearLayout(act)
         r.gravity = if (middle) android.view.Gravity.CENTER else android.view.Gravity.CENTER_VERTICAL
         if (count >= 0) {
+            // Tonight's groups carry its moon.
+            if (middle) r.addView(ImageView(act).also { it.setImageResource(R.drawable.ic_moon_full) },
+                LinearLayout.LayoutParams(dp(20), dp(20)).also { it.marginEnd = dp(5) })
             val icon = ImageView(act)
             icon.setImageResource(R.drawable.ic_folder_full)
             r.addView(icon, LinearLayout.LayoutParams(dp(20), dp(20)).also { it.marginEnd = dp(4) })
@@ -260,19 +263,12 @@ class AlarmsScreen(private val app: MainActivity) {
         r.addView(end, LinearLayout.LayoutParams(0, -2, 1f))
     }
 
-    /** The big time. In a group the time left is up on the name's line, where there is room for it. */
-    private fun clockLine(ui: Ui, col: LinearLayout, a: Alarm, count: Boolean) {
-        val fade = if (a.enabled) Theme.text else Theme.dim
-        val clock = LinearLayout(ui.act)
-        clock.gravity = android.view.Gravity.BOTTOM
-        val text = clockText(AlarmLogic.clockMinutes(a))
-        clock.addView(ui.label2(text.substringBefore(' '), 34f, fade, light = true))
-        clock.addView(ui.label2(" " + text.substringAfter(' '), 15f, fade).also { it.setPadding(0, 0, 0, ui.dp(6)) })
-        if (count && a.enabled) clock.addView(ui.badge(a.fireAt), LinearLayout.LayoutParams(-2, -2).also {
-            it.marginStart = ui.dp(6)
-            it.bottomMargin = ui.dp(8)
-        })
-        col.addView(clock)
+    /** The time, the main thing on the card: as large as there is room for. */
+    private fun clockLine(ui: Ui, col: LinearLayout, a: Alarm) {
+        val t = ClockText(ui.act)
+        t.textSize = 50f
+        t.show(clockText(AlarmLogic.clockMinutes(a)), Theme.fit(if (a.enabled) Theme.text else Theme.dim, ui.back), ui.back)
+        col.addView(t, LinearLayout.LayoutParams(-1, -2))
     }
 
     /** A folder: its master switch and pin, and opened, its alarms under it. */
@@ -337,8 +333,7 @@ class AlarmsScreen(private val app: MainActivity) {
         ui.heroCard({ app.show(MainActivity.TONIGHT) }, fixed = true) {
             val r = hrow()
             val moon = ImageView(act)
-            moon.setImageResource(R.drawable.ic_moon)
-            moon.setColorFilter(Theme.ink(back))
+            moon.setImageResource(R.drawable.ic_moon_full)
             r.addView(moon, LinearLayout.LayoutParams(dp(30), dp(30)).also { it.marginEnd = dp(14) })
             val col = vcolumn(r)
             val name = LinearLayout(act)
@@ -379,8 +374,16 @@ class AlarmsScreen(private val app: MainActivity) {
         })
         val day = if (a.repeatDays > 0 || !a.enabled) AlarmLogic.shortRepeat(a) else dayText(a.fireAt)
         if (folder.isEmpty()) words(a.title, 1)
-        clockLine(this, col, a, folder.isEmpty())
-        words(if (folder.isEmpty()) day else a.title + " \u00B7 " + day, 2)
+        clockLine(this, col, a)
+        if (folder.isNotEmpty()) words(a.title + " \u00B7 " + day, 2)
+        else {
+            // The time left stands beside the day, so the clock has the whole line.
+            val low = LinearLayout(act)
+            low.gravity = android.view.Gravity.CENTER_VERTICAL
+            low.addView(label2(day, 14.3f, ink).also { it.maxLines = 1 })
+            if (a.enabled) low.addView(badge(a.fireAt), LinearLayout.LayoutParams(-2, -2).also { it.marginStart = dp(10) })
+            col.addView(low)
+        }
         val picking = app.picking
         fun toggle() = Picking.toggleAlarm(app, a)
         if (picking) {
@@ -424,8 +427,7 @@ class AlarmsScreen(private val app: MainActivity) {
         val next = waiting.filter { it.role == Planner.TOMORROW }.minOfOrNull { it.fireAt }
         val r = hrow()
         val bell = ImageView(act)
-        bell.setImageResource(R.drawable.ic_bell)
-        bell.setColorFilter(Theme.ink(back))
+        bell.setImageResource(R.drawable.ic_bell_full)
         r.addView(bell, LinearLayout.LayoutParams(dp(28), dp(28)).also { it.marginEnd = dp(12) })
         val col = vcolumn(r)
         (col.layoutParams as LinearLayout.LayoutParams).marginEnd = dp(8)

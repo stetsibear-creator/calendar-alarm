@@ -409,7 +409,7 @@ class ScreenShots {
         AlarmStore(app).save(listOf(late))
         app.render()
         shot("b_zero", 1660)
-        org.junit.Assert.assertNotNull(find(app.window.decorView) { it.text.toString() == "00:30" })
+        org.junit.Assert.assertNotNull(find(app.window.decorView) { it.text.toString() == "00:30 AM" })
         AlarmsScreen(app).edit(blank, late)
         dialog("b_zero_edit", 1700)
         Notices.missed(app, listOf(late))

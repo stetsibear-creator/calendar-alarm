@@ -65,6 +65,35 @@ private class FitText(context: android.content.Context) : TextView(context) {
     }
 }
 
+/** A clock time as large as fits on one line, up to the size it was given; AM and PM are small beside it. */
+class ClockText(context: android.content.Context) : TextView(context) {
+    private var base = 0f
+
+    fun show(time: String, ink: Int, back: Int) {
+        val s = android.text.SpannableString(Theme.ampm(time, back))
+        val cut = time.indexOf(' ')
+        if (cut > 0) s.setSpan(android.text.style.RelativeSizeSpan(0.36f), cut, time.length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        text = s
+        setTextColor(ink)
+        maxLines = 1
+        includeFontPadding = false
+        typeface = Fonts.clock
+    }
+
+    override fun onMeasure(widthSpec: Int, heightSpec: Int) {
+        if (base == 0f) base = textSize
+        if (View.MeasureSpec.getMode(widthSpec) != View.MeasureSpec.UNSPECIFIED) {
+            val room = View.MeasureSpec.getSize(widthSpec) - compoundPaddingLeft - compoundPaddingRight
+            val p = android.text.TextPaint(paint)
+            p.textSize = base
+            val need = android.text.Layout.getDesiredWidth(text, p)
+            val size = if (need <= room) base else base * room / need * 0.98f
+            if (textSize != size) setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, size)
+        }
+        super.onMeasure(widthSpec, heightSpec)
+    }
+}
+
 /** A [label2] that stays on one line if a little smaller size does it. */
 fun Ui.fitted(s: String, size: Float, color: Int = Theme.text, light: Boolean = false): TextView {
     val t = FitText(act)
