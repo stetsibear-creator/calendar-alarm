@@ -43,7 +43,8 @@ object Alexa {
 
     /** The web address in what he pasted, or null. Only safe ones: the address is a key. */
     fun address(pasted: String): String? {
-        val s = pasted.trim().split(Regex("\\s+")).firstOrNull { it.startsWith("https://", true) } ?: return null
+        // Copy buttons often put a command or quote marks around the address, like curl 'https://...'
+        val s = Regex("https://[^\\s'\"<>`]+", RegexOption.IGNORE_CASE).find(pasted)?.value ?: return null
         return try {
             when {
                 !URL(s).host.contains('.') -> null
