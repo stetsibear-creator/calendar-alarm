@@ -82,14 +82,14 @@ fun Ui.colorPanel(app: MainActivity) {
         val fill = shade("raised", "#4A4A4A")
         val line = shade("line", "#8A8A8A")
         val mark = shade("accent", "#D0D0D0")
-        demo.background = rounded(panel, 18).apply { setStroke(dp(3), line) }
+        demo.background = rounded(panel, 18).apply { setStroke(dp(3), shade("line2", "#6A6A6A")) }
         fun sample(words: String, color: Int, words2: Int = Theme.ink(color)) {
             val t = TextView(act)
             t.text = words
             t.textSize = 15f
             t.gravity = Gravity.CENTER
             t.setTextColor(words2)
-            t.background = rounded(color, 14).apply { setStroke(dp(3), line) }
+            t.background = rounded(color, 14).apply { setStroke(dp(2), line) }
             demo.addView(t, LinearLayout.LayoutParams(-1, dp(44)).also { it.topMargin = dp(6) })
         }
         val time = TextView(act)
@@ -249,9 +249,16 @@ fun Ui.shapeControls(app: MainActivity) {
     slider("Corner softness", soft, 0, 10, { prefs.softness = soft; app.reskin() }, "") { soft = it }
     var wide = prefs.borderWidth
     var lines = prefs.cellBorder
-    // The two never move together: the background keeps the width it has now.
-    slider("Border width of buttons and cards", wide, 1, 15, { prefs.cellBorder = lines; prefs.borderWidth = wide; app.reskin() }, "") { wide = it }
-    slider("Border width of background shapes", lines, 1, 10, { prefs.cellBorder = lines; app.reskin() }, "") { lines = it }
+    var thick = prefs.thickBorder
+    // None of them moves another: the others keep the width they have now.
+    slider("Thin borders (buttons, rows, cards)", wide, 1, 15, {
+        prefs.cellBorder = lines
+        prefs.thickBorder = thick
+        prefs.borderWidth = wide
+        app.reskin()
+    }, "") { wide = it }
+    slider("Thick borders (pinned cards, tabs, pop-ups)", thick, 1, 15, { prefs.thickBorder = thick; app.reskin() }, "") { thick = it }
+    slider("Background shape borders", lines, 1, 10, { prefs.cellBorder = lines; app.reskin() }, "") { lines = it }
     var solid = prefs.folderSolid
     // A piece of the real background with a see-through card on it, which follows the slider at once.
     val piece = android.widget.FrameLayout(act)
@@ -259,7 +266,7 @@ fun Ui.shapeControls(app: MainActivity) {
     val sample = label2("Example", 17f)
     sample.gravity = Gravity.CENTER
     fun paint() {
-        sample.background = rounded(Theme.glass(Theme.surface, solid), 24).apply { setStroke(dp(3), Theme.line) }
+        sample.background = rounded(Theme.glass(Theme.surface, solid), 24).apply { setStroke(dp(3), Theme.thickLine) }
     }
     paint()
     slider("See-through cards, how solid", solid, 0, 100, { prefs.folderSolid = solid; app.reskin() }) {

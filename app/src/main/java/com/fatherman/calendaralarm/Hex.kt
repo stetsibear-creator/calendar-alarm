@@ -65,8 +65,9 @@ class Hex(
     private var high = -1
     private var opacity = 255
 
-    fun setStroke(width: Int, color: Int) {
-        edgeWidth = if (width <= 0) 0f else (width * Theme.border).coerceAtLeast(1f)
+    /** There are two kinds of border, each with its own width: [thick] is for what matters more. */
+    fun setStroke(width: Int, color: Int, thick: Boolean = width >= 2.75f * DP) {
+        edgeWidth = if (width <= 0) 0f else (if (thick) 3 * DP * Theme.thickBorder else width * Theme.border).coerceAtLeast(1f)
         edgeColor = color
         invalidateSelf()
     }
@@ -156,7 +157,7 @@ class Stacked(private val front: Hex, private val behind: Hex, private val step:
 /** The box of a check mark, in the same shape as everything else. */
 class Tick(private val on: Boolean, private val fill: Int, line: Int, private val mark: Int, private val size: Int) : Drawable() {
     private val DP = android.content.res.Resources.getSystem().displayMetrics.density
-    private val shape = Hex(fill, size / 4f, Hex.REGULAR).apply { setStroke(size / 13, line) }
+    private val shape = Hex(fill, size / 4f, Hex.REGULAR).apply { setStroke(size / 13, line, false) }
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
 
     override fun onBoundsChange(b: Rect) {

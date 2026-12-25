@@ -90,7 +90,7 @@ object Picking {
         if (strip.visibility == android.view.View.GONE) return
         val panel = LinearLayout(app)
         panel.orientation = LinearLayout.VERTICAL
-        panel.background = outer.rounded(Theme.surface, 26, Hex.PLATE).apply { setStroke(outer.dp(3), Theme.line) }
+        panel.background = outer.rounded(Theme.surface, 26, Hex.PLATE).apply { setStroke(outer.dp(3), Theme.thickLine) }
         panel.setPadding(outer.dp(12), outer.dp(12), outer.dp(12), outer.dp(14))
         strip.addView(panel, LinearLayout.LayoutParams(-1, -2))
         val ui = Ui(app, panel, Theme.surface)

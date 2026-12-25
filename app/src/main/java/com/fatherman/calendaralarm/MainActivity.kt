@@ -562,8 +562,8 @@ class MainActivity : Activity() {
             TIMER to R.drawable.ic_tab_timer, STOPWATCH to R.drawable.ic_tab_stopwatch
         )
         // See-through, so the moving background shows between the tabs.
-        strip.background = bar.rounded(Theme.glass(Theme.surface), 26, Hex.PLATE).apply { setStroke(bar.dp(3), Theme.line) }
-        val rim = bar.dp(5) + (bar.dp(2) * Theme.border).toInt()
+        strip.background = bar.rounded(Theme.glass(Theme.surface), 26, Hex.PLATE).apply { setStroke(bar.dp(3), Theme.thickLine) }
+        val rim = bar.dp(4) + (bar.dp(3) * Theme.thickBorder).toInt()
         strip.setPadding(rim, rim - bar.dp(2), rim, rim - bar.dp(2))
         val margin = (16 * resources.displayMetrics.density).toInt() / 2
         val width = (resources.displayMetrics.widthPixels - 2 * margin - 2 * rim) / minOf(items.size, 4)

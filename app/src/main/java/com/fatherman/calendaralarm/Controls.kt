@@ -173,7 +173,7 @@ fun Ui.empty(res: Int, words: String) = card {
 fun Ui.usable(b: Button, on: Boolean) {
     b.isEnabled = on
     val fill = if (on) Theme.go else Theme.blend(Theme.go, Theme.surface, 0.3f)
-    b.background = pressable(rounded(fill, 28, Hex.POINTED).also { it.setStroke(dp(3), Theme.line) }, Theme.ink(fill))
+    b.background = pressable(rounded(fill, 28, Hex.POINTED).also { it.setStroke(dp(3), Theme.line, false) }, Theme.ink(fill))
     b.setTextColor(if (on) Theme.onGo else Theme.fit(Theme.dim, fill))
 }
 
@@ -440,7 +440,7 @@ fun Ui.heroCard(onClick: (() -> Unit)? = null, fixed: Boolean = false, calm: Boo
     inner.orientation = LinearLayout.VERTICAL
     val glow = Hex(Theme.surface, dp(if (fixed) 26 else 34).toFloat(), if (fixed) Hex.PLATE else Hex.CUT)
         .gradient(Theme.blend(Theme.accent, Theme.surface, if (calm) 0.3f else 0.55f), Theme.surface)
-    if (fixed) glow.setStroke(dp(4), Color.BLACK) else glow.setStroke(dp(3), Theme.blend(Theme.accent, Theme.surface, 0.8f))
+    if (fixed) glow.setStroke(dp(4), Theme.thickLine) else glow.setStroke(dp(3), Theme.blend(Theme.accent, Theme.surface, 0.8f))
     inner.background = if (onClick == null) glow else pressable(glow, Color.WHITE)
     if (calm) inner.setPadding(dp(20), dp(14), dp(16), dp(14)) else inner.setPadding(dp(20), dp(18), dp(20), dp(20))
     if (onClick != null) inner.setOnClickListener { onClick() }

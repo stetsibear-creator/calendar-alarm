@@ -407,6 +407,8 @@ class ScreenShots {
     fun sizes() {
         val prefs = Prefs(org.robolectric.RuntimeEnvironment.getApplication())
         prefs.borderWidth = 15
+        prefs.thickBorder = 9
+        prefs.setColorOverride("line2", "#FFD23F")
         for (size in listOf(70, 130)) {
             prefs.fontSize = size
             val app = Robolectric.buildActivity(MainActivity::class.java).setup().get()

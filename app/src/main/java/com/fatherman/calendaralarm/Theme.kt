@@ -26,12 +26,15 @@ object Theme {
     val parts = listOf(
         Part("surface", "Primary", "Boxes and pop-ups"),
         Part("raised", "Secondary", "Buttons, rows and text boxes"),
-        Part("line", "Tertiary", "Borders"),
+        Part("line", "Tertiary", "Thin borders: buttons, rows and cards"),
+        Part("line2", "Thick borders", "Pinned cards, tabs and pop-ups"),
         Part("accent", "Accent", "Selected things, sliders, times")
     )
 
     /** The borders round boxes and buttons. */
     var line = 0
+    /** The thicker borders, round what matters more. */
+    var thickLine = 0
     var bg = 0
     var surface = 0
     var raised = 0
@@ -68,6 +71,7 @@ object Theme {
                 (g.map { Color.blue(it) }.average() * 0.25).toInt()
             )
         }
+        if (key == "line2") return Color.BLACK
         if (key == "line") {
             val panel = colorOf(ctx, "surface")
             return mix(ink(panel), panel, 0.4f)
@@ -95,6 +99,7 @@ object Theme {
         // Boxes inside boxes are a shade of the Primary color.
         bg = mix(if (ink(surface) == Color.WHITE) Color.BLACK else Color.WHITE, surface, 0.35f)
         line = colorOf(ctx, "line")
+        thickLine = colorOf(ctx, "line2")
         raised = colorOf(ctx, "raised")
         accent = colorOf(ctx, "accent")
         gradient = gradientOf(ctx).toIntArray()
@@ -104,6 +109,7 @@ object Theme {
         shape = prefs.shape
         soft = prefs.softness.coerceIn(0, 10) / 10f
         border = prefs.borderWidth.coerceIn(1, 15) / 4f
+        thickBorder = prefs.thickBorder.coerceIn(1, 15) / 4f
         cellBorder = prefs.cellBorder.coerceIn(1, 10) / 4f
         ownFill = prefs.ownFill
         folderSolid = prefs.folderSolid.coerceIn(0, 100)
@@ -142,6 +148,8 @@ object Theme {
     var soft = 0.5f
         private set
     var border = 1f
+        private set
+    var thickBorder = 1f
         private set
     private var cellBorder = 1f
     var folderSolid = 80

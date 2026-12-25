@@ -45,7 +45,7 @@ class HexSwitch(context: Context, private val ui: Ui, big: Boolean) : CompoundBu
         val left = width - endPad - wide
         val top = (height - high) / 2
         val track = ui.rounded(color, 40, Hex.POINTED)
-        track.setStroke(rim, Theme.line)
+        track.setStroke(rim, Theme.line, false)
         track.setBounds(left, top, left + wide, top + high)
         track.draw(canvas)
         val inset = (rim * Theme.border).toInt() + gap

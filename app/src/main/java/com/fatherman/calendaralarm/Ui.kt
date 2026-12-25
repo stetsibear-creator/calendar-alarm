@@ -211,7 +211,7 @@ class Ui(val act: Activity, val box: LinearLayout, val back: Int = Theme.bg) {
         fun redraw() {
             inner.removeAllViews()
             scroll.background = rounded(Theme.surface, 30, if (centered) Hex.CUT else Hex.SHEET).apply {
-                setStroke(dp(3), Theme.line)
+                setStroke(dp(3), Theme.thickLine)
             }
             val ui = Ui(act, inner, Theme.surface)
             ui.text(title, Theme.text, 19f, true).gravity = Gravity.CENTER

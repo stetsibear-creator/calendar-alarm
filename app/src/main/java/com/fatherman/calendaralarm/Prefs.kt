@@ -298,6 +298,11 @@ class Prefs(context: Context) {
         get() = sp.getInt("borderWidth", 4)
         set(v) = sp.edit().putInt("borderWidth", v).apply()
 
+    /** The same for the thicker borders of pinned cards, tabs, pop-ups and what is selected. */
+    var thickBorder: Int
+        get() = sp.getInt("thickBorder", borderWidth)
+        set(v) = sp.edit().putInt("thickBorder", v).apply()
+
     /** The lines between the shapes of the background; as wide as the other borders until he sets it. */
     var cellBorder: Int
         get() = sp.getInt("cellBorder", minOf(borderWidth, 10))
@@ -323,7 +328,7 @@ class Prefs(context: Context) {
         set(v) = sp.edit().putInt("fontSize", v).apply()
 
     /** Everything set under "Color schematics". */
-    private val look = listOf("surface", "raised", "line", "accent", "bg", "cell", "alarmTop", "alarmBottom").map { "color_$it" } +
+    private val look = listOf("surface", "raised", "line", "line2", "accent", "bg", "cell", "alarmTop", "alarmBottom").map { "color_$it" } +
         listOf("scheme", "gradient", "gradientSpeed", "hexSpeed", "ownFill", "font", "boldness", "fontSize")
 
     val hasDefaultLook get() = sp.contains("defaultLook")

@@ -66,7 +66,7 @@ class AlarmsScreen(private val app: MainActivity) {
         onHold: (() -> Unit)?, ticked: Boolean, end: Ui.(LinearLayout) -> Unit, tools: (Ui.() -> Unit)?, inside: (Ui.() -> Unit)?
     ) {
         val isOpen = key in app.open
-        val line = if (auto) android.graphics.Color.BLACK else Theme.line
+        val line = if (auto) Theme.thickLine else Theme.line
         val wide = ui.dp(if (auto) 4 else 2)
         fun face(style: Int = Hex.CUT) = ui.rounded(Theme.surface, 24, style).apply { setStroke(wide, line) }
         fun front() = face().apply { if (ticked) setStroke(ui.dp(4), Theme.accent) }

@@ -373,7 +373,7 @@ fun Ui.seekLook(s: SeekBar, color: Int, empty: Int, line: Int) {
     }
     s.progressDrawable = bar
     val knob = rounded(color, 10, Hex.REGULAR).apply {
-        setStroke(dp(3), Theme.ink(color))
+        setStroke(dp(3), Theme.ink(color), false)
         setSize(dp(30), dp(32))
     }
     s.thumb = knob

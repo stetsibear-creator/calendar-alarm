@@ -281,7 +281,7 @@ class AlarmActivity : Activity() {
             if (list.any { it.source == Alarm.SOURCE_CALENDAR }) {
                 val panel = LinearLayout(this)
                 panel.orientation = LinearLayout.VERTICAL
-                panel.background = Ui(this, middle).rounded(Theme.surface, 28).apply { setStroke(dp(3), Theme.line) }
+                panel.background = Ui(this, middle).rounded(Theme.surface, 28).apply { setStroke(dp(3), Theme.thickLine) }
                 panel.setPadding(dp(14), dp(6), dp(14), dp(14))
                 middle.addView(panel, LinearLayout.LayoutParams(-1, -2))
                 val ui = Ui(this, panel, Theme.surface)
@@ -321,7 +321,7 @@ class AlarmActivity : Activity() {
         top.removeAllViews()
         val panel = LinearLayout(this)
         panel.orientation = LinearLayout.VERTICAL
-        panel.background = Ui(this, top).rounded(Theme.surface, 28).apply { setStroke(dp(3), Theme.line) }
+        panel.background = Ui(this, top).rounded(Theme.surface, 28).apply { setStroke(dp(3), Theme.thickLine) }
         panel.setPadding(dp(16), dp(10), dp(16), dp(14))
         top.addView(panel, LinearLayout.LayoutParams(-1, -2))
         val ui = Ui(this, panel, Theme.surface)
