@@ -453,7 +453,13 @@ class ScreenShots {
         org.junit.Assert.assertEquals("", app.prefs.skipMorning)
         org.junit.Assert.assertFalse(skip().isChecked)
         AlarmStore(app).save(AlarmStore(app).load().filter { Picking.isPlan(it) })
+        // The first tap only asks, and it takes the question back by itself.
         tap("Set these")
+        org.junit.Assert.assertTrue(nights().isEmpty())
+        shot("b_set_confirm", 3500)
+        ShadowLooper.idleMainLooper(5, java.util.concurrent.TimeUnit.SECONDS)
+        tap("Set these")
+        tap("Confirm")
         org.junit.Assert.assertEquals(1, nights().size)
         skip().isChecked = true
         // Late in the morning the alarms just set are for the day after, and there is nothing to ask about.
@@ -526,6 +532,7 @@ class ScreenShots {
         ShadowLooper.idleMainLooper(600, java.util.concurrent.TimeUnit.MILLISECONDS)
         tap("Confirm")
         tap("Set these")
+        tap("Confirm")
         org.junit.Assert.assertEquals(1, nights().size)
         org.junit.Assert.assertEquals(listOf(Planner.BED_WARN, Planner.BED_WIND, Planner.BEDTIME), AlarmEngine.all(app).filter { Picking.isPlan(it) && !it.enabled }.map { it.role })
         app.show(MainActivity.ALARMS)

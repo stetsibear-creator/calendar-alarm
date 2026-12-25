@@ -197,11 +197,11 @@ class TonightScreen(private val app: MainActivity) {
                 // The time above is not settled until he confirms it.
                 val wait = button("Set these " + count(rings.size), true) { app.toast("Press Confirm first") }
                 wait.alpha = 0.4f
-            } else if (there.isEmpty() || app.askedNight != night) button("Set these " + count(rings.size), true) {
-                if (there.isEmpty()) set(emptySet()) else {
-                    app.askedNight = night
-                    app.render()
-                }
+            } else if (there.isEmpty()) twice(button("Set these " + count(rings.size), true) {}, "Confirm") { set(emptySet()) }
+            // Here the first tap asks what to do with the group that is there.
+            else if (app.askedNight != night) button("Set these " + count(rings.size), true) {
+                app.askedNight = night
+                app.render()
             } else {
                 val sure = button("$clash, are you sure?", true) { set(emptySet()) }
                 sure.background = pressable(outlined(Theme.bad, 16, style = Hex.POINTED), Theme.ink(Theme.bad))
