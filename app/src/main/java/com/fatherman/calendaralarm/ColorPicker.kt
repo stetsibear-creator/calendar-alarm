@@ -138,7 +138,7 @@ private fun Ui.sample(key: String, hsv: FloatArray): () -> Unit {
 /** How everything looks. Each part is a dropdown of its own that holds all that belongs to it. */
 fun Ui.appearance(app: MainActivity, icons: Ui.() -> Unit) {
     fun part(key: String, title: String, under: String, build: Ui.() -> Unit) = subfold("look:$key", title, app.open, app::render, under, build)
-    part("colors", "Colors", "Boxes, buttons, selected things") {
+    part("colors", "Color schematics", "Boxes, buttons, selected things") {
         for (p in Theme.parts) if (!p.key.startsWith("line")) colorCard(app, p.key, p.name, p.use)
         twice(button("Reset all colors") {}, "Reset all colors?") {
             val p = Prefs(act)

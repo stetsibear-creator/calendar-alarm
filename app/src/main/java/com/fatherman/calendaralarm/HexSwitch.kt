@@ -6,11 +6,11 @@ import android.view.Gravity
 import android.widget.CompoundButton
 
 /** An on/off switch whose knob is the same six-sided shape as its track, so both ends fit. Words, if any, go on its left. */
-class HexSwitch(context: Context, private val ui: Ui, big: Boolean) : CompoundButton(context) {
-    private val wide = ui.dp(if (big) 100 else 58)
-    private val high = ui.dp(if (big) 54 else 32)
-    private val gap = ui.dp(if (big) 5 else 3)
-    private val rim = ui.dp(if (big) 3 else 2)
+class HexSwitch(context: Context, private val ui: Ui, private val big: Boolean) : CompoundButton(context) {
+    private val wide = ui.dp(if (big) 80 else 58)
+    private val high = ui.dp(if (big) 43 else 32)
+    private val gap = ui.dp(if (big) 4 else 3)
+    private val rim = ui.dp(2)
     private var endPad = 0
 
     init {
@@ -45,10 +45,11 @@ class HexSwitch(context: Context, private val ui: Ui, big: Boolean) : CompoundBu
         val left = width - endPad - wide
         val top = (height - high) / 2
         val track = ui.rounded(color, 40, Hex.POINTED)
-        track.setStroke(rim, Theme.fineLine, Hex.FINE)
+        // The big ones stand on a card and go with its border, the others are part of a row.
+        if (big) track.setStroke(rim, Theme.line, Hex.THIN) else track.setStroke(rim, Theme.fineLine, Hex.FINE)
         track.setBounds(left, top, left + wide, top + high)
         track.draw(canvas)
-        val inset = (rim * Theme.fineBorder).toInt() + gap
+        val inset = (rim * (if (big) Theme.border else Theme.fineBorder)).toInt() + gap
         val tall = high - 2 * inset
         val across = (tall * 1.15f).toInt()
         // The space beside a slanted end is as wide as the space above and below.
