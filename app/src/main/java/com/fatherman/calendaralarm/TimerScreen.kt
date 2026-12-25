@@ -20,6 +20,7 @@ class TimerScreen(private val app: MainActivity) {
         const val SOUND = "timerSound"
         const val LOADOUTS = "timerLoadouts"
         private const val MOST_RECENTS = 5
+        private const val PRESETS = 8
     }
 
     /** A timer that can be started again as it was: one of his loadouts, or a recent one. */
@@ -65,10 +66,15 @@ class TimerScreen(private val app: MainActivity) {
         }
     )
 
-    private fun presets() = read(
-        "presets",
-        """[{"s":60},{"s":180},{"s":300},{"s":600},{"s":900},{"s":1800}]"""
-    ).map { Preset(it.optString("name"), it.optInt("s")) }
+    /** Always at least [PRESETS]; what he set before stays in its place. */
+    private fun presets(): List<Preset> {
+        val own = read("presets", "[]").map { Preset(it.optString("name"), it.optInt("s")) }
+        val normal = listOf(60, 120, 180, 300, 600, 900, 1200, 1800)
+        // Untouched since there were six, or never set.
+        if (own.isEmpty() || own.map { it.seconds } == listOf(60, 180, 300, 600, 900, 1800) && own.all { it.name.isEmpty() }) return normal.map { Preset("", it) }
+        val more = normal.filter { n -> own.none { it.seconds == n } }.map { Preset("", it) }
+        return own + more.take((PRESETS - own.size).coerceAtLeast(0))
+    }
 
     private fun savePresets(list: List<Preset>) =
         write("presets", list.map { JSONObject().put("name", it.name).put("s", it.seconds) })
@@ -349,64 +355,56 @@ class TimerScreen(private val app: MainActivity) {
         }
     }
 
+    /** A tap starts one, a double tap changes it. The same room on both sides, below, and between the title and the first row. */
     private fun presetList(ui: Ui) = ui.card {
-        val head = hrow()
-        head.addView(label2("Presets", 17f), LinearLayout.LayoutParams(0, -2, 1f))
-        head.addView(iconButton(R.drawable.ic_edit, "Edit presets", Theme.accent) { editPresets(this) },
-            LinearLayout.LayoutParams(dp(56), dp(44)))
-        val list = presets()
-        if (list.isEmpty()) note("None yet")
-        list.chunked(3).forEach { three ->
-            val r = hrow(10)
-            for (i in 0 until 3) {
-                val p = three.getOrNull(i)
-                val cell = LinearLayout(act)
-                cell.gravity = Gravity.CENTER
-                if (p != null) {
-                    val b = label2(if (p.name.isEmpty()) lengthName(p.seconds) else p.name + "\n" + lengthName(p.seconds), 15f)
-                    b.gravity = Gravity.CENTER
-                    b.setTextColor(Theme.ink(Theme.raised))
-                    b.background = pressable(outlined(Theme.raised, 20, style = Hex.REGULAR), Theme.ink(Theme.raised))
-                    b.setOnClickListener { begin(app.timerName.trim().ifEmpty { p.name }, p.seconds) }
-                    cell.addView(b, LinearLayout.LayoutParams(dp(94), dp(102)))
+        val room = dp(13)
+        val side = room + (dp(2) * Theme.border).toInt()
+        box.setPadding(side, box.paddingTop, side, side)
+        val head = label2("Presets", 17f)
+        head.includeFontPadding = false
+        box.addView(head)
+        val grid = ShapeGrid(act, 4, dp(8))
+        // From the bottom of the letters, not of their line.
+        box.addView(grid, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = (room - head.paint.fontMetricsInt.descent).coerceAtLeast(0) })
+        presets().forEachIndexed { i, p ->
+            val b = label2(if (p.name.isEmpty()) lengthName(p.seconds) else p.name + "\n" + lengthName(p.seconds), if (p.name.isEmpty()) 15f else 12f)
+            b.gravity = Gravity.CENTER
+            b.maxLines = 2
+            b.setTextColor(Theme.ink(Theme.raised))
+            b.background = pressable(outlined(Theme.raised, 20, style = Hex.REGULAR), Theme.ink(Theme.raised))
+            b.contentDescription = p.name.ifEmpty { "Timer" } + " " + lengthName(p.seconds) + ", double tap to change"
+            // A tap waits a moment, in case a second one follows.
+            var waiting: Runnable? = null
+            b.setOnClickListener {
+                val first = waiting
+                if (first == null) waiting = Runnable {
+                    waiting = null
+                    begin(app.timerName.trim().ifEmpty { p.name }, p.seconds)
+                }.also { b.postDelayed(it, android.view.ViewConfiguration.getDoubleTapTimeout().toLong()) }
+                else {
+                    b.removeCallbacks(first)
+                    waiting = null
+                    changePreset(ui, i, p)
                 }
-                r.addView(cell, LinearLayout.LayoutParams(0, -2, 1f))
             }
+            grid.addView(b)
         }
     }
 
-    /** Choose which presets there are and drag them into order. */
-    private fun editPresets(ui: Ui) {
-        ui.sheet("Presets") { d, redraw ->
-            val list = presets()
-            dragList(list, { savePresets(it); redraw() }) { p, r ->
-                r.addView(label2(if (p.name.isEmpty()) lengthName(p.seconds) else p.name + "  " + lengthName(p.seconds), 16f),
-                    LinearLayout.LayoutParams(0, -2, 1f))
-                r.addView(iconButton(R.drawable.ic_trash, "Delete preset " + lengthName(p.seconds), Theme.dim) {
-                    savePresets(presets().filterIndexed { j, _ -> j != list.indexOf(p) })
-                    redraw()
-                }, LinearLayout.LayoutParams(dp(44), dp(44)))
-            }
-            wideButton(R.drawable.ic_add, "Preset", "Add a preset") { addPreset(this) { redraw() } }
-            button("Done", true) { d.dismiss() }
-        }.setOnDismissListener { app.render() }
-    }
-
-    private fun addPreset(ui: Ui, done: () -> Unit) {
-        var seconds = 300
-        var name = ""
-        ui.sheet("New preset") { d, _ ->
+    private fun changePreset(ui: Ui, at: Int, old: Preset) {
+        var seconds = old.seconds
+        var name = old.name
+        ui.sheet("Change preset") { d, _ ->
             durationWheels(this, seconds) { seconds = it }
             field(name, "Name (can be blank)").addTextChangedListener(afterText { name = it })
-            fun save() {
+            pictureRow(Choice(R.drawable.ic_close, "", "Cancel") { d.dismiss() }, Choice(0, "Save", main = true) {
                 if (seconds <= 0) app.toast("Set a time first")
                 else {
-                    savePresets(presets() + Preset(name.trim(), seconds))
+                    savePresets(presets().mapIndexed { i, p -> if (i == at) Preset(name.trim(), seconds) else p })
                     d.dismiss()
-                    done()
+                    app.render()
                 }
-            }
-            pictureRow(Choice(R.drawable.ic_close, "", "Cancel") { d.dismiss() }, Choice(0, "Save", main = true) { save() }, high = 56)
+            }, high = 56)
         }
     }
 }

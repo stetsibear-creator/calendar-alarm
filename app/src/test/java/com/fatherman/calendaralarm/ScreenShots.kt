@@ -703,6 +703,31 @@ class ScreenShots {
         app.prefs.customLook = false
     }
 
+    /** The presets in every shape; one tap starts, two change. */
+    @Test
+    fun presets() {
+        val app = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        app.prefs.customLook = true
+        fun key(s: String) = find(app.window.decorView) { it.text.toString() == s }!!
+        for ((kind, _) in Shapes.all) {
+            app.prefs.shape = kind
+            app.prefs.borderWidth = 6
+            app.reskin()
+            app.show(MainActivity.TIMER)
+            ShadowLooper.idleMainLooper()
+            save(app.window.decorView, "t_" + kind, 2600)
+        }
+        fun timers() = AlarmEngine.all(app).count { it.source == Alarm.SOURCE_TIMER }
+        key("20:00").performClick()
+        key("20:00").performClick()
+        dialog("t_change", 1500)
+        ShadowLooper.idleMainLooper(1, java.util.concurrent.TimeUnit.SECONDS)
+        org.junit.Assert.assertEquals("two taps start nothing", 0, timers())
+        key("2:00").performClick()
+        ShadowLooper.idleMainLooper(1, java.util.concurrent.TimeUnit.SECONDS)
+        org.junit.Assert.assertEquals(1, timers())
+    }
+
     /** Every puzzle in every shape on the ringing screen of his phone. */
     @Test
     @Config(sdk = [34], qualifiers = "w384dp-h832dp-xhdpi")
