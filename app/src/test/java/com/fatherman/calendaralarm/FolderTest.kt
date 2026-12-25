@@ -72,6 +72,14 @@ class FolderTest {
         assertEquals(setOf("x", "y"), AlarmLogic.switchPlan(none, "plan:x", true, now).on())
     }
 
+    @Test fun onlyWakeUpsBeforeTheLastOneAreDroppedWithIt() {
+        val last = plan("last", now).copy(role = Planner.WAKE_FINAL)
+        val before = plan("before", now - 1000).copy(role = Planner.WAKE, fireAt = now + 5000, snoozeCount = 1)
+        val moved = plan("moved", now + 9000).copy(role = Planner.WAKE)
+        assertEquals(setOf("before"), AlarmLogic.leftoverWakes(listOf(before, moved), listOf(last)))
+        assertFalse(AlarmLogic.staysWhenDone(last))
+    }
+
     @Test fun oneDayCanHaveSeveralGroups() {
         assertEquals("plan:2027-1-1", Planner.freeGroup("plan:2027-1-1", setOf("", "plan:2027-1-12")))
         assertEquals("plan:2027-1-1#3", Planner.freeGroup("plan:2027-1-1", setOf("plan:2027-1-1", "plan:2027-1-1#2")))
