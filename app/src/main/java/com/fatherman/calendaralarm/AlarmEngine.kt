@@ -185,7 +185,7 @@ object AlarmEngine {
         val rest = list.filter { it.id != id } + listOfNotNull(next)
         if (a.quiet) {
             s.addDone(listOf(id), now)
-            s.save(rest)
+            s.save(if (AlarmLogic.staysWhenDone(a)) rest + AlarmLogic.spent(a) else rest)
             AlarmLog.add(ctx, "NOTIFIED: " + a.title, AlarmLog.group(a))
             ChimeService.start(ctx, a)
             return false
@@ -224,7 +224,7 @@ object AlarmEngine {
         val extra = AlarmLogic.leftoverWakes(rest, ringing)
         s.addDone(ringing.map { it.id } + extra, System.currentTimeMillis())
         var keep = rest.filter { it.id !in extra } +
-            ringing.filter { AlarmLogic.staysWhenDone(it) }.map { AlarmLogic.spent(it) }
+            (ringing + rest.filter { it.id in extra }).filter { AlarmLogic.staysWhenDone(it) }.map { AlarmLogic.spent(it) }
         for (a in ringing) AlarmLog.add(ctx, "DISMISSED: " + a.title, AlarmLog.group(a))
         // Turning off "Set alarm reminder" is not an answer, so it comes back.
         val nag = ringing.firstOrNull { it.role == Planner.TOMORROW }
@@ -373,7 +373,9 @@ object AlarmEngine {
             val s = AlarmStore(ctx)
             val now = System.currentTimeMillis()
             followTimeZone(ctx, s)
-            val (stale, live) = s.load().partition { AlarmLogic.stalePlan(it, now) }
+            val all = s.load()
+            val finished = AlarmLogic.finishedNights(all, now)
+            val (stale, live) = all.partition { it.source == Alarm.SOURCE_PLAN && it.group in finished }
             if (stale.isNotEmpty()) s.save(live)
             val split = AlarmLogic.splitMissed(live, now, AlarmService.running)
             missed = split.missed

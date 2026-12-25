@@ -215,11 +215,13 @@ class AlarmsScreen(private val app: MainActivity) {
         val under = when {
             picked > 0 -> "$picked of ${list.size} selected"
             !on -> "Off"
-            wake.role == Planner.WAKE_FINAL -> (if (bed == null) "" else "Bedtime " + time.format(Date(bed)) + " \u00B7 ") + "Up at " + time.format(Date(wake.fireAt))
-            else -> "On"
+            wake.enabled && wake.role == Planner.WAKE_FINAL -> (if (bed == null) "" else "Bedtime " + time.format(Date(bed)) + " \u00B7 ") + "Up at " + time.format(Date(wake.fireAt))
+            // The wake-up itself is over or off: what still comes is named instead.
+            else -> list.filter { it.enabled }.minByOrNull { it.fireAt }!!.let { it.title + " at " + time.format(Date(it.fireAt)) }
         }
+        val ahead = if (wake.enabled) wake.fireAt else list.filter { it.enabled }.minOfOrNull { it.fireAt }
         val ticked = app.picking && key in app.pickedFolders
-        group(ui, true, key, f.name, under, list.size, if (on) wake.fireAt else null, { Picking.toggleFolder(app, key) }, ticked, { r ->
+        group(ui, true, key, f.name, under, list.size, ahead, { Picking.toggleFolder(app, key) }, ticked, { r ->
             if (app.picking) {
                 tick(r, ticked)
                 r.contentDescription = f.name + if (ticked) ", selected" else ", not selected"
@@ -379,7 +381,7 @@ class AlarmsScreen(private val app: MainActivity) {
             it.maxLines = lines
             it.ellipsize = android.text.TextUtils.TruncateAt.END
         })
-        val day = if (a.repeatDays > 0 || !a.enabled) AlarmLogic.shortRepeat(a) else dayText(a.fireAt)
+        val day = if (a.repeatDays > 0 || !a.enabled && !Picking.isPlan(a)) AlarmLogic.shortRepeat(a) else dayText(a.fireAt)
         if (folder.isEmpty()) words(a.title, 1)
         clockLine(this, col, a)
         if (folder.isNotEmpty()) words(a.title + " \u00B7 " + day, 2)

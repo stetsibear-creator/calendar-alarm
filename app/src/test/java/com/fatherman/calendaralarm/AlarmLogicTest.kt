@@ -166,7 +166,7 @@ class AlarmLogicTest {
     @Test fun onlyHisOneTimeAlarmsStayInTheListAfterRinging() {
         assertTrue(AlarmLogic.staysWhenDone(own("a", 0)))
         assertTrue(!AlarmLogic.staysWhenDone(own("a", 0, repeat = 1)))
-        assertTrue(!AlarmLogic.staysWhenDone(own("a", 0).copy(source = Alarm.SOURCE_PLAN)))
+        assertTrue(AlarmLogic.staysWhenDone(own("a", 0).copy(source = Alarm.SOURCE_PLAN)))
         assertTrue(!AlarmLogic.staysWhenDone(own("a", 0).copy(role = Planner.TOMORROW)))
     }
 

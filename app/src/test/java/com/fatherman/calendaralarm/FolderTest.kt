@@ -60,7 +60,8 @@ class FolderTest {
         assertEquals(setOf("a@1"), off.on())
         val on = AlarmLogic.switchPlan(off, "plan:x", true, now + 5000)
         assertEquals(setOf("late", "a@1"), on.on())
-        assertEquals(2, on.size)
+        assertEquals(3, on.size)
+        assertEquals(now + 1000, on.first { it.id == "early" }.fireAt)
         assertEquals(now + AlarmLogic.HOUR, on.first { it.id == "late" }.fireAt)
     }
 
@@ -77,7 +78,7 @@ class FolderTest {
         val before = plan("before", now - 1000).copy(role = Planner.WAKE, fireAt = now + 5000, snoozeCount = 1)
         val moved = plan("moved", now + 9000).copy(role = Planner.WAKE)
         assertEquals(setOf("before"), AlarmLogic.leftoverWakes(listOf(before, moved), listOf(last)))
-        assertFalse(AlarmLogic.staysWhenDone(last))
+        assertTrue(AlarmLogic.staysWhenDone(last))
     }
 
     @Test fun draggedOrderKeepsTheRest() {
@@ -95,11 +96,17 @@ class FolderTest {
         assertFalse(Planner.sameDay("plan:2027-1-12", "plan:2027-1-1"))
     }
 
-    @Test fun onlySwitchedOffPastWakeUpsAreCleared() {
-        assertTrue(AlarmLogic.stalePlan(plan("a", now - 1, on = false), now))
-        assertFalse(AlarmLogic.stalePlan(plan("a", now - 1), now))
-        assertFalse(AlarmLogic.stalePlan(plan("a", now + 1, on = false), now))
-        assertFalse(AlarmLogic.stalePlan(alarm("a@1", on = false, at = now - 1), now))
+    @Test fun aNightGoesOnlyWhenAllOfItIsOver() {
+        fun gone(vararg a: Alarm) = AlarmLogic.finishedNights(a.toList(), now)
+        assertEquals(setOf("plan:x"), gone(plan("a", now - 1, on = false), plan("b", now - 9, on = false)))
+        assertEquals(emptySet<String>(), gone(plan("a", now - 1, on = false), plan("b", now + 9)))
+        // One he switched off may still be switched on before its time.
+        assertEquals(emptySet<String>(), gone(plan("a", now - 1, on = false), plan("b", now + 9, on = false)))
+        assertEquals(emptySet<String>(), gone(plan("a", now - 1, on = false).copy(ringing = true)))
+        assertEquals(emptySet<String>(), gone(alarm("a@1", on = false, at = now - 1)))
+        val rung = AlarmLogic.spent(plan("a", now + 300_000).copy(eventStart = now - 1, snoozeCount = 1, label = "Get up"))
+        assertEquals(setOf("plan:x"), gone(rung))
+        assertEquals("Get up", rung.label)
     }
 
     private val folders = listOf(Folder("f", "F"), Folder("g", "G"))

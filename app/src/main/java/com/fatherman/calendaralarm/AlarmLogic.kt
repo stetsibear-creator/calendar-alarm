@@ -119,12 +119,15 @@ object AlarmLogic {
         return c.get(Calendar.HOUR_OF_DAY) * 60 + c.get(Calendar.MINUTE)
     }
 
-    /** A one-time alarm of his stays in the list, switched off, after it has rung, as in other clock apps. */
-    fun staysWhenDone(a: Alarm) = a.source == Alarm.SOURCE_REMINDER && a.repeatAt < 0 && a.role != Planner.TOMORROW
+    /**
+     * A one-time alarm of his stays in the list, switched off, after it has rung, as in other clock apps.
+     * A wake-up alarm does too, until all of its night are over.
+     */
+    fun staysWhenDone(a: Alarm) = a.source == Alarm.SOURCE_PLAN || a.source == Alarm.SOURCE_REMINDER && a.repeatAt < 0 && a.role != Planner.TOMORROW
 
     fun spent(a: Alarm): Alarm = a.copy(
-        enabled = false, ringing = false, ringingSince = 0L, snoozeCount = 0, fireAt = a.eventStart, label = "Reminder",
-        held = false
+        enabled = false, ringing = false, ringingSince = 0L, snoozeCount = 0, fireAt = a.eventStart,
+        label = if (a.source == Alarm.SOURCE_PLAN) a.label else "Reminder", held = false
     )
 
     /** The on/off switch of one of his alarms, snoozed and repeating copies included. */
@@ -167,23 +170,27 @@ object AlarmLogic {
         return if (on) out else out.map { if (series(it) in names && !it.ringing) it.copy(held = true) else it }
     }
 
-    /** The switch of one night's wake-up alarms. Times that passed while it was off are gone, never moved to another day. */
+    /** The switch of one night's wake-up alarms. Times that are over stay off, never moved to another day. */
     fun switchPlan(list: List<Alarm>, group: String, on: Boolean, now: Long): List<Alarm> {
         fun mine(a: Alarm) = a.source == Alarm.SOURCE_PLAN && a.group == group && !a.ringing
-        val left = list.filter { !(on && mine(it) && !it.enabled && it.fireAt <= now) }
         // Like a folder: on brings back just the ones that were on, or all of them if none is remembered.
-        val some = left.any { mine(it) && it.held }
-        return left.map {
+        val some = list.any { mine(it) && it.held && it.fireAt > now }
+        return list.map {
             when {
                 !mine(it) -> it
+                on && !it.enabled && it.fireAt <= now -> it.copy(held = false)
                 on -> it.copy(enabled = it.enabled || it.held || !some, held = false)
                 else -> it.copy(enabled = false, held = it.held || it.enabled)
             }
         }
     }
 
-    /** Switched-off wake-up alarms whose time is over; nothing else would ever clear them. */
-    fun stalePlan(a: Alarm, now: Long) = a.source == Alarm.SOURCE_PLAN && !a.enabled && !a.ringing && a.fireAt <= now
+    /** Rung, or switched off and past its time. */
+    private fun over(a: Alarm, now: Long) = !a.enabled && !a.ringing && a.fireAt <= now
+
+    /** The nights of which every alarm has rung or was off at its time: they go as a whole, none of their alarms before. */
+    fun finishedNights(list: List<Alarm>, now: Long): Set<String> =
+        list.filter { it.source == Alarm.SOURCE_PLAN }.groupBy { it.group }.filter { (_, l) -> l.all { over(it, now) } }.keys
 
     fun canStartRinging(a: Alarm?, now: Long): Boolean =
         a != null && a.enabled && !a.ringing && a.fireAt <= now + 2_000L
