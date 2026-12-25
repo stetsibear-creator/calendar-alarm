@@ -20,18 +20,17 @@ object Notices {
     private const val ID_MISSED = 43
     private const val ID_HEALTH = 44
     private const val CHANNEL_HEADS_UP = "headsup"
-    private const val CHANNEL_TIMER = "timer_live"
+    private const val CHANNEL_TIMER = "timer_line"
 
     /** A countdown that stays at the top of the notifications while a timer runs; swiped away, it comes back. */
     fun timer(ctx: Context, id: String, name: String, endsAt: Long) {
         try {
             val nm = ctx.getSystemService(NotificationManager::class.java)
-            nm.deleteNotificationChannel("timer")
             val channel = NotificationChannel(CHANNEL_TIMER, "Running timers", NotificationManager.IMPORTANCE_DEFAULT)
             channel.setSound(null, null)
             channel.enableVibration(false)
             channel.lockscreenVisibility = Notification.VISIBILITY_PUBLIC
-            nm.createNotificationChannel(channel)
+            quietly(nm, channel, "timer", "timer_live")
             // Android lets any notification be swiped away, so this one is put back when that happens.
             val back = PendingIntent.getBroadcast(
                 ctx, 6, Intent(ctx, TimerNoticeReceiver::class.java)
@@ -70,6 +69,20 @@ object Notices {
     }
 
     fun clearTimer(ctx: Context, id: String) = ctx.getSystemService(NotificationManager::class.java).cancel(id, 0)
+
+    /**
+     * Makes a channel for a notice that only shows how something is going: it puts no dot or number on the app's icon.
+     * Android keeps a channel as it was first made, so the [old] ones are taken away.
+     */
+    fun quietly(nm: NotificationManager, channel: NotificationChannel, vararg old: String) {
+        channel.setShowBadge(false)
+        nm.createNotificationChannel(channel)
+        for (id in old) try {
+            nm.deleteNotificationChannel(id)
+        } catch (_: Throwable) {
+            // Still in use by a running service; the next time then.
+        }
+    }
 
     fun createChannels(ctx: Context) {
         val nm = ctx.getSystemService(NotificationManager::class.java)

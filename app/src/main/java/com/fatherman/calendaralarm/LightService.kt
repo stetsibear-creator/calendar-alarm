@@ -24,7 +24,7 @@ class LightService : Service() {
         private const val EXTRA_FADE = "fade"
         private const val EXTRA_RESTART = "restart"
         private const val ACTION_STOP = "com.fatherman.calendaralarm.LIGHTS_STOP"
-        private const val CHANNEL = "lights"
+        private const val CHANNEL = "lights_line"
         private const val NOTIF_ID = 49
 
         /** [fade] is in seconds; -1 uses the length once saved with the scene. [restart] is for the Try buttons: start over even if this scene is already fading. */
@@ -164,7 +164,7 @@ class LightService : Service() {
     private fun goForeground() {
         try {
             val manager = getSystemService(NotificationManager::class.java)
-            manager.createNotificationChannel(NotificationChannel(CHANNEL, "Lights", NotificationManager.IMPORTANCE_LOW))
+            Notices.quietly(manager, NotificationChannel(CHANNEL, "Lights", NotificationManager.IMPORTANCE_LOW), "lights")
             val stop = PendingIntent.getForegroundService(
                 this, 7, Intent(this, LightService::class.java).setAction(ACTION_STOP),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT

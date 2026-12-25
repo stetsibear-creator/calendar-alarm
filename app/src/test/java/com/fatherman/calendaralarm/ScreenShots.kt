@@ -606,6 +606,8 @@ class ScreenShots {
         val n = org.robolectric.Shadows.shadowOf(s.get()).lastForegroundNotification
         org.junit.Assert.assertTrue(n.extras.getBoolean(android.app.Notification.EXTRA_COLORIZED))
         org.junit.Assert.assertEquals("Time left until Get in bed", n.extras.getCharSequence(android.app.Notification.EXTRA_TITLE).toString())
+        // Nothing on the app's icon.
+        org.junit.Assert.assertFalse(app.getSystemService(android.app.NotificationManager::class.java).getNotificationChannel(n.channelId).canShowBadge())
         val box = android.widget.FrameLayout(app)
         box.setBackgroundColor(n.color)
         @Suppress("DEPRECATION")

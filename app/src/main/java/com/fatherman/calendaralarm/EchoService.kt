@@ -21,7 +21,7 @@ class EchoService : Service() {
     companion object {
         private const val EXTRA_ECHO = "echo"
         private const val ACTION_PLAY = "com.fatherman.calendaralarm.ECHO_PLAY"
-        private const val CHANNEL = "echo"
+        private const val CHANNEL = "echo_line"
         private const val NOTIF_ID = 48
         private const val NOTIF_FAILED = 47
         /** The phone can be without internet for a moment after waking up. */
@@ -163,8 +163,10 @@ class EchoService : Service() {
 
     private fun goForeground() {
         try {
-            getSystemService(NotificationManager::class.java)
-                .createNotificationChannel(NotificationChannel(CHANNEL, "Play after dismiss", NotificationManager.IMPORTANCE_LOW))
+            Notices.quietly(
+                getSystemService(NotificationManager::class.java),
+                NotificationChannel(CHANNEL, "Play after dismiss", NotificationManager.IMPORTANCE_LOW), "echo"
+            )
             val n = Notification.Builder(this, CHANNEL).appIcon(this).setContentTitle("Playing after dismiss").build()
             if (Build.VERSION.SDK_INT < 34) {
                 startForeground(NOTIF_ID, n)

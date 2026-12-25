@@ -16,7 +16,7 @@ import java.util.Locale
 
 /** The time left until the next step of the night: get in bed, then sleep time, then WAKE UP NOW, or what he picked. */
 object Countdown {
-    private const val CHANNEL = "night_count"
+    private const val CHANNEL = "night_line"
     internal const val ID = 45
 
     /** The alarm to count down to: the first one still to come, of the first night, that is of a kind he picked. */
@@ -74,7 +74,7 @@ object Countdown {
         channel.setSound(null, null)
         channel.enableVibration(false)
         channel.lockscreenVisibility = Notification.VISIBILITY_PUBLIC
-        ctx.getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
+        Notices.quietly(ctx.getSystemService(NotificationManager::class.java), channel, "night_count")
     }
 
     /** The notice as it should be now, or null for none. Also plans the next change. [colored] only works for a running service. */
