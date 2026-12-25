@@ -270,26 +270,36 @@ class TonightScreen(private val app: MainActivity) {
             asking -> "Confirm"
             else -> "Start now from " + l.nameOf(from) + " (" + hoursText(l.toEnd(from.id)) + ")"
         }
-        val b = button(words, asking) {
+        /** Picks another alarm; a time that was filled in but not confirmed goes back first. */
+        fun change() {
+            Draft.undoFill()?.let { old -> pick { it.copy(readyAt = old) } }
+            choose()
+        }
+        val start = Choice(0, words, main = asking) {
             val t = android.os.SystemClock.uptimeMillis()
             val twice = t - Draft.tapped < 400L
             Draft.tapped = t
             when {
                 from == null -> choose()
-                twice -> {
-                    // The first of the two taps had already filled in the time.
-                    Draft.undoFill()?.let { old -> pick { it.copy(readyAt = old) } }
-                    choose()
-                }
+                // The first of the two taps had already filled in the time.
+                twice -> change()
                 else -> {
                     if (!asking) Draft.before = l.readyAt
                     fill(!asking)
                 }
             }
         }
-        b.setOnLongClickListener {
-            choose()
-            true
+        val r = if (from == null) pictureRow(start, high = 56)
+        else pictureRow(start, Choice(R.drawable.ic_edit, "", "Change the alarm it starts from") { change() }, high = 56)
+        (r.getChildAt(0) as android.widget.Button).let {
+            // Beside the pencil a long name goes onto a second line, a little smaller.
+            it.maxLines = 2
+            it.setPadding(dp(14), 0, dp(14), 0)
+            it.setAutoSizeTextTypeUniformWithConfiguration(11, 16, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
+            it.setOnLongClickListener {
+                change()
+                true
+            }
         }
     }
 

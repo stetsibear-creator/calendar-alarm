@@ -510,6 +510,15 @@ class ScreenShots {
         // The first press of "Start now from" fills in the time, the second settles it; until then nothing can be set.
         Loadouts.save(app, Loadouts.current(app).copy(from = Planner.BEDTIME))
         app.render()
+        shot("b_now", 2600)
+        // The pencil changes the alarm it starts from.
+        (picture(app.window.decorView, "Change the alarm it starts from")!!).performClick()
+        ShadowLooper.idleMainLooper()
+        org.robolectric.shadows.ShadowDialog.getLatestDialog().let { d ->
+            save(d.window!!.decorView, "b_now_pick", 1900)
+            d.dismiss()
+        }
+        ShadowLooper.idleMainLooper()
         tap("Start now from")
         shot("b_now_confirm", 2600)
         tap("Set these")
