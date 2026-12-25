@@ -18,77 +18,48 @@ import kotlin.math.hypot
 import kotlin.math.min
 import kotlin.math.sin
 
-/** The color choices, straight under the "Color schematics" title. */
-fun Ui.colorPanel(app: MainActivity) {
-    val key = app.colorKey
+/** One color as a dropdown: whatever else belongs to it, a sample, its wheel. Only one is open at a time. */
+private fun Ui.colorCard(app: MainActivity, key: String, title: String, under: String, more: Ui.() -> Unit = {}) = innerCard {
+    val isOpen = app.colorKey == key
     // Everything is painted again with the new colors.
-    val redraw: () -> Unit = { app.reskin() }
-    val swatches = HashMap<String, View>()
-    fun option(k: String, words: String, picture: android.graphics.drawable.Drawable) {
-        val r = LinearLayout(act)
-        r.orientation = LinearLayout.HORIZONTAL
-        r.gravity = Gravity.CENTER_VERTICAL
-        r.setPadding(dp(10), dp(8), dp(10), dp(8))
-        val on = k == key
-        r.background = rounded(Theme.surface, 14).also {
-            it.setStroke(dp(if (on) 3 else 2), if (on) Theme.fit(Theme.accent, Theme.surface) else Theme.line)
-        }
-        val sw = View(act)
-        sw.background = picture
-        swatches[k] = sw
-        r.addView(sw, LinearLayout.LayoutParams(dp(40), dp(40)).also { it.marginEnd = dp(12) })
-        val t = TextView(act)
-        t.text = words
-        t.textSize = 15f
-        t.setTextColor(Theme.fit(Theme.text, Theme.surface))
-        r.addView(t)
-        r.setOnClickListener {
-            // A second tap closes it, and the sample goes back to plain greys.
-            app.colorKey = if (on) "" else k
-            redraw()
-        }
-        box.addView(r, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = dp(8) })
+    fun toggle() {
+        app.colorKey = if (isOpen) "" else key
+        app.reskin()
     }
-    val shades = Theme.gradientOf(app)
-    val run = rounded(shades[0], 10, Hex.REGULAR).also {
-        if (shades.size > 1) it.gradient(*shades.toIntArray())
-        it.setStroke(dp(2), Theme.dim)
-    }
-    option("gradient", "Background\nColors, movement, fill", run)
-    if (key == "gradient") gradientControls(app, redraw)
-    option("font", "Font\nLetters and boldness", Letters(this))
-    if (key == "font") fontControls(app)
-    // Its color wheel opens right under its own row.
-    fun wheelHere() {
+    val dot = foldHead(title, under, isOpen, picture = swatch(this, Theme.colorOf(act, key))) { toggle() }
+    if (isOpen) {
+        more()
         val hsv = FloatArray(3)
         Color.colorToHSV(Theme.colorOf(act, key), hsv)
-        picker(key, hsv, redraw) { swatches[key]?.background = swatch(this, it) }
+        // The lines of the background are seen around the page itself.
+        val paint = if (key == "cell") ({}) else sample(key, hsv)
+        picker(key, hsv, { app.reskin() }) {
+            dot?.background = swatch(this, it)
+            paint()
+        }
     }
-    option("cell", "Shape borders\nColor of the background shapes' lines", swatch(this, Theme.colorOf(act, "cell")))
-    if (key == "cell") wheelHere()
-    for (part in Theme.parts) option(part.key, part.name + "\n" + part.use, swatch(this, Theme.colorOf(act, part.key)))
+    closeTab(box, "color:$key", title, isOpen) { toggle() }
+}
 
-    val editing = Theme.parts.any { it.key == key }
-    val hsv = FloatArray(3)
-    if (editing) Color.colorToHSV(Theme.colorOf(act, key), hsv)
-    // Plain greys, except the one kind of thing being edited.
+/** Plain greys, except the one kind of thing being edited. Gives back what paints it again. */
+private fun Ui.sample(key: String, hsv: FloatArray): () -> Unit {
     val demo = LinearLayout(act)
     demo.orientation = LinearLayout.VERTICAL
     demo.setPadding(dp(14), dp(8), dp(14), dp(14))
-    fun paintDemo() {
+    fun paint() {
         demo.removeAllViews()
-        fun shade(k: String, grey: String) = if (editing && k == key) Color.HSVToColor(hsv) else Color.parseColor(grey)
+        fun shade(k: String, grey: String) = if (k == key) Color.HSVToColor(hsv) else Color.parseColor(grey)
         val panel = shade("surface", "#262626")
         val fill = shade("raised", "#4A4A4A")
         val line = shade("line", "#8A8A8A")
         val mark = shade("accent", "#D0D0D0")
         demo.background = rounded(panel, 18).apply { setStroke(dp(3), shade("line2", "#6A6A6A")) }
-        fun sample(words: String, color: Int, words2: Int = Theme.ink(color)) {
+        fun piece(words: String, color: Int) {
             val t = TextView(act)
             t.text = words
             t.textSize = 15f
             t.gravity = Gravity.CENTER
-            t.setTextColor(words2)
+            t.setTextColor(Theme.ink(color))
             t.background = rounded(color, 14).apply { setStroke(dp(2), line) }
             demo.addView(t, LinearLayout.LayoutParams(-1, dp(44)).also { it.topMargin = dp(6) })
         }
@@ -98,8 +69,8 @@ fun Ui.colorPanel(app: MainActivity) {
         time.gravity = Gravity.CENTER
         time.setTextColor(mark)
         demo.addView(time, LinearLayout.LayoutParams(-1, -2))
-        sample("Button", fill)
-        sample("Selected", mark)
+        piece("Button", fill)
+        piece("Selected", mark)
         val bar = android.widget.SeekBar(act)
         bar.progress = 60
         seekLook(bar, mark, fill, line)
@@ -107,10 +78,33 @@ fun Ui.colorPanel(app: MainActivity) {
         demo.addView(bar, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = dp(6) })
         Fonts.dress(demo)
     }
-    paintDemo()
-    box.addView(demo, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = dp(12) })
+    paint()
+    box.addView(demo, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = dp(10) })
+    return ::paint
+}
 
-    fun reset() {
+/** How everything looks. Each part is a dropdown of its own that holds all that belongs to it. */
+fun Ui.appearance(app: MainActivity, icons: Ui.() -> Unit) {
+    fun part(key: String, title: String, under: String, build: Ui.() -> Unit) = subfold("look:$key", title, app.open, app::render, under, build)
+    part("colors", "Colors", "Boxes, buttons, selected things") {
+        for (p in Theme.parts) if (!p.key.startsWith("line")) colorCard(app, p.key, p.name, p.use)
+        twice(button("Reset all colors") {}, "Reset all colors?") {
+            val p = Prefs(act)
+            p.scheme = ""
+            p.setColorOverride("bg", "")
+            p.setColorOverride("cell", "")
+            for (one in Theme.parts) p.setColorOverride(one.key, "")
+            Theme.load(act)
+            app.reskin()
+        }
+    }
+    part("background", "Background", "Colors, movement, how shapes are filled") { gradientControls(app) }
+    part("shapes", "Shapes", "Which shape, corner softness") { shapeControls(app) }
+    part("borders", "Borders", "Width and color of each kind") { borderControls(app) }
+    part("glass", "See-through cards", "How solid they are") { glassControls(app) }
+    part("font", "Font", "Boldness, size, every font") { fontControls(app) }
+    part("icon", "App icon", "Picture and colors") { icons() }
+    panel("Everything in Appearance") {
         val r = hrow(8)
         fun half(words: String, run: () -> Unit) {
             val b = plainButton(words, false)
@@ -120,31 +114,13 @@ fun Ui.colorPanel(app: MainActivity) {
         half("Save as default") {
             Prefs(act).saveDefaultLook()
             app.toast("Saved as default")
-            redraw()
+            app.reskin()
         }
         if (Prefs(act).hasDefaultLook) half("Load default") {
             Prefs(act).loadDefaultLook()
             app.resize()
         }
-        twice(button("Reset all colors") {}, "Reset all colors?") {
-            val p = Prefs(act)
-            p.scheme = ""
-            p.setColorOverride("bg", "")
-            p.setColorOverride("cell", "")
-            for (part in Theme.parts) p.setColorOverride(part.key, "")
-            Theme.load(act)
-            redraw()
-        }
     }
-    if (!editing) {
-        reset()
-        return
-    }
-    picker(key, hsv, redraw) {
-        swatches[key]?.background = swatch(this, it)
-        paintDemo()
-    }
-    reset()
 }
 
 /** A color wheel and a darkness slider for one of the app's colors; [shown] hears every change while dragging. */
@@ -155,7 +131,7 @@ private fun Ui.picker(key: String, hsv: FloatArray, redraw: () -> Unit, shown: (
     hex.text = hexOf(Theme.colorOf(act, key))
     hex.gravity = Gravity.CENTER
     hex.textSize = 15f
-    hex.setTextColor(Theme.fit(Theme.text, Theme.surface))
+    hex.setTextColor(Theme.fit(Theme.text, back))
     fun changed(done: Boolean) {
         val c = Color.HSVToColor(hsv)
         Prefs(act).setColorOverride(key, hexOf(c))
@@ -189,29 +165,8 @@ private fun Ui.picker(key: String, hsv: FloatArray, redraw: () -> Unit, shown: (
     }
 }
 
-/** The letters "Aa" in the font in use, as a small picture. */
-private class Letters(ui: Ui) : android.graphics.drawable.Drawable() {
-    private val box = ui.rounded(Theme.raised, 10, Hex.REGULAR).also { it.setStroke(ui.dp(2), Theme.dim) }
-    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Theme.ink(Theme.raised)
-        textAlign = Paint.Align.CENTER
-        typeface = Fonts.bold
-    }
-    private val full = ui.dp(15).toFloat()
-    override fun draw(canvas: Canvas) {
-        box.bounds = bounds
-        box.draw(canvas)
-        paint.textSize = minOf(full, Shapes.inside(Theme.shape, bounds.width().toFloat(), bounds.height().toFloat()) * 0.95f)
-        canvas.drawText("Aa", bounds.exactCenterX(), bounds.exactCenterY() + Shapes.low(Theme.shape, bounds.width().toFloat(), bounds.height().toFloat()) - (paint.ascent() + paint.descent()) / 2, paint)
-    }
-    override fun setAlpha(alpha: Int) {}
-    override fun setColorFilter(colorFilter: android.graphics.ColorFilter?) {}
-    @Deprecated("Deprecated in Java")
-    override fun getOpacity() = android.graphics.PixelFormat.TRANSLUCENT
-}
-
-/** Which shape, how round its corners are, how wide borders are. */
-fun Ui.shapeControls(app: MainActivity) {
+/** Which shape, and how round its corners are. */
+private fun Ui.shapeControls(app: MainActivity) {
     val prefs = Prefs(act)
     for (some in Shapes.all.chunked(4)) {
         val r = hrow(8)
@@ -245,25 +200,35 @@ fun Ui.shapeControls(app: MainActivity) {
         }
     }
     space(8)
-    // The only pattern that can look like something solid.
-    if (Shapes.tiling(Theme.shape).shade.any { it != 0f }) switch("3D cubes in the background", prefs.depth) {
-        prefs.depth = it
-        app.reskin()
-    }
     var soft = prefs.softness
     slider("Corner softness", soft, 0, 10, { prefs.softness = soft; app.reskin() }, "") { soft = it }
-    var wide = prefs.borderWidth
-    var lines = prefs.cellBorder
-    var thick = prefs.thickBorder
-    // None of them moves another: the others keep the width they have now.
-    slider("Thin borders (buttons, rows, cards)", wide, 1, 15, {
-        prefs.cellBorder = lines
-        prefs.thickBorder = thick
-        prefs.borderWidth = wide
-        app.reskin()
-    }, "") { wide = it }
-    slider("Thick borders (pinned cards, tabs, pop-ups)", thick, 1, 15, { prefs.thickBorder = thick; app.reskin() }, "") { thick = it }
-    slider("Background shape borders", lines, 1, 10, { prefs.cellBorder = lines; app.reskin() }, "") { lines = it }
+}
+
+/** Each kind of border with its own width and color. */
+private fun Ui.borderControls(app: MainActivity) {
+    val prefs = Prefs(act)
+    val wide = prefs.borderWidth
+    val lines = prefs.cellBorder
+    val thick = prefs.thickBorder
+    fun Ui.width(now: Int, most: Int, keep: (Int) -> Unit) {
+        var new = now
+        slider("Width", now, 1, most, {
+            // None of them moves another: the others keep the width they have now.
+            prefs.cellBorder = lines
+            prefs.thickBorder = thick
+            prefs.borderWidth = wide
+            keep(new)
+            app.reskin()
+        }, "") { new = it }
+    }
+    colorCard(app, "line", "Thin borders", "Buttons, rows and cards") { width(wide, 15) { prefs.borderWidth = it } }
+    colorCard(app, "line2", "Thick borders", "Pinned cards, tabs and pop-ups") { width(thick, 15) { prefs.thickBorder = it } }
+    colorCard(app, "cell", "Background shape borders", "Lines between the moving shapes") { width(lines, 10) { prefs.cellBorder = it } }
+}
+
+/** How much of the background shows through the cards that let it through. */
+private fun Ui.glassControls(app: MainActivity) {
+    val prefs = Prefs(act)
     var solid = prefs.folderSolid
     // A piece of the real background with a see-through card on it, which follows the slider at once.
     val piece = android.widget.FrameLayout(act)
@@ -274,7 +239,7 @@ fun Ui.shapeControls(app: MainActivity) {
         sample.background = rounded(Theme.glass(Theme.surface, solid), 24).apply { setStroke(dp(3), Theme.thickLine) }
     }
     paint()
-    slider("See-through cards, how solid", solid, 0, 100, { prefs.folderSolid = solid; app.reskin() }) {
+    slider("How solid", solid, 0, 100, { prefs.folderSolid = solid; app.reskin() }) {
         solid = it
         paint()
     }
@@ -285,10 +250,12 @@ fun Ui.shapeControls(app: MainActivity) {
 /** How bold and how large, and every font by its own name, sorted by kind. */
 private fun Ui.fontControls(app: MainActivity) {
     val prefs = Prefs(act)
-    var bold = prefs.boldness
-    slider("Boldness", bold, 1, 9, { prefs.boldness = bold; app.reskin() }, "") { bold = it }
-    var size = prefs.fontSize
-    slider("Size", size, 70, 130, { prefs.fontSize = size; app.resize() }) { size = it }
+    panel("Letters") {
+        var bold = prefs.boldness
+        slider("Boldness", bold, 1, 9, { prefs.boldness = bold; app.reskin() }, "") { bold = it }
+        var size = prefs.fontSize
+        slider("Size", size, 70, 130, { prefs.fontSize = size; app.resize() }) { size = it }
+    }
     for ((kind, faces) in Fonts.kinds) {
         val mine = faces.firstOrNull { it.key == prefs.font }
         subfold("font:$kind", kind + if (mine == null) " (${faces.size})" else ": ${mine.name}", app.open, app::render) {
@@ -315,53 +282,62 @@ private fun Ui.fontControls(app: MainActivity) {
 }
 
 /** The moving page background: its colors, its speeds and how the shapes are filled. */
-private fun Ui.gradientControls(app: MainActivity, redraw: () -> Unit) {
+private fun Ui.gradientControls(app: MainActivity) {
     val prefs = Prefs(act)
     val shades = Theme.gradientOf(app)
     fun keep(list: List<Int>) {
         prefs.gradient = list.joinToString(",")
         app.reskin()
-        redraw()
     }
-    shades.withIndex().chunked(4).forEach { some ->
-        val r = hrow(8)
-        for ((i, color) in some) {
-            val dot = android.view.View(act)
-            dot.background = pressable(rounded(color, 20, Hex.REGULAR).apply { setStroke(dp(3), Theme.ink(Theme.surface)) }, Theme.ink(color))
-            dot.contentDescription = "Background color ${i + 1}"
-            dot.setOnClickListener {
-                sheet("Color ${i + 1}") { d, _ ->
-                    val buttons = arrayListOf(Choice(R.drawable.ic_close, "", "Cancel") { d.dismiss() })
-                    if (shades.size > 2) buttons.add(Choice(R.drawable.ic_trash, "", "Remove this color") {
-                        d.dismiss()
-                        keep(shades.filterIndexed { j, _ -> j != i })
-                    })
-                    buttons.add(Choice(0, "Change", main = true) {
-                        d.dismiss()
-                        pickColor("Color ${i + 1}", color) { new -> keep(shades.mapIndexed { j, x -> if (i == j) new or -0x1000000 else x }) }
-                    })
-                    pictureRow(*buttons.toTypedArray(), high = 56)
+    panel("Colors") {
+        shades.withIndex().chunked(4).forEach { some ->
+            val r = hrow(8)
+            for ((i, color) in some) {
+                val dot = android.view.View(act)
+                dot.background = pressable(rounded(color, 20, Hex.REGULAR).apply { setStroke(dp(3), Theme.ink(back)) }, Theme.ink(color))
+                dot.contentDescription = "Background color ${i + 1}"
+                dot.setOnClickListener {
+                    sheet("Color ${i + 1}") { d, _ ->
+                        val buttons = arrayListOf(Choice(R.drawable.ic_close, "", "Cancel") { d.dismiss() })
+                        if (shades.size > 2) buttons.add(Choice(R.drawable.ic_trash, "", "Remove this color") {
+                            d.dismiss()
+                            keep(shades.filterIndexed { j, _ -> j != i })
+                        })
+                        buttons.add(Choice(0, "Change", main = true) {
+                            d.dismiss()
+                            pickColor("Color ${i + 1}", color) { new -> keep(shades.mapIndexed { j, x -> if (i == j) new or -0x1000000 else x }) }
+                        })
+                        pictureRow(*buttons.toTypedArray(), high = 56)
+                    }
                 }
+                r.addView(dot, LinearLayout.LayoutParams(0, dp(56), 1f))
             }
-            r.addView(dot, LinearLayout.LayoutParams(0, dp(56), 1f))
+            repeat(4 - some.size) { r.addView(android.view.View(act), LinearLayout.LayoutParams(0, 1, 1f)) }
         }
-        repeat(4 - some.size) { r.addView(android.view.View(act), LinearLayout.LayoutParams(0, 1, 1f)) }
+        if (shades.size < 8) twice(button("+ Add a color") {}, "Add a color?") {
+            pickColor("New color", shades.last()) { keep(shades + (it or -0x1000000)) }
+        }
+        if (prefs.gradient.isNotEmpty()) twice(button("Reset gradient") {}, "Reset gradient?") {
+            prefs.gradient = ""
+            app.reskin()
+        }
     }
-    if (shades.size < 8) twice(button("+ Add a color") {}, "Add a color?") {
-        pickColor("New color", shades.last()) { keep(shades + (it or -0x1000000)) }
+    panel("Movement") {
+        var pace = prefs.gradientSpeed
+        var cells = prefs.hexSpeed
+        slider("Gradient speed", pace, 0, 10, { prefs.hexSpeed = cells; prefs.gradientSpeed = pace; app.reskin() }, "") { pace = it }
+        slider("Shape speed", cells, 0, 10, { prefs.hexSpeed = cells; app.reskin() }, "") { cells = it }
     }
-    if (prefs.gradient.isNotEmpty()) twice(button("Reset gradient") {}, "Reset gradient?") {
-        prefs.gradient = ""
-        app.reskin()
-        redraw()
-    }
-    var pace = prefs.gradientSpeed
-    var cells = prefs.hexSpeed
-    slider("Gradient speed", pace, 0, 10, { prefs.hexSpeed = cells; prefs.gradientSpeed = pace; app.reskin() }, "") { pace = it }
-    slider("Shape speed", cells, 0, 10, { prefs.hexSpeed = cells; app.reskin() }, "") { cells = it }
-    switch("Each shape has its own color", prefs.ownFill) {
-        prefs.ownFill = it
-        app.reskin()
+    panel("Fill of the shapes") {
+        switch("Each shape has its own color", prefs.ownFill) {
+            prefs.ownFill = it
+            app.reskin()
+        }
+        // The only pattern that can look like something solid.
+        if (Shapes.tiling(Theme.shape).shade.any { it != 0f }) switch("3D cubes in the background", prefs.depth) {
+            prefs.depth = it
+            app.reskin()
+        }
     }
 }
 

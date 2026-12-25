@@ -355,16 +355,18 @@ class Prefs(context: Context) {
         get() = sp.getInt("fontSize", 100).coerceIn(70, 130)
         set(v) = sp.edit().putInt("fontSize", v).apply()
 
-    /** Everything set under "Color schematics". */
+    /** Everything set under "Appearance", but not the app icon. */
     private val look = listOf("surface", "raised", "line", "line2", "accent", "bg", "cell", "alarmTop", "alarmBottom").map { "color_$it" } +
         listOf("scheme", "gradient", "gradientSpeed", "hexSpeed", "ownFill", "font", "boldness", "fontSize")
+    private val forms = listOf("shape", "softness", "borderWidth", "thickBorder", "cellBorder", "folderSolid", "depth")
 
     val hasDefaultLook get() = sp.contains("defaultLook")
 
     fun saveDefaultLook() {
         val o = org.json.JSONObject()
         val now = sp.all
-        for (k in look) now[k]?.let { o.put(k, it) }
+        for (k in look + forms) now[k]?.let { o.put(k, it) }
+        o.put("forms", true)
         sp.edit().putString("defaultLook", o.toString()).apply()
     }
 
@@ -375,7 +377,8 @@ class Prefs(context: Context) {
             return
         }
         val e = sp.edit()
-        for (k in look) when (val v = o.opt(k)) {
+        // A default saved before build 57 knows nothing of shapes and borders, so those stay as they are.
+        for (k in if (o.has("forms")) look + forms else look) when (val v = o.opt(k)) {
             is Int -> e.putInt(k, v)
             is Boolean -> e.putBoolean(k, v)
             is String -> e.putString(k, v)

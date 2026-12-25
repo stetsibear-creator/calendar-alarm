@@ -98,7 +98,7 @@ class ScreenShots {
             save(app.window.decorView, name, high)
         }
         // The normal look: every screen, with things open.
-        app.open.addAll(listOf("plan:x", "folder:f1", SettingsScreen.COLORS, SettingsScreen.SHAPES))
+        app.open.addAll(listOf("plan:x", "folder:f1"))
         app.reskin()
         shot("a_alarms", 3400)
         app.picking = true
@@ -111,14 +111,17 @@ class ScreenShots {
             app.open.remove(SettingsScreen.SETUP)
             shot("a_" + t.lowercase(), if (t == MainActivity.SETTINGS) 5600 else 2600)
         }
-        app.colorKey = "font"
+        app.open.addAll(listOf(SettingsScreen.COLORS, "look:colors", "look:background", "look:shapes"))
+        app.colorKey = "raised"
         app.render()
-        shot("a_settings_font", 5600)
-        app.colorKey = "gradient"
+        shot("a_settings_colors", 5600)
+        app.open.removeAll(setOf("look:colors", "look:background", "look:shapes"))
+        app.open.addAll(listOf("look:borders", "look:glass"))
+        app.colorKey = "line2"
         app.render()
-        shot("a_settings_background", 5600)
-        app.colorKey = "font"
-        app.open.addAll(listOf("font:Future", "font:Fun"))
+        shot("a_settings_borders", 5600)
+        app.open.removeAll(setOf("look:borders", "look:glass"))
+        app.open.addAll(listOf("look:font", "font:Future", "font:Fun"))
         app.render()
         shot("a_settings_fonts", 7800)
         // Closing the long dropdown from its bottom brings its title to the top.
@@ -135,12 +138,13 @@ class ScreenShots {
         save(app.window.decorView, "a_page", 1660)
         ShadowLooper.idleMainLooper(700, java.util.concurrent.TimeUnit.MILLISECONDS)
         save(app.window.decorView, "a_closed_from_below", 1660)
-        app.open.add(SettingsScreen.COLORS)
-        app.render()
-        app.open.removeAll(setOf("font:Future", "font:Fun"))
-        app.open.remove(SettingsScreen.SHAPES)
-        app.open.addAll(listOf(SettingsScreen.ECHO, SettingsScreen.CALENDAR, "Sounds", "Saved reminders", "App icon", "Top of the alarm list", "Quiet while I touch the screen"))
-        app.open.remove(SettingsScreen.COLORS)
+        app.open.removeAll(setOf("look:font", "font:Future", "font:Fun"))
+        SettingsScreen.uncover(app.open, SettingsScreen.ECHO)
+        org.junit.Assert.assertTrue(SettingsScreen.RINGING in app.open)
+        app.open.addAll(listOf(
+            SettingsScreen.CALENDAR, "Sounds", "Govee lights", "Puzzles", "Saved reminders", "Top of the alarm list", "top:tonight",
+            SettingsScreen.QUIET, SettingsScreen.COLORS, "look:icon"
+        ))
         app.render()
         shot("a_settings_all", 9000)
         app.show(MainActivity.ALARMS)
@@ -251,7 +255,7 @@ class ScreenShots {
             page("f_" + f.key, 2200)
         }
         p.font = "orbitron"
-        app.open.addAll(listOf(SettingsScreen.COLORS, SettingsScreen.SHAPES))
+        app.open.addAll(listOf(SettingsScreen.COLORS, "look:shapes", "look:borders"))
         p.shape = Shapes.FLORET
         app.reskin()
         app.show(MainActivity.SETTINGS)

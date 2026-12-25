@@ -48,7 +48,10 @@ fun Ui.fold(
     key: String, title: String, under: String, open: MutableSet<String>, redraw: () -> Unit,
     tag: TextView? = null, good: String = "", build: Ui.() -> Unit
 ) = card {
-    foldHead(key, title, under, open, redraw, tag, good)
+    foldHead(title, under, key in open, tag, good) {
+        if (!open.remove(key)) open.add(key)
+        redraw()
+    }
     if (key in open) build()
     closeTab(box, key, title, key in open) {
         open.remove(key)
@@ -57,13 +60,22 @@ fun Ui.fold(
 }
 
 /** The same, inside another panel. */
-fun Ui.subfold(key: String, title: String, open: MutableSet<String>, redraw: () -> Unit, build: Ui.() -> Unit) = innerCard {
-    foldHead(key, title, "", open, redraw, null, "")
+fun Ui.subfold(key: String, title: String, open: MutableSet<String>, redraw: () -> Unit, under: String = "", build: Ui.() -> Unit) = innerCard {
+    foldHead(title, under, key in open) {
+        if (!open.remove(key)) open.add(key)
+        redraw()
+    }
     if (key in open) build()
     closeTab(box, key, title, key in open) {
         open.remove(key)
         redraw()
     }
+}
+
+/** Settings that belong together, in a panel of their own with a title. It does not open or close. */
+fun Ui.panel(title: String, build: Ui.() -> Unit) = innerCard {
+    text(title, Theme.text, 15f, true)
+    build()
 }
 
 /**
@@ -74,16 +86,16 @@ fun Ui.closeTab(whole: LinearLayout, key: String, title: String, isOpen: Boolean
     val mark = "fold:$key"
     whole.tag = mark
     if (!isOpen) return
-    val t = label2("\u25B4", 20f)
+    val t = label2("\u25B4", 15f)
     t.gravity = Gravity.CENTER
     t.includeFontPadding = false
     t.contentDescription = "Close $title"
     t.background = pressable(outlined(Theme.buttonFill(back), 12, style = Hex.POINTED), Theme.ink(back))
     t.setTextColor(Theme.ink(Theme.buttonFill(back)))
     t.visibility = android.view.View.GONE
-    box.addView(t, LinearLayout.LayoutParams(dp(96), dp(36)).also {
+    box.addView(t, LinearLayout.LayoutParams(dp(96), dp(22)).also {
         it.gravity = Gravity.CENTER_HORIZONTAL
-        it.topMargin = dp(10)
+        it.topMargin = dp(6)
     })
     val much = act.resources.displayMetrics.heightPixels * 3 / 4
     whole.addOnLayoutChangeListener { _, _, top, _, bottom, _, _, _, _ ->
@@ -128,14 +140,18 @@ private fun Ui.lightUp(v: android.view.View) {
     a.start()
 }
 
-private fun Ui.foldHead(
-    key: String, title: String, under: String, open: MutableSet<String>, redraw: () -> Unit, tag: TextView?, good: String
-) {
+/** The title of a dropdown, always with its arrow. Open, it has the border of something selected. Gives back the view of [picture]. */
+fun Ui.foldHead(
+    title: String, under: String, isOpen: Boolean, tag: TextView? = null, good: String = "",
+    picture: android.graphics.drawable.Drawable? = null, toggle: () -> Unit
+): android.view.View? {
     val r = hrow()
     r.minimumHeight = dp(46)
     // Closed, the panel's own border is enough.
-    r.background = pressable(if (key in open) frame() else null, Theme.ink(back))
+    r.background = pressable(if (isOpen) frame(on = true) else null, Theme.ink(back))
     r.setPadding(dp(12), dp(6), dp(12), dp(6))
+    val shown = picture?.let { p -> android.view.View(act).also { it.background = p } }
+    if (shown != null) r.addView(shown, LinearLayout.LayoutParams(dp(40), dp(40)).also { it.marginEnd = dp(12) })
     val col = vcolumn(r)
     val top = LinearLayout(act)
     top.gravity = Gravity.CENTER_VERTICAL
@@ -144,12 +160,14 @@ private fun Ui.foldHead(
     col.addView(top)
     if (under.isNotEmpty()) col.addView(label2(under, 13f, Theme.dim))
     if (tag != null) r.addView(tag, LinearLayout.LayoutParams(-2, -2).also { it.marginEnd = dp(10) })
-    r.addView(label2(if (key in open) "\u25BE" else "\u25B8", 20f, Theme.dim))
-    r.setOnClickListener {
-        if (!open.remove(key)) open.add(key)
-        redraw()
-    }
+    r.addView(arrow(isOpen))
+    r.contentDescription = title + (if (under.isEmpty()) "" else ", $under") + if (isOpen) ", open" else ", closed"
+    r.setOnClickListener { toggle() }
+    return shown
 }
+
+/** The sign of everything that opens in place: to the side while closed, down while open. */
+fun Ui.arrow(isOpen: Boolean) = label2(if (isOpen) " \u25BE" else " \u25B8", 24f, Theme.text)
 
 fun afterText(change: (String) -> Unit) = object : android.text.TextWatcher {
     override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}

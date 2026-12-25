@@ -453,10 +453,12 @@ fun Ui.heroCard(onClick: (() -> Unit)? = null, fixed: Boolean = false, calm: Boo
 fun Ui.innerCard(build: Ui.() -> Unit) {
     val inner = LinearLayout(act)
     inner.orientation = LinearLayout.VERTICAL
-    inner.background = rounded(Theme.bg, 18).apply { setStroke(dp(2), edge()) }
-    inner.setPadding(dp(14), dp(10), dp(14), dp(10))
+    // One inside another takes turns between two shades, so each level can be told apart.
+    val fill = if (back == Theme.bg) Theme.surface else Theme.bg
+    inner.background = rounded(fill, 18).apply { setStroke(dp(2), edge()) }
+    inner.setPadding(dp(12), dp(10), dp(12), dp(10))
     box.addView(inner, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = dp(12) })
-    Ui(act, inner, Theme.bg).build()
+    Ui(act, inner, fill).build()
 }
 
 fun View.dimIf(off: Boolean) {

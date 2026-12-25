@@ -111,7 +111,7 @@ class MainActivity : Activity() {
             before = it.getString("before") ?: ALARMS
             startAt = it.getInt("scroll")
         }
-        if (savedInstanceState == null) intent.getStringExtra(EXTRA_PANEL)?.let { open.add(it) }
+        if (savedInstanceState == null) intent.getStringExtra(EXTRA_PANEL)?.let { SettingsScreen.uncover(open, it) }
         val root = LinearLayout(this)
         root.orientation = LinearLayout.VERTICAL
         root.background = Theme.background(resources.displayMetrics.density)
@@ -469,7 +469,7 @@ class MainActivity : Activity() {
 
     /** Settings, opened at one panel. */
     fun settings(panel: String) {
-        open.add(panel)
+        SettingsScreen.uncover(open, panel)
         show(SETTINGS)
     }
 

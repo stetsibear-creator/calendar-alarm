@@ -23,9 +23,16 @@ class SettingsScreen(private val app: MainActivity) {
         const val SETUP = "Permissions"
         const val CALENDAR = "Google Calendar alarms"
         const val ECHO = "Play after dismiss"
+        const val QUIET = "Quiet while I touch the screen"
         const val LOG = "Alarm log"
-        const val COLORS = "Color schematics"
-        const val SHAPES = "Shapes, corners, borders"
+        const val RINGING = "When an alarm rings"
+        const val COLORS = "Appearance"
+
+        /** Opens [panel] and the one it lies in. */
+        fun uncover(open: MutableSet<String>, panel: String) {
+            open.add(panel)
+            if (panel == ECHO) open.add(RINGING)
+        }
     }
 
     private val prefs = app.prefs
@@ -44,49 +51,53 @@ class SettingsScreen(private val app: MainActivity) {
                 }
             }
         }
-        topEntries(ui)
-        sound(ui)
-        ui.section("Quiet while I touch the screen", app.open, app::render) {
-            quietTimes(this)
+        ui.fold(RINGING, RINGING, "Sounds, play after dismiss, lights, puzzles", app.open, app::render) {
+            sound(this)
+            subfold(ECHO, ECHO, app.open, app::render) { echoSettings(app) }
+            subfold("Govee lights", "Govee lights", app.open, app::render) { lightSettings(app) }
+            subfold("Puzzles", "Puzzles", app.open, app::render, "Quiet time, saved reminders") {
+                subfold(QUIET, QUIET, app.open, app::render) { quietTimes(this) }
+                reminders(this)
+            }
         }
-        reminders(ui)
-        ui.section("Govee lights", app.open, app::render) { lightSettings(app) }
-        ui.section(ECHO, app.open, app::render) { echoSettings(app) }
         calendar(ui)
+        topEntries(ui)
+        ui.fold(COLORS, COLORS, "Colors, background, shapes, borders, font, app icon", app.open, app::render) {
+            appearance(app) { icons(this) }
+        }
         log(ui)
-        ui.section(SHAPES, app.open, app::render) { shapeControls(app) }
-        colors(ui)
-        icons(ui)
     }
 
     /** Show, hide and rename the two fixed entries. One that is on cannot be hidden. */
-    private fun topEntries(ui: Ui) = ui.section("Top of the alarm list", app.open, app::render) {
-        fun entry(name: String, shown: Boolean, on: Boolean, why: String, show: (Boolean) -> Unit, rename: (String) -> Unit) {
-            switch("Show " + name, shown) {
-                if (!it && on) confirm("You can't hide \"$name\" while it is on. $why", "OK") {}
-                else show(it)
-                app.render()
-            }
-            setting("Rename", name) {
-                askText("New name (empty = normal name)", name) { new ->
-                    rename(new)
+    private fun topEntries(ui: Ui) = ui.fold(
+        "Top of the alarm list", "Top of the alarm list", prefs.tonightName + ", " + prefs.reminderName, app.open, app::render
+    ) {
+        fun entry(key: String, name: String, shown: Boolean, on: Boolean, why: String, show: (Boolean) -> Unit, rename: (String) -> Unit) =
+            subfold("top:$key", name, app.open, app::render) {
+                switch("Show in the alarm list", shown) {
+                    if (!it && on) confirm("You can't hide \"$name\" while it is on. $why", "OK") {}
+                    else show(it)
                     app.render()
                 }
+                setting("Name", name) {
+                    askText("New name (empty = normal name)", name) { new ->
+                        rename(new)
+                        app.render()
+                    }
+                }
             }
-        }
-        val reminder = prefs.reminderName
         entry(
-            reminder, prefs.showReminder, prefs.tomorrowAt >= 0,
+            "tonight", prefs.tonightName, prefs.showTonight,
+            AlarmEngine.all(app).any { it.source == Alarm.SOURCE_PLAN && it.enabled },
+            "Turn off the switch on its wake-up group on the Alarms tab first.", { prefs.showTonight = it }
+        ) { prefs.tonightName = it }
+        entry(
+            "reminder", prefs.reminderName, prefs.showReminder, prefs.tomorrowAt >= 0,
             "Turn off its switch on the Alarms tab first.", { prefs.showReminder = it }
         ) {
             prefs.reminderName = it
             AlarmEngine.ensureTomorrow(app)
         }
-        entry(
-            prefs.tonightName, prefs.showTonight,
-            AlarmEngine.all(app).any { it.source == Alarm.SOURCE_PLAN && it.enabled },
-            "Turn off the switch on its wake-up group on the Alarms tab first.", { prefs.showTonight = it }
-        ) { prefs.tonightName = it }
     }
 
     /** The usual length, and five quick buttons: a tap loads one, a double tap changes it. */
@@ -150,11 +161,7 @@ class SettingsScreen(private val app: MainActivity) {
         }
     }
 
-    private fun colors(ui: Ui) = ui.section(COLORS, app.open, app::render) {
-        colorPanel(app)
-    }
-
-    private fun icons(ui: Ui) = ui.section("App icon", app.open, app::render) {
+    private fun icons(ui: Ui) = with(ui) {
         val count = IconList.colors.size
         val picture = IconList.picture(prefs.iconIndex)
         val color = IconList.color(prefs.iconIndex)
@@ -163,12 +170,12 @@ class SettingsScreen(private val app: MainActivity) {
             app.toast("Icon will change after you leave the app.")
             app.render()
         }
-        ui.iconGrid(listOf(prefs.iconIndex), 1, 96, { IconList.pictures[picture] + ", " + IconList.colors[color] }, { false }) {}
+        iconGrid(listOf(prefs.iconIndex), 1, 96, { IconList.pictures[picture] + ", " + IconList.colors[color] }, { false }) {}
         label("PICTURE")
-        ui.iconGrid(IconList.pictures.indices.map { IconList.number(it, color) }, 4, 68,
+        iconGrid(IconList.pictures.indices.map { IconList.number(it, color) }, 4, 68,
             { IconList.pictures[IconList.picture(it)] }, { it == prefs.iconIndex }) { choose(IconList.picture(it), color) }
         label("ICON COLORS")
-        ui.iconGrid((0 until count).map { IconList.number(picture, it) }, 4, 56,
+        iconGrid((0 until count).map { IconList.number(picture, it) }, 4, 56,
             { IconList.colors[IconList.color(it)] }, { it == prefs.iconIndex }) { choose(picture, IconList.color(it)) }
     }
 
@@ -197,7 +204,7 @@ class SettingsScreen(private val app: MainActivity) {
     }
 
     /** The lines he can drop into an alarm's "Type reminders" puzzle. */
-    private fun reminders(ui: Ui) = ui.section("Saved reminders", app.open, app::render) {
+    private fun reminders(ui: Ui) = ui.subfold("Saved reminders", "Saved reminders", app.open, app::render) {
         savedReminders(app::render) { item ->
             sheet("Reminder") { d, _ ->
                 var text = item.text
@@ -225,7 +232,7 @@ class SettingsScreen(private val app: MainActivity) {
         }
     }
 
-    private fun sound(ui: Ui) = ui.section("Sounds", app.open, app::render) {
+    private fun sound(ui: Ui) = ui.subfold("Sounds", "Sounds", app.open, app::render) {
         val current = if (prefs.soundKey in Sounds.ordered(app)) prefs.soundKey else Sounds.builtins[0].key
         soundList(current, false, { Ring(sound = it, loudness = prefs.loudness) }, app::render) {
             prefs.soundKey = it
@@ -234,41 +241,46 @@ class SettingsScreen(private val app: MainActivity) {
     }
 
     private fun calendar(ui: Ui) = ui.section(CALENDAR, app.open, app::render) {
-        switch("Ring when the event starts", prefs.alarmAtStart) {
-            prefs.alarmAtStart = it
-            app.refreshAsync()
-        }
-        switch("Also ring at each reminder set on the event", prefs.useReminders) {
-            prefs.useReminders = it
-            app.refreshAsync()
-        }
-        switch("Alarm for all-day events", prefs.allDayEnabled) {
-            prefs.allDayEnabled = it
-            app.refreshAsync()
-        }
-        setting("All-day alarm time", clockText(prefs.allDayMinutes)) {
-            askTime(prefs.allDayMinutes) {
-                prefs.allDayMinutes = it
+        calendars(this)
+        panel("When they ring") {
+            switch("Ring when the event starts", prefs.alarmAtStart) {
+                prefs.alarmAtStart = it
+                app.refreshAsync()
+            }
+            switch("Also ring at each reminder set on the event", prefs.useReminders) {
+                prefs.useReminders = it
                 app.refreshAsync()
             }
         }
-        switch("Also use the reminders on all-day events", prefs.allDayUseReminders) {
-            prefs.allDayUseReminders = it
-            app.refreshAsync()
-        }
-        label("REMIND ME LATER BUTTONS (TAP TO CHANGE)")
-        val later = prefs.laterMinutes
-        later.withIndex().chunked(3).forEach { three ->
-            row(*three.map { (i, m) ->
-                hoursText(m) to {
-                    askNumber("Remind me later in (minutes)", m, 1, 10_080, listOf(5, 15, 30, 60, 300, 1440)) { n ->
-                        prefs.laterMinutes = later.mapIndexed { j, x -> if (i == j) n else x }
-                        app.render()
-                    }
+        panel("All-day events") {
+            switch("Alarm for all-day events", prefs.allDayEnabled) {
+                prefs.allDayEnabled = it
+                app.refreshAsync()
+            }
+            setting("All-day alarm time", clockText(prefs.allDayMinutes)) {
+                askTime(prefs.allDayMinutes) {
+                    prefs.allDayMinutes = it
+                    app.refreshAsync()
                 }
-            }.toTypedArray())
+            }
+            switch("Also use the reminders on all-day events", prefs.allDayUseReminders) {
+                prefs.allDayUseReminders = it
+                app.refreshAsync()
+            }
         }
-        calendars(this)
+        panel("\"Remind me later\" buttons (tap to change)") {
+            val later = prefs.laterMinutes
+            later.withIndex().chunked(3).forEach { three ->
+                row(*three.map { (i, m) ->
+                    hoursText(m) to {
+                        askNumber("Remind me later in (minutes)", m, 1, 10_080, listOf(5, 15, 30, 60, 300, 1440)) { n ->
+                            prefs.laterMinutes = later.mapIndexed { j, x -> if (i == j) n else x }
+                            app.render()
+                        }
+                    }
+                }.toTypedArray())
+            }
+        }
     }
 
     /** Opens the exact phone setting, or permission question, for one problem. */

@@ -40,7 +40,7 @@ fun Ui.expander(
     v.maxLines = 2
     v.ellipsize = android.text.TextUtils.TruncateAt.END
     r.addView(v, LinearLayout.LayoutParams(0, -2, 1f).also { it.marginStart = dp(12) })
-    r.addView(label2(if (isOpen) "  \u25BE" else "  \u25B8", 18f, Theme.dim))
+    r.addView(arrow(isOpen))
     r.contentDescription = "$title, $value" + if (warn.isEmpty()) "" else ", $warn"
     r.setOnClickListener {
         if (!open.remove(key)) open.add(key)
@@ -152,7 +152,7 @@ fun Ui.ringRows(current: Ring, open: MutableSet<String>, redraw: () -> Unit, can
     val lightFade = if (r.lightFade >= 0) r.lightFade else (scene?.fadeMinutes ?: 0) * 60
     val lights = if (scene == null) "Off" else scene.name + if (lightFade > 0) " \u00B7 over ${fadeText(lightFade)}" else ""
     expander("lights", "Govee lights", lights, open, redraw) {
-        if (scenes.isEmpty()) note("No scenes yet (gear, Govee lights)")
+        if (scenes.isEmpty()) note("No scenes yet (Settings, When an alarm rings, Govee lights)")
         else {
             chips(listOf("" to "Off") + scenes.map { it.id to it.name }, scene?.id ?: "") { set(r.copy(scene = it, lightFade = lightFade)) }
             if (scene != null) {

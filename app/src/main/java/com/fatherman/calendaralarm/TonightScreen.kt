@@ -139,11 +139,13 @@ class TonightScreen(private val app: MainActivity) {
         }
 
         ui.card {
-            wideButton(if (editing) R.drawable.ic_close else R.drawable.ic_edit, if (editing) "Close" else "Edit loadout") {
+            fun toggle() {
                 app.editingLoadout = if (editing) null else l.id
                 app.render()
             }
+            foldHead("Edit loadout", "", editing) { toggle() }
             if (editing) settings(this, l, ready, somewhere, all.size)
+            closeTab(box, "loadout:edit", "Edit loadout", editing) { toggle() }
         }
 
         // Named by its day: after midnight, "tomorrow" would be unclear.
