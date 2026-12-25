@@ -371,13 +371,16 @@ class AlarmsScreen(private val app: MainActivity) {
             }
         }
         val col = vcolumn(r)
-        clockLine(this, col, a, folder.isEmpty())
-        // Its name and when it rings, nothing else, in the color of the time above it.
-        val day = if (a.repeatDays > 0 || !a.enabled) AlarmLogic.shortRepeat(a) else dayText(a.fireAt)
-        col.addView(label2(a.title + " · " + day, 14.3f, if (a.enabled) Theme.text else Theme.dim).also {
-            it.maxLines = 2
+        // White like the time, or faded with it. On its own the name stands above the time; in a folder that place is taken.
+        val ink = if (a.enabled) Theme.text else Theme.dim
+        fun words(s: String, lines: Int) = col.addView(label2(s, 14.3f, ink).also {
+            it.maxLines = lines
             it.ellipsize = android.text.TextUtils.TruncateAt.END
         })
+        val day = if (a.repeatDays > 0 || !a.enabled) AlarmLogic.shortRepeat(a) else dayText(a.fireAt)
+        if (folder.isEmpty()) words(a.title, 1)
+        clockLine(this, col, a, folder.isEmpty())
+        words(if (folder.isEmpty()) day else a.title + " \u00B7 " + day, 2)
         val picking = app.picking
         fun toggle() = Picking.toggleAlarm(app, a)
         if (picking) {
