@@ -661,6 +661,83 @@ class ScreenShots {
         }
     }
 
+    /** Every puzzle in every shape on the ringing screen of his phone. */
+    @Test
+    @Config(sdk = [34], qualifiers = "w384dp-h832dp-xhdpi")
+    fun boards() {
+        val app = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        Govee.saveScenes(app, listOf(LightScene("s", "Morning")))
+        val page = android.widget.LinearLayout(app)
+        page.orientation = android.widget.LinearLayout.VERTICAL
+        page.setPadding(30, 30, 30, 30)
+        page.setBackgroundColor(Theme.surface)
+        Ui(app, page, Theme.surface).ringRows(
+            Ring(scene = "s", lightFade = 360, lightWhen = Ring.LIGHTS_LATER), mutableSetOf("lights"), {}, canAgain = true, upNow = 0
+        ) {}
+        Fonts.dress(page)
+        save(page, "p_lights", 1800)
+        for ((kind, _) in Shapes.all) for (spec in listOf("math", "memory:easy", "memory:medium", "memory:hard", "tiles")) {
+            app.prefs.shape = kind
+            val now = System.currentTimeMillis()
+            AlarmStore(app).save(listOf(Alarm("rem:r@$now", Alarm.SOURCE_REMINDER, "WAKE UP NOW", "Reminder", now, now, ringing = true, ringingSince = now, puzzle = spec)))
+            val a = Robolectric.buildActivity(AlarmActivity::class.java).setup().get()
+            ShadowLooper.idleMainLooper()
+            find(a.window.decorView) { it.text.startsWith("Dismiss:") }?.performClick()
+            ShadowLooper.idleMainLooper()
+            save(a.window.decorView, "p_" + kind + "_" + spec.replace(":", "_"), 1664)
+            a.finish()
+        }
+    }
+
+    /** Whatever is picked under Govee lights comes and goes as it was set. */
+    @Test
+    fun lightTiming() {
+        val app = org.robolectric.RuntimeEnvironment.getApplication()
+        val sent = org.robolectric.Shadows.shadowOf(app)
+        fun lamp(): Int? {
+            var out: Int? = null
+            while (true) {
+                val i = sent.nextStartedService ?: return out
+                if (i.component?.className?.endsWith(".LightService") == true) out = i.getIntExtra("fade", -9)
+            }
+        }
+        val now = System.currentTimeMillis()
+        val r = Ring(scene = "s", lightFade = 360, lightWhen = Ring.LIGHTS_END)
+        fun a(at: Long, ring: Ring) = Alarm("rem:l@1", Alarm.SOURCE_REMINDER, "L", "Reminder", at, at, ring = ring)
+        fun fresh() { Prefs(app).lightsAhead = ""; lamp() }
+        fresh()
+        LightsAhead.sync(app, listOf(a(now + 600_000, r)), now)
+        org.junit.Assert.assertEquals(null, lamp())
+        LightsAhead.sync(app, listOf(a(now + 600_000, r)), now + 240_000)
+        org.junit.Assert.assertEquals(360, lamp())
+        LightsAhead.sync(app, listOf(a(now + 600_000, r)), now + 250_000)
+        org.junit.Assert.assertEquals("begun only once", null, lamp())
+        LightsAhead.rang(app, a(now + 600_000, r), r)
+        org.junit.Assert.assertEquals("not again when it rings", null, lamp())
+        // Set only 2 minutes ahead, it is still done in time.
+        fresh()
+        LightsAhead.sync(app, listOf(a(now + 120_000, r)), now)
+        org.junit.Assert.assertEquals(120, lamp())
+        // Done 10 minutes after: begins 4 minutes after the alarm, which is gone by then.
+        fresh()
+        val later = r.copy(lightWhen = Ring.LIGHTS_LATER, lightEnd = 10)
+        LightsAhead.rang(app, a(now, later), later)
+        org.junit.Assert.assertEquals(null, lamp())
+        LightsAhead.sync(app, emptyList(), now + 239_000)
+        org.junit.Assert.assertEquals(null, lamp())
+        LightsAhead.sync(app, emptyList(), now + 240_000)
+        org.junit.Assert.assertEquals(360, lamp())
+        // Waits until it is turned off.
+        fresh()
+        val off = r.copy(lightWhen = Ring.LIGHTS_DISMISS)
+        LightsAhead.sync(app, listOf(a(now + 1_000, off)), now)
+        LightsAhead.rang(app, a(now, off), off)
+        org.junit.Assert.assertEquals(null, lamp())
+        LightsAhead.dismissed(app, listOf(a(now, off)))
+        org.junit.Assert.assertEquals(360, lamp())
+        fresh()
+    }
+
     /** The ringing screen with everything that makes it crowded, at the height of his phone. */
     @Test
     @Config(sdk = [34], qualifiers = "w384dp-h832dp-xhdpi")

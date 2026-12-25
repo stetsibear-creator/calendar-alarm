@@ -11,6 +11,26 @@ data class LightScene(val id: String, val name: String, val fadeMinutes: Int = 0
 /** What a bulb is doing now. [rgb] is null when Govee does not say. */
 data class BulbState(val on: Boolean, val brightness: Int, val rgb: Int?)
 
+/** When the lights of an alarm change. No Android code. */
+object LightTimes {
+    /** One change: from [start] on, done at [end]. [key] tells it from the others. */
+    data class Change(val key: String, val scene: String, val start: Long, val end: Long)
+
+    /** The change [a] makes by the clock, or null if it only follows the ringing or the dismissing. [seconds] is how long it takes. */
+    fun change(a: Alarm, r: Ring, seconds: Int): Change? {
+        if (a.quiet || r.scene.isEmpty()) return null
+        val end = a.fireAt + when (r.lightWhen) {
+            Ring.LIGHTS_END -> 0L
+            Ring.LIGHTS_LATER -> r.lightEnd * AlarmLogic.MINUTE
+            else -> return null
+        }
+        return Change(a.id + "@" + a.fireAt, r.scene, end - seconds * 1000L, end)
+    }
+
+    /** True the first time an alarm rings, not when it was snoozed, put off or asked "Are you up?". */
+    fun fresh(a: Alarm) = a.snoozeCount == 0 && a.upAt == 0L && a.label != "Not done yet" && !a.id.startsWith("nag:")
+}
+
 object Fade {
     class Step(val atMs: Long, val brightness: Int, val part: Float)
 
@@ -18,13 +38,25 @@ object Fade {
     const val GAP = 8
     const val COLOR_GAP = 15
 
-    /** Even steps from [from] to [target], up or down, over [seconds]. None when nothing changes. */
+    /**
+     * Steps from [from] to [target], up or down, over [seconds], that look even: an eye sees the first few percent as a big change
+     * and the last forty as nearly none, so equal percents look finished long before the end. None when nothing changes.
+     */
     fun steps(from: Int, target: Int, seconds: Int, color: Boolean = false): List<Step> {
         if (seconds <= 0) return listOf(Step(0, target, 1f))
-        var n = (seconds / if (color) COLOR_GAP else GAP).coerceIn(1, 60)
-        if (!color) n = minOf(n, kotlin.math.abs(target - from))
-        return (1..n).map { Step(seconds * 1000L * it / n, from + (target - from) * it / n, it.toFloat() / n) }
+        if (!color && from == target) return emptyList()
+        val n = (seconds / if (color) COLOR_GAP else GAP).coerceIn(1, 60)
+        val a = Math.pow(from / 100.0, 1 / EYE)
+        val b = Math.pow(target / 100.0, 1 / EYE)
+        var last = from
+        return (1..n).mapNotNull {
+            val now = if (it == n) target else Math.round(100 * Math.pow(a + (b - a) * it / n, EYE)).toInt().coerceIn(1, 100)
+            // Nothing to send while the number stays the same.
+            if (!color && now == last && it < n) null else Step(seconds * 1000L * it / n, now, it.toFloat() / n).also { last = now }
+        }
     }
+
+    private const val EYE = 2.2
 
     fun mix(a: Int, b: Int, part: Float): Int {
         var out = 0

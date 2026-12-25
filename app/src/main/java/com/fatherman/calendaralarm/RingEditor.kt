@@ -170,7 +170,11 @@ fun Ui.ringRows(
     val scene = scenes.firstOrNull { it.id == r.scene }
     // Until he sets it here, an alarm keeps the fade that was saved with its scene.
     val lightFade = if (r.lightFade >= 0) r.lightFade else (scene?.fadeMinutes ?: 0) * 60
-    val lights = if (scene == null) "Off" else scene.name + if (lightFade > 0) " \u00B7 over ${fadeText(lightFade)}" else ""
+    val lights = if (scene == null) "Off" else scene.name + (if (lightFade > 0) " \u00B7 over ${fadeText(lightFade)}" else "") + when (r.lightWhen) {
+        "" -> ""
+        Ring.LIGHTS_LATER -> " \u00B7 ends ${r.lightEnd} min after alarm"
+        else -> " \u00B7 " + Ring.name(Ring.lightTimes, r.lightWhen).replaceFirstChar { it.lowercase() }
+    }
     expander("lights", "Govee lights", lights, open, redraw) {
         if (scenes.isEmpty()) note("No scenes yet (Settings, When an alarm rings, Govee lights)")
         else {
@@ -178,6 +182,11 @@ fun Ui.ringRows(
             if (scene != null) {
                 setting("Light change time", fadeText(lightFade)) {
                     askLength("Light change time", lightFade, 60) { set(r.copy(lightFade = it)) }
+                }
+                label("When the lights change")
+                chips(Ring.lightTimes, r.lightWhen) { set(r.copy(lightWhen = it, lightFade = lightFade)) }
+                if (r.lightWhen == Ring.LIGHTS_LATER) setting("Ends after the alarm by", "${r.lightEnd} min") {
+                    askNumber("Lights done this long after the alarm (minutes)", r.lightEnd, 1, 120, listOf(2, 5, 10, 15, 30)) { set(r.copy(lightEnd = it)) }
                 }
                 wideButton(R.drawable.ic_play, "Test lights") {
                     Prefs(act).lightsLast = ""

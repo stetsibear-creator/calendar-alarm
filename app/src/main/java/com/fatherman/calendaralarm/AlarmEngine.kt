@@ -237,7 +237,9 @@ object AlarmEngine {
     fun dismissRinging(ctx: Context, solved: Boolean, ids: Set<String>? = null, askAgain: Boolean = false): Boolean {
         val done = turnOff(ctx, solved, ids) ?: return false
         // Outside the lock, so a slow start of the music cannot hold up another alarm.
-        Echo.atDismiss(done.filter { !askAgain || it.role != Planner.TOMORROW })?.let { EchoService.play(ctx, it) }
+        val over = done.filter { !askAgain || it.role != Planner.TOMORROW }
+        Echo.atDismiss(over)?.let { EchoService.play(ctx, it) }
+        LightsAhead.dismissed(ctx, over)
         return true
     }
 
@@ -474,6 +476,12 @@ object AlarmEngine {
         Countdown.update(ctx)
         UpCheck.update(ctx, asked)
         BatteryCheck.update(ctx)
+        // Last, so trouble with the lights cannot touch the alarms.
+        try {
+            LightsAhead.sync(ctx, all(ctx), System.currentTimeMillis())
+        } catch (t: Throwable) {
+            AlarmLog.add(ctx, "Lights not planned: " + t.javaClass.simpleName)
+        }
     }
 
     private fun followTimeZone(ctx: Context, s: AlarmStore) {

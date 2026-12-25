@@ -119,11 +119,30 @@ class PlannerTest {
 
     @Test fun lightFadeEndsAtTheTargetAndStaysWithinLimits() {
         val steps = Fade.steps(1, 80, 600)
-        assertEquals(60, steps.size)
+        assertTrue(steps.size in 40..60)
         assertEquals(80, steps.last().brightness)
         assertEquals(600_000L, steps.last().atMs)
         assertTrue(steps.zipWithNext().all { (a, b) -> b.atMs - a.atMs >= 8_000L && b.brightness >= a.brightness })
         assertEquals(1, Fade.steps(1, 80, 0).size)
+        // Two thirds through, the bulb is only near half, so the end does not come early to the eye.
+        val six = Fade.steps(1, 100, 360)
+        assertTrue(six.last { it.atMs <= 240_000 }.brightness in 35..55)
+        assertEquals(360_000L, six.last().atMs)
+        assertTrue(six.count { it.atMs < 60_000 } <= 6)
+        assertEquals(1, Fade.steps(100, 1, 360).last().brightness)
+        assertTrue(Fade.steps(50, 50, 360).isEmpty())
+    }
+
+    @Test fun lightsChangeWhenChosen() {
+        val a = Alarm("x", Alarm.SOURCE_REMINDER, "", "", 1_000_000L, 1_000_000L)
+        val r = Ring(scene = "s")
+        assertEquals(null, LightTimes.change(a, r, 360))
+        assertEquals(null, LightTimes.change(a, r.copy(lightWhen = Ring.LIGHTS_DISMISS), 360))
+        val end = LightTimes.change(a, r.copy(lightWhen = Ring.LIGHTS_END), 360)!!
+        assertEquals(640_000L to 1_000_000L, end.start to end.end)
+        val later = LightTimes.change(a, r.copy(lightWhen = Ring.LIGHTS_LATER, lightEnd = 10), 360)!!
+        assertEquals(1_240_000L to 1_600_000L, later.start to later.end)
+        assertEquals(null, LightTimes.change(a, Ring(lightWhen = Ring.LIGHTS_END), 360))
     }
 
     @Test fun easyMathStaysSmall() {
@@ -169,10 +188,10 @@ class FadeTest {
     @org.junit.Test
     fun goesUpOrDownInEvenSteps() {
         val up = Fade.steps(1, 100, 80)
-        org.junit.Assert.assertEquals(10, up.size)
+        org.junit.Assert.assertTrue(up.size in 9..10)
         org.junit.Assert.assertEquals(100, up.last().brightness)
         val down = Fade.steps(100, 20, 80)
-        org.junit.Assert.assertEquals(92, down.first().brightness)
+        org.junit.Assert.assertTrue(down.zipWithNext().all { (a, b) -> b.brightness < a.brightness })
         org.junit.Assert.assertEquals(20, down.last().brightness)
         org.junit.Assert.assertEquals(80_000L, down.last().atMs)
         org.junit.Assert.assertTrue(Fade.steps(50, 50, 80).isEmpty())

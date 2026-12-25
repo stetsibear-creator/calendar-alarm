@@ -15,10 +15,10 @@ import android.view.ActionMode
 import android.view.Gravity
 import android.view.Menu
 import android.view.MenuItem
+import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.widget.Button
 import android.widget.EditText
-import android.widget.GridLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 
@@ -61,52 +61,71 @@ class PuzzleViews(
         }
     }
 
-    private fun grid(columns: Int): GridLayout {
-        val g = GridLayout(act)
-        g.columnCount = columns
-        g.background = ui.outlined(Theme.surface, 28, fine = false)
-        g.setPadding(ui.dp(8), ui.dp(8), ui.dp(8), ui.dp(8))
-        val lp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT)
-        lp.gravity = Gravity.CENTER_HORIZONTAL
-        lp.topMargin = ui.dp(4)
-        box.addView(g, lp)
-        return g
+    /** The height of all the room there is for [box], when the screen gives the puzzle everything it has left. */
+    var room: (() -> Int)? = null
+
+    /** What the other parts of the puzzle leave of the height for [v]. */
+    private fun most(v: View): Int {
+        val screen = act.resources.displayMetrics.heightPixels
+        val all = room?.invoke() ?: return screen * 50 / 100
+        var left = all - box.paddingTop - box.paddingBottom
+        for (i in 0 until box.childCount) {
+            val c = box.getChildAt(i)
+            if (c.visibility == View.GONE) continue
+            val lp = c.layoutParams as LinearLayout.LayoutParams
+            left -= lp.topMargin + lp.bottomMargin
+            if (c === v) continue
+            // The ones below it have not been measured yet.
+            if (c.measuredHeight == 0) c.measure(
+                View.MeasureSpec.makeMeasureSpec(act.resources.displayMetrics.widthPixels - box.paddingLeft - box.paddingRight, View.MeasureSpec.AT_MOST),
+                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+            )
+            left -= c.measuredHeight
+        }
+        return left.coerceAtLeast(screen * 30 / 100)
     }
 
-    /** The largest square, in pixels, that lets [columns] by [rows] of them fill the screen. */
-    private fun side(columns: Int, rows: Int): Int {
-        val m = act.resources.displayMetrics
-        return minOf((m.widthPixels - ui.dp(58)) / columns, m.heightPixels * 56 / 100 / rows) - 2 * GAP
+    /** Puts a board or a grid in the middle; with the screen to itself it goes nearly to the edges. */
+    private fun place(v: View, width: Int) {
+        val lp = LinearLayout.LayoutParams(width, -2)
+        lp.gravity = Gravity.CENTER_HORIZONTAL
+        lp.topMargin = ui.dp(8)
+        lp.bottomMargin = ui.dp(4)
+        if (room != null) {
+            box.clipToPadding = false
+            lp.marginStart = -ui.dp(12)
+            lp.marginEnd = -ui.dp(12)
+        }
+        box.addView(v, lp)
+    }
+
+    private fun grid(columns: Int, square: Boolean): KeyGrid {
+        val g = KeyGrid(act, columns, GAP, square, ::most)
+        g.background = ui.outlined(Theme.surface, 28, fine = false)
+        g.setPadding(ui.dp(8), ui.dp(8), ui.dp(8), ui.dp(8))
+        place(g, -2)
+        return g
     }
 
     private fun cellShape(color: Int, style: Int) =
         ui.rounded(color, 18, style).apply { setStroke(ui.dp(3), Theme.blend(Theme.ink(color), color, 0.55f)) }
 
-    private fun square(g: GridLayout, w: Int, h: Int, text: String, style: Int = Hex.REGULAR): Button {
+    private fun square(g: KeyGrid, text: String, style: Int = Hex.REGULAR): Button {
         val b = ui.plainButton(text, false)
         b.background = pressable(cellShape(Theme.raised, style), Theme.ink(Theme.raised))
-        b.textSize = 28f
         b.minWidth = 0
         b.minimumWidth = 0
         b.minHeight = 0
         b.minimumHeight = 0
         b.setPadding(0, 0, 0, 0)
-        val lp = GridLayout.LayoutParams()
-        lp.width = w
-        lp.height = h
-        lp.setMargins(GAP, GAP, GAP, GAP)
-        g.addView(b, lp)
+        g.addView(b)
         return b
     }
 
     /** Shapes that touch, together making one big shape of the kind he picked. */
     private fun board(size: Int): TileBoard {
-        val m = act.resources.displayMetrics
-        val b = TileBoard(act, Shapes.board(Theme.shape, size), Shapes.wave(Theme.shape), m.heightPixels * 50 / 100)
-        val lp = LinearLayout.LayoutParams(-1, -2)
-        lp.topMargin = ui.dp(12)
-        lp.bottomMargin = ui.dp(8)
-        box.addView(b, lp)
+        val b = TileBoard(act, Theme.shape, Shapes.board(Theme.shape, size), Shapes.wave(Theme.shape), ::most)
+        place(b, -1)
         return b
     }
 
@@ -131,12 +150,9 @@ class PuzzleViews(
             question.text = q.text + " = ?"
             answer.text = typed.ifEmpty { "_" }
         }
-        val g = grid(3)
-        val wide = side(3, 1)
-        // Low enough that the bottom row is never pushed off the ringing screen.
-        val high = minOf(act.resources.displayMetrics.heightPixels * 40 / 100 / 4 - 2 * GAP, wide)
+        val g = grid(3, false)
         for (key in listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "DEL", "0", "OK")) {
-            val b = square(g, wide, high, key, Hex.POINTED)
+            val b = square(g, key, Hex.POINTED)
             // Backspace and the check mark, as on a number pad.
             if (key == "DEL" || key == "OK") {
                 val picture = if (key == "DEL") R.drawable.ic_backspace else R.drawable.ic_check
@@ -222,16 +238,15 @@ class PuzzleViews(
         var done = false
         val head = title("")
         fun name() {
-            head.text = (if (total > 1) "Round $round of $total\n" else "") + "Put 1 to 8 in order, gap last"
+            head.text = (if (total > 1) "Round $round of $total\n" else "") + if (Theme.shape == Shapes.DIAMOND) "1 at top, gap at bottom" else "Put 1 to 8 in order, gap last"
         }
         name()
         // Shapes that sit in straight rows can touch; the others keep their corners on squares that do.
         val joined = Theme.shape in listOf(Shapes.SQUARE, Shapes.WAVY, Shapes.DIAMOND)
         val tiles = if (joined) board(0).tiles else emptyList()
         val cells = tiles.ifEmpty {
-            val g = grid(3)
-            val size = side(3, 3)
-            (0 until 9).map { square(g, size, size, "", Hex.CUT) }
+            val g = grid(3, true)
+            (0 until 9).map { square(g, "", Hex.CUT) }
         }
         fun paint() {
             cells.forEachIndexed { i, b ->

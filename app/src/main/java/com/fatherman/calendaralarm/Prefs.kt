@@ -171,6 +171,11 @@ class Prefs(context: Context) {
         get() = sp.getString("lightScenes", "") ?: ""
         set(v) { sp.edit().putString("lightScenes", v).apply() }
 
+    /** See LightsAhead. */
+    var lightsAhead: String
+        get() = sp.getString("lightsAhead", "") ?: ""
+        set(v) { sp.edit().putString("lightsAhead", v).apply() }
+
     /** The last scene set and when, as "id|time". */
     var lightsLast: String
         get() = sp.getString("lightsLast", "") ?: ""

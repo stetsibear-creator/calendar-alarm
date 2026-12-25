@@ -367,10 +367,10 @@ object Shapes {
                 for (row in 0 until n) for (col in 0 until n) cells.add(
                     Cell(
                         if (kind != DIAMOND) at(0, col, row) else {
-                            // One leaning square made of leaning squares.
-                            val x = col - row * 0.42f
-                            val y = row * 0.9f
-                            floatArrayOf(x + 0.42f, y, x + 1.42f, y, x + 1f, y + 0.9f, x, y + 0.9f)
+                            // One diamond standing on its corner, made of the same: the first at the top, the last at the bottom.
+                            val x = (col - row) / 2f
+                            val y = (col + row) / 2f
+                            floatArrayOf(x, y, x + .5f, y + .5f, x, y + 1f, x - .5f, y + .5f)
                         }, false
                     )
                 )
@@ -406,6 +406,28 @@ object Shapes {
                 out.sortedBy { middle(it.corners).second }
             }
         }
+    }
+
+    /**
+     * [cells] turned, and diamonds stretched, so that they come out as large as they can in [w] by [h]. A turn that gains
+     * next to nothing is not worth a crooked board.
+     */
+    fun fitted(kind: String, cells: List<FloatArray>, w: Float, h: Float): List<FloatArray> {
+        if (kind == SQUARE || kind == WAVY) return cells
+        if (kind == DIAMOND) {
+            // From nearly square up to the long diamonds of the background.
+            val tall = (h / w).coerceIn(1.1f, R3)
+            return cells.map { c -> FloatArray(c.size) { if (it % 2 == 0) c[it] else c[it] * tall } }
+        }
+        fun span(l: List<FloatArray>, k: Int) = l.maxOf { c -> (k until c.size step 2).maxOf { c[it] } } - l.minOf { c -> (k until c.size step 2).minOf { c[it] } }
+        fun unit(l: List<FloatArray>) = min(w / span(l, 0), h / span(l, 1))
+        var best = cells
+        // The straight ones first, so they win from a leaning one that is no larger.
+        for (step in listOf(6, 12, 18) + (1 until 24)) {
+            val now = cells.map { turned(it, Math.toRadians(step * 15.0)) }
+            if (unit(now) > unit(best) * 1.02f) best = now
+        }
+        return best
     }
 
     /** How far the sides of a board's cells swing, in the board's own units. */
