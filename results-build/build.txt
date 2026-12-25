@@ -1,0 +1,96 @@
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/8.9/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+> Task :app:preBuild UP-TO-DATE
+> Task :app:preDebugBuild UP-TO-DATE
+> Task :app:mergeDebugNativeDebugMetadata NO-SOURCE
+> Task :app:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :app:checkDebugAarMetadata
+> Task :app:generateDebugResValues
+> Task :app:mapDebugSourceSetPaths
+> Task :app:generateDebugResources
+> Task :app:packageDebugResources
+> Task :app:createDebugCompatibleScreenManifests
+> Task :app:extractDeepLinksDebug
+> Task :app:mergeDebugResources
+> Task :app:parseDebugLocalResources
+> Task :app:processDebugMainManifest
+> Task :app:processDebugManifest
+> Task :app:javaPreCompileDebug
+> Task :app:mergeDebugShaders
+> Task :app:compileDebugShaders NO-SOURCE
+> Task :app:generateDebugAssets UP-TO-DATE
+> Task :app:mergeDebugAssets
+> Task :app:desugarDebugFileDependencies
+> Task :app:compressDebugAssets
+> Task :app:processDebugManifestForPackage
+> Task :app:checkDebugDuplicateClasses
+> Task :app:mergeDebugJniLibFolders
+> Task :app:mergeLibDexDebug
+> Task :app:mergeDebugNativeLibs NO-SOURCE
+> Task :app:stripDebugDebugSymbols NO-SOURCE
+> Task :app:validateSigningDebug
+> Task :app:writeDebugAppMetadata
+> Task :app:writeDebugSigningConfigVersions
+> Task :app:preCiBuild UP-TO-DATE
+> Task :app:mergeCiNativeDebugMetadata NO-SOURCE
+> Task :app:checkCiAarMetadata
+> Task :app:generateCiResValues
+> Task :app:mapCiSourceSetPaths
+> Task :app:generateCiResources
+> Task :app:processDebugResources
+> Task :app:packageCiResources
+> Task :app:mergeCiResources
+> Task :app:createCiCompatibleScreenManifests
+> Task :app:extractDeepLinksCi
+> Task :app:parseCiLocalResources
+> Task :app:processCiMainManifest
+> Task :app:processCiManifest
+> Task :app:javaPreCompileCi
+> Task :app:processCiManifestForPackage
+> Task :app:mergeCiShaders
+> Task :app:compileCiShaders NO-SOURCE
+> Task :app:generateCiAssets UP-TO-DATE
+> Task :app:mergeCiAssets
+> Task :app:processCiResources
+> Task :app:mergeExtDexDebug
+> Task :app:desugarCiFileDependencies
+> Task :app:checkCiDuplicateClasses
+> Task :app:compressCiAssets
+> Task :app:mergeLibDexCi
+> Task :app:mergeExtDexCi
+> Task :app:mergeCiJniLibFolders
+> Task :app:mergeCiNativeLibs NO-SOURCE
+> Task :app:stripCiDebugSymbols NO-SOURCE
+> Task :app:validateSigningCi
+> Task :app:writeCiAppMetadata
+> Task :app:writeCiSigningConfigVersions
+> Task :app:compileDebugKotlin
+> Task :app:compileCiKotlin
+w: file:///home/runner/work/calendar-alarm/calendar-alarm/app/src/main/java/com/fatherman/calendaralarm/AlarmActivity.kt:105:20 'fun setDecorFitsSystemWindows(p0: Boolean): Unit' is deprecated. Deprecated in Java.
+
+> Task :app:compileCiJavaWithJavac NO-SOURCE
+
+> Task :app:compileDebugKotlin
+w: file:///home/runner/work/calendar-alarm/calendar-alarm/app/src/main/java/com/fatherman/calendaralarm/AlarmActivity.kt:105:20 'fun setDecorFitsSystemWindows(p0: Boolean): Unit' is deprecated. Deprecated in Java.
+
+> Task :app:dexBuilderCi
+> Task :app:compileDebugJavaWithJavac NO-SOURCE
+> Task :app:dexBuilderDebug
+> Task :app:mergeDebugGlobalSynthetics
+> Task :app:processDebugJavaRes
+> Task :app:processCiJavaRes
+> Task :app:mergeCiGlobalSynthetics
+> Task :app:mergeDebugJavaResource
+> Task :app:mergeCiJavaResource
+> Task :app:mergeProjectDexDebug
+> Task :app:mergeProjectDexCi
+> Task :app:packageDebug
+> Task :app:packageCi
+> Task :app:createDebugApkListingFileRedirect
+> Task :app:assembleDebug
+> Task :app:createCiApkListingFileRedirect
+> Task :app:assembleCi
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_2-1798197664979.json
+
+BUILD SUCCESSFUL in 53s
+66 actionable tasks: 66 executed

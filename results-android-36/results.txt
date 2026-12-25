@@ -1,0 +1,18 @@
+PASS  it is off first
+PASS  Are you up? is asked after a minute
+PASS  the question fills the screen, also over the app itself
+PASS  without an answer it rings again
+PASS  and asks again
+PASS  I'm up ends it
+PASS  planner set the morning
+PASS  first wake-up alarm rings
+PASS  second wake-up alarm rings
+PASS  last wake-up alarm rings
+PASS  last wake-up alarm fills the dark screen
+PASS  no snooze on the last wake-up alarm
+PASS  solving turns the last alarm off
+PASS  snoozed early alarm is dropped after the last one
+PASS  heads-up before leaving is a notification
+PASS  leave alarm is waiting
+PASS  the app did not crash
+FAILED CHECKS IN UP TEST: 0

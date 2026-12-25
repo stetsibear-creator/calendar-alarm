@@ -1,0 +1,44 @@
+Dec 25, 11:24:44 AM - DELETED: Set alarm reminder	Set alarm reminder
+Dec 25, 11:25:02 AM - RANG: upme (on time)	upme
+Dec 25, 11:25:09 AM - DISMISSED: upme	upme
+Dec 25, 11:26:09 AM - ASKED: Are you up?	upme
+Dec 25, 11:29:10 AM - RANG: upme (on time)	upme
+Dec 25, 11:29:11 AM - DISMISSED: upme	upme
+Dec 25, 11:30:12 AM - ASKED: Are you up?	upme
+Dec 25, 11:30:23 AM - ANSWERED: I'm up
+Dec 25, 11:30:24 AM - CI HAVE upme |  | rem:upme@1798197902283 | 0 off
+Dec 25, 11:30:24 AM - CI HAVE END
+Dec 25, 11:30:30 AM - Battery at bedtime 100%, charging	Wake-up Dec 25
+Dec 25, 11:30:30 AM - CI PLAN 8
+Dec 25, 11:31:00 AM - RANG: Wake-up warning 1/2 (on time)	Wake-up Dec 25
+Dec 25, 11:31:04 AM - DISMISSED: Wake-up warning 1/2	Wake-up Dec 25
+Dec 25, 11:32:00 AM - RANG: Wake-up warning 2/2 (on time)	Wake-up Dec 25
+Dec 25, 11:32:02 AM - SNOOZED 1 min: Wake-up warning 2/2	Wake-up Dec 25
+Dec 25, 11:33:00 AM - RANG: WAKE UP NOW (on time)	Wake-up Dec 25
+Dec 25, 11:33:05 AM - RANG: Wake-up warning 2/2 (on time)	Wake-up Dec 25
+Dec 25, 11:33:31 AM - QUIET 15 s
+Dec 25, 11:33:49 AM - QUIET 15 s
+Dec 25, 11:34:00 AM - NOTIFIED: Heads-up before leaving	Wake-up Dec 25
+Dec 25, 11:34:07 AM - QUIET 15 s
+Dec 25, 11:34:08 AM - DISMISSED: WAKE UP NOW	Wake-up Dec 25
+Dec 25, 11:34:08 AM - DISMISSED: Wake-up warning 2/2	Wake-up Dec 25
+Dec 25, 11:34:10 AM - CI HAVE upme |  | rem:upme@1798197902283 | 0 off
+Dec 25, 11:34:10 AM - CI HAVE Get ready for bed | bed_warn | plan:2026-12-25:bed_warn:0:1798194660169 | -1 off
+Dec 25, 11:34:10 AM - CI HAVE Get in bed | bed_wind | plan:2026-12-25:bed_wind:1:1798194660169 | -1 off
+Dec 25, 11:34:10 AM - CI HAVE Sleep time | bedtime | plan:2026-12-25:bedtime:2:1798194660169 | -1 off
+Dec 25, 11:34:10 AM - CI HAVE LEAVE NOW | leave | plan:2026-12-25:leave:7:1798198980169 | 0 on
+Dec 25, 11:34:10 AM - CI HAVE Heads-up before leaving | leave_soon | plan:2026-12-25:leave_soon:6:1798198440169 | 0 off
+Dec 25, 11:34:10 AM - CI HAVE WAKE UP NOW | wake_final | plan:2026-12-25:wake_final:5:1798198380169 | 0 on
+Dec 25, 11:34:10 AM - CI HAVE Wake-up warning 2/2 | wake | plan:2026-12-25:wake:4:1798198320169 | 0 off
+Dec 25, 11:34:10 AM - CI HAVE Wake-up warning 1/2 | wake | plan:2026-12-25:wake:3:1798198260169 | 0 off
+Dec 25, 11:34:10 AM - CI HAVE END
+Dec 25, 11:34:15 AM - CI HAVE upme |  | rem:upme@1798197902283 | 0 off
+Dec 25, 11:34:15 AM - CI HAVE Get ready for bed | bed_warn | plan:2026-12-25:bed_warn:0:1798194660169 | -1 off
+Dec 25, 11:34:15 AM - CI HAVE Get in bed | bed_wind | plan:2026-12-25:bed_wind:1:1798194660169 | -1 off
+Dec 25, 11:34:15 AM - CI HAVE Sleep time | bedtime | plan:2026-12-25:bedtime:2:1798194660169 | -1 off
+Dec 25, 11:34:15 AM - CI HAVE LEAVE NOW | leave | plan:2026-12-25:leave:7:1798198980169 | 0 on
+Dec 25, 11:34:15 AM - CI HAVE Heads-up before leaving | leave_soon | plan:2026-12-25:leave_soon:6:1798198440169 | 0 off
+Dec 25, 11:34:15 AM - CI HAVE WAKE UP NOW | wake_final | plan:2026-12-25:wake_final:5:1798198380169 | 0 on
+Dec 25, 11:34:15 AM - CI HAVE Wake-up warning 2/2 | wake | plan:2026-12-25:wake:4:1798198320169 | 0 off
+Dec 25, 11:34:15 AM - CI HAVE Wake-up warning 1/2 | wake | plan:2026-12-25:wake:3:1798198260169 | 0 off
+Dec 25, 11:34:15 AM - CI HAVE END
