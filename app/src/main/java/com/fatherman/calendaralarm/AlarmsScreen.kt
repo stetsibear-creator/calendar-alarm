@@ -21,7 +21,8 @@ class AlarmsScreen(private val app: MainActivity) {
         cluster(ui, 12, NEAR) {
             if (prefs.showTonight) tonight(this, saved)
             if (prefs.showReminder) tomorrow(this, waiting)
-            for ((group, list) in waiting.filter { it.source == Alarm.SOURCE_PLAN }.groupBy { it.group }) wakeUps(this, group, list)
+            val nights = waiting.filter { it.source == Alarm.SOURCE_PLAN }.groupBy { it.group }
+            for ((group, list) in nights) wakeUps(this, group, list, nights.keys.count { Planner.sameDay(it, group) } > 1)
         }
 
         val mine = Picking.mine(waiting)
@@ -191,7 +192,7 @@ class AlarmsScreen(private val app: MainActivity) {
     }
 
     /** One night's alarms from Tonight: a folder like any other, but always pinned right under Tonight and the reminder. */
-    private fun wakeUps(ui: Ui, key: String, list: List<Alarm>) {
+    private fun wakeUps(ui: Ui, key: String, list: List<Alarm>, twice: Boolean) {
         val f = Picking.night(app, key, list)
         val inside = list.map { it.copy(folder = key) }
         val wake = list.firstOrNull { it.role == Planner.WAKE_FINAL } ?: list.last()
@@ -212,6 +213,10 @@ class AlarmsScreen(private val app: MainActivity) {
                 r.contentDescription = f.name + if (ticked) ", selected" else ", not selected"
                 return@group
             }
+            // Another group is set for the same day.
+            if (twice) r.addView(label2("\u26A0", 20f, Theme.bad).also {
+                it.contentDescription = "Two groups of wake-up alarms for this day"
+            }, LinearLayout.LayoutParams(-2, -2).also { it.marginEnd = dp(8) })
             r.addView(bareSwitch(on, f.name + " on or off") {
                 AlarmEngine.switchPlan(app, key, it)
                 app.render()

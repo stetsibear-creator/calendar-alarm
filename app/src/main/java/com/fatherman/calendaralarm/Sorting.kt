@@ -90,7 +90,7 @@ fun Ui.sortable(app: MainActivity, list: LinearLayout, keys: List<String>, onMov
                     p.scrollBy(0, by)
                     follow()
                 }
-                p.postOnAnimation(this)
+                p.postDelayed(this, 16L)
             }
         }
 
@@ -109,7 +109,7 @@ fun Ui.sortable(app: MainActivity, list: LinearLayout, keys: List<String>, onMov
                     card.elevation = dp(8).toFloat()
                     card.alpha = 0.92f
                     handle.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-                    page?.postOnAnimation(along)
+                    page?.postDelayed(along, 16L)
                 }
                 MotionEvent.ACTION_MOVE -> {
                     fingerY = e.rawY
