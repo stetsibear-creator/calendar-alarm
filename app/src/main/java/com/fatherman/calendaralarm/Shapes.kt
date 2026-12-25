@@ -317,6 +317,9 @@ object Shapes {
         }
     }
 
+    /** Squares can't be made to look solid by their shades: they stay flat and have no switch for it. */
+    fun solid(kind: String) = kind != SQUARE && kind != WAVY
+
     fun span(kind: String) = if (kind == DIAMOND || kind == CAIRO || kind == FLORET) 1 else 3 * EDGE
 
     /** The shade of shape [i], [j] in the cubes. Worked out on hexagons; every pattern of like shapes has the same neighbors. */

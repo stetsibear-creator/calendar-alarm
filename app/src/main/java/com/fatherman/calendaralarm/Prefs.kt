@@ -417,7 +417,7 @@ class Prefs(context: Context) {
 
     /** The shapes of the background look like the sides of something solid (see Shapes.shades). */
     var depth: Boolean
-        get() = customLook && sp.getBoolean(depthOf(shape), true)
+        get() = customLook && Shapes.solid(shape) && sp.getBoolean(depthOf(shape), true)
         set(v) = sp.edit().putBoolean(depthOf(shape), v).apply()
 
     /** Every shape remembers its own; the one of the diamonds is older. */
