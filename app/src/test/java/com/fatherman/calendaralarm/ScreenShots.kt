@@ -130,10 +130,11 @@ class ScreenShots {
         val close = picture(app.window.decorView, "Close " + SettingsScreen.COLORS)!!
         org.junit.Assert.assertEquals(View.VISIBLE, close.visibility)
         close.performClick()
+        ShadowLooper.idleMainLooper(500, java.util.concurrent.TimeUnit.MILLISECONDS)
         save(app.window.decorView, "a_page", 1660)
         // Drawn on a phone long before this; here it has to be asked for.
         app.window.decorView.let { it.requestLayout(); save(it, "a_page", 1660) }
-        ShadowLooper.idleMainLooper(100, java.util.concurrent.TimeUnit.MILLISECONDS)
+        ShadowLooper.idleMainLooper(300, java.util.concurrent.TimeUnit.MILLISECONDS)
         org.junit.Assert.assertFalse(SettingsScreen.COLORS in app.open)
         save(app.window.decorView, "a_page", 1660)
         ShadowLooper.idleMainLooper(700, java.util.concurrent.TimeUnit.MILLISECONDS)

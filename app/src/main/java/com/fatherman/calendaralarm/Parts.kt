@@ -102,35 +102,72 @@ fun Ui.closeTab(whole: LinearLayout, key: String, title: String, isOpen: Boolean
         if (bottom - top > much && t.visibility != android.view.View.VISIBLE) t.post { t.visibility = android.view.View.VISIBLE }
     }
     t.setOnClickListener {
+        t.isClickable = false
         // The page itself stays when everything on it is drawn again.
         var page: android.view.ViewParent? = t.parent
         while (page != null && page !is android.widget.ScrollView) page = page.parent
-        close()
-        val scroll = page as? android.widget.ScrollView ?: return@setOnClickListener
-        scroll.postDelayed({
-            val v = scroll.findViewWithTag<android.view.View>(mark) ?: return@postDelayed
+        val scroll = page as? android.widget.ScrollView
+        if (scroll == null) {
+            close()
+            return@setOnClickListener
+        }
+        fun top(v: android.view.View): Int {
             val at = android.graphics.Rect(0, 0, v.width, v.height)
             scroll.offsetDescendantRectToMyCoords(v, at)
-            val to = maxOf(0, at.top - dp(8))
-            // Near the end of a screen there has to be enough below it to reach the top.
-            val list = scroll.getChildAt(0)
-            val short = to + scroll.height - list.height
-            if (short > 0 && list.tag == MainActivity.PAGE) {
-                list.setPadding(list.paddingLeft, list.paddingTop, list.paddingRight, list.paddingBottom + short)
-                scroll.post { scroll.scrollTo(0, to) }
-            } else scroll.scrollTo(0, to)
-            lightUp(v)
-        }, 60)
+            return at.top
+        }
+        // Never further than the page goes, so nothing empty shows below its end.
+        fun reach(y: Int) = y.coerceIn(0, maxOf(0, scroll.getChildAt(0).height - scroll.height))
+        fun shut() {
+            val was = top(whole) - scroll.scrollY
+            close()
+            scroll.beforeDraw {
+                val v = scroll.findViewWithTag<android.view.View>(mark) ?: return@beforeDraw
+                val y = top(v)
+                scroll.scrollTo(0, reach(y - dp(8)))
+                // The end of the page holds the title lower than it was, so it slides there.
+                val list = scroll.getChildAt(0)
+                list.translationY = (was - (y - scroll.scrollY)).toFloat()
+                list.animate().translationY(0f).setDuration(250).start()
+                lightUp(v)
+            }
+        }
+        // First a glide up to the title, then what is under it goes.
+        val a = android.animation.ValueAnimator.ofInt(scroll.scrollY, reach(top(whole) - dp(8)))
+        a.duration = 350
+        a.addUpdateListener { scroll.scrollTo(0, it.animatedValue as Int) }
+        a.addListener(object : android.animation.AnimatorListenerAdapter() {
+            override fun onAnimationEnd(animation: android.animation.Animator) = shut()
+        })
+        a.start()
     }
 }
 
-/** A dull color that comes and goes once over [v]. */
+/** Runs [act] once, after the next layout and before it is seen. */
+fun android.view.View.beforeDraw(act: () -> Unit) {
+    var done = false
+    val once = object : android.view.ViewTreeObserver.OnPreDrawListener {
+        override fun onPreDraw(): Boolean {
+            viewTreeObserver.removeOnPreDrawListener(this)
+            if (!done) {
+                done = true
+                act()
+            }
+            return true
+        }
+    }
+    viewTreeObserver.addOnPreDrawListener(once)
+    // Nothing may be drawn at all, for example with the screen off.
+    postDelayed({ once.onPreDraw() }, 120)
+}
+
+/** The color of selected things comes and goes once over [v]. */
 private fun Ui.lightUp(v: android.view.View) {
-    val glow = rounded(Theme.blend(Theme.accent, android.graphics.Color.GRAY, 0.5f), 20)
+    val glow = rounded(Theme.accent, 20)
     glow.alpha = 0
     v.foreground = glow
     val a = android.animation.ValueAnimator.ofInt(0, 130, 0)
-    a.duration = 1_500
+    a.duration = 2_500
     a.addUpdateListener { glow.alpha = it.animatedValue as Int }
     a.addListener(object : android.animation.AnimatorListenerAdapter() {
         override fun onAnimationEnd(animation: android.animation.Animator) {
