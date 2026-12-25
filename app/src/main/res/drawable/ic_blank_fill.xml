@@ -1,5 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- About the color of a notification on his phone, so the icon spot on the left does not stand out. See-through would be drawn black. -->
-<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
-    <solid android:color="#231419" />
-</shape>

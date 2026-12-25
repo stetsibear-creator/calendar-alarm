@@ -123,12 +123,17 @@ object Notices {
 
     /** Warns as soon as a phone setting could stop alarms, and clears itself once fixed. */
     fun health(ctx: Context) {
-        val bad = Health.problems(ctx)
+        var bad = Health.problems(ctx)
+        // Right after an update a permission can look switched off for a moment.
+        if (bad.isNotEmpty()) {
+            Thread.sleep(4_000L)
+            bad = Health.problems(ctx)
+        }
         if (bad.isEmpty()) {
             ctx.getSystemService(NotificationManager::class.java).cancel(ID_HEALTH)
             return
         }
-        post(ctx, ID_HEALTH, "Alarms may not ring", "Tap to fix: " + bad.joinToString(", ") { it.label })
+        post(ctx, ID_HEALTH, "Alarms may not ring", "Tap to fix: " + bad.joinToString(", ") { it.problem })
     }
 
     private fun post(ctx: Context, id: Int, title: String, text: String, channel: String = CHANNEL_NOTICE, alertOnce: Boolean = true) {

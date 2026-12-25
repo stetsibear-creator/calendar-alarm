@@ -694,12 +694,18 @@ class MainActivity : Activity() {
             } else {
                 AlarmEngine.syncSafely(this)
             }
-            Notices.health(this)
-            val found = Health.problems(this)
-            runOnUiThread {
-                problems = found
-                freshen()
+            fun show(first: Boolean) {
+                val found = Health.problems(this)
+                runOnUiThread {
+                    if (problems == found && !first) return@runOnUiThread
+                    problems = found
+                    freshen()
+                }
             }
+            show(true)
+            // Takes a few seconds if something is wrong.
+            Notices.health(this)
+            show(false)
         }.start()
     }
 

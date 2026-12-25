@@ -582,12 +582,7 @@ class ScreenShots {
         val sent = org.robolectric.Shadows.shadowOf(app.getSystemService(android.app.NotificationManager::class.java))
             .allNotifications.single { it.extras.getCharSequence(android.app.Notification.EXTRA_TITLE).toString() == "Missed alarm" }
         org.junit.Assert.assertEquals(R.drawable.ic_stat1, sent.smallIcon.resId)
-        org.junit.Assert.assertNotNull("His pick, on the right", sent.getLargeIcon())
-        // The phone's own spot on the left is one plain dark color.
-        android.graphics.Bitmap.createBitmap(96, 96, android.graphics.Bitmap.Config.ARGB_8888).let { b ->
-            app.getDrawable(app.applicationInfo.icon)!!.also { it.setBounds(0, 0, 96, 96) }.draw(android.graphics.Canvas(b))
-            for (x in 32 until 64 step 8) for (y in 32 until 64 step 8) org.junit.Assert.assertEquals(android.graphics.Color.parseColor("#231419"), b.getPixel(x, y))
-        }
+        org.junit.Assert.assertNull("Only one icon", sent.getLargeIcon())
         org.junit.Assert.assertTrue(sent.extras.getCharSequence(android.app.Notification.EXTRA_TEXT).toString().startsWith("00:30 AM"))
         app.prefs.zeroHour = false
         app.prefs.iconIndex = IconList.DEFAULT
