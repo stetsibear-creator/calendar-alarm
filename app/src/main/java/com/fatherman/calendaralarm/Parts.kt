@@ -226,12 +226,16 @@ fun Ui.badge(at: Long, calendar: Boolean = false, color: Int? = null): TextView 
                 minutes <= 60 -> Triple(minutes.toString(), "min", "minutes")
                 // Past a day it is days, to a tenth.
                 seconds > 86_400L -> Triple(String.format(java.util.Locale.getDefault(), "%.1f", seconds / 86_400.0), "days", "days")
-                else -> Triple(AlarmLogic.hoursUntil(now, at).toString(), "h", "hours")
+                else -> Triple(AlarmLogic.sixths(minutes), "h", "hours")
             }
             val words = "\u23F1 $count $unit"
             // The same words again would still make Android measure the whole list anew.
             if (t.text.toString() != words) {
-                t.text = words
+                val slash = words.indexOf('/')
+                // The sixths are smaller than the hours, so "7 2/6" is not read as 72.
+                t.text = if (slash < 0) words else android.text.SpannableString(words).also {
+                    it.setSpan(android.text.style.RelativeSizeSpan(0.78f), slash - 1, slash + 2, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                }
                 t.contentDescription = "Rings in $count $word"
             }
             if (color != null) {

@@ -190,6 +190,11 @@ class AlarmLogicTest {
         assertTrue(AlarmLogic.ringsAt(late, 23 * 60 + 30, late - 24 * hour, utc) < late)
     }
 
+    @Test fun hoursLeftHaveSixths() {
+        val want = mapOf(61L to "1", 64L to "1", 65L to "1 1/6", 90L to "1 3/6", 440L to "7 2/6", 444L to "7 2/6", 445L to "7 3/6", 475L to "8", 1440L to "24")
+        for ((minutes, words) in want) assertEquals(words, AlarmLogic.sixths(minutes))
+    }
+
     @Test fun repeatDaysAreShort() {
         val a = Alarm("r", Alarm.SOURCE_REMINDER, "r", "", late, late, repeatDays = 1, repeatAt = 5)
         assertEquals("Weekdays", AlarmLogic.shortRepeat(a.copy(days = 0b0111110), utc))

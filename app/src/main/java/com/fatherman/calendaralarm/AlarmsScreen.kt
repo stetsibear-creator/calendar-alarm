@@ -274,12 +274,12 @@ class AlarmsScreen(private val app: MainActivity) {
         // The handle has moved the left edge.
         if (!app.picking && !Picking.isPlan(a)) r.setPadding(ui.dp(10), 0, 0, 0)
         // As much room before the name as after it, so it is in the middle of the card.
-        r.addView(android.view.View(ui.act), LinearLayout.LayoutParams(0, 1, 1f))
-        r.addView(t, LinearLayout.LayoutParams(0, -2, 2f))
+        r.addView(android.view.View(ui.act), LinearLayout.LayoutParams(0, 1, 3f))
+        r.addView(t, LinearLayout.LayoutParams(0, -2, 4f))
         val end = LinearLayout(ui.act)
         end.gravity = android.view.Gravity.END
         if (a.enabled) end.addView(ui.badge(a.fireAt))
-        r.addView(end, LinearLayout.LayoutParams(0, -2, 1f))
+        r.addView(end, LinearLayout.LayoutParams(0, -2, 3f))
     }
 
     /** The time, the main thing on the card: as large as there is room for. */

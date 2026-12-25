@@ -325,6 +325,12 @@ object AlarmLogic {
     /** Whole hours until [at], rounded, for "set for 31 hours from now". */
     fun hoursUntil(now: Long, at: Long): Long = (at - now + HOUR / 2) / HOUR
 
+    /** Hours with the rest in sixths, so every sixth is 10 minutes: 440 minutes are "7 2/6". */
+    fun sixths(minutes: Long): String {
+        val n = (minutes + 5) / 10
+        return if (n % 6 == 0L) "${n / 6}" else "${n / 6} ${n % 6}/6"
+    }
+
     fun shortDays(days: Int): String = when (days and 127) {
         0, 127 -> "Every day"
         0b0111110 -> "Weekdays"
