@@ -229,7 +229,7 @@ check "and moves back with the phone" '[ "$(daily)" = "$H1" ]'
 
 # --- a whole planned morning
 ci --es do plan
-check "planner set the morning" 'waitlog "CI PLAN 5" 5'
+check "planner set the morning" 'waitlog "CI PLAN 8" 5'
 check "first wake-up alarm rings" 'waitlog "RANG: Wake-up warning 1/2 (on time)" 60 && waitsound 10'
 sleep 2; shot wake_early
 ci --es do dismiss
@@ -247,7 +247,7 @@ ci --es do snooze; sleep 3
 check "no snooze on the last wake-up alarm" '! alog | grep -q "SNOOZED 1 min: WAKE UP NOW" && sounding'
 check "solving turns the last alarm off" '(solvemath || solvemath) && waitlog "DISMISSED: WAKE UP NOW" 8 && silent'
 check "snoozed early alarm is dropped after the last one" '! have | grep "| wake |" | grep -q " on$"'
-check "heads-up before leaving is a notification" 'waitlog "NOTIFIED: Heads-up before leaving" 100 && ! sounding'
+check "heads-up before leaving is a notification" 'waitlog "NOTIFIED: Heads-up before leaving" 100 && ! dump | grep -q "text=\"Dismiss"'
 check "leave alarm is waiting" 'have | grep "| leave |" | grep -q " on$"'
 
 

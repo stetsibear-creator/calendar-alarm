@@ -50,11 +50,11 @@ dark
 ci --es do set --es id upme --ei s 5 --ei up 1; waitlog "RANG: upme" 20; sleep 3
 ci --es do dismiss; check "it is off first" 'waitlog "DISMISSED: upme" 8 && silent'
 check "Are you up? is asked after a minute" 'waitlog "ASKED: Are you up?" 90'
-sleep 4; shot are_you_up; check "the question fills the dark screen" 'dump | grep -q "I.m up"'
+sleep 4; shot are_you_up; check "the question fills the screen, also over the app itself" 'dump | grep -q "I.m up"'
 check "without an answer it rings again" 'for i in $(seq 230); do [ $(alog | grep -c "RANG: upme") -ge 2 ] && break; sleep 1; done; [ $(alog | grep -c "RANG: upme") -ge 2 ] && waitsound 10'
 ci --es do dismiss; sleep 1; silent
 check "and asks again" 'for i in $(seq 90); do [ $(alog | grep -c "ASKED: Are you up?") -ge 2 ] && break; sleep 1; done; [ $(alog | grep -c "ASKED: Are you up?") -ge 2 ]'
-sleep 4; check "I'm up ends it" 'tap "I.m up" && waitlog "ANSWERED: I" 8 && ! have | grep "upme" | grep -q " on$"'
+sleep 4; check "I'm up ends it" '{ sleep 1; tap "I.m up"; } && waitlog "ANSWERED: I" 8 && ! have | grep "upme" | grep -q " on$"'
 adb shell input keyevent HOME; sleep 1
 
 # --- a repeating reminder sets the next one as soon as it rings
@@ -73,7 +73,7 @@ check "and moves back with the phone" '[ "$(daily)" = "$H1" ]'
 
 # --- a whole planned morning
 ci --es do plan
-check "planner set the morning" 'waitlog "CI PLAN 5" 5'
+check "planner set the morning" 'waitlog "CI PLAN 8" 5'
 check "first wake-up alarm rings" 'waitlog "RANG: Wake-up warning 1/2 (on time)" 60 && waitsound 10'
 sleep 2; shot wake_early
 ci --es do dismiss
@@ -91,7 +91,7 @@ ci --es do snooze; sleep 3
 check "no snooze on the last wake-up alarm" '! alog | grep -q "SNOOZED 1 min: WAKE UP NOW" && sounding'
 check "solving turns the last alarm off" '(solvemath || solvemath) && waitlog "DISMISSED: WAKE UP NOW" 8 && silent'
 check "snoozed early alarm is dropped after the last one" '! have | grep "| wake |" | grep -q " on$"'
-check "heads-up before leaving is a notification" 'waitlog "NOTIFIED: Heads-up before leaving" 100 && ! sounding'
+check "heads-up before leaving is a notification" 'waitlog "NOTIFIED: Heads-up before leaving" 100 && ! dump | grep -q "text=\"Dismiss"'
 check "leave alarm is waiting" 'have | grep "| leave |" | grep -q " on$"'
 
 

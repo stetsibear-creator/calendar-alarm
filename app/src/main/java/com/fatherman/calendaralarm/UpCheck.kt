@@ -123,6 +123,12 @@ object UpCheck {
         if (AlarmService.running) b.setGroup("up").setGroupAlertBehavior(Notification.GROUP_ALERT_SUMMARY)
         else b.setFullScreenIntent(open, true)
         ctx.getSystemService(NotificationManager::class.java).notify(NOTIF_ID, b.build())
+        // While the phone is in use Android only shows a banner, or nothing over this app itself. A call is never covered.
+        val call = ctx.getSystemService(android.media.AudioManager::class.java).mode != android.media.AudioManager.MODE_NORMAL
+        if (!AlarmService.running && !call && (MainActivity.showing || android.provider.Settings.canDrawOverlays(ctx))) try {
+            ctx.startActivity(Intent(ctx, UpActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP))
+        } catch (_: Throwable) {
+        }
         AlarmLog.add(ctx, "ASKED: Are you up?", AlarmLog.group(a))
     }
 
