@@ -746,6 +746,18 @@ class ScreenShots {
             org.junit.Assert.assertEquals("", t.ring!!.vibrate)
         }
         save(app.window.decorView, "t_running", 2400)
+        // The notification: what was set, and under it the time left.
+        val shown = timers().mapNotNull { t -> notes.getNotification(t.id, 0) }.single()
+        @Suppress("DEPRECATION")
+        for ((name, v) in listOf("t_notice" to shown.contentView, "t_notice_big" to shown.bigContentView)) {
+            val page = android.widget.LinearLayout(app)
+            page.orientation = android.widget.LinearLayout.VERTICAL
+            page.setPadding(30, 30, 30, 30)
+            page.setBackgroundColor(android.graphics.Color.LTGRAY)
+            page.addView(v.apply(app, page))
+            org.junit.Assert.assertNotNull(find(page) { it.text.toString() == "Pasta  00 05 00" })
+            save(page, name, 200)
+        }
         app.open.add(TimerScreen.SOUND)
         app.render()
         ShadowLooper.idleMainLooper()

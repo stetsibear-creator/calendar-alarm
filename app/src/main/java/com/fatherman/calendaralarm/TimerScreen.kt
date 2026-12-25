@@ -21,6 +21,20 @@ class TimerScreen(private val app: MainActivity) {
         const val LOADOUTS = "timerLoadouts"
         private const val MOST_RECENTS = 5
         private const val PRESETS = 8
+
+        /** The time a timer was set to, always as hours, minutes and seconds with two digits each. */
+        fun digits(seconds: Int) = String.format(java.util.Locale.US, "%02d %02d %02d", seconds / 3600, seconds / 60 % 60, seconds % 60)
+
+        /** [name] with the time the running timer [id] was set to, unless it says so already. */
+        fun titleOf(ctx: Context, id: String, name: String): String {
+            val all = try {
+                JSONArray(Storage.ctx(ctx).getSharedPreferences("timers", Context.MODE_PRIVATE).getString("running", "[]"))
+            } catch (_: Throwable) {
+                JSONArray()
+            }
+            val t = (0 until all.length()).mapNotNull { all.optJSONObject(it) }.firstOrNull { it.optString("id") == id } ?: return name
+            return t.optString("name").ifEmpty { "Timer" } + "  " + digits(t.optInt("total"))
+        }
     }
 
     /** A timer that can be started again as it was: one of his loadouts, or a recent one. */
@@ -97,7 +111,7 @@ class TimerScreen(private val app: MainActivity) {
     /** Hands the timer to the alarm engine, to ring [ms] from now. */
     private fun arm(t: Running, ms: Long) {
         val at = System.currentTimeMillis() + ms
-        val name = t.name.ifEmpty { "Timer " + lengthName(t.total) }
+        val name = t.name.ifEmpty { "Timer " + digits(t.total) }
         AlarmEngine.put(app, Alarm(t.id, Alarm.SOURCE_TIMER, name, "Timer", at, at, snoozeMax = 0, ring = t.ring))
         if (t.ring?.countdown != false) Notices.timer(app, t.id, name, at) else Notices.clearTimer(app, t.id)
     }
@@ -263,7 +277,7 @@ class TimerScreen(private val app: MainActivity) {
         r.layoutParams.height = dp(72)
         fun now() = if (t.left >= 0) t.left else (alarm?.fireAt ?: 0L) - System.currentTimeMillis()
         val col = vcolumn(r)
-        col.addView(label2(t.name.ifEmpty { "Timer " + lengthName(t.total) } + if (t.left >= 0) " \u00B7 paused" else "", 13f, Theme.dim).also {
+        col.addView(label2(t.name.ifEmpty { "Timer" } + "  " + digits(t.total) + if (t.left >= 0) " \u00B7 paused" else "", 13f, Theme.dim).also {
             it.maxLines = 1
             it.ellipsize = android.text.TextUtils.TruncateAt.END
             it.includeFontPadding = false

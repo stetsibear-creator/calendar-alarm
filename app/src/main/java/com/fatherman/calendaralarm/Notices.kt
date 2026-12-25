@@ -38,29 +38,33 @@ object Notices {
                     .putExtra(TimerNoticeReceiver.EXTRA_ID, id),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
             )
-            // Android 16 also shows it as a small countdown beside the clock. The name is only in newer Android kits.
-            val live = android.os.Bundle()
-            live.putBoolean("android.requestPromotedOngoing", true)
             val open = PendingIntent.getActivity(
                 ctx, 5, Intent(ctx, MainActivity::class.java).putExtra(MainActivity.EXTRA_TAB, MainActivity.TIMER)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
             )
+            val title = TimerScreen.titleOf(ctx, id, name)
+            // Its own layout: what was set, and under it, large, the time left. Android's own puts the two side by side.
+            fun view(size: Float) = android.widget.RemoteViews(ctx.packageName, R.layout.timer_notice).also {
+                it.setTextViewText(R.id.timer_title, title)
+                it.setChronometerCountDown(R.id.timer_time, true)
+                it.setChronometer(R.id.timer_time, android.os.SystemClock.elapsedRealtime() + (endsAt - System.currentTimeMillis()), null, true)
+                it.setTextViewTextSize(R.id.timer_time, android.util.TypedValue.COMPLEX_UNIT_SP, size)
+            }
             nm.notify(
                 id, 0, Notification.Builder(ctx, CHANNEL_TIMER)
                     .appIcon(ctx)
-                    .setContentTitle(name)
+                    .setContentTitle(title)
+                    .setStyle(Notification.DecoratedCustomViewStyle())
+                    .setCustomContentView(view(26f))
+                    .setCustomBigContentView(view(34f))
                     .setContentIntent(open)
                     .setWhen(endsAt)
-                    .setShowWhen(true)
-                    .setUsesChronometer(true)
-                    .setChronometerCountDown(true)
-                    .setContentText("Ends at " + ClockFormat("h:mm a").format(Date(endsAt)))
+                    .setShowWhen(false)
                     .setOngoing(true)
                     .setOnlyAlertOnce(true)
                     .setVisibility(Notification.VISIBILITY_PUBLIC)
                     .setDeleteIntent(back)
-                    .addExtras(live)
                     .setTimeoutAfter(maxOf(endsAt - System.currentTimeMillis(), 1L))
                     .build()
             )
