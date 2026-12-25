@@ -238,7 +238,7 @@ class PuzzleViews(
         var done = false
         val head = title("")
         fun name() {
-            head.text = (if (total > 1) "Round $round of $total\n" else "") + if (Theme.shape == Shapes.DIAMOND) "1 at the top, 8 and gap at the bottom" else "Put 1 to 8 in order, gap last"
+            head.text = (if (total > 1) "Round $round of $total\n" else "") + if (Theme.shape == Shapes.DIAMOND) "1 at top, gap at bottom" else "Put 1 to 8 in order, gap last"
         }
         name()
         // Shapes that sit in straight rows can touch; the others keep their corners on squares that do.

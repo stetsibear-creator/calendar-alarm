@@ -667,14 +667,15 @@ class ScreenShots {
     fun boards() {
         val app = Robolectric.buildActivity(MainActivity::class.java).setup().get()
         Govee.saveScenes(app, listOf(LightScene("s", "Morning")))
-        app.alarmRows.add("lights")
-        val soon = System.currentTimeMillis() + 7_200_000L
-        AlarmsScreen(app).edit(Ui(app, android.widget.LinearLayout(app)), Alarm(
-            "rem:l@$soon", Alarm.SOURCE_REMINDER, "Lamp", "Reminder", soon, soon,
-            ring = Ring(scene = "s", lightFade = 360, lightWhen = Ring.LIGHTS_LATER)
-        ))
-        dialog("p_lights")
-        app.alarmRows.clear()
+        val page = android.widget.LinearLayout(app)
+        page.orientation = android.widget.LinearLayout.VERTICAL
+        page.setPadding(30, 30, 30, 30)
+        page.setBackgroundColor(Theme.surface)
+        Ui(app, page, Theme.surface).ringRows(
+            Ring(scene = "s", lightFade = 360, lightWhen = Ring.LIGHTS_LATER), mutableSetOf("lights"), {}, canAgain = true, upNow = 0
+        ) {}
+        Fonts.dress(page)
+        save(page, "p_lights", 1800)
         for ((kind, _) in Shapes.all) for (spec in listOf("math", "memory:easy", "memory:medium", "memory:hard", "tiles")) {
             app.prefs.shape = kind
             val now = System.currentTimeMillis()

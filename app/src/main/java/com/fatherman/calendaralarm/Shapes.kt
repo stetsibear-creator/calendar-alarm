@@ -422,7 +422,8 @@ object Shapes {
         fun span(l: List<FloatArray>, k: Int) = l.maxOf { c -> (k until c.size step 2).maxOf { c[it] } } - l.minOf { c -> (k until c.size step 2).minOf { c[it] } }
         fun unit(l: List<FloatArray>) = min(w / span(l, 0), h / span(l, 1))
         var best = cells
-        for (step in 1 until 24) {
+        // The straight ones first, so they win from a leaning one that is no larger.
+        for (step in listOf(6, 12, 18) + (1 until 24)) {
             val now = cells.map { turned(it, Math.toRadians(step * 15.0)) }
             if (unit(now) > unit(best) * 1.02f) best = now
         }
