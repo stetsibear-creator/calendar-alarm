@@ -143,6 +143,8 @@ object AlarmLogic {
                 series(a) != series(target) || a.ringing -> a
                 !on -> if (a.snoozeCount > 0) spent(a) else a.copy(enabled = false, held = false)
                 a.fireAt > now -> a.copy(enabled = true, held = false)
+                // It belongs to its one night: over is over.
+                a.source == Alarm.SOURCE_PLAN -> a.copy(held = false)
                 a.repeatDays > 0 -> nextRepeat(a, now, zone)!!.copy(enabled = true, pinned = a.pinned, held = false)
                 else -> {
                     val at = Planner.nextClock(now, clockMinutes(a, zone), zone)
@@ -184,6 +186,9 @@ object AlarmLogic {
             }
         }
     }
+
+    /** True for one that rings again after a snooze, "Not done yet" or "Remind me later": its time is no longer the one it was set for. */
+    fun again(a: Alarm) = a.enabled && a.repeatDays == 0 && a.fireAt != a.eventStart
 
     /** Rung, or switched off and past its time. */
     private fun over(a: Alarm, now: Long) = !a.enabled && !a.ringing && a.fireAt <= now

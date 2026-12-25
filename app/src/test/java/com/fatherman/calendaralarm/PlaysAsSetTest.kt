@@ -1,0 +1,278 @@
+package com.fatherman.calendaralarm
+
+import android.app.Application
+import android.content.Intent
+import android.hardware.camera2.CameraCharacteristics
+import android.hardware.camera2.CameraManager
+import android.media.AudioManager
+import android.media.MediaPlayer
+import android.os.HandlerThread
+import android.os.Vibrator
+import java.time.Duration
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.android.controller.ServiceController
+import org.robolectric.annotation.Config
+import org.robolectric.shadow.api.Shadow
+import org.robolectric.shadows.ShadowCameraCharacteristics
+import org.robolectric.shadows.ShadowLooper
+import org.robolectric.shadows.ShadowMediaPlayer
+
+/** Every kind of alarm, rung for real, against what its settings say: sound, volume, fade, vibration, light, lights, snooze and music. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+class PlaysAsSetTest {
+    private val app: Application get() = RuntimeEnvironment.getApplication()
+    private val audio get() = app.getSystemService(AudioManager::class.java)
+    private val camera get() = app.getSystemService(CameraManager::class.java)
+    private val players = ArrayList<MediaPlayer>()
+    private val wrong = ArrayList<String>()
+
+    @Before fun start() {
+        ShadowMediaPlayer.setMediaInfoProvider { ShadowMediaPlayer.MediaInfo(60_000, 0) }
+        ShadowMediaPlayer.setCreateListener { p, _ -> players.add(p) }
+        val c = ShadowCameraCharacteristics.newCameraCharacteristics()
+        shadowOf(c).set(CameraCharacteristics.FLASH_INFO_AVAILABLE, true)
+        shadowOf(camera).addCamera("0", c)
+        audio.setStreamVolume(AudioManager.STREAM_ALARM, 2, 0)
+        Alexa.save(app, Music("song", "Song", "https://a.b/1"))
+        Prefs(app).nagMinutes = 30
+    }
+
+    @After fun end() = ShadowMediaPlayer.setCreateListener(null)
+
+    private fun check(what: String, want: Any?, got: Any?) {
+        if (want != got) wrong.add("$what: set $want, plays $got")
+    }
+
+    private fun light() {
+        val t = Thread.getAllStackTraces().keys.firstOrNull { it.name == "strobe" && it.isAlive } as? HandlerThread ?: return
+        shadowOf(t.looper).idle()
+    }
+
+    private fun torch() = shadowOf(camera).getTorchMode("0")
+
+    private fun asked(action: String?, of: Class<*>): List<Intent> {
+        val out = ArrayList<Intent>()
+        while (true) {
+            val i = shadowOf(app).nextStartedService ?: return out
+            if (i.component?.className == of.name && i.action == action) out.add(i)
+        }
+    }
+
+    private fun send(s: ServiceController<AlarmService>, action: String, a: Alarm, minutes: Int = 0) = s.withIntent(
+        Intent(app, AlarmService::class.java).setAction(action).putExtra(AlarmService.EXTRA_ID, a.id).putExtra(AlarmService.EXTRA_SOLVED, true)
+            .putExtra(AlarmService.EXTRA_SHOWN, arrayOf(a.id)).putExtra(AlarmService.EXTRA_MINUTES, minutes)
+    ).startCommand(0, 1)
+
+    private fun kinds(ring: Ring?): Map<String, Alarm> {
+        val at = System.currentTimeMillis() - 1_000L
+        fun a(id: String, source: String, role: String = "", days: Int = 0, group: String = "", max: Int = -1) =
+            Alarm(id, source, id, "", at, at, role = role, repeatDays = days, repeatAt = if (days > 0) 60 else -1, group = group, snoozeMax = max, ring = ring)
+        return mapOf(
+            "own" to a("rem:1@$at", Alarm.SOURCE_REMINDER),
+            "every day" to a("rem:2@$at", Alarm.SOURCE_REMINDER, days = 1),
+            "wake-up warning" to a("plan:x:wake", Alarm.SOURCE_PLAN, Planner.WAKE, group = "plan:x"),
+            "WAKE UP NOW" to a("plan:y:final", Alarm.SOURCE_PLAN, Planner.WAKE_FINAL, group = "plan:y", max = 0),
+            "own one of Tonight" to a("plan:z:added", Alarm.SOURCE_PLAN, Planner.ADDED, group = "plan:z"),
+            "calendar" to a("5_1_2", Alarm.SOURCE_CALENDAR),
+            "set alarm reminder" to a("tomorrow:1@$at", Alarm.SOURCE_REMINDER, Planner.TOMORROW),
+            "timer" to a("timer:1", Alarm.SOURCE_TIMER, max = 0)
+        )
+    }
+
+    private fun play(name: String, a: Alarm, r: Ring) {
+        val w = name + " " + r.copy(echo = Echo())
+        AlarmStore(app).save(listOf(a))
+        players.clear()
+        asked("", AlarmService::class.java)
+        val before = audio.getStreamVolume(AudioManager.STREAM_ALARM)
+        val s = Robolectric.buildService(AlarmService::class.java, Intent(app, AlarmService::class.java)).create()
+        send(s, AlarmService.ACTION_RING, a)
+        val buzz = shadowOf(s.get().getSystemService(Vibrator::class.java))
+        light()
+        check("$w rings", true, AlarmService.running)
+        val lamp = asked(null, LightService::class.java)
+        check("$w lights", if (r.scene.isEmpty()) emptyList() else listOf(r.scene to r.lightFade), lamp.map { it.getStringExtra("scene") to it.getIntExtra("fade", -9) })
+        val p = shadowOf(players.last())
+        check("$w sound plays", true, p.isReallyPlaying)
+        check("$w volume", AlarmLogic.volumeStep(audio.getStreamMaxVolume(AudioManager.STREAM_ALARM), r.loudness), audio.getStreamVolume(AudioManager.STREAM_ALARM))
+        check("$w starts at", if (r.fade > 0) 10 else 100, Math.round(p.leftVolume * 100))
+        check("$w vibrates", r.vibrate.isNotEmpty(), buzz.isVibrating)
+        check("$w flashlight", r.strobe.isNotEmpty(), torch())
+        if (r.fade > 0) {
+            ShadowLooper.idleMainLooper(r.fade * 500L, java.util.concurrent.TimeUnit.MILLISECONDS)
+            check("$w half way", 55, Math.round(shadowOf(players.last()).leftVolume * 20) * 5)
+            ShadowLooper.idleMainLooper(r.fade * 500L + 600L, java.util.concurrent.TimeUnit.MILLISECONDS)
+            check("$w after the fade", 100, Math.round(shadowOf(players.last()).leftVolume * 100))
+        }
+        check("$w one player at a time", 1, players.count { shadowOf(it).isReallyPlaying })
+        // A touch on the puzzle: everything is quiet for the time he set, then all of it is back.
+        AlarmService.quietNow()
+        light()
+        check("$w quiet sound", 0f, shadowOf(players.last()).leftVolume)
+        check("$w quiet vibration", false, buzz.isVibrating)
+        check("$w quiet flashlight", false, torch())
+        ShadowLooper.idleMainLooper(Prefs(app).quietSeconds * 1000L + 100L, java.util.concurrent.TimeUnit.MILLISECONDS)
+        light()
+        check("$w sound is back", 1f, shadowOf(players.last()).leftVolume)
+        check("$w vibration is back", r.vibrate.isNotEmpty(), buzz.isVibrating)
+        check("$w flashlight is back", r.strobe.isNotEmpty(), torch())
+
+        val usual = Prefs(app).usualRing()
+        var left = r.snoozes
+        // As often as it is set to, and not once more.
+        while (true) {
+            val ringing = AlarmEngine.ringing(app)
+            if (!AlarmLogic.canSnooze(ringing, usual)) break
+            left--
+            send(s, AlarmService.ACTION_SNOOZE, ringing[0])
+            light()
+            val later = AlarmStore(app).load().first { it.id == a.id }
+            check("$w snooze length", r.snoozeMinutes.toLong(), Math.round((later.fireAt - System.currentTimeMillis()) / 60_000.0))
+            check("$w silent when snoozed", listOf(false, false, false), listOf(shadowOf(players.last()).isReallyPlaying, buzz.isVibrating, torch()))
+            check("$w no music for a snooze", 0, asked("com.fatherman.calendaralarm.ECHO_PLAY", EchoService::class.java).size)
+            AlarmStore(app).save(AlarmStore(app).load().map { if (it.id == a.id) it.copy(fireAt = System.currentTimeMillis()) else it })
+            send(s, AlarmService.ACTION_RING, a)
+            light()
+            check("$w rings after a snooze", listOf(true, r.vibrate.isNotEmpty(), r.strobe.isNotEmpty()),
+                listOf(shadowOf(players.last()).isReallyPlaying, buzz.isVibrating, torch()))
+            check("$w volume after a snooze", AlarmLogic.volumeStep(audio.getStreamMaxVolume(AudioManager.STREAM_ALARM), r.loudness), audio.getStreamVolume(AudioManager.STREAM_ALARM))
+        }
+        check("$w snoozes", 0, left)
+        if (r.again > 0) {
+            send(s, AlarmService.ACTION_NOT_DONE, a, 7)
+            val later = AlarmStore(app).load().first { it.id == a.id }
+            check("$w not done yet", 7L, Math.round((later.fireAt - System.currentTimeMillis()) / 60_000.0))
+            check("$w keeps its settings", r, later.ring ?: r)
+            AlarmStore(app).save(AlarmStore(app).load().map { if (it.id == a.id) it.copy(fireAt = System.currentTimeMillis()) else it })
+            send(s, AlarmService.ACTION_RING, a)
+            check("$w snoozes again after it", r.snoozes > 0, AlarmLogic.canSnooze(AlarmEngine.ringing(app), usual))
+        }
+        asked("", AlarmService::class.java)
+        send(s, AlarmService.ACTION_DISMISS, a)
+        light()
+        check("$w off", listOf(false, false, false, false), listOf(AlarmService.running, shadowOf(players.last()).isReallyPlaying, buzz.isVibrating, torch()))
+        check("$w his own volume is back", before, audio.getStreamVolume(AudioManager.STREAM_ALARM))
+        check("$w music after it", if (r.echo.ready) 1 else 0, asked("com.fatherman.calendaralarm.ECHO_PLAY", EchoService::class.java).size)
+        val rest = AlarmStore(app).load()
+        check("$w what stays", when (name) {
+            "own" -> listOf(false)
+            "every day" -> listOf(true)
+            // The night is over with its only alarm.
+            "wake-up warning", "WAKE UP NOW", "own one of Tonight", "calendar", "timer" -> emptyList()
+            // It asks again until it is answered.
+            else -> listOf(true)
+        }, rest.map { it.enabled })
+        check("$w next one keeps its settings", rest.map { a.ring }, rest.map { it.ring })
+        s.destroy()
+    }
+
+    @Test fun everyKindPlaysItsOwnSettings() {
+        val music = Echo(true, pick = "song")
+        val all = listOf(
+            Ring(),
+            Ring("gentle_pulse", 40, 0, 9, 1, 0, "", 100, "on", "scene1", 90, true, 60, music),
+            Ring("calm_kalimba", 10, 60, 5, 0, 0, "heartbeat", 30, "", "scene2", 0),
+            Ring("sunrise_bells", 70, 300, 2, 3, 10, "rapid", 60, "on", "", -1, false, 100, music),
+            Ring("soft_chimes", 100, 5, 1, 2, 0, "nonstop", 100, "on", "", 0, true, 100, Echo(true))
+        )
+        for (r in all) for ((name, a) in kinds(r)) play(name, a, r)
+        assertEquals(wrong.joinToString("\n"), 0, wrong.size)
+    }
+
+    @Test fun withoutItsOwnTheUsualOnesPlay() {
+        val p = Prefs(app)
+        for ((name, a) in kinds(null)) {
+            val none = name == "WAKE UP NOW" || name == "calendar" || name == "set alarm reminder" || name == "timer"
+            play(name, a, p.usualRing().copy(snoozes = if (none) 0 else p.usualRing().snoozes))
+        }
+        assertEquals(wrong.joinToString("\n"), 0, wrong.size)
+    }
+
+    @Test fun aNewerAlarmTakesOverWithItsOwnSettings() {
+        val one = kinds(Ring(loudness = 30, vibrate = "", strobe = "on")).getValue("own")
+        val two = kinds(Ring(loudness = 90, vibrate = "rapid", strobe = "")).getValue("calendar")
+        AlarmStore(app).save(listOf(one, two))
+        val s = Robolectric.buildService(AlarmService::class.java, Intent(app, AlarmService::class.java)).create()
+        send(s, AlarmService.ACTION_RING, one)
+        Thread.sleep(5)
+        send(s, AlarmService.ACTION_RING, two)
+        light()
+        val buzz = shadowOf(s.get().getSystemService(Vibrator::class.java))
+        fun now() = listOf(audio.getStreamVolume(AudioManager.STREAM_ALARM), buzz.isVibrating, torch(), players.count { shadowOf(it).isReallyPlaying })
+        val top = audio.getStreamMaxVolume(AudioManager.STREAM_ALARM)
+        assertEquals(listOf(AlarmLogic.volumeStep(top, 90), true, false, 1), now())
+        send(s, AlarmService.ACTION_DISMISS, two)
+        light()
+        assertEquals("The first one goes on as it was", listOf(AlarmLogic.volumeStep(top, 30), false, true, 1), now())
+        send(s, AlarmService.ACTION_DISMISS, one)
+        light()
+        assertEquals(listOf(2, false, false, 0), now())
+        s.destroy()
+    }
+
+    @Test fun theHeadsUpIsShortAndPlaysItsOwnSettings() {
+        for (fade in listOf(0, 20, 600)) {
+            players.clear()
+            val r = Ring(loudness = 60, fade = fade, vibrate = "long", strobe = "on")
+            val i = Intent(app, ChimeService::class.java).putExtra("title", "Leave soon").putExtra("text", "5 min").putExtra("ring", RingJson.write(r).toString())
+            val s = Robolectric.buildService(ChimeService::class.java, i).create()
+            s.startCommand(0, 1)
+            light()
+            val buzz = shadowOf(s.get().getSystemService(Vibrator::class.java))
+            assertTrue(shadowOf(players.last()).isReallyPlaying && buzz.isVibrating && torch())
+            assertEquals(AlarmLogic.volumeStep(audio.getStreamMaxVolume(AudioManager.STREAM_ALARM), 60), audio.getStreamVolume(AudioManager.STREAM_ALARM))
+            val full = minOf(fade, ChimeService.MOST_FADE)
+            shadowOf(android.os.Looper.getMainLooper()).idleFor(Duration.ofSeconds(full + 3L))
+            assertEquals("fully up after its fade", 1f, shadowOf(players.last()).leftVolume)
+            assertTrue(shadowOf(players.last()).isReallyPlaying)
+            shadowOf(android.os.Looper.getMainLooper()).idleFor(Duration.ofSeconds(8))
+            light()
+            assertFalse(players.any { shadowOf(it).isReallyPlaying } || buzz.isVibrating || torch())
+            assertEquals(2, audio.getStreamVolume(AudioManager.STREAM_ALARM))
+            s.destroy()
+        }
+    }
+
+    @Test fun aDeletedSoundIsShownAndPlayedAsTheUsualOne() {
+        val p = Prefs(app)
+        p.soundKey = "calm_kalimba"
+        assertEquals("calm_kalimba", Sounds.played(app, p, "file:1~gone.mp3"))
+        assertEquals("sunrise_bells", Sounds.played(app, p, "sunrise_bells"))
+        assertEquals("calm_kalimba", Sounds.played(app, p, ""))
+        p.soundKey = "file:1~gone.mp3"
+        assertEquals("soft_chimes", Sounds.played(app, p, ""))
+        val f = java.io.File(Sounds.dir(app), "2~mine.mp3").also { it.writeText("x") }
+        assertEquals("file:2~mine.mp3", Sounds.played(app, p, "file:2~mine.mp3"))
+        f.delete()
+    }
+
+    @Test fun noWakeUpAlarmIsTakenBackWhole() {
+        val now = System.currentTimeMillis()
+        val day = Planner.comingMorning(now)
+        fun a(g: String, i: Int) = Alarm("$g:$i", Alarm.SOURCE_PLAN, "W$i", "", now + 3_600_000L * (i + 1), now + 3_600_000L * (i + 1), group = g, role = Planner.WAKE_FINAL)
+        AlarmStore(app).save(listOf(a(day, 0), a("$day#2", 1)))
+        AlarmEngine.noAlarmTomorrow(app)
+        AlarmEngine.noAlarmTomorrow(app)
+        assertTrue(AlarmStore(app).load().none { it.enabled })
+        AlarmEngine.alarmTomorrowAfterAll(app)
+        assertTrue(AlarmStore(app).load().all { it.enabled })
+        // Switching one on by hand also means there is a wake-up alarm after all.
+        AlarmEngine.noAlarmTomorrow(app)
+        AlarmEngine.switchPlan(app, day, true)
+        assertEquals("", Prefs(app).skipMorning)
+        // One whose time is over stays over instead of moving to the next day.
+        val old = a(day, 0).copy(fireAt = now - 60_000L, eventStart = now - 60_000L, enabled = false)
+        assertEquals(old, AlarmLogic.switchAlarm(listOf(old), old.id, true, now).single())
+    }
+}

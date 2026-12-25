@@ -24,7 +24,10 @@ class ChimeService : Service() {
         private const val EXTRA_RING = "ring"
         private const val ACTION_STOP = "com.fatherman.calendaralarm.CHIME_STOP"
         private const val NOTIF_ID = 46
+        /** How long it plays at its full volume; a fade in comes before that. */
         private const val LASTS = 10_000L
+        /** The longest fade in, in seconds. */
+        const val MOST_FADE = 60
 
         private var live: ChimeService? = null
 
@@ -67,7 +70,8 @@ class ChimeService : Service() {
         val n = build(intent?.getStringExtra(EXTRA_TITLE) ?: "Heads-up", intent?.getStringExtra(EXTRA_TEXT) ?: "")
         note = n
         foreground(n)
-        val ring = RingJson.parse(intent?.getStringExtra(EXTRA_RING) ?: "") ?: Prefs(this).usualRing()
+        val ring = (RingJson.parse(intent?.getStringExtra(EXTRA_RING) ?: "") ?: Prefs(this).usualRing()).let { it.copy(fade = minOf(it.fade, MOST_FADE)) }
+        val lasts = LASTS + ring.fade * 1000L
         silence()
         if (AlarmService.running) {
             end()
@@ -76,11 +80,11 @@ class ChimeService : Service() {
         live = this
         RingTest.stop()
         wake = getSystemService(PowerManager::class.java)
-            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "calendaralarm:chime").also { it.acquire(LASTS + 5_000L) }
+            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "calendaralarm:chime").also { it.acquire(lasts + 5_000L) }
         sound = AlarmSound(this, ring).also { it.start() }
         Buzz.start(this, ring.vibrate, ring.power)
         Strobe.start(this, ring.strobe, ring.flash)
-        handler.postDelayed({ end() }, LASTS)
+        handler.postDelayed({ end() }, lasts)
         return START_NOT_STICKY
     }
 

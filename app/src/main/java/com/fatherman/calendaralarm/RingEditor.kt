@@ -63,7 +63,7 @@ fun Ui.expander(
 
 fun soundName(ui: Ui, key: String): String {
     val prefs = Prefs(ui.act)
-    return Sounds.label(ui.act, prefs, key.ifEmpty { prefs.soundKey })
+    return Sounds.label(ui.act, prefs, Sounds.played(ui.act, prefs, key))
 }
 
 /** Fade, volume, and as much of the song's name as fits. */
@@ -76,7 +76,7 @@ private fun fadeText(seconds: Int) = Counting.countdown(seconds * 1000L)
  * [chime] is for a notification: no snooze, no lights. [canAgain] adds "Ring until done"; alarms with their own "later" buttons leave it out.
  */
 fun Ui.ringRows(current: Ring, open: MutableSet<String>, redraw: () -> Unit, canAgain: Boolean = false, chime: Boolean = false, onChange: (Ring) -> Unit) {
-    var r = current
+    var r = if (chime) current.copy(fade = minOf(current.fade, ChimeService.MOST_FADE)) else current
     fun save(new: Ring) {
         r = new
         onChange(new)
@@ -110,7 +110,10 @@ fun Ui.ringRows(current: Ring, open: MutableSet<String>, redraw: () -> Unit, can
             shown.text = soundText()
             RingTest.volume(it)
         }
-        setting("Sound fade in", fadeText(r.fade)) {
+        // A notification is over soon, so it has a minute at most to get loud.
+        if (chime) setting("Sound fade in", fadeText(r.fade)) {
+            askLength("Sound fade in (up to 1 minute)", r.fade, 1) { set(r.copy(fade = minOf(it, ChimeService.MOST_FADE))) }
+        } else setting("Sound fade in", fadeText(r.fade)) {
             askLength("Sound fade in", r.fade, 30) { set(r.copy(fade = it)) }
         }
         testButton(RingTest.SOUND, "Test sound")
@@ -299,6 +302,8 @@ fun Ui.soundList(selected: String, usual: Boolean, ringOf: (String) -> Ring, red
     val app = act as MainActivity
     val prefs = app.prefs
     val stars = prefs.favoriteSounds
+    // A file that was deleted no longer counts, so what is ticked is what plays.
+    val chosen = if (selected.isEmpty() || Sounds.played(app, prefs, selected) == selected) selected else if (usual) "" else Sounds.played(app, prefs, "")
     val (starred, others) = Sounds.ordered(app).partition { it in stars }
 
     /** Name and trash of an imported sound. */
@@ -314,7 +319,7 @@ fun Ui.soundList(selected: String, usual: Boolean, ringOf: (String) -> Ring, red
                     Sounds.fileFor(app, key)?.delete()
                     prefs.nameSound(key, "")
                     if (prefs.soundKey == key) prefs.soundKey = Sounds.builtins[0].key
-                    if (key == selected) onPick(if (usual) "" else Sounds.builtins[0].key) else redraw()
+                    if (key == chosen) onPick(if (usual) "" else Sounds.builtins[0].key) else redraw()
                 }
             },
             Choice(0, "Save", main = true) {
@@ -326,9 +331,9 @@ fun Ui.soundList(selected: String, usual: Boolean, ringOf: (String) -> Ring, red
     }
 
     fun Ui.fill(key: String, r: LinearLayout) {
-        val name = if (key.isEmpty()) "Usual: " + Sounds.label(app, prefs, prefs.soundKey) else Sounds.label(app, prefs, key)
+        val name = if (key.isEmpty()) "Usual: " + soundName(this, "") else Sounds.label(app, prefs, key)
         val playing = RingTest.what == RingTest.SOUND && RingTest.key == key
-        soundCells(r, name, key == selected, if (key.isEmpty()) null else key in stars, {
+        soundCells(r, name, key == chosen, if (key.isEmpty()) null else key in stars, {
             prefs.favoriteSounds = if (key in stars) stars - key else stars + key
             redraw()
         }, { onPick(key) }, if (Sounds.fileFor(app, key) != null) ({ gear(key, name) }) else null, playing) {

@@ -235,12 +235,16 @@ class Prefs(context: Context) {
         get() = sp.getInt("tomorrowAt", 20 * 60)
         set(v) { sp.edit().putInt("tomorrowAt", v).apply() }
 
+    /** The time it had when it was switched off. */
+    var tomorrowLast: Int
+        get() = sp.getInt("tomorrowLast", 20 * 60)
+        set(v) { sp.edit().putInt("tomorrowLast", v).apply() }
+
     /** Minutes until it asks again; 0 means it asks once. */
     var nagMinutes: Int
         get() = sp.getInt("nagMinutes", 30)
         set(v) { sp.edit().putInt("nagMinutes", v).apply() }
 
-    /** The morning he chose to have no alarms (see Planner.comingMorning). */
     /** His names for the two fixed entries at the top of the alarm list. */
     var reminderName: String
         get() = (sp.getString("reminderName", "") ?: "").ifEmpty { "Set alarm reminder" }
@@ -279,6 +283,7 @@ class Prefs(context: Context) {
         get() = sp.getStringSet("skipped", emptySet()) ?: emptySet()
         set(v) { sp.edit().putStringSet("skipped", HashSet(v)).apply() }
 
+    /** The morning he chose to have no alarms (see Planner.comingMorning). */
     var skipMorning: String
         get() = sp.getString("skipMorning", "") ?: ""
         set(v) { sp.edit().putString("skipMorning", v).apply() }

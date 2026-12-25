@@ -180,6 +180,7 @@ class MainActivity : Activity() {
      */
     override fun dispatchTouchEvent(e: android.view.MotionEvent): Boolean {
         val dp = resources.displayMetrics.density
+        finger = e.actionMasked != android.view.MotionEvent.ACTION_UP && e.actionMasked != android.view.MotionEvent.ACTION_CANCEL
         // While a screen glides into place, touches wait.
         if (gliding != null) return true
         when (e.actionMasked) {
@@ -294,7 +295,8 @@ class MainActivity : Activity() {
         dropBeside()
         scroll.translationX = 0f
         add.translationX = 0f
-        render()
+        // The screen itself was drawn when it came in; drawing it again here would make the landing stutter.
+        around()
     }
 
     private fun dropBeside() {
@@ -363,11 +365,22 @@ class MainActivity : Activity() {
     override fun onStart() {
         super.onStart()
         showing = true
+        finger = false
+        val rang = android.content.IntentFilter(AlarmService.ACTION_UPDATE)
+        if (android.os.Build.VERSION.SDK_INT >= 33) registerReceiver(changed, rang, android.content.Context.RECEIVER_NOT_EXPORTED)
+        else {
+            @Suppress("UnspecifiedRegisterReceiverFlag")
+            registerReceiver(changed, rang)
+        }
     }
 
     override fun onStop() {
         super.onStop()
         showing = false
+        try {
+            unregisterReceiver(changed)
+        } catch (_: Throwable) {
+        }
         val screenOn = getSystemService(android.os.PowerManager::class.java).isInteractive
         closeNote()
         if (!openedOther && !isChangingConfigurations && screenOn && AlarmEngine.ringing(this).isEmpty()) {
@@ -378,6 +391,7 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         openedOther = false
+        problems = Health.problems(this)
         // However he gets here, a ringing alarm comes first.
         if (AlarmEngine.ringing(this).isNotEmpty()) startActivity(Intent(this, AlarmActivity::class.java))
         render()
@@ -504,7 +518,7 @@ class MainActivity : Activity() {
         version.setPadding(ui.dp(6), ui.dp(1), ui.dp(6), ui.dp(2))
         r.addView(version, LinearLayout.LayoutParams(-2, -2).also { it.marginStart = ui.dp(6) })
         r.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
-        if (tab != SETTINGS && Health.problems(this).isNotEmpty()) {
+        if (tab != SETTINGS && problems.isNotEmpty()) {
             val warn = ui.label2("\u26A0", 20f, Theme.warn)
             warn.gravity = Gravity.CENTER
             warn.includeFontPadding = false
@@ -536,15 +550,46 @@ class MainActivity : Activity() {
         val y = if (startAt > 0) startAt else scroll.scrollY
         startAt = 0
         content.removeAllViews()
-        renderBanner()
         draw(tab, content)
+        around()
+        // Before anything of it is seen, so nothing jumps.
+        scroll.beforeDraw { scroll.scrollTo(0, y) }
+    }
+
+    /** Everything around the screen itself: the warning, the round button, the bar of selecting and the tabs. */
+    private fun around() {
+        renderBanner()
         add.visibility = if (tab == ALARMS && !picking) View.VISIBLE else View.GONE
         refreshActions()
         renderTabs()
         Fonts.dress(page)
-        // Before anything of it is seen, so nothing jumps.
-        scroll.beforeDraw { scroll.scrollTo(0, y) }
     }
+
+    /** A finger is on the screen. */
+    private var finger = false
+
+    /** Draws again because something changed by itself: never under a finger, or while something is moving. */
+    private fun freshen() {
+        if (isDestroyed) return
+        if (finger || sorting || dragging || gliding != null) {
+            page.removeCallbacks(later)
+            page.postDelayed(later, 300L)
+            return
+        }
+        // Screens with something half typed or half picked are not redrawn under his thumb.
+        if (tab == ALARMS || tab == CALENDAR || tab == SETTINGS) render() else renderBanner()
+    }
+
+    private val later = Runnable { freshen() }
+
+    /** An alarm rang, was turned off or was only a notification: the list is not what it was. */
+    private val changed = object : android.content.BroadcastReceiver() {
+        override fun onReceive(context: android.content.Context?, intent: Intent?) = freshen()
+    }
+
+    /** What is wrong in the phone's settings. Asking Android takes a moment, so not every drawing does it. */
+    var problems: List<Health.Item> = emptyList()
+        private set
 
     /** Fills [into] with the screen called [name]. */
     private fun draw(name: String, into: LinearLayout) {
@@ -614,7 +659,6 @@ class MainActivity : Activity() {
     /** Red and pinned above every tab while any phone setting could stop an alarm. */
     private fun renderBanner() {
         banner.removeAllViews()
-        val problems = Health.problems(this)
         banner.visibility = if (problems.isEmpty()) View.GONE else View.VISIBLE
         if (problems.isEmpty()) return
         val ui = Ui(this, banner, Theme.alert)
@@ -634,10 +678,10 @@ class MainActivity : Activity() {
                 AlarmEngine.syncSafely(this)
             }
             Notices.health(this)
-            // Screens with something half typed or half picked are not redrawn under his thumb.
+            val found = Health.problems(this)
             runOnUiThread {
-                if (isDestroyed) return@runOnUiThread
-                if (tab == ALARMS || tab == CALENDAR || tab == SETTINGS) render() else renderBanner()
+                problems = found
+                freshen()
             }
         }.start()
     }
@@ -781,11 +825,13 @@ class MainActivity : Activity() {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        problems = Health.problems(this)
         refreshAsync()
         render()
     }
 
     override fun onDestroy() {
+        page.removeCallbacks(later)
         window.decorView.removeCallbacks(noteGone)
         closeNote()
         super.onDestroy()

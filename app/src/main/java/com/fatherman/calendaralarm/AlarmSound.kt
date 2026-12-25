@@ -17,7 +17,7 @@ import android.os.SystemClock
  * that the phone's alarm volume is still high enough. If a sound fails, it moves on to the next one.
  */
 class AlarmSound(private val ctx: Context, private val ring: Ring) {
-    private val key = ring.sound.ifEmpty { Prefs(ctx).soundKey }
+    private val key = Sounds.played(ctx, Prefs(ctx), ring.sound)
     private val store = AlarmStore(ctx)
     private val audio = ctx.getSystemService(AudioManager::class.java)
     private val handler = Handler(Looper.getMainLooper())

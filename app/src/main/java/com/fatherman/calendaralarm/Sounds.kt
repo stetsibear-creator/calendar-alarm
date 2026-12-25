@@ -41,6 +41,10 @@ object Sounds {
         else -> null
     }?.takeIf { it.exists() && it.length() > 0 }
 
+    /** The sound that really plays for [key]: the usual one for "" and for a file that was deleted since. */
+    fun played(context: Context, prefs: Prefs, key: String): String =
+        listOf(key, prefs.soundKey).firstOrNull { k -> builtins.any { it.key == k } || fileFor(context, k) != null } ?: builtins[0].key
+
     fun builtinFor(key: String): Builtin = builtins.firstOrNull { it.key == key } ?: builtins[0]
 
     /** A file's name without its ending, like ".mp3". */

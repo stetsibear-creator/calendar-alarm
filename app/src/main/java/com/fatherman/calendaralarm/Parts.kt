@@ -119,6 +119,8 @@ fun Ui.closeTab(whole: LinearLayout, key: String, title: String, isOpen: Boolean
         // Never further than the page goes, so nothing empty shows below its end.
         fun reach(y: Int) = y.coerceIn(0, maxOf(0, scroll.getChildAt(0).height - scroll.height))
         fun shut() {
+            // Drawn again during the glide, for example by a new calendar reading.
+            if (!whole.isAttachedToWindow) return close()
             val was = top(whole) - scroll.scrollY
             close()
             scroll.beforeDraw {

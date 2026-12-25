@@ -381,7 +381,7 @@ class AlarmsScreen(private val app: MainActivity) {
             it.maxLines = lines
             it.ellipsize = android.text.TextUtils.TruncateAt.END
         })
-        val day = if (a.repeatDays > 0 || !a.enabled && !Picking.isPlan(a)) AlarmLogic.shortRepeat(a) else dayText(a.fireAt)
+        val day = if (AlarmLogic.again(a)) "Again at " + time.format(Date(a.fireAt)) else if (a.repeatDays > 0 || !a.enabled && !Picking.isPlan(a)) AlarmLogic.shortRepeat(a) else dayText(a.fireAt)
         if (folder.isEmpty()) words(a.title, 1)
         clockLine(this, col, a)
         if (folder.isNotEmpty()) words(a.title + " \u00B7 " + day, 2)
@@ -402,6 +402,7 @@ class AlarmsScreen(private val app: MainActivity) {
             r.contentDescription = a.title + if (on) ", selected" else ", not selected"
         } else {
             r.addView(bareSwitch(a.enabled, a.title + " on or off") {
+                if (it && Picking.isPlan(a) && a.fireAt <= System.currentTimeMillis()) app.toast("That time is already over")
                 AlarmEngine.setEnabled(app, a.id, it)
                 app.render()
             })
@@ -449,7 +450,9 @@ class AlarmsScreen(private val app: MainActivity) {
     }
 
     private fun switchReminder(on: Boolean) {
-        prefs.tomorrowAt = if (on) 20 * 60 else -1
+        if (!on && prefs.tomorrowAt >= 0) prefs.tomorrowLast = prefs.tomorrowAt
+        // On again at the time it had.
+        prefs.tomorrowAt = if (on) prefs.tomorrowLast else -1
         AlarmEngine.ensureTomorrow(app)
         AlarmEngine.ringNextReminder(app)
         app.render()
@@ -509,7 +512,12 @@ class AlarmsScreen(private val app: MainActivity) {
         }
 
     /** The one pop-up for a new or changed alarm. */
-    fun edit(ui: Ui, old: Alarm?) {
+    fun edit(ui: Ui, tapped: Alarm?) {
+        // Snoozed, a repeating alarm has a copy of its own in the list; what is changed is always the alarm itself.
+        val series = if (tapped == null || Picking.isPlan(tapped)) emptyList() else
+            AlarmEngine.all(app).filter { ListOrder.key(it) == ListOrder.key(tapped) && !it.ringing }
+        val old = if (tapped == null || tapped.repeatDays > 0) tapped else series.firstOrNull { it.repeatDays > 0 } ?: tapped
+        val all = series.map { it.id }.toSet() + setOfNotNull(old?.id)
         val c = Calendar.getInstance()
         c.timeInMillis = old?.fireAt ?: (System.currentTimeMillis() + AlarmLogic.HOUR)
         var minutes = if (old != null) AlarmLogic.clockMinutes(old) else c.get(Calendar.HOUR_OF_DAY) * 60 + c.get(Calendar.MINUTE)
@@ -607,7 +615,7 @@ class AlarmsScreen(private val app: MainActivity) {
                 if (alarm == null) app.toast(if (repeat == "days") "Pick at least one day" else "That time is already past")
                 else {
                     d.dismiss()
-                    if (old != null) AlarmEngine.remove(app, setOf(old.id))
+                    if (old != null) AlarmEngine.remove(app, all)
                     AlarmEngine.put(app, alarm)
                     if (old != null) prefs.listOrder = ListOrder.renamed(prefs.listOrder, ListOrder.key(old), ListOrder.key(alarm))
                     app.toast("Alarm set for " + dayText(alarm.fireAt) + " " + time.format(Date(alarm.fireAt)))
@@ -618,7 +626,7 @@ class AlarmsScreen(private val app: MainActivity) {
             if (old != null) buttons.add(Choice(R.drawable.ic_trash, "", "Delete alarm") {
                 confirm("Delete \"${old.title}\"?" + if (old.repeatDays > 0) " This also stops the repeats." else "", "Delete") {
                     d.dismiss()
-                    AlarmEngine.remove(app, setOf(old.id))
+                    AlarmEngine.remove(app, all)
                     app.render()
                 }
             })

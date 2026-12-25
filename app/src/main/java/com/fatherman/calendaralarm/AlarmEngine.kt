@@ -111,6 +111,12 @@ object AlarmEngine {
         sync(ctx)
     }
 
+    /** A wake-up alarm switched on for a morning that was to have none takes "No wake-up alarm" back. */
+    private fun wanted(ctx: Context, group: String) {
+        val prefs = Prefs(ctx)
+        if (prefs.skipMorning.isNotEmpty() && Planner.sameDay(group, prefs.skipMorning)) prefs.skipMorning = ""
+    }
+
     /** The switch of one night's wake-up alarms. */
     fun switchPlan(ctx: Context, group: String, on: Boolean) {
         synchronized(lock) {
@@ -118,6 +124,7 @@ object AlarmEngine {
             s.save(AlarmLogic.switchPlan(s.load(), group, on, System.currentTimeMillis()))
             AlarmLog.add(ctx, if (on) "Wake-up alarms SWITCHED ON" else "Wake-up alarms SWITCHED OFF", group)
         }
+        if (on) wanted(ctx, group)
         sync(ctx)
     }
 
@@ -145,7 +152,10 @@ object AlarmEngine {
             val s = AlarmStore(ctx)
             val list = s.load()
             s.save(AlarmLogic.switchAlarm(list, id, on, System.currentTimeMillis()))
-            list.firstOrNull { it.id == id }?.let { AlarmLog.add(ctx, (if (on) "SWITCHED ON: " else "SWITCHED OFF: ") + it.title, AlarmLog.group(it)) }
+            list.firstOrNull { it.id == id }?.let {
+                if (on && it.source == Alarm.SOURCE_PLAN && it.fireAt > System.currentTimeMillis()) wanted(ctx, it.group)
+                AlarmLog.add(ctx, (if (on) "SWITCHED ON: " else "SWITCHED OFF: ") + it.title, AlarmLog.group(it))
+            }
         }
         sync(ctx)
     }
@@ -255,15 +265,17 @@ object AlarmEngine {
     }
 
     fun noAlarmTomorrow(ctx: Context) {
-        Prefs(ctx).skipMorning = Planner.comingMorning(System.currentTimeMillis())
+        val morning = Planner.comingMorning(System.currentTimeMillis())
+        // Said twice for the same morning, the ones turned off the first time still count.
+        val before = if (Prefs(ctx).skipMorning == morning) Prefs(ctx).skipped else emptySet()
+        Prefs(ctx).skipMorning = morning
         Prefs(ctx).tomorrowForce = 0L
         AlarmLog.add(ctx, "No alarm tomorrow")
-        val morning = Prefs(ctx).skipMorning
         val off = all(ctx).filter {
             it.source == Alarm.SOURCE_PLAN && Planner.sameDay(it.group, morning) && it.enabled && !it.ringing
         }.map { it.group }.toSet()
         for (g in off) switchPlan(ctx, g, false)
-        Prefs(ctx).skipped = off
+        Prefs(ctx).skipped = before + off
         answeredTomorrow(ctx)
     }
 

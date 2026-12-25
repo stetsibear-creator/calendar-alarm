@@ -38,13 +38,13 @@ class SettingsScreen(private val app: MainActivity) {
     private val prefs = app.prefs
 
     fun render(ui: Ui) {
-        val problems = Health.problems(app)
+        val problems = app.problems
         if (problems.isNotEmpty()) app.open.add(SETUP)
         ui.fold(SETUP, (if (problems.isEmpty()) "" else "\u26A0  ") + SETUP,
             if (problems.isEmpty()) "" else "${problems.size} to fix", app.open, app::render,
             good = if (problems.isEmpty()) "All Good" else "") {
             for (item in Health.Item.entries) {
-                if (Health.isOk(app, item)) {
+                if (item !in problems) {
                     text("", Theme.good).text = pictured(R.drawable.ic_check, item.label, Theme.fit(Theme.good, back), 18)
                 } else {
                     button("Fix: " + item.label, true) { fix(item) }

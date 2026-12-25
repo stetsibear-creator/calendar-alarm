@@ -17,6 +17,9 @@ class SystemEventReceiver : BroadcastReceiver() {
                 }
                 // Saved alarms first: this works even before the first unlock after a restart.
                 AlarmEngine.syncSafely(appContext)
+                // A restart or an update takes the running timers' countdowns away.
+                val now = System.currentTimeMillis()
+                for (t in AlarmEngine.all(appContext)) if (t.source == Alarm.SOURCE_TIMER && !t.ringing && t.fireAt > now) Notices.timer(appContext, t.id, t.title, t.fireAt)
                 if (Storage.isUnlocked(appContext)) {
                     Storage.migrate(appContext)
                     CalendarJobService.arm(appContext)
