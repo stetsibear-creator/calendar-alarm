@@ -41,6 +41,8 @@ class Hex(
         const val THIN = 0
         const val THICK = 1
         const val FINE = 2
+        /** The single buttons on the page itself (gear, back, +): 65% of the thick ones, in their color. */
+        const val ROUND = 3
 
         /** Moves the picture or word of [v] to the roomiest spot of its shape, if it lies on a true one. */
         fun settle(v: View) {
@@ -70,10 +72,11 @@ class Hex(
     private var high = -1
     private var opacity = 255
 
-    /** There are three kinds of border, each with its own width: [FINE] inside cards, [THIN], and [THICK] for what matters more. */
+    /** Each kind of border has its own width: [FINE] inside cards, [THIN], [THICK] for what matters more, [ROUND]. */
     fun setStroke(width: Int, color: Int, kind: Int = if (width >= 2.75f * DP) THICK else THIN) {
         edgeWidth = if (width <= 0) 0f else when (kind) {
             THICK -> 3 * DP * Theme.thickBorder
+            ROUND -> 3 * DP * Theme.thickBorder * 0.65f
             FINE -> width * Theme.fineBorder
             else -> width * Theme.border
         }.coerceAtLeast(1f)

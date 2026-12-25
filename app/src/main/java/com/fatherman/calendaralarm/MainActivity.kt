@@ -323,7 +323,7 @@ class MainActivity : Activity() {
     private fun styleAdd(plus: ImageView) {
         val ui = Ui(this, LinearLayout(this))
         plus.setColorFilter(Theme.onAccent)
-        plus.background = pressable(ui.rounded(Theme.accent, 32, Hex.REGULAR).apply { setStroke(ui.dp(3), Theme.onAccent) }, Theme.onAccent)
+        plus.background = pressable(ui.rounded(Theme.accent, 32, Hex.REGULAR).apply { setStroke(ui.dp(3), Theme.thickLine, Hex.ROUND) }, Theme.onAccent)
     }
 
     /** The round "+" in the corner of the alarm list. */
@@ -506,7 +506,7 @@ class MainActivity : Activity() {
             warn.gravity = Gravity.CENTER
             warn.includeFontPadding = false
             warn.contentDescription = "Permissions need attention"
-            warn.background = pressable(ui.frame(10, Hex.REGULAR), Theme.ink(Theme.bg))
+            warn.background = pressable(ui.frame(10, Hex.REGULAR).apply { setStroke(ui.dp(3), Theme.thickLine, Hex.ROUND) }, Theme.ink(Theme.bg))
             warn.setOnClickListener { settings(SettingsScreen.SETUP) }
             r.addView(warn, LinearLayout.LayoutParams(ui.dp(44), ui.dp(48)).also { it.marginEnd = ui.dp(8) })
         }
@@ -523,7 +523,7 @@ class MainActivity : Activity() {
         val color = Theme.blend(Theme.accent, Theme.surface, 0.45f)
         i.setColorFilter(Theme.ink(color))
         i.setPadding(ui.dp(14), ui.dp(16), ui.dp(14), ui.dp(16))
-        i.background = pressable(ui.rounded(color, 28, Hex.REGULAR).apply { setStroke(ui.dp(3), Theme.accent) }, Theme.ink(color))
+        i.background = pressable(ui.rounded(color, 28, Hex.REGULAR).apply { setStroke(ui.dp(3), Theme.thickLine, Hex.ROUND) }, Theme.ink(color))
         i.contentDescription = what
         i.setOnClickListener { onClick() }
         return i
