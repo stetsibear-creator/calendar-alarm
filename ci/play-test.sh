@@ -8,7 +8,7 @@ for p in READ_CALENDAR POST_NOTIFICATIONS; do adb shell pm grant $PKG android.pe
 adb shell appops set $PKG USE_FULL_SCREEN_INTENT allow; adb shell appops set $PKG SYSTEM_ALERT_WINDOW allow
 adb shell dumpsys deviceidle whitelist +$PKG > /dev/null
 adb shell svc power stayon true; adb shell input keyevent WAKEUP; adb shell wm dismiss-keyguard
-tab Alarms; ci --es do notomorrow; ci --es do clear; sleep 2
+ci --es do still; tab Alarms; ci --es do notomorrow; ci --es do clear; sleep 2
 
 buzz() { adb shell dumpsys vibrator_manager | tr -d '\r'; }
 buzzing() { buzz | grep -A3 "CurrentVibration:" | grep -q "status = running"; }

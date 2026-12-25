@@ -180,7 +180,13 @@ object Theme {
 
     /** His color for buttons, only made lighter or darker where it could not be told from [back]. */
     fun buttonFill(back: Int): Int =
-        if (apart(raised, back) >= 36) raised else mix(ink(raised), raised, 0.18f)
+        if (apart(raised, back) >= 36) raised else {
+            // The same color, only brighter or darker: mixed with white it would turn grey.
+            val c = FloatArray(3)
+            Color.colorToHSV(raised, c)
+            c[2] = (c[2] + if (ink(raised) == Color.WHITE) 0.17f else -0.17f).coerceIn(0f, 1f)
+            Color.HSVToColor(c)
+        }
 
     private fun apart(a: Int, b: Int) =
         kotlin.math.abs(Color.red(a) - Color.red(b)) + kotlin.math.abs(Color.green(a) - Color.green(b)) + kotlin.math.abs(Color.blue(a) - Color.blue(b))

@@ -55,6 +55,8 @@ class CiReceiver : BroadcastReceiver() {
                 }
                 a(1, "Vitamins", pin = true); a(2, "Leave for work", "work"); a(3, "Lunch", "work"); a(4, "Stretch", "gym")
                 a(5, "Laundry"); a(6, "Trash out", on = false); a(7, "Water the plants"); a(8, "Call back"); a(9, "Charge the drill")
+                // Snoozed a moment ago.
+                AlarmEngine.put(context, Alarm("rem:d0@$now", Alarm.SOURCE_REMINDER, "Feed the cat", "Snoozed 1 of 3", now + 40 * AlarmLogic.MINUTE, now, snoozeCount = 1))
                 val l = Loadouts.current(context)
                 for (i in 0..1) {
                     val ready = Planner.nextReady(now, l, 7 * 60 + i * 30, false)
@@ -63,6 +65,10 @@ class CiReceiver : BroadcastReceiver() {
                 AlarmLog.add(context, "CI DEMO " + AlarmEngine.all(context).size)
             }
             // Writes down where things are in every single picture the screen shows, for a few seconds.
+            "still" -> {
+                Prefs(context).gradientSpeed = 0
+                Prefs(context).hexSpeed = 0
+            }
             "eyes" -> Eyes.open(context)
             "watch" -> Eyes.watch(context, intent.getStringExtra("name") ?: "x", intent.getStringExtra("tag") ?: "", intent.getIntExtra("ms", 4_000))
             "scrollto" -> Eyes.scroll(intent.getStringExtra("what") ?: "")

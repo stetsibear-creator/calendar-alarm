@@ -134,8 +134,12 @@ fun Ui.closeTab(whole: LinearLayout, key: String, title: String, isOpen: Boolean
                 lightUp(v)
             }
         }
-        // First a glide up to the title, then what is under it goes.
-        val a = android.animation.ValueAnimator.ofInt(scroll.scrollY, reach(top(whole) - dp(8)))
+        // Where the page will stand once this is closed: with less on it, its end can keep the title from going all the way up.
+        val head = whole.getChildAt(0)
+        val less = (whole.height - (head?.bottom ?: 0) - whole.paddingBottom).coerceAtLeast(0)
+        val end = minOf(top(whole) - dp(8), scroll.getChildAt(0).height - less - scroll.height).coerceAtLeast(0)
+        // First a glide up to there, then what is under the title goes, and nothing has to move again.
+        val a = android.animation.ValueAnimator.ofInt(scroll.scrollY, reach(end))
         a.duration = 350
         a.addUpdateListener { scroll.scrollTo(0, it.animatedValue as Int) }
         a.addListener(object : android.animation.AnimatorListenerAdapter() {

@@ -103,6 +103,10 @@ class AlarmActivity : Activity() {
         root.addView(bottom)
         if (Build.VERSION.SDK_INT >= 30) {
             window.setDecorFitsSystemWindows(false)
+            // Where the bottom bar stays, the background goes on under it.
+            @Suppress("DEPRECATION")
+            window.navigationBarColor = Color.TRANSPARENT
+            window.isNavigationBarContrastEnforced = false
             root.setOnApplyWindowInsetsListener { v, i ->
                 val b = i.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout() or WindowInsets.Type.ime())
                 v.setPadding(b.left, b.top, b.right, b.bottom)

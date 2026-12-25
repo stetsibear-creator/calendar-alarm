@@ -27,7 +27,7 @@ waitboot() {
 }
 
 # ---------- screen reading ----------
-dump() { adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1; adb shell cat /sdcard/ui.xml | tr '>' '\n'; }
+dump() { adb shell rm -f /sdcard/ui.xml; for _ in 1 2 3; do adb shell uiautomator dump /sdcard/ui.xml 2>&1 | grep -q "dumped to" && break; sleep 1; done; adb shell cat /sdcard/ui.xml | tr '>' '\n'; }
 # taps the first on-screen item whose text matches the regex $1
 tap() {
   local xy=$(dump | grep -E "text=\"$1\"" | head -1 | sed -n 's/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p')

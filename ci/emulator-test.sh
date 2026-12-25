@@ -98,7 +98,7 @@ check "banner and Fix: calendar access" 'banner calendar "Calendar access is off
 adb shell pm grant $PKG android.permission.READ_CALENDAR
 
 adb shell "content delete --uri content://com.android.calendar/events --where \"title='hookup' or title='notmine'\""
-tab Tonight; ci --es do clear; ci --es do notomorrow; sleep 3
+ci --es do still; tab Tonight; ci --es do clear; ci --es do notomorrow; sleep 3
 check "the app is named Clock" '"$(ls $ANDROID_HOME/build-tools/*/aapt | tail -1)" dump badging app/build/outputs/apk/ci/app-ci.apk | grep -q "^application-label:.Clock.$"'
 
 # --- locked phone, deep sleep, volume turned right down
