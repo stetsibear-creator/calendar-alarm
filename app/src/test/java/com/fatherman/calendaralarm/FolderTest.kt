@@ -80,6 +80,14 @@ class FolderTest {
         assertFalse(AlarmLogic.staysWhenDone(last))
     }
 
+    @Test fun draggedOrderKeepsTheRest() {
+        val order = ListOrder.moved(listOf("a", "gone", "b", "c"), listOf("c", "new", "a"), setOf("a", "b", "c", "new"))
+        assertEquals(listOf("b", "c", "new", "a"), order)
+        assertEquals(listOf("b", "c", "a", "x", "y"), ListOrder.sorted(listOf("x", "a", "y", "b", "c"), order) { it })
+        assertEquals(listOf("b", "z"), ListOrder.renamed(listOf("b", "c"), "c", "z"))
+        assertEquals(listOf("y", "x"), ListOrder.sorted(listOf("y", "x"), emptyList()) { it })
+    }
+
     @Test fun oneDayCanHaveSeveralGroups() {
         assertEquals("plan:2027-1-1", Planner.freeGroup("plan:2027-1-1", setOf("", "plan:2027-1-12")))
         assertEquals("plan:2027-1-1#3", Planner.freeGroup("plan:2027-1-1", setOf("plan:2027-1-1", "plan:2027-1-1#2")))

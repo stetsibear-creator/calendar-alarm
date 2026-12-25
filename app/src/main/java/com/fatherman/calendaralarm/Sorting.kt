@@ -1,0 +1,140 @@
+package com.fatherman.calendaralarm
+
+import android.view.HapticFeedbackConstants
+import android.view.MotionEvent
+import android.view.View
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.ScrollView
+
+/** The order he dragged alarms and folders into, as one list of keys. What was never dragged keeps its usual order. */
+object ListOrder {
+    fun key(a: Alarm) = "a:" + a.id.substringBefore('@')
+    fun key(f: Folder) = "f:" + f.id
+
+    /** [items] in his order; ones he never moved, such as new ones, come after those. */
+    fun <T> sorted(items: List<T>, order: List<String>, key: (T) -> String): List<T> {
+        val place = order.withIndex().associate { it.value to it.index }
+        return items.sortedBy { place[key(it)] ?: Int.MAX_VALUE }
+    }
+
+    /** The whole order after one part of the list was put in the order of [part]. [alive] are the keys still in use. */
+    fun moved(order: List<String>, part: List<String>, alive: Set<String>): List<String> {
+        val inside = part.toSet()
+        return order.filter { it !in inside && it in alive } + part.distinct()
+    }
+
+    fun renamed(order: List<String>, old: String, new: String) = order.map { if (it == old) new else it }.distinct()
+}
+
+/** The thin handle at the far left of a card. It works once [sortable] knows the cards it lies among. */
+fun Ui.handle(key: String): ImageView {
+    val h = ImageView(act)
+    h.setImageResource(R.drawable.ic_drag)
+    h.setColorFilter(Theme.fit(Theme.dim, back))
+    h.contentDescription = "Drag to move"
+    h.tag = "drag:$key"
+    return h
+}
+
+/**
+ * Lets the cards of [list] trade places by their handles; card i has the key [keys] i. They may differ in height.
+ * Near the top or bottom of the screen the page moves along.
+ */
+fun Ui.sortable(app: MainActivity, list: LinearLayout, keys: List<String>, onMove: (List<String>) -> Unit) {
+    if (keys.size < 2 || list.childCount != keys.size) return
+    keys.forEachIndexed { from, key ->
+        val card = list.getChildAt(from)
+        val handle = card.findViewWithTag<View>("drag:$key") ?: return@forEachIndexed
+        var startY = 0f
+        var fingerY = 0f
+        var startScroll = 0
+        var target = from
+        var page: ScrollView? = null
+        fun step() = card.height + (card.layoutParams as LinearLayout.LayoutParams).topMargin
+
+        fun follow() {
+            val dy = fingerY - startY + ((page?.scrollY ?: 0) - startScroll)
+            card.translationY = dy
+            val top = card.top + dy
+            val bottom = top + card.height
+            target = from
+            for (i in 0 until list.childCount) {
+                if (i == from) continue
+                val other = list.getChildAt(i)
+                val middle = other.top + other.height / 2f
+                val shift = when {
+                    i > from && bottom > middle -> { target = maxOf(target, i); -step() }
+                    i < from && top < middle -> { target = minOf(target, i); step() }
+                    else -> 0
+                }
+                if (other.translationY != shift.toFloat()) other.animate().translationY(shift.toFloat()).setDuration(120).start()
+            }
+        }
+
+        val along = object : Runnable {
+            override fun run() {
+                val p = page ?: return
+                if (!app.sorting) return
+                val at = IntArray(2)
+                p.getLocationOnScreen(at)
+                val edge = dp(80)
+                val by = when {
+                    fingerY < at[1] + edge -> -dp(9)
+                    fingerY > at[1] + p.height - edge -> dp(9)
+                    else -> 0
+                }
+                if (by != 0) {
+                    p.scrollBy(0, by)
+                    follow()
+                }
+                p.postOnAnimation(this)
+            }
+        }
+
+        handle.setOnTouchListener { _, e ->
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    list.parent?.requestDisallowInterceptTouchEvent(true)
+                    app.sorting = true
+                    var up: android.view.ViewParent? = list.parent
+                    while (up != null && up !is ScrollView) up = up.parent
+                    page = up as? ScrollView
+                    startY = e.rawY
+                    fingerY = e.rawY
+                    startScroll = page?.scrollY ?: 0
+                    target = from
+                    card.elevation = dp(8).toFloat()
+                    card.alpha = 0.92f
+                    handle.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                    page?.postOnAnimation(along)
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    fingerY = e.rawY
+                    follow()
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    app.sorting = false
+                    val to = if (e.actionMasked == MotionEvent.ACTION_UP) target else from
+                    // It slides into its place, and only then the list is drawn again.
+                    var rest = 0
+                    for (i in minOf(from, to)..maxOf(from, to)) if (i != from) {
+                        val other = list.getChildAt(i)
+                        rest += other.height + (other.layoutParams as LinearLayout.LayoutParams).topMargin
+                    }
+                    if (to < from) rest = -rest
+                    if (to == from) for (i in 0 until list.childCount) if (i != from) list.getChildAt(i).animate().translationY(0f).setDuration(120).start()
+                    card.animate().translationY(rest.toFloat()).alpha(1f).setDuration(120).withEndAction {
+                        card.elevation = 0f
+                        if (to != from) {
+                            val new = keys.toMutableList()
+                            new.add(to, new.removeAt(from))
+                            onMove(new)
+                        }
+                    }.start()
+                }
+            }
+            true
+        }
+    }
+}

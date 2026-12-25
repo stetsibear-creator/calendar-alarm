@@ -398,6 +398,11 @@ class Prefs(context: Context) {
         get() = sp.getInt("boldness", 4)
         set(v) = sp.edit().putInt("boldness", v).apply()
 
+    /** The keys of alarms and folders in the order he dragged them into. */
+    var listOrder: List<String>
+        get() = (sp.getString("listOrder", "") ?: "").split('\n').filter { it.isNotEmpty() }
+        set(v) { sp.edit().putString("listOrder", v.joinToString("\n")).apply() }
+
     /** "00:30 AM" instead of "12:30 AM". */
     var zeroHour: Boolean
         get() = sp.getBoolean("zeroHour", false)

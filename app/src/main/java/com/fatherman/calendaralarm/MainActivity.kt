@@ -73,6 +73,9 @@ class MainActivity : Activity() {
     /** The night he was told already has alarms, waiting for his second tap. */
     var askedNight = ""
 
+    /** A card of the alarm list is being dragged by its handle. */
+    var sorting = false
+
     /** True while alarms are being selected, even with none ticked. */
     var picking = false
     /** Alarms and whole folders picked by tap and hold, and what was just deleted, for Undo. */
@@ -196,7 +199,7 @@ class MainActivity : Activity() {
         seen.setLocation(e.rawX, e.rawY)
         speed?.addMovement(seen)
         seen.recycle()
-        if (!dragging && mayswipe && e.actionMasked == android.view.MotionEvent.ACTION_MOVE) {
+        if (!dragging && mayswipe && !sorting && e.actionMasked == android.view.MotionEvent.ACTION_MOVE) {
             if (kotlin.math.abs(dy) > 14 * dp && kotlin.math.abs(dy) >= kotlin.math.abs(dx) * 0.8f) mayswipe = false
             else if (kotlin.math.abs(dx) > 14 * dp && kotlin.math.abs(dx) > kotlin.math.abs(dy) * 1.4f) {
                 dragging = true

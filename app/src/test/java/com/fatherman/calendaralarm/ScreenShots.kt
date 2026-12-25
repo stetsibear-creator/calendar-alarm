@@ -560,6 +560,47 @@ class ScreenShots {
         org.junit.Assert.assertEquals(end.second, end.first)
     }
 
+    /** An alarm goes above a folder, a pinned one never takes part. */
+    @Test
+    @Config(sdk = [34], qualifiers = "w384dp-h832dp-xhdpi")
+    fun dragging() {
+        val app = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        fill(app)
+        Folders.save(app, Folder("f3", "Pinned one", true))
+        app.render()
+        ShadowLooper.idleMainLooper()
+        save(app.window.decorView, "d_before", 1664)
+        fun seen() = listOf("f:f3", "f:f1", "f:f2", "a:rem:t3", "a:rem:t30").map { k ->
+            val at = IntArray(2)
+            app.window.decorView.findViewWithTag<View>("drag:$k")!!.getLocationInWindow(at)
+            k to at[1]
+        }.sortedBy { it.second }.map { it.first }
+        val start = seen()
+        org.junit.Assert.assertEquals(listOf("f:f3", "f:f1", "f:f2"), start.take(3))
+        org.junit.Assert.assertNull(app.window.decorView.findViewWithTag<View>("drag:plan:x"))
+        val handle = app.window.decorView.findViewWithTag<View>("drag:a:rem:t3")!!
+        val at = IntArray(2)
+        handle.getLocationInWindow(at)
+        fun send(action: Int, y: Float) {
+            val e = android.view.MotionEvent.obtain(0L, android.os.SystemClock.uptimeMillis(), action, 10f, y, 0)
+            handle.dispatchTouchEvent(e)
+            e.recycle()
+        }
+        val y = at[1] + 40f
+        send(android.view.MotionEvent.ACTION_DOWN, y)
+        for (i in 1..10) send(android.view.MotionEvent.ACTION_MOVE, y - i * 90f)
+        ShadowLooper.idleMainLooper(200, java.util.concurrent.TimeUnit.MILLISECONDS)
+        app.window.decorView.let { v ->
+            val b = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888)
+            v.draw(Canvas(b))
+            File("build/shots/d_moving.jpg").outputStream().use { b.compress(Bitmap.CompressFormat.JPEG, 82, it) }
+        }
+        send(android.view.MotionEvent.ACTION_UP, y - 900f)
+        ShadowLooper.idleMainLooper(1, java.util.concurrent.TimeUnit.SECONDS)
+        save(app.window.decorView, "d_after", 1664)
+        org.junit.Assert.assertEquals(listOf("f:f3", "a:rem:t3", "f:f1", "f:f2", "a:rem:t30"), seen())
+    }
+
     @Test
     fun swiping() {
         val app = Robolectric.buildActivity(MainActivity::class.java).setup().get()
