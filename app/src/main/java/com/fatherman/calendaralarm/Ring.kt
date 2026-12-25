@@ -47,17 +47,17 @@ data class Ring(
     val scene: String = "",
     /** Seconds the lights take to fade in; -1 means the length once saved with the scene (builds up to 24). */
     val lightFade: Int = 0,
-    /** When the lights change: "" starts with the alarm, or one of [lightTimes]. */
-    val lightWhen: String = "",
-    /** For [LIGHTS_LATER]: minutes after the alarm at which the lights are done. */
-    val lightEnd: Int = 10,
     /** A touch on the puzzle screen keeps it quiet for a while. */
     val quiet: Boolean = true,
     /** Brightness of the flashlight in percent, on phones that can dim it. */
     val flash: Int = 100,
     val echo: Echo = Echo(),
     /** Minutes until "Are you up?" after it is turned off, 0 is off; -1 is an alarm from before each had its own (see UpCheck). */
-    val up: Int = -1
+    val up: Int = -1,
+    /** When the lights change: "" starts with the alarm, or one of [lightTimes]. */
+    val lightWhen: String = "",
+    /** For [LIGHTS_LATER]: minutes after the alarm at which the lights are done. */
+    val lightEnd: Int = 10
 ) {
     companion object {
         const val PULSE = "pulse"
