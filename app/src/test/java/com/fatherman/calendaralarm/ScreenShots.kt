@@ -32,6 +32,7 @@ class ScreenShots {
     @Test
     @Config(sdk = [34], qualifiers = "w384dp-h832dp-xhdpi")
     fun plainLook() {
+        Draft.clear()
         val prefs = Prefs(org.robolectric.RuntimeEnvironment.getApplication())
         prefs.customLook = false
         val app = Robolectric.buildActivity(MainActivity::class.java).setup().get()
@@ -53,7 +54,7 @@ class ScreenShots {
         shot("p_tonight", 2600)
         app.editingLoadout = Loadouts.current(app).id
         app.render()
-        shot("p_loadout_edit", 4200)
+        shot("p_loadout_edit", 7000)
         app.editingLoadout = null
         app.show(MainActivity.SETTINGS)
         app.open.remove(SettingsScreen.SETUP)
@@ -406,6 +407,7 @@ class ScreenShots {
         shot("b_empty")
         // A day that already has a wake-up group: told first, then added beside it or in its place.
         fun tap(words: String) = find(app.window.decorView) { it.text.toString().contains(words) && it.hasOnClickListeners() }!!.performClick()
+        Draft.clear()
         fun nights() = AlarmEngine.all(app).filter { Picking.isPlan(it) }.map { it.group }.toSet()
         app.show(MainActivity.TONIGHT)
         fun skip() = find(app.window.decorView) { it.text.toString().startsWith("No wake-up alarm") } as android.widget.CompoundButton
@@ -487,7 +489,8 @@ class ScreenShots {
         app.show(MainActivity.ALARMS)
         app.open.add(nights().single())
         app.render()
-        shot("b_now_list", 3400)
+        shot("b_now_list", 4600)
+        org.junit.Assert.assertNotNull(find(app.window.decorView) { it.text.toString() == "Notifies 5 min before" })
         AlarmStore(app).save(emptyList())
         app.show(MainActivity.TONIGHT)
         // A deleted alarm next to the night's long gap: told in orange and red, and not saved until he says so.

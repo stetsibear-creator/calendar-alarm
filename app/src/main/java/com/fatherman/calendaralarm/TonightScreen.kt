@@ -378,7 +378,7 @@ class TonightScreen(private val app: MainActivity) {
                         }
                     }
                     // Always on one line, a little smaller when the name is long.
-                    b.isSingleLine = true
+                    b.maxLines = 1
                     b.setPadding(dp(14), 0, dp(14), 0)
                     b.setAutoSizeTextTypeUniformWithConfiguration(10, 16, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
                     b.layoutParams = b.layoutParams.also { it.height = dp(52) }
@@ -534,7 +534,7 @@ class TonightScreen(private val app: MainActivity) {
 }
 
 /** What he is changing on the Tonight screen. It lives until the app is closed. */
-private object Draft {
+internal object Draft {
     private var loadout: Loadout? = null
     /** Long gaps that were deleted: the alarm before them and their minutes. */
     val lost = ArrayList<Pair<String, Int>>()
