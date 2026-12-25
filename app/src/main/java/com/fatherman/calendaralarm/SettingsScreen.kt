@@ -31,6 +31,9 @@ class SettingsScreen(private val app: MainActivity) {
         const val RINGING = "When an alarm rings"
         const val COLORS = "Appearance"
 
+        /** The words under every drop-down that holds defaults, the same but for [what] they are for. */
+        fun forNew(what: String) = "Default settings for new $what"
+
         /** Opens [panel] and the one it lies in. */
         fun uncover(open: MutableSet<String>, panel: String) {
             open.add(panel)
@@ -54,7 +57,7 @@ class SettingsScreen(private val app: MainActivity) {
                 }
             }
         }
-        ui.fold(RINGING, RINGING, "Default alarm settings, play after dismiss, lights, puzzles", app.open, app::render) {
+        ui.fold(RINGING, RINGING, forNew("alarms") + ", play after dismiss, lights, puzzles", app.open, app::render) {
             defaults(this)
             subfold(ECHO, ECHO, app.open, app::render) { echoSettings(app) }
             subfold("Govee lights", "Govee lights", app.open, app::render) { lightSettings(app) }
@@ -65,7 +68,7 @@ class SettingsScreen(private val app: MainActivity) {
             ringChecks(app)
         }
         calendar(ui)
-        ui.fold(TIMERS, TIMERS, "Default settings for new timers", app.open, app::render) { TimerScreen(app).defaults(this) }
+        ui.fold(TIMERS, TIMERS, forNew("timers"), app.open, app::render) { TimerScreen(app).defaults(this) }
         topEntries(ui)
         val under = if (prefs.customLook) "Colors, background, shapes, borders, font, app icon" else "Custom look, app icon"
         ui.fold(COLORS, COLORS, under, app.open, app::render) {
@@ -235,7 +238,7 @@ class SettingsScreen(private val app: MainActivity) {
     }
 
     /** Every setting an alarm has, as what a new one starts with. */
-    private fun defaults(ui: Ui) = ui.subfold(DEFAULTS, DEFAULTS, app.open, app::render, "For new alarms only, not a master switch") {
+    private fun defaults(ui: Ui) = ui.subfold(DEFAULTS, DEFAULTS, app.open, app::render, forNew("alarms")) {
         val now = prefs.alarmDefault
         ringRows(now.ring!!, app.alarmRows, app::render, canAgain = true, upNow = 0, usual = true) { prefs.alarmDefault = prefs.alarmDefault.copy(ring = it) }
         puzzleRow(now.puzzle, now.read, app.alarmRows, app::render, now.ring.quiet, { q ->
@@ -245,7 +248,7 @@ class SettingsScreen(private val app: MainActivity) {
 
     /** The same for calendar alarms, which follow it until they get settings of their own. */
     private fun calendarDefaults(ui: Ui) = ui.subfold(
-        CALENDAR_DEFAULTS, CALENDAR_DEFAULTS, app.open, app::render, "For calendar alarms without own settings"
+        CALENDAR_DEFAULTS, CALENDAR_DEFAULTS, app.open, app::render, forNew("calendar alarms")
     ) {
         fun save(change: (CalendarExtras.Extra) -> CalendarExtras.Extra) {
             prefs.calendarDefault = change(prefs.calendarDefault)
@@ -258,7 +261,7 @@ class SettingsScreen(private val app: MainActivity) {
         }) { p, r -> save { it.copy(puzzle = p, read = r) } }
     }
 
-    private fun calendar(ui: Ui) = ui.section(CALENDAR, app.open, app::render) {
+    private fun calendar(ui: Ui) = ui.fold(CALENDAR, CALENDAR, forNew("calendar alarms"), app.open, app::render) {
         calendars(this)
         calendarDefaults(this)
         panel("When they ring") {
