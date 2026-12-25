@@ -44,7 +44,7 @@ check "ticked calendar, snooze, all-day time and sound were kept" 'kept && ! adb
 check "calendar permission was kept" 'adb shell dumpsys package $PKG | grep "READ_CALENDAR: granted=true"'
 tab Tonight
 adb shell input swipe 500 1800 500 700 300; sleep 1
-tap "Set these [0-9]+ alarms"; sleep 4; savedids > $OUT/before.txt; adb shell input keyevent HOME
+for _ in 1 2 3; do tap "Set these [0-9]+ alarms" && break; adb shell input swipe 500 1500 500 900 300; sleep 1; done; sleep 4; savedids > $OUT/before.txt; adb shell input keyevent HOME
 check "a night of alarms is set in the released build" '[ $(wc -l < $OUT/before.txt) -ge 5 ]'
 
 adb install -r app/build/outputs/apk/ci/app-ci.apk | tee $OUT/install.txt; sleep 12
@@ -201,7 +201,7 @@ ci --es do dismiss --ez cheat true; silent; sleep 3
 # (a banner that is still closing would light the screen again, so give it time to go)
 ci --es do sentence; dark; ci --es do add --es id typep --ei s 5 --es puzzle type
 waitlog "RANG: typep" 20; sleep 4; tap "Dismiss: Type reminders"; sleep 3; shot puzzle_type
-adb shell input text 'feet%son%sthe%sfloor%slights%son'; sleep 2; shot puzzle_typed
+adb shell input text 'feet%son%sthe%sfloor%slights%son'; sleep 2; shot puzzle_typed; dump > $OUT/typed_ui.txt
 check "it is quiet while typing" 'waitlog "QUIET 15 s" 3'
 tap "Dismiss"
 check "typing the sentence turns it off" 'waitlog "DISMISSED: typep" 10 && silent'
@@ -231,10 +231,10 @@ check "and moves back with the phone" '[ "$(daily)" = "$H1" ]'
 # --- a whole planned morning
 ci --es do plan
 check "planner set the morning" 'waitlog "CI PLAN 5" 5'
-check "first wake-up alarm rings" 'waitlog "RANG: Wake-up warning (on time)" 60 && waitsound 10'
+check "first wake-up alarm rings" 'waitlog "RANG: Wake-up warning 1/2 (on time)" 60 && waitsound 10'
 sleep 2; shot wake_early
 ci --es do dismiss
-check "second wake-up alarm rings" 'for i in $(seq 90); do [ $(alog | grep -c "RANG: Wake-up warning (on time)") -ge 2 ] && break; sleep 1; done; [ $(alog | grep -c "RANG: Wake-up warning (on time)") -ge 2 ]'
+check "second wake-up alarm rings" 'waitlog "RANG: Wake-up warning 2/2 (on time)" 90'
 ci --es do snooze; waitlog "SNOOZED 1 min: Wake-up warning" 5
 dark
 # record what the screen was doing just before and after it rang
@@ -262,9 +262,9 @@ check "and asks again by itself" 'for i in $(seq 90); do [ $(alog | grep -c "RAN
 adb shell input keyevent WAKEUP; sleep 3
 check "No wake-up alarm ends the asking" 'tap "No wake-up alarm.*stop reminding me." && waitlog "No alarm tomorrow" 8 && silent && sleep 2 && ! have | grep -q "nag:"'
 adb shell input keyevent HOME; sleep 1
-check "the app did not crash" '! adb logcat -d | grep -A3 "FATAL EXCEPTION" | grep -v "CI crash" | grep -q "fatherman.calendaralarm"'
-adb logcat -d | grep -B2 -A20 "FATAL EXCEPTION" > $OUT/fatal.txt
-
+adb logcat -d | grep -A30 "FATAL EXCEPTION" > $OUT/fatal.txt
+echo "crashes: $(grep -c 'FATAL EXCEPTION' $OUT/fatal.txt), of them on purpose: $(grep -c 'CI crash' $OUT/fatal.txt)" | tee -a $R; grep -E "Exception|at com.fatherman" $OUT/fatal.txt | head -20
+check "the app did not crash" '[ $(grep -c "FATAL EXCEPTION" $OUT/fatal.txt) = $(grep -c "java.lang.IllegalStateException: CI crash" $OUT/fatal.txt) ]'
 # --- phone restarts and stays locked; alarm is due while locked
 adb shell locksettings set-pin 1234 > /dev/null
 ci --es do add --es id lockedboot --ei s 200

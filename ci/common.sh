@@ -3,7 +3,7 @@ PKG=com.fatherman.calendaralarm
 OUT=out; mkdir -p $OUT; R=$OUT/results.txt; touch $R
 FAILS=0
 pass() { echo "PASS  $1" | tee -a $R; }
-fail() { echo "FAIL  $1" | tee -a $R; FAILS=$((FAILS+1)); }
+fail() { echo "FAIL  $1" | tee -a $R; FAILS=$((FAILS+1)); shot "fail_$FAILS"; echo "      $(adb shell dumpsys window | tr -d "\r" | grep -m1 mCurrentFocus)" | tee -a $R; }
 check() { if eval "$2"; then pass "$1"; else fail "$1"; fi; }
 ci() { adb shell am broadcast --receiver-foreground -n $PKG/.CiReceiver "$@" > /dev/null; }
 alog() { adb shell cat /data/user_de/0/$PKG/files/alarm_log.txt 2>/dev/null | tr -d '\r'; }
