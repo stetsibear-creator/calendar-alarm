@@ -848,6 +848,8 @@ class MainActivity : Activity() {
         page.removeCallbacks(later)
         window.decorView.removeCallbacks(noteGone)
         closeNote()
+        // Closed by him, not only turned or made anew: what he did not save goes.
+        if (isFinishing) Draft.clear()
         super.onDestroy()
     }
 }

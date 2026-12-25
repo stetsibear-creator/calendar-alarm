@@ -21,5 +21,5 @@ fun Ui.ringChecks(app: MainActivity) {
         prefs.batteryWarn = it
         BatteryCheck.update(app)
     }
-    switch("Light the screen again after the power button", prefs.relight) { prefs.relight = it }
+    switch("Light up again after power button", prefs.relight) { prefs.relight = it }
 }
