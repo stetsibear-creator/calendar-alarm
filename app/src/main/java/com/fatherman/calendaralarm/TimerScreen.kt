@@ -209,13 +209,13 @@ class TimerScreen(private val app: MainActivity) {
         }
     }
 
-    /** Its title is half as high as that of other cards that open. */
+    /** Its title is lower than that of other cards that open. */
     private fun loadouts(ui: Ui) {
         loadoutCard(ui)
         val whole = ui.box.getChildAt(ui.box.childCount - 1) as LinearLayout
         if (LOADOUTS !in app.open) whole.setPadding(whole.paddingLeft, 0, whole.paddingRight, 0)
         whole.getChildAt(0).let {
-            it.minimumHeight = ui.dp(36)
+            it.minimumHeight = ui.dp(45)
             it.setPadding(it.paddingLeft, 0, it.paddingRight, 0)
         }
     }
