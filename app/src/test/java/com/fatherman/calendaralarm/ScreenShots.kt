@@ -53,7 +53,7 @@ class ScreenShots {
             folder = folder, enabled = on
         )
         fun plan(i: Int, name: String, role: String) = Alarm(
-            "plan:x:$role:$i", Alarm.SOURCE_PLAN, name, "", now + i * 3_600_000L, now + i * 3_600_000L, group = "plan:x", role = role
+            "plan:x:$role:$i", Alarm.SOURCE_PLAN, name, "", now + i * 3_600_000L, now + i * 3_600_000L, group = "plan:x", role = role, count = role == Planner.BED_WIND || role == Planner.WAKE_FINAL
         )
         Folders.save(app, Folder("f1", "Work days"))
         Folders.save(app, Folder("f2", "Weekend"))
@@ -443,9 +443,8 @@ class ScreenShots {
         app.show(MainActivity.TONIGHT)
         // A deleted alarm next to the night's long gap: told in orange and red, and not saved until he says so.
         fun row(words: String) {
-            var v: android.view.View = find(app.window.decorView) { it.text.toString() == words }!!
-            while (!v.hasOnClickListeners()) v = v.parent as android.view.View
-            v.performClick()
+            fun above(v: android.view.View) = generateSequence(v.parent) { it.parent }.filterIsInstance<android.view.View>().firstOrNull { it.hasOnClickListeners() }
+            above(find(app.window.decorView) { it.text.toString() == words && above(it) != null }!!)!!.performClick()
         }
         fun top() = org.robolectric.shadows.ShadowDialog.getLatestDialog()
         row("Sleep time")
