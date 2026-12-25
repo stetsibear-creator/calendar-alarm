@@ -126,7 +126,7 @@ fun Ui.ringRows(
         }
         testButton(RingTest.SOUND, "Test sound")
         if (usual) {
-            label("TAP A SOUND TO MAKE IT THE USUAL ONE")
+            label("TAP A SOUND TO MAKE IT THE USUAL ONE. EVERY ALARM SET TO \"USUAL\" PLAYS IT.")
             val prefs = Prefs(act)
             soundList(prefs.soundKey, false, { r.copy(sound = it) }, redraw) {
                 prefs.soundKey = it
