@@ -36,7 +36,7 @@ private var iconMade: Pair<Int, Bitmap>? = null
 
 /**
  * An alarm clock beside the phone's time, and the app icon he picked at the right of the notification. The phone's own
- * picture on the left can't follow his pick, so the manifest leaves it see-through.
+ * picture on the left can't follow his pick, so the manifest makes it a plain dark shape that blends in.
  */
 fun Notification.Builder.appIcon(ctx: Context): Notification.Builder {
     val index = Prefs(ctx).iconIndex.coerceIn(0, IconList.images.size - 1)

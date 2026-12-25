@@ -20,7 +20,7 @@
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
     <!-- directBootAware: the marked parts work after a restart, before the first unlock. -->
-    <!-- The icon here is what the phone shows on the left of notifications. It can't change while installed, so it is see-through; his pick is shown on the right. -->
+    <!-- The icon here is what the phone shows on the left of notifications. It can't change while installed, so it is a plain dark shape that blends in; his pick is shown on the right. -->
     <application
         android:name=".App"
         android:allowBackup="true"
