@@ -428,6 +428,18 @@ class ScreenShots {
         AlarmStore(app).save(emptyList())
         app.show(MainActivity.CALENDAR)
         shot("b_calendar")
+        val weekly = Alarm("7_${half}_$half", Alarm.SOURCE_CALENDAR, "Gym", "Starting now", half, half)
+        CalendarExtras.keepSeries(app.prefs, mapOf("7" to "7"))
+        CalendarScreen(app).edit(blank, "This reminder", weekly, true, CalendarExtras.Extra(puzzle = "math"))
+        ShadowLooper.idleMainLooper()
+        org.robolectric.shadows.ShadowDialog.getLatestDialog().dismiss()
+        ShadowLooper.idleMainLooper()
+        org.robolectric.shadows.ShadowDialog.getLatestDialog().window!!.decorView.let { v ->
+            save(v, "b_calendar_which", 700)
+            find(v) { it.text.toString() == "All upcoming ones" }!!.performClick()
+        }
+        ShadowLooper.idleMainLooper()
+        org.junit.Assert.assertEquals("math", CalendarExtras.own(app.prefs, weekly, true)!!.puzzle)
         app.show(MainActivity.STOPWATCH)
         find(app.window.decorView) { it.contentDescription == "Start" }?.performClick()
         ShadowLooper.idleMainLooper(3, java.util.concurrent.TimeUnit.SECONDS)

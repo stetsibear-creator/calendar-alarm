@@ -36,9 +36,34 @@ object Scheduler {
     private fun doRefresh(ctx: Context, prefs: Prefs) {
         // Any failure here throws before the saved alarms are touched, so they keep working.
         if (!hasCalendarPermission(ctx)) throw IllegalStateException("Calendar permission is off")
+        try {
+            CalendarExtras.keepSeries(prefs, repeating(ctx))
+        } catch (_: Throwable) {
+            // What was known before stays; the alarms themselves do not depend on it.
+        }
         val fresh = plan(ctx, prefs).sortedBy { it.fireAt }.take(MAX_ALARMS)
             .let { CalendarExtras.apply(prefs, it) }
         AlarmEngine.replaceCalendar(ctx, fresh)
+    }
+
+    /** Events that repeat, and single dates of them that were changed, each with the event it belongs to. */
+    private fun repeating(ctx: Context): Map<String, String> {
+        val out = HashMap<String, String>()
+        val e = CalendarContract.Events.ORIGINAL_ID
+        val rule = CalendarContract.Events.RRULE
+        val dates = CalendarContract.Events.RDATE
+        val c = ctx.contentResolver.query(
+            CalendarContract.Events.CONTENT_URI, arrayOf(CalendarContract.Events._ID, e, rule, dates),
+            "$rule IS NOT NULL OR $dates IS NOT NULL OR $e IS NOT NULL", null, null
+        ) ?: throw IllegalStateException("Could not read the events")
+        c.use {
+            while (it.moveToNext()) {
+                val main = it.getString(1)
+                if (main.isNullOrEmpty() && it.getString(2).isNullOrEmpty() && it.getString(3).isNullOrEmpty()) continue
+                out[it.getLong(0).toString()] = if (main.isNullOrEmpty()) it.getLong(0).toString() else main
+            }
+        }
+        return out
     }
 
     private fun plan(ctx: Context, prefs: Prefs): List<Alarm> {

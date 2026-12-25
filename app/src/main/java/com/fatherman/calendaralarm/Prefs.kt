@@ -171,6 +171,11 @@ class Prefs(context: Context) {
         get() = sp.getString("calendarExtras", "") ?: ""
         set(v) { sp.edit().putString("calendarExtras", v).apply() }
 
+    /** Which calendar events repeat; see CalendarExtras. */
+    var calendarRepeats: String
+        get() = sp.getString("calendarRepeats", "") ?: ""
+        set(v) { sp.edit().putString("calendarRepeats", v).apply() }
+
     /** Weekdays of "Set alarm reminder", bit 0 = Sunday; 0 is every day. */
     var tomorrowDays: Int
         get() = sp.getInt("tomorrowDays", 0)

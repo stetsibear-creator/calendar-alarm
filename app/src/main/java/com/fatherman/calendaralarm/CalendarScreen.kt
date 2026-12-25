@@ -28,38 +28,67 @@ class CalendarScreen(private val app: MainActivity) {
                 for (a in list) line(ClockFormat("h:mm a").format(Date(a.fireAt)), a.label,
                     SimpleDateFormat("EEE MMM d", Locale.getDefault()).format(Date(a.fireAt)) +
                         if (a.ring != null || a.puzzle.isNotEmpty() || a.read.isNotEmpty()) " · own settings" else "") {
-                    edit(this, "This reminder", CalendarExtras.reminderKey(a), CalendarExtras.eventKey(a))
+                    edit(this, "This reminder", a, true)
                 }
                 button(if (list.size == 1) "Alarm settings for this event" else "Alarm settings for all ${list.size}") {
-                    edit(this, "All alarms of this event", CalendarExtras.eventKey(first), "")
+                    edit(this, "All alarms of this event", first, false)
                 }
             }
         }
         if (events.size > 60) ui.note("${events.size - 60} more later events not shown.")
     }
 
-    /** Optional alarm settings for a whole event or one reminder; [parent] is what counts until it has its own. */
-    private fun edit(ui: Ui, title: String, key: String, parent: String) {
+    /**
+     * Optional alarm settings for the whole event of [a] or only this [reminder]. They are saved when it closes; for an
+     * event that repeats it then asks whether they are for this date or for all. [going] is a change to go on with.
+     */
+    internal fun edit(ui: Ui, title: String, a: Alarm, reminder: Boolean, going: CalendarExtras.Extra? = null) {
         val prefs = app.prefs
         val openRows = HashSet<String>()
+        val own = CalendarExtras.own(prefs, a, reminder)
+        val parent = (if (reminder) CalendarExtras.whole(prefs, a) else null) ?: CalendarExtras.Extra()
+        val first = own ?: parent
+        var now = going ?: first
+        var gone = false
+        fun change(new: CalendarExtras.Extra) {
+            now = new
+            gone = false
+        }
+        fun ring() = now.ring ?: prefs.usualRing().copy(snoozes = 0)
         ui.sheet(title) { d, redraw ->
-            val own = CalendarExtras.get(prefs, key)
-            val e = own ?: CalendarExtras.get(prefs, parent) ?: CalendarExtras.Extra()
-            fun save(new: CalendarExtras.Extra?) {
-                CalendarExtras.put(prefs, key, new)
-                app.refreshAsync()
-            }
-            // Read again each time: a volume change saves without drawing this anew.
-            fun latest() = CalendarExtras.get(prefs, key) ?: e
-            ringRows(e.ring ?: prefs.usualRing().copy(snoozes = 0), openRows, redraw) { save(latest().copy(ring = it)) }
-            puzzleRow(e.puzzle, e.read, openRows, redraw, e.ring?.quiet ?: true, { q ->
-                save(latest().copy(ring = (latest().ring ?: prefs.usualRing().copy(snoozes = 0)).copy(quiet = q)))
-            }) { p, r -> save(latest().copy(puzzle = p, read = r)) }
-            if (own != null) wideButton(R.drawable.ic_trash, "These settings", "Remove these settings") {
-                save(null)
+            ringRows(ring(), openRows, redraw) { change(now.copy(ring = it)) }
+            puzzleRow(now.puzzle, now.read, openRows, redraw, now.ring?.quiet ?: true, { q ->
+                change(now.copy(ring = ring().copy(quiet = q)))
+            }) { p, r -> change(now.copy(puzzle = p, read = r)) }
+            if (own != null && !gone) wideButton(R.drawable.ic_trash, "These settings", "Remove these settings") {
+                now = parent
+                gone = true
                 redraw()
             }
             button("Done", true) { d.dismiss() }
+        }.setOnDismissListener {
+            if (!gone && now == first) return@setOnDismissListener
+            fun save(all: Boolean) {
+                CalendarExtras.save(prefs, a, reminder, all, if (gone) null else now)
+                app.refreshAsync()
+            }
+            if (!CalendarExtras.repeats(prefs, a)) save(true)
+            else if (!app.isFinishing && !app.isDestroyed) askWhich(ui, a, { edit(ui, title, a, reminder, if (gone) null else now) }) { save(it) }
         }
+    }
+
+    /** Tapping beside it goes [back] to the settings. */
+    private fun askWhich(ui: Ui, a: Alarm, back: () -> Unit, save: (Boolean) -> Unit) {
+        var chosen = false
+        ui.sheet("This event repeats. Change:") { d, _ ->
+            fun pick(words: String, main: Boolean, act: () -> Unit) = button(words, main) {
+                chosen = true
+                d.dismiss()
+                act()
+            }
+            pick("Only " + SimpleDateFormat("EEE MMM d", Locale.getDefault()).format(Date(a.eventStart)), false) { save(false) }
+            pick("All upcoming ones", true) { save(true) }
+            pick("Don't change", false) {}
+        }.setOnDismissListener { if (!chosen) back() }
     }
 }
