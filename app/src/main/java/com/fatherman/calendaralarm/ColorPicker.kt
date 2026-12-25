@@ -201,30 +201,15 @@ private fun Ui.picker(key: String, hsv: FloatArray, redraw: () -> Unit, shown: (
         wheel.invalidate()
         bar.invalidate()
     }
-    // A saved color was tapped and the screen still has to follow.
-    var waiting = false
-    var before = ""
-    savedColors({
-        if (!waiting) before = Prefs(act).colorOverride(key)
-        waiting = true
-        Color.colorToHSV(it, hsv)
-        Prefs(act).setColorOverride(key, hexOf(it))
-        show(it)
-    }, {
-        waiting = false
-        Prefs(act).setColorOverride(key, before)
-        val c = Theme.colorOf(act, key)
-        Color.colorToHSV(c, hsv)
-        show(c)
-    }) {
-        if (waiting) {
-            waiting = false
-            Theme.load(act)
-            redraw()
-        }
+    // Taken back as it was, also when it was none of his own.
+    val before = Prefs(act).colorOverride(key)
+    fun load(override: String) {
+        Prefs(act).setColorOverride(key, override)
+        Theme.load(act)
+        redraw()
     }
+    savedColors({ load(hexOf(it)) }) { load(before) }
     fun changed(done: Boolean) {
-        waiting = false
         val c = Color.HSVToColor(hsv)
         Prefs(act).setColorOverride(key, hexOf(c))
         show(c)

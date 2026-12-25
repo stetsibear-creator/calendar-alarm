@@ -2,6 +2,7 @@ package com.fatherman.calendaralarm
 
 import android.content.Context
 import android.graphics.Color
+import android.os.SystemClock
 import android.view.View
 import android.widget.LinearLayout
 import java.util.WeakHashMap
@@ -26,6 +27,13 @@ object SavedColors {
         return first
     }
 
+    /** The first tap, kept here because using a color draws the screen and these buttons anew. */
+    internal class Tap(val at: Int, val time: Long, val undo: () -> Unit)
+    internal var last: Tap? = null
+
+    /** Whether a tap on button [at] now would be its second one. */
+    internal fun waiting(at: Int) = last.let { it != null && it.at == at && SystemClock.uptimeMillis() < it.time + TwoTaps.WAIT }
+
     fun set(ctx: Context, at: Int, color: Int) {
         Prefs(ctx).savedColors = all(ctx).mapIndexed { i, c -> if (i == at) color or 0xFF000000.toInt() else c }.joinToString(",")
         for ((v, i) in shown.toMap()) if (i == at) (v.tag as? () -> Unit)?.invoke()
@@ -33,10 +41,10 @@ object SavedColors {
 }
 
 /**
- * The ten above a color wheel. One tap hands its color to [use]; a second one takes that back with [undo] and opens a wheel for the
- * button itself. [settled] comes once no second tap can follow, because until then the buttons must stay the same ones.
+ * The ten above a color wheel. One tap hands its color to [use] at once; a second one takes that back with [undo] and opens a wheel for
+ * the button itself.
  */
-fun Ui.savedColors(use: (Int) -> Unit, undo: () -> Unit, settled: () -> Unit = {}) {
+fun Ui.savedColors(use: (Int) -> Unit, undo: () -> Unit) {
     label("SAVED COLORS")
     val per = SavedColors.COUNT / 2
     for (line in 0..1) {
@@ -44,19 +52,30 @@ fun Ui.savedColors(use: (Int) -> Unit, undo: () -> Unit, settled: () -> Unit = {
         for (k in 0 until per) {
             val at = line * per + k
             val v = View(act)
-            var taps: TwoTaps? = null
             fun paint() {
                 val c = SavedColors.all(act)[at]
                 v.background = pressable(rounded(c, 12, Hex.POINTED).apply { setStroke(dp(2), Theme.fineLine, Hex.FINE) }, Theme.ink(c))
                 v.contentDescription = "Saved color ${at + 1}, " + String.format("#%06X", c and 0xFFFFFF) + ", double tap to change"
-                taps?.show()
+                v.twice(!SavedColors.waiting(at))
             }
+            val over = Runnable { v.twice(!SavedColors.waiting(at)) }
             paint()
+            if (SavedColors.waiting(at)) v.postDelayed(over, TwoTaps.WAIT)
             v.tag = ::paint
             SavedColors.shown[v] = at
-            taps = TwoTaps(v, { use(SavedColors.all(act)[at]) }, { if (v.isAttachedToWindow) settled() }) {
-                undo()
-                pickColor("Saved color ${at + 1}", SavedColors.all(act)[at], saved = false) { SavedColors.set(act, at, it) }
+            v.setOnClickListener {
+                val first = SavedColors.last
+                if (first != null && SavedColors.waiting(at)) {
+                    SavedColors.last = null
+                    v.twice(true)
+                    first.undo()
+                    pickColor("Saved color ${at + 1}", SavedColors.all(act)[at], saved = false) { SavedColors.set(act, at, it) }
+                } else {
+                    SavedColors.last = SavedColors.Tap(at, SystemClock.uptimeMillis(), undo)
+                    v.twice(false)
+                    v.postDelayed(over, TwoTaps.WAIT + 10)
+                    use(SavedColors.all(act)[at])
+                }
             }
             r.addView(v, LinearLayout.LayoutParams(0, dp(38), 1f).also { if (k > 0) it.marginStart = dp(6) })
         }

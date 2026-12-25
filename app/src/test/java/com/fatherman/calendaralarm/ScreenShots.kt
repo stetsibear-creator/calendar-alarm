@@ -1128,6 +1128,9 @@ class ScreenShots {
         val old = p.colorOverride("inside")
         button(4)[0].key.performClick()
         org.junit.Assert.assertEquals(hex(SavedColors.all(app)[4]), p.colorOverride("inside"))
+        wait(300)
+        // The whole app has it at once, and the buttons drawn anew still know the first tap.
+        org.junit.Assert.assertEquals(hex(SavedColors.all(app)[4]), hex(Theme.bg))
         button(4)[0].key.performClick()
         org.junit.Assert.assertEquals(old, p.colorOverride("inside"))
         val sheet = org.robolectric.shadows.ShadowDialog.getLatestDialog().window!!.decorView
@@ -1144,6 +1147,8 @@ class ScreenShots {
         org.junit.Assert.assertEquals("#123456", hex(SavedColors.all(app)[4]))
         org.junit.Assert.assertEquals(SavedColors.COUNT, SavedColors.all(app).size)
         button(4)[0].key.performClick()
+        wait(50)
+        org.junit.Assert.assertEquals("#123456", hex(Theme.bg))
         wait(1500)
         org.junit.Assert.assertEquals("#123456", hex(Theme.bg))
         save(app.window.decorView, "k_after", 3600)
