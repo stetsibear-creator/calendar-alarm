@@ -50,9 +50,11 @@ class BulbLink private constructor(private val ctx: Context) : BluetoothGattCall
         fun obstacle(ctx: Context, b: Bulb): String = when {
             b.sku !in MODELS || BulbWire.address(b.device) == null -> "this light has no known Bluetooth control"
             !allowed(ctx) -> "\"Nearby devices\" is not allowed"
-            ctx.getSystemService(BluetoothManager::class.java)?.adapter?.isEnabled != true -> "Bluetooth is off"
+            !on(ctx) -> "Bluetooth is off"
             else -> ""
         }
+
+        fun on(ctx: Context) = ctx.getSystemService(BluetoothManager::class.java)?.adapter?.isEnabled == true
 
         /** [giveUp] is asked again once it is this bulb's turn. */
         fun open(ctx: Context, b: Bulb, giveUp: () -> Boolean): BulbLink {

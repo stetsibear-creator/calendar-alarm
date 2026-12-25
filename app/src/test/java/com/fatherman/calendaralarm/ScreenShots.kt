@@ -894,6 +894,21 @@ class ScreenShots {
         ) {}
         Fonts.dress(page)
         save(page, "p_lights", 1800)
+        // Bluetooth only matters to him with bulbs, once it is allowed, and while it is off.
+        val blue = app.getSystemService(android.bluetooth.BluetoothManager::class.java).adapter
+        fun off() = Health.Item.BLUETOOTH in Health.problems(app)
+        org.robolectric.Shadows.shadowOf(blue).setEnabled(false)
+        org.robolectric.Shadows.shadowOf(app.application).grantPermissions(android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_SCAN)
+        org.junit.Assert.assertFalse(off())
+        app.prefs.goveeKey = "k"
+        Govee.saveBulbs(app, listOf(Bulb("H6006", "1F:80:C5:32:32:36:72:4E", "Bed")))
+        org.junit.Assert.assertTrue(off())
+        app.problems = Health.problems(app).filter { it in Health.lights }
+        app.render()
+        ShadowLooper.idleMainLooper()
+        save(app.window.decorView, "p_bluetooth", 1660)
+        org.robolectric.Shadows.shadowOf(blue).setEnabled(true)
+        org.junit.Assert.assertFalse(off())
         for ((kind, _) in Shapes.all) for (spec in listOf("math", "memory:easy", "memory:medium", "memory:hard", "tiles")) {
             app.prefs.shape = kind
             val now = System.currentTimeMillis()

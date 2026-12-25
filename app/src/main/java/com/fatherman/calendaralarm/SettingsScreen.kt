@@ -357,6 +357,9 @@ class SettingsScreen(private val app: MainActivity) {
                     app.settings(CALENDAR)
                     app.toast("Tick your calendar again under $CALENDAR")
                 }
+            Health.Item.BLUETOOTH ->
+                // Android asks once more; an app can't switch it on by itself.
+                open(Intent(android.bluetooth.BluetoothAdapter.ACTION_REQUEST_ENABLE))
             Health.Item.NEARBY ->
                 if (Build.VERSION.SDK_INT >= 31) {
                     if (prefs.askedNearby && !app.shouldShowRequestPermissionRationale(Manifest.permission.BLUETOOTH_CONNECT)) {

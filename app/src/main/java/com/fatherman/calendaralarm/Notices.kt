@@ -128,7 +128,7 @@ object Notices {
     /** Warns as soon as a phone setting could stop alarms, and clears itself once fixed. */
     fun health(ctx: Context) {
         // Lights that change in jumps do not stop an alarm.
-        fun found() = Health.problems(ctx) - Health.Item.NEARBY
+        fun found() = Health.problems(ctx) - Health.lights
         var bad = found()
         // Right after an update a permission can look switched off for a moment.
         if (bad.isNotEmpty()) {

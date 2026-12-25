@@ -382,6 +382,7 @@ class MainActivity : Activity() {
         showing = true
         finger = false
         val rang = android.content.IntentFilter(AlarmService.ACTION_UPDATE)
+        rang.addAction(android.bluetooth.BluetoothAdapter.ACTION_STATE_CHANGED)
         if (android.os.Build.VERSION.SDK_INT >= 33) registerReceiver(changed, rang, android.content.Context.RECEIVER_NOT_EXPORTED)
         else {
             @Suppress("UnspecifiedRegisterReceiverFlag")
@@ -634,12 +635,19 @@ class MainActivity : Activity() {
 
     /** An alarm rang, was turned off or was only a notification: the list is not what it was. */
     private val changed = object : android.content.BroadcastReceiver() {
-        override fun onReceive(context: android.content.Context?, intent: Intent?) = freshen()
+        override fun onReceive(context: android.content.Context?, intent: Intent?) {
+            if (intent?.action == android.bluetooth.BluetoothAdapter.ACTION_STATE_CHANGED) {
+                val found = Health.problems(this@MainActivity)
+                if (found == problems) return
+                problems = found
+            }
+            freshen()
+        }
     }
 
     /** What is wrong in the phone's settings. Asking Android takes a moment, so not every drawing does it. */
     var problems: List<Health.Item> = emptyList()
-        private set
+        internal set
 
     /** Fills [into] with the screen called [name]. */
     private fun draw(name: String, into: LinearLayout) {
@@ -712,7 +720,7 @@ class MainActivity : Activity() {
         banner.visibility = if (problems.isEmpty()) View.GONE else View.VISIBLE
         if (problems.isEmpty()) return
         val ui = Ui(this, banner, Theme.alert)
-        ui.text(if (problems == listOf(Health.Item.NEARBY)) "Lights may not work right" else "Alarms may not work right", Color.WHITE, 17f, true)
+        ui.text(if (Health.lights.containsAll(problems)) "Lights may not work right" else "Alarms may not work right", Color.WHITE, 17f, true)
         // The rest move up as these are fixed, so the banner never covers the whole screen.
         for (item in problems.take(3)) ui.fixRow(item.problem) { SettingsScreen(this).fix(item) }
         if (problems.size > 3) ui.text("${problems.size - 3} more after these", Theme.alertText, 13f)
