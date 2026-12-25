@@ -191,11 +191,13 @@ object ClipPlayer {
     /** [done] hears whether it played to its end. */
     fun play(ctx: Context, f: File, test: String = "", done: (Boolean) -> Unit) {
         stop()
+        if (test.isNotEmpty() && !Testing.allowed(ctx)) return done(false)
         testing = test
         over = done
         app = ctx.applicationContext
         try {
             begin(ctx.applicationContext, f) { finish(it) }
+            if (test.isNotEmpty()) Testing.watch(ctx)
         } catch (t: Throwable) {
             AlarmLog.add(ctx, "Recording not played: " + t.javaClass.simpleName)
             finish(false)
@@ -209,6 +211,15 @@ object ClipPlayer {
     /** Leaving the app ends a test, but never a recording that an alarm started. */
     fun stopTest() {
         if (testing.isNotEmpty()) stop()
+    }
+
+    /** Ends a test at once and gives back what draws its buttons again. */
+    fun hushTest(): (() -> Unit)? {
+        if (testing.isEmpty()) return null
+        val tell = over ?: return null
+        over = {}
+        finish(false)
+        return { tell(false) }
     }
 
     private fun finish(whole: Boolean) {

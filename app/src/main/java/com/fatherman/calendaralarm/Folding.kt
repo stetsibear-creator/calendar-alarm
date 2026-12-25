@@ -29,13 +29,19 @@ object Folding {
     val moving get() = running != null
     private val closedHeights = HashMap<String, Int>()
 
-    /** [change] turns over the dropdown that [inside] is in, and draws the page again. [toTitle] also brings its title into view. */
-    fun turn(inside: View, isOpen: Boolean, toTitle: ((View) -> Unit)? = null, change: () -> Unit) {
+    /** [turnOver] turns over the dropdown that [inside] is in, and draws the page again. [toTitle] also brings its title into view. */
+    fun turn(inside: View, isOpen: Boolean, toTitle: ((View) -> Unit)? = null, turnOver: () -> Unit) {
         // One at a time; the one before is finished at once.
         running?.end()
         if (!inside.isAttachedToWindow) return
         val whole = wholeOf(inside)
         val page = pageOf(inside)
+        // What he tries out inside it ends now; its button is only drawn again once nothing moves.
+        val told = if (isOpen && whole != null && Testing.inside(whole)) Testing.hush(inside.context) else null
+        val change = {
+            told?.invoke()
+            turnOver()
+        }
         if (whole == null || page == null || whole.height == 0) return change()
         val mark = whole.tag as String
         if (isOpen) close(page, whole, mark, toTitle, change) else open(page, whole, mark, change)

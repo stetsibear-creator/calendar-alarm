@@ -222,7 +222,7 @@ object RingTest {
 
     fun start(ctx: Context, r: Ring, part: String, onEnd: () -> Unit) {
         stop()
-        if (AlarmService.running) return
+        if (AlarmService.running || !Testing.allowed(ctx)) return
         val c = ctx.applicationContext
         app = c
         ended = onEnd
@@ -237,10 +237,16 @@ object RingTest {
             ALL -> maxOf(20_000L, r.fade * 1000L + 10_000L)
             else -> 20_000L
         })
+        Testing.watch(ctx)
     }
 
     fun stop() {
-        if (what == null) return
+        hush()?.invoke()
+    }
+
+    /** Ends the test at once and gives back what draws its buttons again. */
+    fun hush(): (() -> Unit)? {
+        if (what == null) return null
         what = null
         handler.removeCallbacksAndMessages(null)
         sound?.stop()
@@ -251,7 +257,7 @@ object RingTest {
         }
         val e = ended
         ended = null
-        e?.invoke()
+        return e ?: {}
     }
 
     fun volume(percent: Int) {

@@ -742,6 +742,60 @@ class ScreenShots {
         org.junit.Assert.assertEquals(old.ring!!.copy(up = 0), new.ring!!.copy(up = 0))
     }
 
+    /** What he tries out ends with the drop-down it is in, or the one around that, with the page and with the app. */
+    @Test
+    fun testsEndWhereTheyBegan() {
+        val c = Robolectric.buildActivity(MainActivity::class.java).setup()
+        val app = c.get()
+        fun wait(ms: Long) = ShadowLooper.idleMainLooper(ms, java.util.concurrent.TimeUnit.MILLISECONDS)
+        fun tap(words: String) {
+            wait(50)
+            find(app.window.decorView) { it.text.toString().endsWith(words) }!!.performClick()
+            wait(50)
+        }
+        /** Taps the title [words] of a drop-down. */
+        fun title(words: String) {
+            generateSequence<android.view.ViewParent>(find(app.window.decorView) { it.text.toString() == words }!!.parent) { it.parent }
+                .filterIsInstance<View>().first { it.hasOnClickListeners() }.performClick()
+        }
+        fun begin() {
+            app.open.add(SettingsScreen.TIMERS)
+            app.timerDefaultRows.add("sound")
+            app.show(MainActivity.SETTINGS)
+            val v = app.window.decorView
+            v.measure(View.MeasureSpec.makeMeasureSpec(768, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(1664, View.MeasureSpec.EXACTLY))
+            v.layout(0, 0, 768, 1664)
+            tap("Test sound")
+            org.junit.Assert.assertEquals(RingTest.SOUND, RingTest.what)
+        }
+        begin()
+        title("Sound")
+        org.junit.Assert.assertNull("its own drop-down", RingTest.what)
+        wait(1500)
+        org.junit.Assert.assertFalse("sound" in app.timerDefaultRows)
+        begin()
+        title("Timer")
+        org.junit.Assert.assertNull("the one around it", RingTest.what)
+        wait(1500)
+        org.junit.Assert.assertFalse(SettingsScreen.TIMERS in app.open)
+        begin()
+        title("Vibration")
+        org.junit.Assert.assertEquals("another one is none of its business", RingTest.SOUND, RingTest.what)
+        wait(1500)
+        app.show(MainActivity.ALARMS)
+        org.junit.Assert.assertNull("another page", RingTest.what)
+        wait(1500)
+        begin()
+        c.pause()
+        org.junit.Assert.assertNull("the app", RingTest.what)
+        RingTest.start(app, Ring(), RingTest.SOUND) {}
+        org.junit.Assert.assertNull("nothing starts behind his back", RingTest.what)
+        c.resume()
+        RingTest.start(app, Ring(), RingTest.SOUND) {}
+        org.junit.Assert.assertEquals(RingTest.SOUND, RingTest.what)
+        RingTest.stop()
+    }
+
     /** The timer tab in every shape, and what one and two taps on a preset do. */
     @Test
     fun presets() {

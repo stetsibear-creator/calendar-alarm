@@ -109,7 +109,7 @@ fun Ui.ringRows(
     }
     fun Ui.testButton(part: String, name: String) = wideButton(if (RingTest.what == part) R.drawable.ic_stop else R.drawable.ic_play, if (RingTest.what == part) "Stop" else name) {
         if (RingTest.what == part) RingTest.stop() else test(part)
-    }
+    }.also { if (RingTest.what == part) Testing.mark(it) }
     fun soundText() = soundWords(r)
 
     expander("sound", if (usual) "Usual sound" else "Sound", soundText(), open, redraw) { shown ->
@@ -196,7 +196,7 @@ fun Ui.ringRows(
                 wideButton(R.drawable.ic_play, "Test lights") {
                     Prefs(act).lightsLast = ""
                     LightService.start(act, scene.id, lightFade, restart = true)
-                }
+                }.let { Testing.mark(it) }
             }
         }
     }
@@ -334,6 +334,7 @@ fun Ui.soundCells(
     put(words, 0, 1f)
     if (onGear != null) button(R.drawable.ic_gear, "Settings of $name", run = onGear)
     if (onPlay != null) button(if (playing) R.drawable.ic_stop else R.drawable.ic_play, (if (playing) "Stop " else "Play ") + name, run = onPlay)
+    if (playing) Testing.mark(r.getChildAt(r.childCount - 1))
 }
 
 /**

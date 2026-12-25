@@ -29,6 +29,8 @@ class LightService : Service() {
 
         /** [fade] is in seconds; -1 uses the length once saved with the scene. [restart] is for the Try buttons: start over even if this scene is already fading. */
         fun start(ctx: Context, scene: String, fade: Int, restart: Boolean = false) {
+            // A scene set at once is done in a moment and is never cut off half way.
+            testing = restart && fade > 0
             try {
                 ctx.startForegroundService(
                     Intent(ctx, LightService::class.java).putExtra(EXTRA_SCENE, scene).putExtra(EXTRA_FADE, fade)
@@ -37,6 +39,17 @@ class LightService : Service() {
             } catch (t: Throwable) {
                 AlarmLog.add(ctx, "Lights not started: " + t.javaClass.simpleName)
             }
+        }
+
+        /** The change that goes on now is only him trying it out. */
+        @Volatile
+        var testing = false
+            private set
+
+        fun stopTest(ctx: Context) {
+            if (!testing) return
+            testing = false
+            stop(ctx)
         }
 
         /** Leaves the lights as they are now. */

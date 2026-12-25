@@ -43,6 +43,11 @@ class MainActivity : Activity() {
         @Volatile
         var showing = false
             private set
+
+        /** The same, but false already once anything else comes over it. */
+        @Volatile
+        var front = false
+            private set
     }
 
     private lateinit var scroll: ScrollView
@@ -396,6 +401,7 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        front = true
         openedOther = false
         problems = Health.problems(this)
         // However he gets here, a ringing alarm comes first.
@@ -405,8 +411,8 @@ class MainActivity : Activity() {
     }
 
     override fun onPause() {
-        RingTest.stop()
-        ClipPlayer.stopTest()
+        front = false
+        Testing.stop(this)
         super.onPause()
     }
 
@@ -481,6 +487,16 @@ class MainActivity : Activity() {
 
     /** The timer screen always starts closed, with the default sound. */
     private fun entering(name: String) {
+        // What he tried out belongs to the page he leaves.
+        Testing.hush(this)?.let { told ->
+            val hand = window.decorView
+            hand.postDelayed(object : Runnable {
+                override fun run() {
+                    if (isDestroyed) return
+                    if (finger || Folding.moving) hand.postDelayed(this, 300L) else told()
+                }
+            }, 300L)
+        }
         if (name != TIMER) return
         open.remove(TimerScreen.SOUND)
         timerRing = null
