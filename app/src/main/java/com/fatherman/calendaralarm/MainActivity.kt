@@ -512,6 +512,9 @@ class MainActivity : Activity() {
         r.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
         if (tab != SETTINGS && Health.problems(this).isNotEmpty()) {
             val warn = ui.label2("\u26A0", 20f, Theme.warn)
+            // It lies on its own dark or light button, not on the background.
+            warn.setTextColor(Theme.fit(Theme.warn, Theme.bg))
+            warn.setShadowLayer(0f, 0f, 0f, 0)
             warn.gravity = Gravity.CENTER
             warn.includeFontPadding = false
             warn.contentDescription = "Permissions need attention"
