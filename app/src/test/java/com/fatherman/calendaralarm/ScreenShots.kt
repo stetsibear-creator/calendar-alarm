@@ -579,8 +579,11 @@ class ScreenShots {
         app.open.clear()
         app.show(MainActivity.SETTINGS)
         wait(400)
-        fun whole() = app.window.decorView.findViewWithTag<View>("fold:" + SettingsScreen.QUIET)
+        fun whole() = app.window.decorView.findViewWithTag<View>("fold:" + SettingsScreen.CALENDAR)
         val closed = whole().height
+        // The test's own Android finishes every movement at once unless told otherwise.
+        val speed = android.animation.ValueAnimator::class.java.getMethod("setDurationScale", Float::class.java)
+        speed.invoke(null, 1f)
         for (word in listOf("open", "close")) {
             (whole() as ViewGroup).getChildAt(0).performClick()
             val heights = mutableListOf<Int>()
@@ -592,6 +595,7 @@ class ScreenShots {
             println("$word $closed $heights")
             wait(500)
         }
+        speed.invoke(null, 0f)
         org.junit.Assert.assertEquals(closed, whole().height)
     }
 

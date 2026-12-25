@@ -80,12 +80,7 @@ class AlarmsScreen(private val app: MainActivity) {
         if (count >= 0) {
             // Tonight's groups carry its moon.
             if (middle) r.addView(ImageView(act).also { it.setImageResource(R.drawable.ic_moon_full) },
-                LinearLayout.LayoutParams(dp(32), dp(32)).also {
-                    it.marginEnd = dp(7)
-                    // Larger than the line it stands in, without pushing the lines apart.
-                    it.topMargin = -dp(3)
-                    it.bottomMargin = -dp(3)
-                })
+                LinearLayout.LayoutParams(dp(26), dp(26)).also { it.marginEnd = dp(7) })
             val icon = ImageView(act)
             icon.setImageResource(R.drawable.ic_folder)
             icon.setColorFilter(Theme.fit(Theme.accent, back))
