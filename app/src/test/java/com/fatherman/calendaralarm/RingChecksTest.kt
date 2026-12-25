@@ -324,8 +324,6 @@ class RingChecksTest {
         ShadowLooper.idleMainLooper()
     }
 
-    private fun lights(id: Int) = note(id)?.fullScreenIntent != null
-
     @Test fun thePowerButtonDarkensItForTenSeconds() {
         val a = Alarm("rem:1@5", Alarm.SOURCE_REMINDER, "A", "Reminder", now, now)
         save(a)
@@ -379,7 +377,8 @@ class RingChecksTest {
         s.withIntent(Intent(app, AlarmService::class.java).setAction(AlarmService.ACTION_DISMISS).putExtra(AlarmService.EXTRA_SOLVED, true)).startCommand(0, 2)
         idle(30)
         assertFalse(AlarmService.running)
-        assertFalse("Nothing after it is off", lights(42) || lights(52))
+        assertEquals("Nothing new after it is off", 52, shown())
+        assertTrue(shadowOf(s.get()).isForegroundStopped)
         s.destroy()
     }
 }
