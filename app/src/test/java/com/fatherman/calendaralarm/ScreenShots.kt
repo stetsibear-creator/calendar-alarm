@@ -30,6 +30,7 @@ class ScreenShots {
             View.MeasureSpec.makeMeasureSpec(high, View.MeasureSpec.EXACTLY)
         )
         v.layout(0, 0, 768, high)
+        if (v.isAttachedToWindow) v.viewTreeObserver.dispatchOnPreDraw()
         val b = Bitmap.createBitmap(768, high, Bitmap.Config.ARGB_8888)
         v.draw(Canvas(b))
         val half = Bitmap.createScaledBitmap(b, 512, high * 2 / 3, true)
@@ -144,7 +145,7 @@ class ScreenShots {
         val close = picture(app.window.decorView, "Close " + SettingsScreen.COLORS)!!
         org.junit.Assert.assertEquals(View.VISIBLE, close.visibility)
         close.performClick()
-        ShadowLooper.idleMainLooper(500, java.util.concurrent.TimeUnit.MILLISECONDS)
+        ShadowLooper.idleMainLooper(800, java.util.concurrent.TimeUnit.MILLISECONDS)
         save(app.window.decorView, "a_page", 1660)
         // Drawn on a phone long before this; here it has to be asked for.
         app.window.decorView.let { it.requestLayout(); save(it, "a_page", 1660) }
