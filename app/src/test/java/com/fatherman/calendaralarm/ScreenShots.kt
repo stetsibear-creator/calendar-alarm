@@ -486,6 +486,41 @@ class ScreenShots {
     }
 
     /** Dragging a screen aside brings in the next one; a short drag or one at the end does not. */
+    /** On a screen as high as his phone's: the title goes to the top, or as near as the page allows. */
+    @Test
+    @Config(sdk = [34], qualifiers = "w384dp-h832dp-xhdpi")
+    fun closingFromBelow() {
+        val app = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        fun wait(ms: Long) = ShadowLooper.idleMainLooper(ms, java.util.concurrent.TimeUnit.MILLISECONDS)
+        app.show(MainActivity.SETTINGS)
+        app.open.addAll(listOf(SettingsScreen.COLORS, "look:font", "font:Fun", SettingsScreen.RINGING, "Sounds", "Puzzles", SettingsScreen.QUIET))
+        app.render()
+        wait(400)
+        fun close(key: String, name: String): Pair<Int, Int> {
+            picture(app.window.decorView, "Close $name")!!.performClick()
+            wait(300)
+            save(app.window.decorView, "g_" + name.substringBefore(' ') + "_1", 1664)
+            wait(1_300)
+            save(app.window.decorView, "g_" + name.substringBefore(' ') + "_2", 1664)
+            wait(3_000)
+            val title = app.window.decorView.findViewWithTag<View>("fold:$key")
+            org.junit.Assert.assertNull(title.foreground)
+            var up: android.view.ViewParent = title.parent
+            while (up !is android.widget.ScrollView) up = up.parent
+            val page = up as android.widget.ScrollView
+            org.junit.Assert.assertEquals(0f, page.getChildAt(0).translationY)
+            val at = android.graphics.Rect(0, 0, title.width, title.height)
+            page.offsetDescendantRectToMyCoords(title, at)
+            val most = maxOf(0, page.getChildAt(0).height - page.height)
+            org.junit.Assert.assertEquals(minOf(at.top - 16, most), page.scrollY)
+            return page.scrollY to most
+        }
+        val (y, most) = close(SettingsScreen.RINGING, SettingsScreen.RINGING)
+        org.junit.Assert.assertTrue(y < most)
+        val end = close(SettingsScreen.COLORS, SettingsScreen.COLORS)
+        org.junit.Assert.assertEquals(end.second, end.first)
+    }
+
     @Test
     fun swiping() {
         val app = Robolectric.buildActivity(MainActivity::class.java).setup().get()

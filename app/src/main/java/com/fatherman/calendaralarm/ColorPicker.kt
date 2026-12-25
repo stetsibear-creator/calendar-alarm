@@ -18,8 +18,23 @@ import kotlin.math.hypot
 import kotlin.math.min
 import kotlin.math.sin
 
-/** One color as a dropdown: whatever else belongs to it, a sample, its wheel. Only one is open at a time. */
-private fun Ui.colorCard(app: MainActivity, key: String, title: String, under: String, more: Ui.() -> Unit = {}) = innerCard {
+/** The widths of the thin, the thick and the background's borders while they are being moved. */
+private class Widths(val prefs: Prefs) {
+    val now = intArrayOf(prefs.borderWidth, prefs.thickBorder, prefs.cellBorder)
+
+    /** All three, so none of them moves another. */
+    fun save() {
+        prefs.borderWidth = now[0]
+        prefs.thickBorder = now[1]
+        prefs.cellBorder = now[2]
+    }
+}
+
+/**
+ * One color as a dropdown: the width of the border it is for, a sample, its wheel. Only one is open at a time.
+ * [slot] says which of the [widths] is its own.
+ */
+private fun Ui.colorCard(app: MainActivity, key: String, title: String, under: String, widths: Widths? = null, slot: Int = 0) = innerCard {
     val isOpen = app.colorKey == key
     // Everything is painted again with the new colors.
     fun toggle() {
@@ -28,17 +43,50 @@ private fun Ui.colorCard(app: MainActivity, key: String, title: String, under: S
     }
     val dot = foldHead(title, under, isOpen, picture = swatch(this, Theme.colorOf(act, key))) { toggle() }
     if (isOpen) {
-        more()
+        var paint: () -> Unit = {}
         val hsv = FloatArray(3)
         Color.colorToHSV(Theme.colorOf(act, key), hsv)
+        if (widths != null) slider("Width", widths.now[slot], 1, if (slot == 2) 10 else 15, {
+            widths.save()
+            app.reskin()
+        }, "") {
+            widths.now[slot] = it
+            paint()
+        }
         // The lines of the background are seen around the page itself.
-        val paint = if (key == "cell") ({}) else sample(key, hsv)
+        if (key != "cell") paint = if (widths != null) borderSample(key, hsv, widths) else sample(key, hsv)
         picker(key, hsv, { app.reskin() }) {
             dot?.background = swatch(this, it)
             paint()
         }
     }
     closeTab(box, "color:$key", title, isOpen) { toggle() }
+}
+
+/** A thin and a thick border side by side, as they will look. Gives back what paints them again. */
+private fun Ui.borderSample(key: String, hsv: FloatArray, widths: Widths): () -> Unit {
+    val r = hrow(10)
+    fun half(words: String) = label2(words, 16f).also {
+        it.gravity = Gravity.CENTER
+        r.addView(it, LinearLayout.LayoutParams(0, dp(88), 1f).also { p -> if (r.childCount > 0) p.marginStart = dp(12) })
+    }
+    val thin = half("Thin")
+    val thick = half("Thick")
+    fun paint() {
+        fun color(k: String) = if (k == key) Color.HSVToColor(hsv) else Theme.colorOf(act, k)
+        // The widths being moved are only borrowed for these two.
+        val before = Theme.border to Theme.thickBorder
+        Theme.border = widths.now[0] / 4f
+        Theme.thickBorder = widths.now[1] / 4f
+        thin.background = rounded(Theme.raised, 18).apply { setStroke(dp(2), color("line"), false) }
+        thick.background = rounded(Theme.raised, 18).apply { setStroke(dp(3), color("line2"), true) }
+        Theme.border = before.first
+        Theme.thickBorder = before.second
+    }
+    thin.setTextColor(Theme.ink(Theme.raised))
+    thick.setTextColor(Theme.ink(Theme.raised))
+    paint()
+    return ::paint
 }
 
 /** Plain greys, except the one kind of thing being edited. Gives back what paints it again. */
@@ -206,24 +254,10 @@ private fun Ui.shapeControls(app: MainActivity) {
 
 /** Each kind of border with its own width and color. */
 private fun Ui.borderControls(app: MainActivity) {
-    val prefs = Prefs(act)
-    val wide = prefs.borderWidth
-    val lines = prefs.cellBorder
-    val thick = prefs.thickBorder
-    fun Ui.width(now: Int, most: Int, keep: (Int) -> Unit) {
-        var new = now
-        slider("Width", now, 1, most, {
-            // None of them moves another: the others keep the width they have now.
-            prefs.cellBorder = lines
-            prefs.thickBorder = thick
-            prefs.borderWidth = wide
-            keep(new)
-            app.reskin()
-        }, "") { new = it }
-    }
-    colorCard(app, "line", "Thin borders", "Buttons, rows and cards") { width(wide, 15) { prefs.borderWidth = it } }
-    colorCard(app, "line2", "Thick borders", "Pinned cards, tabs and pop-ups") { width(thick, 15) { prefs.thickBorder = it } }
-    colorCard(app, "cell", "Background shape borders", "Lines between the moving shapes") { width(lines, 10) { prefs.cellBorder = it } }
+    val widths = Widths(Prefs(act))
+    colorCard(app, "line", "Thin borders", "Buttons, rows and cards", widths, 0)
+    colorCard(app, "line2", "Thick borders", "Pinned cards, tabs and pop-ups", widths, 1)
+    colorCard(app, "cell", "Background shape borders", "Lines between the moving shapes", widths, 2)
 }
 
 /** How much of the background shows through the cards that let it through. */
