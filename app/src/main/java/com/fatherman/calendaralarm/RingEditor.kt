@@ -157,7 +157,7 @@ fun Ui.ringRows(current: Ring, open: MutableSet<String>, redraw: () -> Unit, can
         }
     }
 
-    echoRow(r, open, redraw, { set(r.copy(echo = it)) }, { save(r.copy(echo = it)) })
+    echoRow(r, open, redraw) { set(r.copy(echo = it)) }
 
     val snooze = if (r.snoozes > 0) "${r.snoozeMinutes} min \u00B7 up to ${r.snoozes} time" + (if (r.snoozes == 1) "" else "s") else "Off"
     expander("snooze", "Snooze", snooze, open, redraw) {

@@ -1,15 +1,12 @@
 package com.fatherman.calendaralarm
 
 import android.app.Application
-import android.content.Context
 import android.content.Intent
 import java.util.Collections
 import kotlin.random.Random
-import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -26,43 +23,20 @@ import org.robolectric.shadows.ShadowLooper
 @Config(sdk = [34])
 class EchoTest {
     private val app: Application get() = RuntimeEnvironment.getApplication()
-    private val wire = Spotify.wire
+    private val wire = Alexa.wire
     private val now = System.currentTimeMillis()
-    private val list = "spotify:playlist:one"
+    private val list = "m1"
 
     @Before fun start() {
         // Nothing here may ever go online.
-        Spotify.wire = { _, _, _, _, _ -> 500 to "" }
+        Alexa.wire = { 500 to "" }
     }
 
     @After fun back() {
-        Spotify.wire = wire
+        Alexa.wire = wire
     }
 
     // ---------- the rules ----------
-
-    @Test fun volumeRisesToExactlyWhatHeChose() {
-        for (to in listOf(5, 6, 30, 100)) for (s in listOf(0, 1, 5, 30, 61, 600, 3600)) {
-            val steps = Echo.steps(5, to, s)
-            if (to == 5) assertTrue(steps.isEmpty()) else {
-                assertEquals(to, steps.last().second)
-                assertEquals(s * 1000L, steps.last().first)
-            }
-            steps.zipWithNext { a, b ->
-                assertTrue("$to $s", b.first - a.first >= 3_999)
-                assertTrue(b.second >= a.second)
-            }
-            assertTrue(steps.size <= 60)
-        }
-    }
-
-    @Test fun hisOwnVolumeChangeIsNoticed() {
-        assertFalse(Echo.touched(5, 5, 24))
-        assertFalse(Echo.touched(30, 5, 24))
-        assertFalse(Echo.touched(-1, 5, 24))
-        assertTrue(Echo.touched(60, 5, 24))
-        assertTrue(Echo.touched(10, 40, 45))
-    }
 
     /** Seizure limit: never more than 3 flashes begin within one second, also from one round into the next. */
     @Test fun neverMoreThanThreeFlashesASecond() {
@@ -96,7 +70,7 @@ class EchoTest {
     }
 
     @Test fun echoSurvivesSaving() {
-        val e = Echo(true, listOf("a", "b"), false, false, 77, 90, 45)
+        val e = Echo(true, listOf("a", "b"), false)
         assertEquals(e, RingJson.echo(RingJson.write(e).toString()))
         val r = Ring(flash = 40, strobe = "sos", echo = e)
         assertEquals(r, RingJson.parse(RingJson.write(r).toString()))
@@ -179,12 +153,7 @@ class EchoTest {
         s.destroy()
     }
 
-    // ---------- with a pretend Spotify ----------
-
-    private fun saved() = Storage.ctx(app).getSharedPreferences("spotify", Context.MODE_PRIVATE)
-
-    private fun signedIn(until: Long) = saved().edit().putString("client", "c").putString("refresh", "r1").putString("access", "a1")
-        .putLong("until", until).putString("speakerId", "old").putString("speakerName", "Echo Dot").commit()
+    // ---------- with a pretend trigger service ----------
 
     private fun waitFor(what: String, ok: () -> Boolean) {
         val end = System.nanoTime() + 40_000_000_000L
@@ -195,98 +164,54 @@ class EchoTest {
         }
     }
 
-    @Test fun sleepyEchoIsTriedAgainAndStoppedOnlyByItsOwnEnd() {
-        signedIn(Long.MAX_VALUE)
-        val asked = Collections.synchronizedList(ArrayList<String>())
-        var plays = 0
-        var on = false
-        var from = list
-        Spotify.wire = { method, url, body, _, _ ->
-            val path = url.substringAfter("/v1").substringBefore('?')
-            asked.add("$method $path")
-            when {
-                path == "/me/player/devices" -> 200 to """{"devices":[{"id":"new","name":"Echo Dot","is_restricted":false}]}"""
-                method == "GET" -> 200 to """{"device":{"id":"new","name":"Echo Dot","volume_percent":30},"context":{"uri":"$from"},"is_playing":$on}"""
-                path == "/me/player" -> 500 to ""
-                path == "/me/player/play" -> if (++plays == 1) 404 to "" else {
-                    assertEquals(list, JSONObject(body!!).getString("context_uri"))
-                    on = true
-                    204 to ""
-                }
-                path == "/me/player/pause" -> { on = false; 204 to "" }
-                else -> 204 to ""
-            }
-        }
-        val s = Robolectric.buildService(EchoService::class.java, EchoService.playIntent(app, after.copy(stop = 30))).create()
+    private fun run(e: Echo) {
+        val s = Robolectric.buildService(EchoService::class.java, EchoService.playIntent(app, e)).create()
         s.startCommand(0, 1)
-        waitFor("start") { Spotify.turn(app) != 0L && shadowOf(s.get()).isStoppedBySelf }
-        assertEquals(2, plays)
-        assertEquals("new", Spotify.speaker(app)!!.id)
-        val alarms = shadowOf(app.getSystemService(android.app.AlarmManager::class.java)).scheduledAlarms
-        assertNotNull(alarms.firstOrNull { it.triggerAtMs in now + 29 * 60_000L..System.currentTimeMillis() + 30 * 60_000L })
+        waitFor("start") { shadowOf(s.get()).isStoppedBySelf }
+    }
 
-        val turn = Spotify.turn(app)
-        fun end(l: String, t: Long, seen: String = list) {
-            asked.clear()
-            val e = Robolectric.buildService(EchoService::class.java, EchoService.endIntent(app, l, seen, t)).create()
-            e.startCommand(0, 1)
-            waitFor("end") { shadowOf(e.get()).isStoppedBySelf }
+    private fun failed() = shadowOf(app.getSystemService(android.app.NotificationManager::class.java)).allNotifications
+        .any { it.extras.getString("android.text")?.startsWith("Music did not start") == true }
+
+    @Test fun triesAgainUntilTheServiceAnswersAndThenOnlyOnce() {
+        Alexa.save(app, Music("m1", "Morning", "https://a.b/1"))
+        val asked = Collections.synchronizedList(ArrayList<String>())
+        Alexa.wire = {
+            asked.add(it)
+            when (asked.size) { 1 -> throw java.net.UnknownHostException(); 2 -> 503 to ""; else -> 200 to "{\"success\":true}" }
         }
-        end(list, turn - 1)
-        assertTrue("An old end must not even ask", asked.isEmpty())
-        from = "spotify:playlist:his"
-        end(list, turn)
-        assertTrue(on)
-        from = ""
-        end(list, turn)
-        assertTrue(on)
-        from = "spotify:user:me:playlist:one"
-        end(list, turn)
-        assertFalse(on)
-        // Spotify never said what was playing.
-        on = true
-        from = ""
-        end(list, turn, "")
-        assertFalse(on)
+        run(after)
+        assertEquals(List(3) { "https://a.b/1" }, asked)
+        assertFalse(failed())
     }
 
-    @Test fun aNewKeyIsKeptEvenIfTheMusicIsBrokenOff() {
-        signedIn(0L)
-        var refreshes = 0
-        Spotify.wire = { _, url, _, _, _ ->
-            if (url.endsWith("/api/token")) {
-                refreshes++
-                Thread.sleep(400)
-                200 to """{"access_token":"a2","expires_in":3600,"refresh_token":"r2"}"""
-            } else 200 to """{"devices":[]}"""
-        }
-        val t = Thread { try { Spotify.speakers(app) } catch (_: Throwable) {} }
-        t.start()
-        Thread.sleep(150)
-        t.interrupt()
-        t.join()
-        // Asks at once, while the first fetch is still on its way.
-        Spotify.speakers(app)
-        assertEquals("r2", saved().getString("refresh", ""))
-        assertEquals(1, refreshes)
+    @Test fun aWrongAddressIsToldAtOnce() {
+        Alexa.save(app, Music("m1", "Morning", "https://a.b/1"))
+        var n = 0
+        Alexa.wire = { n++; 404 to "" }
+        run(after)
+        assertEquals(1, n)
+        assertTrue(failed())
     }
 
-    @Test fun onlyAnEndedSignInSignsOut() {
-        signedIn(0L)
-        Spotify.wire = { _, _, _, _, _ -> 503 to "" }
-        try { Spotify.speakers(app) } catch (_: Spotify.Refused) {}
-        assertTrue(Spotify.signedIn(app))
-        Spotify.wire = { _, _, _, _, _ -> 400 to """{"error":"invalid_grant"}""" }
-        try { Spotify.speakers(app) } catch (_: Spotify.SignIn) {}
-        assertFalse(Spotify.signedIn(app))
-        assertEquals("Echo Dot", Spotify.speaker(app)!!.name)
+    @Test fun picksOnlyTickedMusicThatStillExists() {
+        for (i in 1..3) Alexa.save(app, Music("m$i", "M$i", "https://a.b/$i"))
+        Alexa.delete(app, "m2")
+        val asked = Collections.synchronizedSet(HashSet<String>())
+        Alexa.wire = { asked.add(it); 200 to "" }
+        repeat(6) { run(after.copy(lists = listOf("m1", "m2"))) }
+        assertEquals(setOf("https://a.b/1"), asked)
+        assertFalse(failed())
+        run(after.copy(lists = listOf("m2")))
+        assertTrue(failed())
     }
 
-    @Test fun playlistsInOldAndNewForm() {
-        signedIn(Long.MAX_VALUE)
-        Spotify.wire = { _, _, _, _, _ -> 200 to """{"items":[{"uri":"u1","name":"New","items":{"total":7}},{"uri":"u2","name":"Old","tracks":{"total":9}},{"uri":"u3","name":null},null],"next":null}""" }
-        val want = listOf(Playlist("u1", "New", 7), Playlist("u2", "Old", 9), Playlist("u3", "No name", 0))
-        assertEquals(want, Spotify.loadPlaylists(app))
-        assertEquals(want, Spotify.playlists(app))
+    @Test fun addressesAreCheckedAndAnswersRead() {
+        assertEquals("https://x.y/z?a=1&b=2", Alexa.address("  Url: https://x.y/z?a=1&b=2 \n"))
+        for (bad in listOf("", "http://x.y/z", "x.y/z", "https://", "https://localhost/a")) assertNull(bad, Alexa.address(bad))
+        assertTrue(Alexa.saysNo("{\"success\": false}"))
+        assertTrue(Alexa.saysNo("{\"URLRoutineTrigger\":{\"triggerActivationStatus\":\"error\"}}"))
+        assertFalse(Alexa.saysNo("{\"URLRoutineTrigger\":{\"triggerActivationStatus\":\"success\"}}"))
+        assertFalse(Alexa.saysNo("<html>ok</html>"))
     }
 }

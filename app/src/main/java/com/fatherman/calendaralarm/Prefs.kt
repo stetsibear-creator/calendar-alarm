@@ -301,10 +301,6 @@ class Prefs(context: Context) {
         get() = sp.getInt("boldness", 4)
         set(v) = sp.edit().putInt("boldness", v).apply()
 
-    var spotifyReminded: Long
-        get() = sp.getLong("spotifyReminded", 0L)
-        set(v) = sp.edit().putLong("spotifyReminded", v).apply()
-
     var iconIndex: Int
         get() = sp.getInt("iconIndex", IconList.DEFAULT)
         set(v) { sp.edit().putInt("iconIndex", v).apply() }

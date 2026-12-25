@@ -219,16 +219,11 @@ class MainActivity : Activity() {
     override fun onStart() {
         super.onStart()
         showing = true
-        Spotify.onChange = {
-            render()
-            toast(it)
-        }
     }
 
     override fun onStop() {
         super.onStop()
         showing = false
-        Spotify.onChange = null
         val screenOn = getSystemService(android.os.PowerManager::class.java).isInteractive
         closeNote()
         if (!openedOther && !isChangingConfigurations && screenOn && AlarmEngine.ringing(this).isEmpty()) {
@@ -470,7 +465,6 @@ class MainActivity : Activity() {
                 AlarmEngine.syncSafely(this)
             }
             Notices.health(this)
-            EchoService.remindSignIn(this)
             // Screens with something half typed or half picked are not redrawn under his thumb.
             runOnUiThread {
                 if (isDestroyed) return@runOnUiThread

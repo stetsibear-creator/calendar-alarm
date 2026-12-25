@@ -1,45 +1,22 @@
 package com.fatherman.calendaralarm
 
-/** Spotify on the Echo for one alarm. */
+/** Music on the Echo for one alarm. */
 data class Echo(
     val on: Boolean = false,
-    /** Addresses of the ticked playlists; one of them is picked at random each time. */
+    /** Ids of the ticked music (see Alexa); one of them is picked at random each time. */
     val lists: List<String> = emptyList(),
-    val shuffle: Boolean = true,
     /** Waits until the alarm is dismissed. */
-    val after: Boolean = true,
-    /** Percent of the Echo's own volume. */
-    val volume: Int = 30,
-    /** Seconds from quiet to [volume]; 0 starts there. */
-    val fade: Int = 0,
-    /** Minutes until the music stops; 0 is never. */
-    val stop: Int = 0
+    val after: Boolean = true
 ) {
     val ready get() = on && lists.isNotEmpty()
 
     companion object {
-        /** When to set which volume, in milliseconds from the start; never quicker than every 4 seconds. */
-        fun steps(from: Int, to: Int, seconds: Int): List<Pair<Long, Int>> {
-            val n = minOf(seconds / 4, to - from, 60)
-            if (n <= 0) return if (to > from) listOf(seconds * 1000L to to) else emptyList()
-            return (1..n).map { seconds * 1000L * it / n to from + (to - from) * it / n }
-        }
-
-        /**
-         * True if he changed the volume himself while it was rising from [before] to [last]. Spotify can
-         * still tell the step before, and an Echo rounds to its own ten steps.
-         */
-        fun touched(now: Int, before: Int, last: Int) = now >= 0 && (now < minOf(before, last) - 10 || now > maxOf(before, last) + 10)
-
-        /** One playlist can have an old and a new address, with the same end. */
-        fun same(a: String, b: String) = a.substringAfterLast(':') == b.substringAfterLast(':')
-
         /** The music that starts together with [a]. Snoozed or put off, it was already started the first time. */
         fun atRing(a: Alarm): Echo? = a.ring?.echo?.takeIf {
             it.ready && !it.after && a.snoozeCount == 0 && a.label != "Not done yet" && !a.id.startsWith("nag:")
         }
 
-        /** The music that starts when these are dismissed. Only the last one's: the Echo plays one playlist at a time. */
+        /** The music that starts when these are dismissed. Only the last one's: the Echo plays one thing at a time. */
         fun atDismiss(list: List<Alarm>): Echo? =
             list.filter { it.ring?.echo?.let { e -> e.ready && e.after } == true }.maxByOrNull { it.ringingSince }?.ring?.echo
     }

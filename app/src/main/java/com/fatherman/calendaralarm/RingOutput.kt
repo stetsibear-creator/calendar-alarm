@@ -19,17 +19,11 @@ object RingJson {
         .put("lightFade", r.lightFade).put("quiet", r.quiet).put("flash", r.flash)
         .also { if (r.echo != Echo()) it.put("echo", write(r.echo)) }
 
-    fun write(e: Echo): JSONObject = JSONObject().put("on", e.on).put("lists", org.json.JSONArray(e.lists)).put("shuffle", e.shuffle)
-        .put("after", e.after).put("volume", e.volume).put("fade", e.fade).put("stop", e.stop)
+    fun write(e: Echo): JSONObject = JSONObject().put("on", e.on).put("lists", org.json.JSONArray(e.lists)).put("after", e.after)
 
     private fun echo(o: JSONObject?): Echo {
-        val d = Echo()
-        if (o == null) return d
-        val a = o.optJSONArray("lists")
-        return Echo(
-            o.optBoolean("on"), if (a == null) emptyList() else (0 until a.length()).map { a.optString(it) }.filter { it.isNotEmpty() },
-            o.optBoolean("shuffle", d.shuffle), o.optBoolean("after", d.after), o.optInt("volume", d.volume), o.optInt("fade"), o.optInt("stop")
-        )
+        val a = o?.optJSONArray("lists") ?: return Echo()
+        return Echo(o.optBoolean("on"), (0 until a.length()).map { a.optString(it) }.filter { it.isNotEmpty() }, o.optBoolean("after", true))
     }
 
     fun echo(s: String): Echo? = try {

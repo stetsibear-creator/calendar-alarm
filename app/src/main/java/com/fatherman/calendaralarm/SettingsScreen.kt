@@ -22,7 +22,7 @@ class SettingsScreen(private val app: MainActivity) {
     companion object {
         const val SETUP = "Permissions"
         const val CALENDAR = "Google Calendar alarms"
-        const val SPOTIFY = "Spotify on Echo"
+        const val ECHO = "Echo music"
         const val LOG = "Alarm log"
         const val COLORS = "Color schematics"
     }
@@ -50,7 +50,7 @@ class SettingsScreen(private val app: MainActivity) {
         }
         reminders(ui)
         ui.section("Govee lights", app.open, app::render) { lightSettings(app) }
-        ui.section(SPOTIFY, app.open, app::render) { spotifySettings(app) }
+        ui.section(ECHO, app.open, app::render) { echoSettings(app) }
         calendar(ui)
         log(ui)
         colors(ui)

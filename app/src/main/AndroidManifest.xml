@@ -2367,21 +2367,6 @@
             android:exported="false"
             android:foregroundServiceType="systemExempted|mediaPlayback" />
 
-        <activity
-            android:name=".SpotifyLogin"
-            android:exported="true"
-            android:launchMode="singleTask"
-            android:taskAffinity=""
-            android:excludeFromRecents="true"
-            android:theme="@android:style/Theme.Translucent.NoTitleBar">
-            <intent-filter>
-                <action android:name="android.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="clock-alarm-login" android:host="callback" />
-            </intent-filter>
-        </activity>
-
         <service
             android:name=".ChimeService"
             android:directBootAware="true"
