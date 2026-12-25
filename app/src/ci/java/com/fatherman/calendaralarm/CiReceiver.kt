@@ -27,7 +27,7 @@ class CiReceiver : BroadcastReceiver() {
                 )
                 val plan = Planner.build(l, wake + 10 * AlarmLogic.MINUTE, false)
                 val alarms = Planner.toAlarms(l, plan, System.currentTimeMillis())
-                AlarmEngine.replaceGroup(context, Planner.group(wake), alarms)
+                AlarmEngine.addGroup(context, setOf(Planner.group(wake))) { alarms }
                 AlarmLog.add(context, "CI PLAN " + alarms.size)
             }
             "read" -> {
