@@ -75,13 +75,20 @@ class AlarmsScreen(private val app: MainActivity) {
     /** The small line under a title, with the time left after it. */
     private fun Ui.status(col: LinearLayout, under: String, next: Long?, count: Int = -1, bed: Long? = null, middle: Boolean = false) {
         val r = LinearLayout(act)
+        r.clipChildren = !middle
         r.gravity = if (middle) android.view.Gravity.CENTER else android.view.Gravity.CENTER_VERTICAL
         if (count >= 0) {
             // Tonight's groups carry its moon.
             if (middle) r.addView(ImageView(act).also { it.setImageResource(R.drawable.ic_moon_full) },
-                LinearLayout.LayoutParams(dp(20), dp(20)).also { it.marginEnd = dp(5) })
+                LinearLayout.LayoutParams(dp(32), dp(32)).also {
+                    it.marginEnd = dp(7)
+                    // Larger than the line it stands in, without pushing the lines apart.
+                    it.topMargin = -dp(3)
+                    it.bottomMargin = -dp(3)
+                })
             val icon = ImageView(act)
-            icon.setImageResource(R.drawable.ic_folder_full)
+            icon.setImageResource(R.drawable.ic_folder)
+            icon.setColorFilter(Theme.fit(Theme.accent, back))
             r.addView(icon, LinearLayout.LayoutParams(dp(20), dp(20)).also { it.marginEnd = dp(4) })
             r.addView(label2(count.toString(), 15f, Theme.accent).also {
                 it.typeface = Fonts.bold

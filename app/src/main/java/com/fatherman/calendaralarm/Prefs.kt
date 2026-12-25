@@ -343,8 +343,11 @@ class Prefs(context: Context) {
 
     /** The diamonds of the background look like cubes: each of their three sides has its own darkness. */
     var depth: Boolean
-        get() = sp.getBoolean("depth", true)
-        set(v) = sp.edit().putBoolean("depth", v).apply()
+        get() = sp.getBoolean(depthOf(shape), shape == Shapes.DIAMOND)
+        set(v) = sp.edit().putBoolean(depthOf(shape), v).apply()
+
+    /** Each shape remembers its own; the diamond was the first to have it. */
+    private fun depthOf(kind: String) = if (kind == Shapes.DIAMOND) "depth" else "depth_$kind"
 
     /** Every background shape has a color of its own instead of showing the gradient through it. */
     var ownFill: Boolean
@@ -368,7 +371,7 @@ class Prefs(context: Context) {
     /** Everything set under "Appearance", but not the app icon. */
     private val look = listOf("surface", "raised", "field", "line", "line2", "line3", "accent", "bg", "cell", "alarmTop", "alarmBottom").map { "color_$it" } +
         listOf("scheme", "gradient", "gradientSpeed", "hexSpeed", "ownFill", "font", "boldness", "fontSize")
-    private val forms = listOf("shape", "softness", "borderWidth", "fineBorder", "thickBorder", "cellBorder", "folderSolid", "depth", "zeroHour")
+    private val forms = listOf("shape", "softness", "borderWidth", "fineBorder", "thickBorder", "cellBorder", "folderSolid", "depth", "zeroHour") + Shapes.all.map { "depth_" + it.first }
 
     val hasDefaultLook get() = sp.contains("defaultLook")
 

@@ -379,8 +379,7 @@ private fun Ui.gradientControls(app: MainActivity) {
             prefs.ownFill = it
             app.reskin()
         }
-        // The only pattern that can look like something solid.
-        if (Shapes.tiling(Theme.shape).shade.any { it != 0f }) switch("3D cubes in the background", prefs.depth) {
+        switch("3D shapes in the background", prefs.depth) {
             prefs.depth = it
             app.reskin()
         }

@@ -27,7 +27,7 @@ import kotlin.random.Random
  * The page background. Below, a gradient through [colors] that slides, turns, bends and twists; above, a
  * pattern of [kind] shapes that drifts, turns, leans and breathes. Both wander at random and neither follows
  * the other. With [own] every shape takes the one color behind its middle, with a slight fade inside.
- * With [depth] the sides of a pattern that looks like cubes get a light, a middle and a dark side.
+ * With [depth] the shapes look solid: cubes where the pattern allows it, otherwise stones with a cut rim.
  * [speed] and [cellSpeed] are 0 (still) to 10.
  */
 class Honeycomb(
@@ -44,6 +44,23 @@ class Honeycomb(
             hypot(big[j * 2] - big[i * 2], big[j * 2 + 1] - big[i * 2 + 1])
         }
         Path().also { Shapes.close(it, big, soft, side * 0.45f, amp = tiling.wave * unit) }
+    }
+    /** The lit and the shaded sides of each shape, as light or dark to lay over it. */
+    private val sides: List<List<Pair<Path, Int>>> = if (!depth) emptyList() else tiling.cells.mapIndexed { k, p ->
+        Shapes.sides(kind, p).mapNotNull { (piece, light) ->
+            val path = Path()
+            for (i in 0 until piece.size / 2) if (i == 0) path.moveTo(piece[0] * unit, piece[1] * unit) else path.lineTo(piece[i * 2] * unit, piece[i * 2 + 1] * unit)
+            path.close()
+            path.op(paths[k], Path.Op.INTERSECT)
+            if (Shapes.cut(kind)) {
+                // The top stays as it is.
+                val (x, y) = Shapes.middle(p).let { it.first * unit to it.second * unit }
+                val top = Path(paths[k])
+                top.transform(Matrix().apply { setScale(0.58f, 0.58f, x, y) })
+                path.op(top, Path.Op.DIFFERENCE)
+            }
+            if (path.isEmpty) null else path to ((if (light > 0) 0x00FFFFFF else 0) or ((abs(light) * 255).toInt() shl 24))
+        }
     }
     private val middles = tiling.cells.map { p -> Shapes.middle(p).let { it.first * unit to it.second * unit } }
     /** From a shape's middle to its furthest corner. */
@@ -138,6 +155,10 @@ class Honeycomb(
                     // The gradient shows through, only lighter or darker.
                     fill.color = (if (side > 0) 0x00FFFFFF else 0) or ((abs(side) * 255).toInt() shl 24)
                     canvas.drawPath(paths[k], fill)
+                }
+                if (depth) for ((path, color) in sides[k]) {
+                    fill.color = color
+                    canvas.drawPath(path, fill)
                 }
                 canvas.drawPath(paths[k], edge)
                 canvas.restore()

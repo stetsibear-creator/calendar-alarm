@@ -576,6 +576,25 @@ class ScreenShots {
         org.junit.Assert.assertEquals(end.second, end.first)
     }
 
+    /** Every shape as something solid. */
+    @Test
+    fun solid() {
+        val app = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        val p = app.prefs
+        p.gradient = listOf(0xFFFF7A3C.toInt(), 0xFF5A1BE0.toInt(), 0xFF12B5A5.toInt()).joinToString(",")
+        for ((kind, _) in Shapes.all) {
+            p.shape = kind
+            p.depth = true
+            p.ownFill = kind != Shapes.LONG
+            Theme.load(app)
+            val v = View(app)
+            v.background = Theme.background(2f)
+            save(v, "3d_$kind", 900)
+        }
+        p.shape = Shapes.HEX
+        org.junit.Assert.assertTrue(p.depth)
+    }
+
     /** The countdown's notice is a colored one of a service, and goes when its alarms go. */
     @Test
     fun countdownNotice() {

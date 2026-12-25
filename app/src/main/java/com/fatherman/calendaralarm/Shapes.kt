@@ -296,6 +296,47 @@ object Shapes {
         else -> Tiling(listOf(hexagon()), R3, 0f, R3 / 2, 1.5f, floatArrayOf(0f))
     }
 
+    /** True for shapes that look solid as a stone with a cut rim; the others are cubes. */
+    fun cut(kind: String) = kind != HEX && kind != LONG && kind != DIAMOND
+
+    /**
+     * What makes one shape look solid: pieces of it, each with how much lighter (above 0) or darker it is.
+     * The diamonds need none, there every shape is a side of a cube already.
+     */
+    fun sides(kind: String, p: FloatArray): List<Pair<FloatArray, Float>> {
+        if (kind == DIAMOND) return emptyList()
+        val (x, y) = middle(p)
+        val n = p.size / 2
+        fun corner(i: Int) = p[(i % n) * 2] to p[(i % n) * 2 + 1]
+        if (!cut(kind)) {
+            // Three sides that meet in the middle: a cube seen from a corner.
+            val first = if (kind == HEX) 5 else 0
+            return listOf(0.17f, -0.2f, 0f).mapIndexedNotNull { i, light ->
+                if (light == 0f) return@mapIndexedNotNull null
+                val (a, b, c) = List(3) { corner(first + 2 * i + it) }
+                floatArrayOf(x, y, a.first, a.second, b.first, b.second, c.first, c.second) to light
+            }
+        }
+        return List(n) { i ->
+            val a = corner(i)
+            val b = corner(i + 1)
+            // Outwards from this edge, against light from the upper left.
+            var ox = b.second - a.second
+            var oy = a.first - b.first
+            if (ox * ((a.first + b.first) / 2 - x) + oy * ((a.second + b.second) / 2 - y) < 0) {
+                ox = -ox
+                oy = -oy
+            }
+            val far = hypot(ox, oy)
+            val lit = (-0.6f * ox - 0.8f * oy) / far
+            // Reaches past the edge, since that may be a wave.
+            fun out(q: Pair<Float, Float>) = x + 1.4f * (q.first - x) to y + 1.4f * (q.second - y)
+            val (ax, ay) = out(a)
+            val (bx, by) = out(b)
+            floatArrayOf(x, y, ax, ay, bx, by) to (if (lit > 0) 0.24f else 0.3f) * lit
+        }
+    }
+
     fun area(p: FloatArray): Float {
         var sum = 0f
         val n = p.size / 2
