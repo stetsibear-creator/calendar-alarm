@@ -622,9 +622,25 @@ class ScreenShots {
         app.timerRing = Ring(sound = "calm_kalimba", loudness = 60, fade = 20, snoozes = 0)
         app.render()
         shot("b_timer_sound", 3900)
-        find(app.window.decorView) { it.text.toString().endsWith("Add to loadouts") }!!.performClick()
+        fun saveLoadout(button: String, picture: String = "") {
+            find(app.window.decorView) { it.text.toString().endsWith(button) }!!.performClick()
+            ShadowLooper.idleMainLooper()
+            val sheet = org.robolectric.shadows.ShadowDialog.getLatestDialog()
+            if (picture.isNotEmpty()) save(sheet.window!!.decorView, picture, 1200)
+            find(sheet.window!!.decorView) { it.text.toString() == "Save" }!!.performClick()
+            ShadowLooper.idleMainLooper()
+        }
+        saveLoadout("Add to loadouts")
         app.timerName = "Tea"
-        find(app.window.decorView) { it.text.toString().endsWith("Add to loadouts") }!!.performClick()
+        app.timerSeconds = 240
+        app.open.add(TimerScreen.LOADOUTS)
+        app.render()
+        saveLoadout("Save as a new loadout", "b_timer_save")
+        val kept = org.json.JSONArray(Storage.ctx(app).getSharedPreferences("timers", android.content.Context.MODE_PRIVATE).getString("loadouts", "[]"))
+        org.junit.Assert.assertEquals(listOf("Pasta 300", "Tea 240"), List(kept.length()) { kept.getJSONObject(it).let { o -> o.getString("name") + " " + o.getInt("s") } })
+        org.junit.Assert.assertEquals("calm_kalimba", RingJson.parse(kept.getJSONObject(1).getString("ring"))!!.sound)
+        app.open.remove(TimerScreen.LOADOUTS)
+        app.timerSeconds = 300
         app.timerName = "Pasta"
         find(app.window.decorView) { it.text.toString().endsWith("Save as default") }!!.performClick()
         ShadowLooper.idleMainLooper()
@@ -640,6 +656,7 @@ class ScreenShots {
         org.junit.Assert.assertEquals(60, TimerScreen(app).usual.loudness)
         app.open.add(TimerScreen.LOADOUTS)
         app.render()
+        shot("b_timer_loadouts_free", 3600)
         picture(app.window.decorView, "Pin Tea")!!.performClick()
         shot("b_timer_loadouts", 3600)
         // Leaving and coming back closes the sound row again.

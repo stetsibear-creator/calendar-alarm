@@ -183,12 +183,16 @@ class TimerScreen(private val app: MainActivity) {
         }, ASKS)
     }
 
-    /** Two lines: name and length, then fade, volume and song. */
+    /** The time large, its name small above it, and fade, volume and song below. */
     private fun describe(ui: Ui, t: Saved, into: LinearLayout) {
         val col = ui.vcolumn(into)
         col.setPadding(ui.dp(8), 0, ui.dp(4), 0)
-        for (line in listOf(ui.label2(title(t), 15f), ui.label2(ui.soundWords(t.ring), 12f, Theme.dim))) {
+        val time = ui.label2(digits(t.seconds), 24f)
+        time.typeface = Fonts.bold
+        val name = if (t.name.isEmpty()) null else ui.label2(t.name, 14f)
+        for (line in listOfNotNull(name, time, ui.label2(ui.soundWords(t.ring), 12f, Theme.dim))) {
             line.maxLines = 1
+            line.includeFontPadding = false
             line.ellipsize = android.text.TextUtils.TruncateAt.END
             col.addView(line)
         }
@@ -196,7 +200,7 @@ class TimerScreen(private val app: MainActivity) {
     }
 
     /** A thin card of its own, without a handle. */
-    private fun thin(ui: Ui, t: Saved, buttons: Ui.(LinearLayout) -> Unit) = with(ui) {
+    private fun thin(ui: Ui, t: Saved) = with(ui) {
         val q = question(this, t)
         if (q != null) box.addView(q, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = dp(6) })
         else {
@@ -206,7 +210,6 @@ class TimerScreen(private val app: MainActivity) {
             r.twice(true)
             r.setPadding(dp(10), dp(6), dp(10), dp(6))
             describe(this, t, r)
-            buttons(r)
         }
     }
 
@@ -223,6 +226,7 @@ class TimerScreen(private val app: MainActivity) {
 
     private fun loadoutCard(ui: Ui) = ui.section("Loadouts", app.open, app::render, LOADOUTS) {
         val all = savedOnes("loadouts")
+        button("+ Save as a new loadout") { addLoadout(ui, app.timerRing ?: usual) }
         if (all.isEmpty()) note("None yet")
         fun change(new: List<Saved>) {
             keep("loadouts", new)
@@ -241,33 +245,44 @@ class TimerScreen(private val app: MainActivity) {
             }, cell())
         }
         val (pinned, loose) = all.partition { it.pinned }
-        if (pinned.isNotEmpty()) dragList(pinned, { change(it + loose) }, 42, { frame(14).also { f -> f.twice = true } }, null, { question(this, it) }) { t, r ->
-            describe(this, t, r)
-            buttons(t, r)
+        // Pinned and other ones are moved among themselves.
+        fun part(list: List<Saved>, whole: (List<Saved>) -> List<Saved>) {
+            if (list.isNotEmpty()) dragList(list, { change(whole(it)) }, 42, { frame(14).also { f -> f.twice = true } }, null, { question(this, it) }) { t, r ->
+                describe(this, t, r)
+                buttons(t, r)
+            }
         }
-        for (t in loose) thin(this, t) { buttons(t, it) }
+        part(pinned) { it + loose }
+        part(loose) { pinned + it }
     }
 
     private fun recents(ui: Ui) = ui.card {
         text("Recents", Theme.text, 17f)
         val list = savedOnes("recents")
         if (list.isEmpty()) note("None yet")
-        for (t in list) thin(this, t) {}
+        for (t in list) thin(this, t)
     }
 
-    /** Keeps the timer as it is set right now: length, name and sound. */
-    private fun addLoadout(ring: Ring) {
-        val name = app.timerName.trim()
+    /** Asks for a name, then keeps the timer as it is set right now: its time and every setting. */
+    private fun addLoadout(ui: Ui, ring: Ring) {
         val seconds = app.timerSeconds
-        val all = savedOnes("loadouts")
-        when {
-            seconds <= 0 -> app.toast("Set a time first")
-            all.any { it.name == name && it.seconds == seconds && it.ring == ring } -> app.toast("Already in Loadouts")
-            else -> {
-                keep("loadouts", all + Saved(newId(), name, seconds, ring, false))
-                app.toast("Added to Loadouts")
-                app.render()
-            }
+        if (seconds <= 0) return app.toast("Set a time first")
+        ui.sheet("Save as a new loadout") { d, _ ->
+            val time = text(digits(seconds), Theme.text, 34f)
+            time.typeface = Fonts.bold
+            time.gravity = Gravity.CENTER
+            val input = field(app.timerName.trim(), "Name (can be blank)")
+            pictureRow(Choice(R.drawable.ic_close, "", "Cancel") { d.dismiss() }, Choice(0, "Save", main = true) {
+                val name = input.text.toString().trim()
+                val all = savedOnes("loadouts")
+                if (all.any { it.name == name && it.seconds == seconds && it.ring == ring }) app.toast("Already in Loadouts")
+                else {
+                    keep("loadouts", all + Saved(newId(), name, seconds, ring, false))
+                    d.dismiss()
+                    app.toast("Added to Loadouts")
+                    app.render()
+                }
+            }, high = 56)
         }
     }
 
@@ -329,7 +344,7 @@ class TimerScreen(private val app: MainActivity) {
                 app.timerRing = it
                 if ((it == usual) != same) app.renderSoon()
             }
-            wideButton(R.drawable.ic_add, "Add to loadouts") { addLoadout(r) }
+            wideButton(R.drawable.ic_add, "Add to loadouts") { addLoadout(ui, r) }
             defaultBar(r == usual, save = {
                 usual = r
                 app.timerRing = null
