@@ -333,6 +333,26 @@ class ScreenShots {
         app.render()
         shot("b_nights_picked", 3400)
         Picking.stop(app)
+        // One of them can be changed like any alarm, after a warning and a question.
+        val one = AlarmEngine.all(app).last { it.role == Planner.WAKE_FINAL }
+        AlarmsScreen(app).edit(blank, one)
+        ShadowLooper.idleMainLooper()
+        val sheet = org.robolectric.shadows.ShadowDialog.getLatestDialog()
+        save(sheet.window!!.decorView, "b_night_edit", 2600)
+        find(sheet.window!!.decorView) { it.hint?.toString() == "Alarm title..." }!!.text = "Up"
+        find(sheet.window!!.decorView) { it.text.toString() == "Save" }!!.performClick()
+        ShadowLooper.idleMainLooper()
+        org.junit.Assert.assertEquals(one.title, AlarmEngine.all(app).single { it.id == one.id }.title)
+        val sure = org.robolectric.shadows.ShadowDialog.getLatestDialog()
+        org.junit.Assert.assertNotSame(sheet, sure)
+        save(sure.window!!.decorView, "b_night_sure", 700)
+        find(sure.window!!.decorView) { it.text.toString() == "Save" }!!.performClick()
+        ShadowLooper.idleMainLooper()
+        AlarmEngine.all(app).single { it.id == one.id }.let {
+            org.junit.Assert.assertEquals("Up", it.title)
+            org.junit.Assert.assertEquals(one.group, it.group)
+            org.junit.Assert.assertEquals(one.role, it.role)
+        }
         app.show(MainActivity.TONIGHT)
         tap("Set these")
         tap("Add it and remove")

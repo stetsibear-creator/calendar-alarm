@@ -223,8 +223,9 @@ object AlarmLogic {
 
     /** After the last wake-up is turned off, snoozed earlier ones of that morning are dropped. */
     fun leftoverWakes(remaining: List<Alarm>, dismissed: List<Alarm>): Set<String> {
-        val done = dismissed.filter { it.role == Planner.WAKE_FINAL }.map { it.group }.toSet()
-        return remaining.filter { it.role == Planner.WAKE && it.group in done }.map { it.id }.toSet()
+        val done = dismissed.filter { it.role == Planner.WAKE_FINAL }.associate { it.group to it.eventStart }
+        // One he moved to after the last wake-up still rings.
+        return remaining.filter { it.role == Planner.WAKE && it.eventStart <= (done[it.group] ?: Long.MIN_VALUE) }.map { it.id }.toSet()
     }
 
     /** The next one in a repeating series, at the same clock time, or null if it does not repeat. */

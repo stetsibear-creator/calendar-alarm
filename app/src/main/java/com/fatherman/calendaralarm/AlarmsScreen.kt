@@ -449,7 +449,21 @@ class AlarmsScreen(private val app: MainActivity) {
         var ring = old?.ring ?: prefs.usualRing()
         val openRows = HashSet<String>()
 
+        val plan = old != null && Picking.isPlan(old)
+        val night = if (plan) Picking.night(app, old!!.group, AlarmEngine.all(app).filter { it.group == old.group }).name else ""
         ui.sheet(if (old == null) "New alarm" else "Change alarm") { d, redraw ->
+            if (plan) {
+                val orange = 0xFFF2993A.toInt()
+                val card = LinearLayout(act)
+                card.orientation = LinearLayout.VERTICAL
+                card.background = rounded(orange, 16).apply { setStroke(dp(2), android.graphics.Color.BLACK) }
+                card.setPadding(dp(16), dp(10), dp(16), dp(12))
+                box.addView(card, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = dp(10) })
+                Ui(act, card, orange).run {
+                    text("Warning", android.graphics.Color.BLACK, 16f, true)
+                    text("This alarm was made by Tonight and belongs to \"$night\". A change here is only for this alarm on this day.", android.graphics.Color.BLACK, 14f)
+                }
+            }
             val warning = text("", Theme.bad, 16f, true)
             warning.gravity = android.view.Gravity.CENTER
             var dateShown: android.widget.TextView? = null
@@ -465,7 +479,6 @@ class AlarmsScreen(private val app: MainActivity) {
             }
             timeWheels(minutes) { minutes = it; told() }
             field(name, "Alarm title...").addTextChangedListener(afterText { name = it })
-            val plan = old != null && Picking.isPlan(old)
             // A wake-up alarm belongs to its one night.
             if (!plan) label("REPEAT")
             if (!plan) chips(listOf("once" to "Once", "daily" to "Every day", "days" to "Chosen days", "weekly" to "Weekly"), repeat) {
@@ -492,15 +505,17 @@ class AlarmsScreen(private val app: MainActivity) {
             }
             fun save() {
                 if (plan) {
-                    val at = AlarmLogic.ringsAt(System.currentTimeMillis(), minutes, date)
-                    d.dismiss()
-                    // The same alarm of the same night, only changed.
-                    AlarmEngine.put(app, old!!.copy(
-                        title = name.ifBlank { old.title }, fireAt = at, eventStart = at, puzzle = puzzle, read = read, ring = ring,
-                        folder = "", enabled = true, snoozeCount = 0
-                    ))
-                    app.toast("Alarm set for " + dayText(at) + " " + time.format(Date(at)))
-                    app.render()
+                    confirm("Are you sure? Changing \"${old!!.title}\" changes the steps of \"$night\". Your saved loadout stays the same.", "Save") {
+                        val at = AlarmLogic.ringsAt(System.currentTimeMillis(), minutes, date)
+                        d.dismiss()
+                        // The same alarm of the same night, only changed.
+                        AlarmEngine.put(app, old.copy(
+                            title = name.ifBlank { old.title }, fireAt = at, eventStart = at, puzzle = puzzle, read = read, ring = ring,
+                            folder = "", enabled = true, held = false, snoozeCount = 0
+                        ))
+                        app.toast("Alarm set for " + dayText(at) + " " + time.format(Date(at)))
+                        app.render()
+                    }
                     return
                 }
                 val alarm = make(name.ifBlank { "Alarm" }, minutes, date, repeat, days and 127, puzzle, read)
