@@ -25,6 +25,7 @@ class SettingsScreen(private val app: MainActivity) {
         const val ECHO = "Echo music"
         const val LOG = "Alarm log"
         const val COLORS = "Color schematics"
+        const val SHAPES = "Shapes, corners, borders"
     }
 
     private val prefs = app.prefs
@@ -53,6 +54,7 @@ class SettingsScreen(private val app: MainActivity) {
         ui.section(ECHO, app.open, app::render) { echoSettings(app) }
         calendar(ui)
         log(ui)
+        ui.section(SHAPES, app.open, app::render) { shapeControls(app) }
         colors(ui)
         icons(ui)
     }

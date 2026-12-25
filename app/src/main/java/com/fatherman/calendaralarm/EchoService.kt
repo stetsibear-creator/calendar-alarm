@@ -26,6 +26,10 @@ class EchoService : Service() {
         private const val NOTIF_FAILED = 47
         /** The phone can be without internet for a moment after waking up. */
         private const val KEEP_TRYING = 90_000L
+        /** How long a recording waits for other alarms to stop ringing. */
+        private const val KEEP_WAITING = 600_000L
+        /** A moment of silence after the alarm, so the Echo hears the recording from its first word. */
+        internal var pause = 1_200L
 
         private fun send(ctx: Context, i: Intent) {
             try {
@@ -88,7 +92,7 @@ class EchoService : Service() {
         // Held from here on, so the phone cannot fall asleep before the thread runs.
         val lock = (getSystemService(Context.POWER_SERVICE) as PowerManager).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "calendaralarm:echo")
         lock.setReferenceCounted(false)
-        lock.acquire(KEEP_TRYING + 60_000L)
+        lock.acquire(KEEP_WAITING + 120_000L)
         busy++
         Thread {
             try {
@@ -110,6 +114,10 @@ class EchoService : Service() {
     private fun ask(e: Echo) {
         val there = Alexa.all(this).filter { it.id in e.lists }
         val m = there.randomOrNull() ?: throw Alexa.Refused(0, "Its music was deleted")
+        if (m.clip != null) {
+            speak(m)
+            return
+        }
         val until = SystemClock.elapsedRealtime() + KEEP_TRYING
         var wait = 2_000L
         while (true) {
@@ -126,6 +134,30 @@ class EchoService : Service() {
             wait = minOf(wait * 2, 15_000L)
         }
         AlarmLog.add(this, "ECHO music asked for: " + m.name)
+        getSystemService(NotificationManager::class.java).cancel(NOTIF_FAILED)
+    }
+
+    /** Plays his recording once nothing rings any more. */
+    private fun speak(m: Music) {
+        val f = Clips.file(this, m.id)
+        if (!f.exists()) throw Alexa.Refused(0, "The recording \"${m.name}\" is missing")
+        val until = SystemClock.elapsedRealtime() + KEEP_WAITING
+        do {
+            Thread.sleep(pause)
+            if (SystemClock.elapsedRealtime() > until) throw Alexa.Refused(0, "Another alarm kept ringing")
+        } while (AlarmService.running)
+        val over = java.util.concurrent.CountDownLatch(1)
+        var whole = false
+        main.post {
+            ClipPlayer.play(this, f) {
+                whole = it
+                over.countDown()
+            }
+        }
+        val ended = over.await(Clips.MAX_SECONDS + 15L, java.util.concurrent.TimeUnit.SECONDS)
+        if (!ended) main.post { ClipPlayer.stop() }
+        if (!whole) throw Alexa.Refused(0, "The recording \"${m.name}\" did not play to its end")
+        AlarmLog.add(this, "ECHO recording played: " + m.name)
         getSystemService(NotificationManager::class.java).cancel(NOTIF_FAILED)
     }
 

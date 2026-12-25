@@ -67,7 +67,7 @@ class StopwatchScreen(private val app: MainActivity) {
                     sp.edit().putString("laps", (laps() + elapsed()).takeLast(200).joinToString(",")).apply()
                     app.render()
                 },
-                Choice(R.drawable.ic_pause, "", "Stop", true) { stop(); app.render() }
+                Choice(R.drawable.ic_pause, "", "Stop") { stop(); app.render() }
             )
         } else if (elapsed() > 0) {
             big(ui,

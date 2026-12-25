@@ -282,6 +282,11 @@ class Prefs(context: Context) {
         get() = sp.getInt("borderWidth", 4)
         set(v) = sp.edit().putInt("borderWidth", v).apply()
 
+    /** The lines between the shapes of the background; as wide as the other borders until he sets it. */
+    var cellBorder: Int
+        get() = sp.getInt("cellBorder", borderWidth)
+        set(v) = sp.edit().putInt("cellBorder", v).apply()
+
     /** Every background shape has a color of its own instead of showing the gradient through it. */
     var ownFill: Boolean
         get() = sp.getBoolean("ownFill", true)

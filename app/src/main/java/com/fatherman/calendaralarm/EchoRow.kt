@@ -16,36 +16,55 @@ fun Ui.echoRow(r: Ring, open: MutableSet<String>, redraw: () -> Unit, set: (Echo
         chosen.size == 1 -> chosen[0].name
         else -> "Random of ${chosen.size}"
     }
+    // A recording can only be heard once the alarm is quiet.
+    fun put(new: Echo) = set(new.copy(after = new.after || Alexa.all(act).any { it.clip != null && it.id in new.lists }))
     expander("echo", "Echo music", short, open, redraw) {
         if (all.isEmpty()) {
-            wideButton(R.drawable.ic_add, "Add music", main = true) { editMusic(null) { set(e.copy(on = true, lists = listOf(it.id))) } }
+            addButtons(true) { put(e.copy(on = true, lists = listOf(it.id))) }
             return@expander
         }
         switch("Play music on the Echo", e.on) {
             // With only one there is nothing to choose.
-            set(e.copy(on = it, lists = if (it && chosen.isEmpty() && all.size == 1) listOf(all[0].id) else e.lists))
+            put(e.copy(on = it, lists = if (it && chosen.isEmpty() && all.size == 1) listOf(all[0].id) else e.lists))
         }
         if (!e.on) return@expander
         label(if (chosen.size > 1) "PICKS ONE AT RANDOM" else "MUSIC")
         for (m in all) check(m.name, m in chosen) { on ->
             // Deleted ones go by themselves.
-            set(e.copy(lists = all.filter { if (it.id == m.id) on else it in chosen }.map { it.id }))
+            put(e.copy(lists = all.filter { if (it.id == m.id) on else it in chosen }.map { it.id }))
         }
-        label("WHEN")
-        check("Start only after the alarm is dismissed", e.after) { set(e.copy(after = it)) }
-        pictureRow(
-            Choice(R.drawable.ic_add, "", "Add music") { editMusic(null) { set(e.copy(lists = chosen.map { c -> c.id } + it.id)) } },
-            Choice(R.drawable.ic_play, "Test on Echo") { chosen.randomOrNull()?.let { tryMusic(it) } ?: say("Tick some music first") }
-        )
+        if (chosen.isNotEmpty() && chosen.none { it.clip != null }) {
+            label("WHEN")
+            check("Start only after the alarm is dismissed", e.after) { put(e.copy(after = it)) }
+        }
+        val busy = ClipPlayer.testing.isNotEmpty()
+        wideButton(if (busy) R.drawable.ic_stop else R.drawable.ic_play, if (busy) "Stop" else "Test on Echo") {
+            if (busy) ClipPlayer.stopTest() else chosen.randomOrNull()?.let { tryMusic(it, redraw) } ?: say("Tick some music first")
+        }
+        addButtons(false) { put(e.copy(lists = chosen.map { c -> c.id } + it.id)) }
     }
+}
+
+/** Two ways to make a recording. */
+private fun Ui.addButtons(main: Boolean, done: (Music) -> Unit) {
+    val app = act as? MainActivity ?: return
+    pictureRow(
+        Choice(R.drawable.ic_video, "Record", "Record a video", main) { app.recordClip(done) },
+        Choice(R.drawable.ic_folder, "Choose file") { app.pickClip(done) }, high = 56
+    )
 }
 
 private fun Ui.say(words: String) {
     (act as? MainActivity)?.toast(words)
 }
 
-/** Starts it right now and says whether the trigger service took it. */
-private fun Ui.tryMusic(m: Music) {
+/** Starts it right now. A recording is just played; for a routine it says whether the trigger service took it. */
+private fun Ui.tryMusic(m: Music, redraw: () -> Unit) {
+    if (m.clip != null) {
+        ClipPlayer.play(act, Clips.file(act, m.id), m.id) { if (!act.isDestroyed) redraw() }
+        if (ClipPlayer.testing.isNotEmpty()) redraw()
+        return
+    }
     say("Asking Alexa to play \"${m.name}\"...")
     Thread {
         val said = try {
@@ -58,7 +77,7 @@ private fun Ui.tryMusic(m: Music) {
     }.start()
 }
 
-private fun Ui.editMusic(old: Music?, done: (Music) -> Unit) = sheet(if (old == null) "Add music" else "Change music") { d, _ ->
+private fun Ui.editMusic(old: Music?, done: (Music) -> Unit) = sheet(if (old == null) "Alexa routine" else "Change music") { d, _ ->
     var name = old?.name ?: ""
     var url = old?.url ?: ""
     field(name, "Name, like Morning playlist").addTextChangedListener(afterText { name = it })
@@ -95,10 +114,13 @@ fun Ui.echoSettings(app: MainActivity) {
         words.ellipsize = android.text.TextUtils.TruncateAt.END
         words.background = pressable(frame(14, Hex.POINTED), Theme.ink(back))
         words.contentDescription = "Change " + m.name
-        words.setOnClickListener { editMusic(m) { app.render() } }
+        words.setOnClickListener { if (m.clip != null) editClip(app, m, false) { app.render() } else editMusic(m) { app.render() } }
         r.addView(words, LinearLayout.LayoutParams(0, -2, 1f))
         fun cell() = LinearLayout.LayoutParams(dp(44), dp(48)).also { it.marginStart = dp(4) }
-        r.addView(iconButton(R.drawable.ic_play, "Test " + m.name) { tryMusic(m) }, cell())
+        val busy = ClipPlayer.testing == m.id
+        r.addView(iconButton(if (busy) R.drawable.ic_stop else R.drawable.ic_play, (if (busy) "Stop " else "Test ") + m.name) {
+            if (busy) ClipPlayer.stopTest() else tryMusic(m, app::render)
+        }, cell())
         r.addView(iconButton(R.drawable.ic_trash, "Delete " + m.name, Theme.dim) {
             confirm("Delete \"${m.name}\"? Alarms that use it will not play it any more.", "Delete") {
                 Alexa.delete(app, m.id)
@@ -106,5 +128,6 @@ fun Ui.echoSettings(app: MainActivity) {
             }
         }, cell())
     }
-    wideButton(R.drawable.ic_add, "Add music", main = all.isEmpty()) { editMusic(null) { app.render() } }
+    addButtons(all.isEmpty()) { app.render() }
+    wideButton(R.drawable.ic_add, "Alexa routine address") { editMusic(null) { app.render() } }
 }

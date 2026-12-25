@@ -98,8 +98,7 @@ class ScreenShots {
             save(app.window.decorView, name, high)
         }
         // The normal look: every screen, with things open.
-        app.open.addAll(listOf("plan:x", "folder:f1", SettingsScreen.COLORS))
-        app.colorKey = "shape"
+        app.open.addAll(listOf("plan:x", "folder:f1", SettingsScreen.COLORS, SettingsScreen.SHAPES))
         app.reskin()
         shot("a_alarms", 3400)
         app.picking = true
@@ -118,6 +117,9 @@ class ScreenShots {
         app.colorKey = "gradient"
         app.render()
         shot("a_settings_background", 5600)
+        app.colorKey = "strip"
+        app.render()
+        shot("a_settings_strip", 5600)
         app.open.addAll(listOf(SettingsScreen.ECHO, SettingsScreen.CALENDAR, "Sounds", "Saved reminders", "App icon", "Top of the alarm list", "Quiet while I touch the screen"))
         app.open.remove(SettingsScreen.COLORS)
         app.render()
@@ -229,8 +231,7 @@ class ScreenShots {
             page("f_" + f.key, 2200)
         }
         p.font = "orbitron"
-        app.open.add(SettingsScreen.COLORS)
-        app.colorKey = "shape"
+        app.open.addAll(listOf(SettingsScreen.COLORS, SettingsScreen.SHAPES))
         p.shape = Shapes.FLORET
         app.reskin()
         app.show(MainActivity.SETTINGS)
@@ -379,8 +380,24 @@ class ScreenShots {
         rows("e_row_many", "echo", Ring(echo = Echo(true, listOf("m0", "m1", "m3"))), 2000)
         ui.sheet("Change alarm") { _, redraw -> ringRows(Ring(echo = Echo(true, listOf("m0"))), hashSetOf("echo"), redraw) {} }
         ShadowLooper.idleMainLooper()
-        org.robolectric.shadows.ShadowDialog.getLatestDialog().window?.let { find(it.decorView) { v -> v.contentDescription == "Add music" }?.performClick() }
-        dialog("e_add", 900)
+        org.robolectric.shadows.ShadowDialog.getLatestDialog().window?.let { find(it.decorView) { v -> v.contentDescription == "Test on Echo" } }
+        org.robolectric.shadows.ShadowDialog.reset()
+        // Recordings.
+        val tone = Clips.Sound(16_000, ShortArray(16_000 * 5) { i ->
+            val word = kotlin.math.abs(kotlin.math.sin(i / 5200.0)) * (if (i < 9_000 || i > 66_000) 0.03 else 1.0)
+            (kotlin.math.sin(i / 6.0) * 9_000 * word).toInt().toShort()
+        })
+        for (id in listOf("c1", "c2")) {
+            Clips.write(Clips.original(app, id), tone)
+            Clips.save(app, id, tone, Clip(500, 4200))
+        }
+        Alexa.save(app, Music("c1", "Morning playlist", "", Clip(500, 4200, 140)))
+        settings("e_settings_clips")
+        rows("e_row_clip", "echo", Ring(echo = Echo(true, listOf("c1"))), 2000)
+        ui.editClip(app, Alexa.all(app).first { it.id == "c1" }, false) {}
+        dialog("e_clip", 1300)
+        ui.editClip(app, Music("c2", "", "", Clip(0, 5000)), true) {}
+        dialog("e_clip_new", 1300)
         org.robolectric.shadows.ShadowDialog.reset()
         rows("e_flash", "flash", Ring(strobe = "sos", flash = 60))
     }

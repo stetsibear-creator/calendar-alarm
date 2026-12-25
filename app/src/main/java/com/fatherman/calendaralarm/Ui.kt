@@ -94,8 +94,8 @@ class Ui(val act: Activity, val box: LinearLayout, val back: Int = Theme.bg) {
         b.isAllCaps = false
         b.typeface = Fonts.medium
         b.textSize = if (main) 18f else 15f
-        b.setTextColor(if (main) Theme.onAccent else Theme.ink(Theme.raised))
-        b.background = pressable(outlined(if (main) Theme.accent else Theme.buttonFill(back), 16, style = Hex.POINTED), if (main) Theme.onAccent else Theme.ink(Theme.raised))
+        b.setTextColor(if (main) Theme.onGo else Theme.ink(Theme.raised))
+        b.background = pressable(outlined(if (main) Theme.go else Theme.buttonFill(back), 16, style = Hex.POINTED), if (main) Theme.onGo else Theme.ink(Theme.raised))
         b.stateListAnimator = null
         b.minHeight = dp(if (main) 56 else 46)
         b.minimumHeight = b.minHeight
@@ -252,13 +252,15 @@ class Ui(val act: Activity, val box: LinearLayout, val back: Int = Theme.bg) {
     /** The X that shuts a pop-up without doing anything. */
     fun closeButton(d: Dialog, what: String = "Cancel") = wideButton(R.drawable.ic_close, "", what) { d.dismiss() }
 
-    private fun buttonsUnder(d: Dialog, ok: String, onOk: () -> Unit) = row(
-        "Cancel" to { d.dismiss() },
-        ok to {
-            d.dismiss()
-            onOk()
-        }
-    )
+    private fun buttonsUnder(d: Dialog, ok: String, onOk: () -> Unit) {
+        pictureRow(
+            Choice(0, "Cancel") { d.dismiss() },
+            Choice(0, ok, main = true) {
+                d.dismiss()
+                onOk()
+            }, high = 56
+        )
+    }
 
     fun askText(title: String, current: String, lines: Boolean = false, onOk: (String) -> Unit) {
         sheet(title) { d, _ ->

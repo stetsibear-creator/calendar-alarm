@@ -218,4 +218,67 @@ class EchoTest {
         assertFalse(Alexa.saysNo("{\"URLRoutineTrigger\":{\"triggerActivationStatus\":\"success\"}}"))
         assertFalse(Alexa.saysNo("<html>ok</html>"))
     }
+
+    // ---------- recordings ----------
+
+    private val whole = Clips.Sound(8_000, ShortArray(16_000) { if (it in 4_000 until 12_000) (if (it % 20 < 10) 1_000 else -1_000).toShort() else 0 })
+
+    @Test fun aRecordingIsCutAndMadeLouder() {
+        val f = java.io.File(app.cacheDir, "t.wav")
+        Clips.write(f, whole)
+        val back = Clips.read(f)!!
+        assertEquals(8_000, back.rate)
+        assertTrue(whole.data.contentEquals(back.data))
+        assertEquals(2_000, back.ms)
+        val c = Clips.cut(back, Clip(500, 1_250))
+        assertEquals(750, c.ms)
+        assertEquals(32_000, c.data[3_000].toInt().let { kotlin.math.abs(it) })
+        assertEquals(8_000, Clips.cut(back, Clip(500, 1_250, 25)).data[3_000].toInt().let { kotlin.math.abs(it) })
+        // Louder than the most stays at the most instead of wrapping round.
+        assertTrue(Clips.cut(back, Clip(500, 1_250, 300)).data.all { kotlin.math.abs(it.toInt()) <= 32_767 })
+        assertEquals(0, Clips.cut(back, Clip(0, 400)).data.maxOf { it.toInt() })
+        assertEquals(0f, Clips.peaks(back, 4)[0])
+        assertEquals(1f, Clips.peaks(back, 4)[1])
+        assertNull(Clips.read(java.io.File(app.cacheDir, "none.wav")))
+    }
+
+    private fun recording(id: String): Music {
+        val m = Music(id, "Say $id", "", Clip(500, 1_500, 80))
+        Clips.write(Clips.original(app, id), whole)
+        Clips.save(app, id, whole, m.clip!!)
+        Alexa.save(app, m)
+        return m
+    }
+
+    @Test fun recordingsAreKeptRenamedAndDeleted() {
+        val m = recording("c1")
+        assertEquals(m, Alexa.all(app).single())
+        Alexa.save(app, m.copy(name = "New"))
+        assertEquals("New", Alexa.all(app).single().name)
+        Alexa.save(app, Music("m1", "Old kind", "https://a.b/1"))
+        assertNull(Alexa.all(app).last().clip)
+        Alexa.delete(app, "c1")
+        assertFalse(Clips.file(app, "c1").exists() || Clips.original(app, "c1").exists())
+    }
+
+    @Test fun theServicePlaysTheRecordingOnceAndTellsWhenItCannot() {
+        recording("c1")
+        EchoService.pause = 10
+        val begin = ClipPlayer.begin
+        val played = ArrayList<String>()
+        try {
+            ClipPlayer.begin = { _, f, end ->
+                played.add(f.name)
+                end(true)
+            }
+            run(after.copy(lists = listOf("c1")))
+            assertEquals(listOf("c1.wav"), played)
+            assertFalse(failed())
+            ClipPlayer.begin = { _, _, _ -> throw java.io.IOException() }
+            run(after.copy(lists = listOf("c1")))
+            assertTrue(failed())
+        } finally {
+            ClipPlayer.begin = begin
+        }
+    }
 }

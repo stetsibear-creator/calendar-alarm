@@ -193,10 +193,10 @@ fun Ui.askLength(title: String, seconds: Int, maxMinutes: Int, onOk: (Int) -> Un
         val r = columns()
         wheel(r, maxMinutes + 1, m, true, "Minutes", { it.toString() }) { m = it }
         wheel(r, 60, s, true, "Seconds", { (if (it < 10) "0" else "") + it }) { s = it }
-        row("Cancel" to { d.dismiss() }, "Save" to {
+        pictureRow(Choice(0, "Cancel") { d.dismiss() }, Choice(0, "Save", main = true) {
             d.dismiss()
             onOk(m * 60 + s)
-        })
+        }, high = 56)
     }
 }
 

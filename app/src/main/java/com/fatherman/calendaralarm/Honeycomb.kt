@@ -4,11 +4,11 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.ColorFilter
+import android.graphics.LinearGradient
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PixelFormat
-import android.graphics.RadialGradient
 import android.graphics.Rect
 import android.graphics.Shader
 import android.graphics.drawable.Drawable
@@ -56,12 +56,11 @@ class Honeycomb(
     private val back = Paint(Paint.FILTER_BITMAP_FLAG or Paint.DITHER_FLAG)
     /** Not smoothed: the lines cover its rim. */
     private val fill = Paint()
-    /** Lighter to one side and darker to the other, laid over every shape. */
+    /** Evenly a little darker towards one side, laid over every shape. */
     private val fades = middles.map { (x, y) ->
         val r = sqrt(Shapes.area(tiling.cells[0])) * unit * 0.75f
         Paint().apply {
-            shader = RadialGradient(x - r * 0.35f, y - r * 0.45f, r * 1.7f, intArrayOf(0x3CFFFFFF, 0x00FFFFFF, 0x00000000, 0x4C000000),
-                floatArrayOf(0f, 0.42f, 0.42f, 1f), Shader.TileMode.CLAMP)
+            shader = LinearGradient(x - r * 0.6f, y - r * 0.8f, x + r * 0.6f, y + r * 0.8f, 0x00000000, 0x46000000, Shader.TileMode.CLAMP)
         }
     }
     private val edge = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -298,8 +297,9 @@ internal object Drift {
         // After a pause it goes on from where it was.
         val dt = if (last == 0L) 0.0 else (now - last).coerceIn(0L, 100L) / 1000.0
         last = now
-        val a = dt * speed / 3.0
-        val c = dt * cellSpeed / 3.0
+        // His choice: 10 is as fast as 6 used to be for the gradient, and as 13 would have been for the shapes.
+        val a = dt * speed * 0.6 / 3.0
+        val c = dt * cellSpeed * 1.3 / 3.0
         time += a
         cellTime += c
         // These have no home to return to, so they can turn and travel any distance either way.

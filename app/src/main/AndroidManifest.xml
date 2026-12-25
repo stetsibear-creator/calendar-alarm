@@ -2349,6 +2349,13 @@
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|uiMode|fontScale|density"
             android:windowSoftInputMode="adjustResize" />
 
+        <!-- Lets the phone's camera app save a video for this app, only when asked to. -->
+        <provider
+            android:name=".VideoOut"
+            android:authorities="${applicationId}.recording"
+            android:exported="false"
+            android:grantUriPermissions="true" />
+
         <service
             android:name=".AlarmService"
             android:directBootAware="true"

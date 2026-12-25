@@ -47,6 +47,9 @@ object Theme {
     var bad = 0
     /** Text drawn on top of the accent color. */
     var onAccent = 0
+    /** Buttons that say yes: Save, Done, Set, Start. Green whatever colors he picks. */
+    val go = Color.parseColor("#1F8A4C")
+    val onGo = Color.WHITE
     val alert = Color.parseColor("#8E1524")
     val alertText = Color.parseColor("#FFD6DA")
 
@@ -65,6 +68,7 @@ object Theme {
                 (g.map { Color.blue(it) }.average() * 0.25).toInt()
             )
         }
+        if (key == "strip") return gradientOf(ctx).firstOrNull() ?: colorOf(ctx, "bg")
         if (key == "line") {
             val panel = colorOf(ctx, "surface")
             return mix(ink(panel), panel, 0.4f)
@@ -101,6 +105,7 @@ object Theme {
         shape = prefs.shape
         soft = prefs.softness.coerceIn(0, 10) / 10f
         border = prefs.borderWidth.coerceIn(1, 10) / 4f
+        cellBorder = prefs.cellBorder.coerceIn(1, 10) / 4f
         ownFill = prefs.ownFill
         folderSolid = prefs.folderSolid.coerceIn(0, 100)
         Fonts.load(ctx, prefs)
@@ -112,6 +117,7 @@ object Theme {
             gradient.map { Color.blue(it) }.average().toInt()
         )
         cell = colorOf(ctx, "cell")
+        strip = colorOf(ctx, "strip")
         text = ink(surface)
         dim = mix(text, surface, 0.66f)
         good = status(surface, "#1B7A45", "#8FE3B0")
@@ -128,6 +134,8 @@ object Theme {
         private set
     /** The lines of the background's shapes. */
     private var cell = 0
+    /** The strip behind the phone's own time and battery. */
+    private var strip = 0
     private var speed = 3
     private var hexSpeed = 3
     private var ownFill = true
@@ -139,10 +147,11 @@ object Theme {
         private set
     var border = 1f
         private set
+    private var cellBorder = 1f
     var folderSolid = 80
         private set
 
-    fun background(density: Float) = Honeycomb(gradient, speed, hexSpeed, cell, shape, soft, ownFill, border, density)
+    fun background(density: Float) = Honeycomb(gradient, speed, hexSpeed, cell, shape, soft, ownFill, cellBorder, density)
 
     fun gradientOf(ctx: Context): List<Int> {
         val own = Prefs(ctx).gradient.split(',').mapNotNull { it.toIntOrNull() }
@@ -189,12 +198,13 @@ object Theme {
     /** Status and navigation bar in the background color, with icons that stay visible. */
     @Suppress("DEPRECATION")
     fun bars(window: Window) {
-        window.statusBarColor = gradient.firstOrNull() ?: bg
+        window.statusBarColor = strip
         window.navigationBarColor = bg
-        val dark = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+        val top = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
+        val low = View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
         val view = window.decorView
-        view.systemUiVisibility =
-            if (bright(bg)) view.systemUiVisibility or dark else view.systemUiVisibility and dark.inv()
+        view.systemUiVisibility = (view.systemUiVisibility and (top or low).inv()) or
+            (if (bright(strip)) top else 0) or (if (bright(bg)) low else 0)
     }
 
     private fun status(back: Int, onLight: String, onDark: String) =

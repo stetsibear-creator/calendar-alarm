@@ -35,6 +35,8 @@ class MainActivity : Activity() {
         const val REQ_CAL = 1
         const val REQ_NOTIF = 2
         private const val REQ_PICK = 3
+        private const val REQ_RECORD = 4
+        private const val REQ_CLIP = 5
         /** The bottom tabs, in the order they are shown and swiped through. */
         private val SWIPED = listOf(ALARMS, CALENDAR, TIMER, STOPWATCH)
 
@@ -47,6 +49,8 @@ class MainActivity : Activity() {
     private lateinit var scroll: ScrollView
     private lateinit var content: LinearLayout
     private lateinit var tabs: LinearLayout
+    /** The card the tabs lie on. */
+    private lateinit var strip: HorizontalScrollView
     private lateinit var banner: LinearLayout
     lateinit var prefs: Prefs
         private set
@@ -113,10 +117,10 @@ class MainActivity : Activity() {
         actions.orientation = LinearLayout.VERTICAL
         root.addView(actions)
         tabs = LinearLayout(this)
-        val strip = HorizontalScrollView(this)
+        strip = HorizontalScrollView(this)
         strip.isHorizontalScrollBarEnabled = false
         strip.addView(tabs)
-        root.addView(strip)
+        root.addView(strip, LinearLayout.LayoutParams(-1, -2).also { it.setMargins(pad / 2, pad / 4, pad / 2, pad / 2) })
         setContentView(root)
         Fonts.keep(root)
         CalendarJobService.arm(this)
@@ -242,6 +246,7 @@ class MainActivity : Activity() {
 
     override fun onPause() {
         RingTest.stop()
+        ClipPlayer.stopTest()
         super.onPause()
     }
 
@@ -406,7 +411,12 @@ class MainActivity : Activity() {
             ALARMS to R.drawable.ic_tab_alarm, CALENDAR to R.drawable.ic_tab_calendar,
             TIMER to R.drawable.ic_tab_timer, STOPWATCH to R.drawable.ic_tab_stopwatch
         )
-        val width = resources.displayMetrics.widthPixels / minOf(items.size, 4)
+        // See-through, so the moving background shows between the tabs.
+        strip.background = bar.rounded((Theme.surface and 0x00FFFFFF) or 0x99000000.toInt(), 26, Hex.PLATE).apply { setStroke(bar.dp(3), Theme.line) }
+        val rim = bar.dp(5) + (bar.dp(2) * Theme.border).toInt()
+        strip.setPadding(rim, rim - bar.dp(2), rim, rim - bar.dp(2))
+        val margin = (16 * resources.displayMetrics.density).toInt() / 2
+        val width = (resources.displayMetrics.widthPixels - 2 * margin - 2 * rim) / minOf(items.size, 4)
         // Tonight is opened from the alarm list, so that tab stays lit on it.
         val lit = if (tab == TONIGHT) ALARMS else tab
         for ((name, picture) in items) {
@@ -437,7 +447,7 @@ class MainActivity : Activity() {
             item.addView(words)
             item.setOnClickListener { show(name) }
             tabs.addView(item, LinearLayout.LayoutParams(width - bar.dp(6), bar.dp(58)).also {
-                it.setMargins(bar.dp(3), bar.dp(5), bar.dp(3), bar.dp(5))
+                it.setMargins(bar.dp(3), bar.dp(3), bar.dp(3), bar.dp(3))
             })
         }
     }
@@ -494,6 +504,74 @@ class MainActivity : Activity() {
             val uri = data?.data ?: return
             importSound(uri)
         }
+        if (requestCode == REQ_CLIP && resultCode == RESULT_OK) importClip(data?.data ?: return)
+        // Some camera apps save the video in their own place instead and say where.
+        if (requestCode == REQ_RECORD && resultCode == RESULT_OK) importClip(if (VideoOut.file(this).length() > 0) null else data?.data)
+    }
+
+    /** What to do with the next recording once he has saved it. */
+    private var onClip: ((Music) -> Unit)? = null
+
+    /** Opens the phone's own camera to film a short video; only its sound is kept. */
+    fun recordClip(then: (Music) -> Unit) {
+        onClip = then
+        val out = VideoOut.uri(this)
+        VideoOut.file(this).delete()
+        val i = Intent(android.provider.MediaStore.ACTION_VIDEO_CAPTURE)
+            .putExtra(android.provider.MediaStore.EXTRA_OUTPUT, out)
+            .putExtra(android.provider.MediaStore.EXTRA_DURATION_LIMIT, Clips.MAX_SECONDS)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+        i.clipData = android.content.ClipData.newRawUri("", out)
+        try {
+            @Suppress("DEPRECATION")
+            startActivityForResult(i, REQ_RECORD)
+        } catch (_: Exception) {
+            openedOther = false
+            toast("The camera could not be opened")
+        }
+    }
+
+    /** A video or sound file already on the phone. */
+    fun pickClip(then: (Music) -> Unit) {
+        onClip = then
+        val i = Intent(Intent.ACTION_OPEN_DOCUMENT)
+        i.addCategory(Intent.CATEGORY_OPENABLE)
+        i.type = "*/*"
+        i.putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("video/*", "audio/*"))
+        @Suppress("DEPRECATION")
+        startActivityForResult(i, REQ_CLIP)
+    }
+
+    /** Takes the sound out of the video at [uri], or out of the one just filmed, and opens its editor. */
+    private fun importClip(uri: Uri?) {
+        toast("Getting the sound...")
+        val then = onClip
+        onClip = null
+        Thread {
+            val video = VideoOut.file(this)
+            var made: Music? = null
+            try {
+                if (uri != null) contentResolver.openInputStream(uri)?.use { i -> video.outputStream().use { o -> i.copyTo(o) } }
+                val s = Clips.decode(video.absolutePath)
+                if (s != null) {
+                    val id = java.util.UUID.randomUUID().toString().take(8)
+                    Clips.write(Clips.original(this, id), s)
+                    made = Music(id, "", "", Clip(0, s.ms))
+                }
+            } catch (t: Throwable) {
+                AlarmLog.add(this, "Recording not read: " + t.javaClass.simpleName)
+            }
+            video.delete()
+            val m = made
+            runOnUiThread {
+                if (isDestroyed) return@runOnUiThread
+                if (m == null) toast("No sound found in that video")
+                else {
+                    closeNote()
+                    Ui(this, content).editClip(this, m, true) { if (then != null) then(it) else render() }
+                }
+            }
+        }.start()
     }
 
     private fun importSound(uri: Uri) {

@@ -90,7 +90,7 @@ fun Ui.pictured(res: Int, words: String, color: Int, size: Int = 22): CharSequen
 
 /** A button showing a picture, with [words] only where the picture alone would not be clear. */
 fun Ui.pictureButton(res: Int, words: String, what: String = words, main: Boolean = false, onClick: () -> Unit): Button {
-    val ink = if (main) Theme.onAccent else Theme.ink(Theme.raised)
+    val ink = if (main) Theme.onGo else Theme.ink(Theme.raised)
     val b = plainButton(pictured(res, words, ink, if (words.isEmpty()) 26 else 20), main)
     b.contentDescription = what
     b.setOnClickListener { onClick() }
@@ -142,9 +142,9 @@ fun Ui.empty(res: Int, words: String) = card {
 /** A main button that cannot be used yet: paler, but still solid, so nothing shows through it. */
 fun Ui.usable(b: Button, on: Boolean) {
     b.isEnabled = on
-    val fill = if (on) Theme.accent else Theme.blend(Theme.accent, Theme.surface, 0.3f)
+    val fill = if (on) Theme.go else Theme.blend(Theme.go, Theme.surface, 0.3f)
     b.background = pressable(rounded(fill, 28, Hex.POINTED).also { it.setStroke(dp(3), Theme.line) }, Theme.ink(fill))
-    b.setTextColor(if (on) Theme.onAccent else Theme.fit(Theme.dim, fill))
+    b.setTextColor(if (on) Theme.onGo else Theme.fit(Theme.dim, fill))
 }
 
 /** Gives a tap the usual ripple. */

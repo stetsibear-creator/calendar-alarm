@@ -56,16 +56,18 @@ fun Ui.colorPanel(app: MainActivity) {
     }
     option("gradient", "Background\nColors, movement, fill", run)
     if (key == "gradient") gradientControls(app, redraw)
-    option("shape", "Shapes\nShape, corners, border width", rounded(Theme.accent, 10, Hex.REGULAR).also { it.setStroke(dp(2), Theme.onAccent) })
-    if (key == "shape") shapeControls(app)
     option("font", "Font\nLetters and boldness", Letters(this))
     if (key == "font") fontControls(app)
-    option("cell", "Shape borders\nLines of the background shapes", swatch(this, Theme.colorOf(act, "cell")))
-    if (key == "cell") {
+    // Both open their color wheel right under their own row.
+    fun wheelHere() {
         val hsv = FloatArray(3)
         Color.colorToHSV(Theme.colorOf(act, key), hsv)
         picker(key, hsv, redraw) { swatches[key]?.background = swatch(this, it) }
     }
+    option("cell", "Shape borders\nColor of the background shapes' lines", swatch(this, Theme.colorOf(act, "cell")))
+    if (key == "cell") wheelHere()
+    option("strip", "Top strip\nBehind the phone's time and battery", swatch(this, Theme.colorOf(act, "strip")))
+    if (key == "strip") wheelHere()
     for (part in Theme.parts) option(part.key, part.name + "\n" + part.use, swatch(this, Theme.colorOf(act, part.key)))
 
     val editing = Theme.parts.any { it.key == key }
@@ -116,6 +118,7 @@ fun Ui.colorPanel(app: MainActivity) {
             p.scheme = ""
             p.setColorOverride("bg", "")
             p.setColorOverride("cell", "")
+            p.setColorOverride("strip", "")
             for (part in Theme.parts) p.setColorOverride(part.key, "")
             Theme.load(act)
             redraw()
@@ -196,7 +199,7 @@ private class Letters(ui: Ui) : android.graphics.drawable.Drawable() {
 }
 
 /** Which shape, how round its corners are, how wide borders are. */
-private fun Ui.shapeControls(app: MainActivity) {
+fun Ui.shapeControls(app: MainActivity) {
     val prefs = Prefs(act)
     for (some in Shapes.all.chunked(4)) {
         val r = hrow(8)
@@ -233,7 +236,10 @@ private fun Ui.shapeControls(app: MainActivity) {
     var soft = prefs.softness
     slider("Corner softness", soft, 0, 10, { prefs.softness = soft; app.reskin() }, "") { soft = it }
     var wide = prefs.borderWidth
-    slider("Border width", wide, 1, 10, { prefs.borderWidth = wide; app.reskin() }, "") { wide = it }
+    var lines = prefs.cellBorder
+    // The two never move together: the background keeps the width it has now.
+    slider("Border width of buttons and cards", wide, 1, 10, { prefs.cellBorder = lines; prefs.borderWidth = wide; app.reskin() }, "") { wide = it }
+    slider("Border width of background shapes", lines, 1, 10, { prefs.cellBorder = lines; app.reskin() }, "") { lines = it }
     var solid = prefs.folderSolid
     slider("Open folder background, how solid", solid, 0, 100, { prefs.folderSolid = solid; app.reskin() }) { solid = it }
 }

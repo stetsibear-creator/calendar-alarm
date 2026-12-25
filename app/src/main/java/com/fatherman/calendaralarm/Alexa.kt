@@ -7,8 +7,11 @@ import java.net.HttpURLConnection
 import java.net.SocketTimeoutException
 import java.net.URL
 
-/** Music he set up as an Alexa routine. Opening [url] starts it; the address works like a key, so it is never logged. */
-data class Music(val id: String, val name: String, val url: String)
+/**
+ * One way to start music on the Echo. With a [clip] it is his recording, played out loud for the Echo to hear.
+ * Otherwise it is an Alexa routine: opening [url] starts it; the address works like a key, so it is never logged.
+ */
+data class Music(val id: String, val name: String, val url: String, val clip: Clip? = null)
 
 /** Starts Alexa routines through the web address that a trigger service made for each. Alexa itself plays the music. */
 object Alexa {
@@ -22,14 +25,19 @@ object Alexa {
 
     fun all(ctx: Context): List<Music> = try {
         val a = JSONArray(sp(ctx).getString("music", "[]"))
-        (0 until a.length()).map { a.getJSONObject(it).let { o -> Music(o.getString("id"), o.getString("name"), o.getString("url")) } }
+        (0 until a.length()).map { a.getJSONObject(it).let { o -> 
+            Music(o.getString("id"), o.getString("name"), o.getString("url"),
+                if (o.has("to")) Clip(o.getInt("from"), o.getInt("to"), o.getInt("volume")) else null)
+        } }
     } catch (_: Throwable) {
         emptyList()
     }
 
     private fun store(ctx: Context, list: List<Music>) {
         val a = JSONArray()
-        for (m in list) a.put(JSONObject().put("id", m.id).put("name", m.name).put("url", m.url))
+        for (m in list) a.put(JSONObject().put("id", m.id).put("name", m.name).put("url", m.url).also {
+            if (m.clip != null) it.put("from", m.clip.from).put("to", m.clip.to).put("volume", m.clip.volume)
+        })
         sp(ctx).edit().putString("music", a.toString()).apply()
     }
 
@@ -39,7 +47,10 @@ object Alexa {
         store(ctx, if (list.any { it.id == m.id }) list.map { if (it.id == m.id) m else it } else list + m)
     }
 
-    fun delete(ctx: Context, id: String) = store(ctx, all(ctx).filter { it.id != id })
+    fun delete(ctx: Context, id: String) {
+        store(ctx, all(ctx).filter { it.id != id })
+        Clips.delete(ctx, id)
+    }
 
     /** The web address in what he pasted, or null. Only safe ones: the address is a key. */
     fun address(pasted: String): String? {

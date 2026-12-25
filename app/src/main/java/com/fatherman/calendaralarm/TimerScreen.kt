@@ -108,7 +108,7 @@ class TimerScreen(private val app: MainActivity) {
                 disarm(t.id)
                 app.render()
             },
-            Choice(if (t.left < 0) R.drawable.ic_pause else R.drawable.ic_play, "", if (t.left < 0) "Pause" else "Resume", true) {
+            Choice(if (t.left < 0) R.drawable.ic_pause else R.drawable.ic_play, "", if (t.left < 0) "Pause" else "Resume", t.left >= 0) {
                 if (t.left < 0) {
                     val left = maxOf(now(), 1000L)
                     saveTimers(timers().map { if (it.id == t.id) it.copy(left = left) else it })
