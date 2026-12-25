@@ -47,6 +47,8 @@ class PlaysAsSetTest {
         audio.setStreamVolume(AudioManager.STREAM_ALARM, 2, 0)
         Alexa.save(app, Music("song", "Song", "https://a.b/1"))
         Prefs(app).nagMinutes = 30
+        // Has its own tests; here an alarm that is turned off is over.
+        Prefs(app).upCheck = false
     }
 
     @After fun end() = ShadowMediaPlayer.setCreateListener(null)

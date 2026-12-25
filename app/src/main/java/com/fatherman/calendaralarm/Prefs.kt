@@ -214,6 +214,41 @@ class Prefs(context: Context) {
         get() = sp.getInt("quietSeconds", 15)
         set(v) { sp.edit().putInt("quietSeconds", v).apply() }
 
+    /** "Are you up?" after the last wake-up alarm, and after how many minutes (see UpCheck). */
+    var upCheck: Boolean
+        get() = sp.getBoolean("upCheck", true)
+        set(v) { sp.edit().putBoolean("upCheck", v).apply() }
+
+    var upMinutes: Int
+        get() = sp.getInt("upMinutes", 5).coerceIn(1, 60)
+        set(v) { sp.edit().putInt("upMinutes", v).apply() }
+
+    /** The power button darkens a ringing alarm's screen for 10 seconds only. */
+    var relight: Boolean
+        get() = sp.getBoolean("relight", true)
+        set(v) { sp.edit().putBoolean("relight", v).apply() }
+
+    /** Low battery warning at bedtime (see BatteryCheck). */
+    var batteryWarn: Boolean
+        get() = sp.getBoolean("batteryWarn", true)
+        set(v) { sp.edit().putBoolean("batteryWarn", v).apply() }
+
+    /** The battery's level and the time when a night was last set, as "level|time". */
+    var batterySet: String
+        get() = sp.getString("batterySet", "") ?: ""
+        set(v) { sp.edit().putString("batterySet", v).apply() }
+
+    /** The night whose warning is showing, or "". */
+    var batteryWarned: String
+        get() = sp.getString("batteryWarned", "") ?: ""
+        set(v) { sp.edit().putString("batteryWarned", v).apply() }
+
+    /** When each night's battery was looked at. */
+    var batteryChecked: Map<String, Long>
+        get() = (sp.getString("batteryChecked", "") ?: "").split(';').map { it.split('|') }.filter { it.size == 2 }
+            .associate { it[0] to (it[1].toLongOrNull() ?: 0L) }
+        set(v) { sp.edit().putString("batteryChecked", v.entries.joinToString(";") { it.key + "|" + it.value }).apply() }
+
     var quietButtons: List<Int>
         get() = ids("quietButtons").mapNotNull { it.toIntOrNull() }.takeIf { it.size == 5 } ?: listOf(5, 10, 15, 30, 60)
         set(v) { sp.edit().putString("quietButtons", v.joinToString(",")).apply() }

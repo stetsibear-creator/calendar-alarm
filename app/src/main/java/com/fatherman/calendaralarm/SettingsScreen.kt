@@ -59,6 +59,7 @@ class SettingsScreen(private val app: MainActivity) {
                 subfold(QUIET, QUIET, app.open, app::render) { quietTimes(this) }
                 reminders(this)
             }
+            ringChecks(app)
         }
         calendar(ui)
         topEntries(ui)

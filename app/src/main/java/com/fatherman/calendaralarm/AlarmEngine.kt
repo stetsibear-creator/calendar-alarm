@@ -85,6 +85,7 @@ object AlarmEngine {
             s.save(keep + new)
             new
         }
+        BatteryCheck.noteSet(ctx)
         sync(ctx)
         return new
     }
@@ -200,7 +201,8 @@ object AlarmEngine {
             ChimeService.start(ctx, a)
             return false
         }
-        s.save(rest + a.copy(ringing = true, ringingSince = now, repeatDays = 0))
+        // Rung again because he did not say he is up, it has its snoozes back.
+        s.save(rest + a.copy(ringing = true, ringingSince = now, repeatDays = 0, snoozeCount = if (UpCheck.waits(a)) 0 else a.snoozeCount, upAt = 0L))
         AlarmLog.add(
             ctx, "RANG: " + a.title +
                 (if (lateMs > 5_000) " (" + lateMs / 1000 + " seconds late)" else " (on time)"),
@@ -247,8 +249,23 @@ object AlarmEngine {
                 snoozeCount = 0, repeatDays = 0, label = "Still not set"
             )
         }
+        if (prefs.upCheck) keep = UpCheck.begin(keep, ringing, prefs.upMinutes, now, prefs.skipMorning)
         s.save(keep)
         ringing
+    }
+
+    /** "I'm up": the last wake-up alarm does not ring again. */
+    fun imUp(ctx: Context, all: Boolean = false) {
+        synchronized(lock) {
+            val s = AlarmStore(ctx)
+            val list = s.load()
+            val new = UpCheck.answer(list, all)
+            if (new != list) {
+                s.save(new)
+                AlarmLog.add(ctx, if (all) "\"Are you up?\" switched off" else "ANSWERED: I'm up")
+            }
+        }
+        syncSafely(ctx)
     }
 
     // ---------- "Set alarm reminder" ----------
@@ -381,14 +398,17 @@ object AlarmEngine {
     fun sync(context: Context) {
         val ctx = context.applicationContext ?: context
         val missed: List<Alarm>
+        val asked: List<Alarm>
         synchronized(lock) {
             val s = AlarmStore(ctx)
             val now = System.currentTimeMillis()
             followTimeZone(ctx, s)
             val all = s.load()
             val finished = AlarmLogic.finishedNights(all, now)
-            val (stale, live) = all.partition { it.source == Alarm.SOURCE_PLAN && it.group in finished }
-            if (stale.isNotEmpty()) s.save(live)
+            val (stale, rest) = all.partition { it.source == Alarm.SOURCE_PLAN && it.group in finished }
+            val live = UpCheck.ask(rest, now)
+            asked = if (live == rest) emptyList() else UpCheck.asked(live)
+            if (stale.isNotEmpty() || asked.isNotEmpty()) s.save(live)
             val split = AlarmLogic.splitMissed(live, now, AlarmService.running)
             missed = split.missed
             var keep = split.keep
@@ -422,12 +442,20 @@ object AlarmEngine {
             val guard = AlarmLogic.guardTime(keep, now)
             if (guard != null) clock(ctx, guard, guardPending(ctx)) else am(ctx).cancel(guardPending(ctx))
 
+            val ask = UpCheck.nextAsk(keep)
+            val askPending = UpCheck.pending(ctx, CheckReceiver.ASK)
+            if (ask != null) clock(ctx, ask, askPending) else am(ctx).cancel(askPending)
+
             // An alarm was ringing when the phone or app died: start it again.
             if (keep.any { it.ringing } && !AlarmService.running) startHeartbeat(ctx, 1_000L)
         }
-        for (a in missed) AlarmLog.add(ctx, "MISSED (phone was off or app was stopped): " + a.title, AlarmLog.group(a))
-        if (missed.isNotEmpty()) Notices.missed(ctx, missed)
+        // One that only waited for his answer has rung before.
+        val told = missed.filter { !UpCheck.waits(it) }
+        for (a in told) AlarmLog.add(ctx, "MISSED (phone was off or app was stopped): " + a.title, AlarmLog.group(a))
+        if (told.isNotEmpty()) Notices.missed(ctx, told)
         Countdown.update(ctx)
+        UpCheck.update(ctx, asked)
+        BatteryCheck.update(ctx)
     }
 
     private fun followTimeZone(ctx: Context, s: AlarmStore) {

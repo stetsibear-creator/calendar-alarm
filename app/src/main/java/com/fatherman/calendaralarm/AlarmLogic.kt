@@ -42,7 +42,9 @@ data class Alarm(
     /** Id of the folder it is in, or "". */
     val folder: String = "",
     /** It was on when its folder was switched off, so switching the folder on brings it back. */
-    val held: Boolean = false
+    val held: Boolean = false,
+    /** When to ask "Are you up?" before it rings again, 1 once asked, 0 for an alarm like any other (see UpCheck). */
+    val upAt: Long = 0L
 ) {
     companion object {
         const val SOURCE_CALENDAR = "calendar"
@@ -127,7 +129,7 @@ object AlarmLogic {
 
     fun spent(a: Alarm): Alarm = a.copy(
         enabled = false, ringing = false, ringingSince = 0L, snoozeCount = 0, fireAt = a.eventStart,
-        label = if (a.source == Alarm.SOURCE_PLAN) a.label else "Reminder", held = false
+        label = if (a.source == Alarm.SOURCE_PLAN) a.label else "Reminder", held = false, upAt = 0L
     )
 
     /** The on/off switch of one of his alarms, snoozed and repeating copies included. */
