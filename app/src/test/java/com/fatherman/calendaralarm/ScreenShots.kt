@@ -57,7 +57,7 @@ class ScreenShots {
         Folders.save(app, Folder("f1", "Work days"))
         Folders.save(app, Folder("f2", "Weekend"))
         AlarmStore(app).save(listOf(
-            plan(5, "Wake-up warning 1/2", "wake#0"), plan(6, "Wake-up warning 2/2", "wake#1"), plan(7, "WAKE UP NOW", Planner.WAKE_FINAL),
+            plan(2, "Get in bed", Planner.BED_WIND), plan(5, "Wake-up warning 1/2", "wake#0"), plan(6, "Wake-up warning 2/2", "wake#1"), plan(7, "WAKE UP NOW", Planner.WAKE_FINAL),
             own(1, "Take out the trash", "f1", true), own(2, "Call the shop", "f1", false), own(4, "Sleep in", "f2", true),
             own(3, "Laundry", "", true), own(30, "Dentist appointment", "", true)
         ))

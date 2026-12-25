@@ -36,7 +36,7 @@ class AlarmsScreen(private val app: MainActivity) {
     }
 
     /** The small line under a title, with the time left after it. */
-    private fun Ui.status(col: LinearLayout, under: String, next: Long?, count: Int = -1) {
+    private fun Ui.status(col: LinearLayout, under: String, next: Long?, count: Int = -1, bed: Long? = null) {
         val r = LinearLayout(act)
         r.gravity = android.view.Gravity.CENTER_VERTICAL
         if (count >= 0) {
@@ -51,6 +51,8 @@ class AlarmsScreen(private val app: MainActivity) {
         }
         // A folder's row is narrow, so its words go under the count rather than squeezing the time left.
         if (count < 0) r.addView(label2(under, 13f, Theme.dim))
+        if (bed != null) r.addView(badge(bed, color = Theme.pmColor(back)),
+            LinearLayout.LayoutParams(-2, -2).also { it.marginEnd = dp(8) })
         if (next != null) r.addView(badge(next).also { it.maxLines = 1 },
             LinearLayout.LayoutParams(-2, -2).also { if (count < 0) it.marginStart = dp(8) })
         col.addView(r)
@@ -63,7 +65,8 @@ class AlarmsScreen(private val app: MainActivity) {
      */
     private fun group(
         ui: Ui, auto: Boolean, key: String, title: String, under: String, count: Int, next: Long?,
-        onHold: (() -> Unit)?, ticked: Boolean, end: Ui.(LinearLayout) -> Unit, tools: (Ui.() -> Unit)?, inside: (Ui.() -> Unit)?
+        onHold: (() -> Unit)?, ticked: Boolean, end: Ui.(LinearLayout) -> Unit, tools: (Ui.() -> Unit)?, inside: (Ui.() -> Unit)?,
+        bed: Long? = null
     ) {
         val isOpen = key in app.open
         // Tonight's own has the color of the other pinned ones, and a border just a little wider than a folder's.
@@ -113,7 +116,7 @@ class AlarmsScreen(private val app: MainActivity) {
             words.maxLines = 2
             words.ellipsize = android.text.TextUtils.TruncateAt.END
             col.addView(words)
-            status(col, under, next, count)
+            status(col, under, next, count, bed)
             end(r)
         }
         whole.tag = "fold:$key"
@@ -174,7 +177,9 @@ class AlarmsScreen(private val app: MainActivity) {
                     }
                 }
             }
-        }, { for (a in inside) row(this, a, f.name) })
+        }, { for (a in inside) row(this, a, f.name) },
+            // Blue, before the green one, until it is time to get in bed.
+            list.firstOrNull { it.role == Planner.BED_WIND && it.enabled && it.fireAt > System.currentTimeMillis() }?.fireAt)
     }
 
     /** The folder's name in tiny words at the top of each alarm in it. */

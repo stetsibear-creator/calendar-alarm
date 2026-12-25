@@ -214,9 +214,9 @@ fun afterText(change: (String) -> Unit) = object : android.text.TextWatcher {
 
 /**
  * The small "rings in" number of an alarm: green within a day, red beyond it. A calendar alarm's is
- * black on a light tag. It goes inside a line that is there anyway, so no card grows for it.
+ * black on a light tag. One with its own [color] is gone once its time has passed. It goes inside a line that is there anyway, so no card grows for it.
  */
-fun Ui.badge(at: Long, calendar: Boolean = false): TextView {
+fun Ui.badge(at: Long, calendar: Boolean = false, color: Int? = null): TextView {
     val t = label2("", 13f, Theme.text)
     t.maxLines = 1
     // Keeps itself current while it is on screen, so the minutes count down.
@@ -234,7 +234,10 @@ fun Ui.badge(at: Long, calendar: Boolean = false): TextView {
             }
             t.text = "\u23F1 $count $unit"
             t.contentDescription = "Rings in $count $word"
-            if (!calendar) t.setTextColor(if (at - now < 24 * AlarmLogic.HOUR) Theme.good else Theme.bad)
+            if (color != null) {
+                t.setTextColor(color)
+                if (at <= now) t.visibility = android.view.View.GONE
+            } else if (!calendar) t.setTextColor(if (at - now < 24 * AlarmLogic.HOUR) Theme.good else Theme.bad)
             t.removeCallbacks(this)
             if (t.isAttachedToWindow) t.postDelayed(this, if (seconds <= 75) 250L else 5_000L)
         }
