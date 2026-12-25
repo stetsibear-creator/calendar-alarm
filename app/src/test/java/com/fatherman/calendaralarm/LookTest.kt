@@ -29,6 +29,28 @@ class LookTest {
     }
 
     @Test
+    fun aColorGoesBackToTheSavedDefault() {
+        val p = Prefs(RuntimeEnvironment.getApplication())
+        p.customLook = true
+        p.setColorOverride("surface", "#112233")
+        p.resetColor("color_surface")
+        assertEquals("Nothing saved: the app's own", "", p.colorOverride("surface"))
+        p.setColorOverride("surface", "#112233")
+        p.gradient = "-65536,-16776961"
+        p.saveDefaultLook()
+        p.setColorOverride("surface", "#ABCDEF")
+        p.setColorOverride("raised", "#ABCDEF")
+        p.gradient = "-1,-1"
+        p.resetColor("color_surface")
+        assertEquals("#112233", p.colorOverride("surface"))
+        assertEquals("Only that one", "#ABCDEF", p.colorOverride("raised"))
+        p.resetColor("color_raised")
+        assertEquals("", p.colorOverride("raised"))
+        p.resetColor("gradient")
+        assertEquals("-65536,-16776961", p.gradient)
+    }
+
+    @Test
     fun ownSettingsAreKeptWhileOff() {
         val ctx: Context = RuntimeEnvironment.getApplication()
         val p = Prefs(ctx)

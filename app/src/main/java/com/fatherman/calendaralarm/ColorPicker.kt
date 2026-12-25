@@ -228,7 +228,7 @@ private fun Ui.picker(key: String, hsv: FloatArray, redraw: () -> Unit, shown: (
     box.addView(hex, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = dp(6) })
 
     twice(button("Reset this color") {}, "Reset this color?") {
-        Prefs(act).setColorOverride(key, "")
+        Prefs(act).resetColor("color_$key")
         Theme.load(act)
         redraw()
     }
@@ -411,7 +411,7 @@ private fun Ui.gradientControls(app: MainActivity) {
             pickColor("New color", shades.last()) { keep(shades + (it or -0x1000000)) }
         }
         if (prefs.gradient.isNotEmpty()) twice(button("Reset gradient") {}, "Reset gradient?") {
-            prefs.gradient = ""
+            prefs.resetColor("gradient")
             app.reskin()
         }
     }

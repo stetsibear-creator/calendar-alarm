@@ -467,6 +467,16 @@ class Prefs(context: Context) {
         e.apply()
     }
 
+    /** One color setting back to what it is in his saved default; without one, to the app's own. */
+    fun resetColor(key: String) {
+        val saved = try {
+            org.json.JSONObject(sp.getString("defaultLook", "{}") ?: "{}").opt(key) as? String
+        } catch (_: Throwable) {
+            null
+        }
+        if (saved == null) sp.edit().remove(key).apply() else sp.edit().putString(key, saved).apply()
+    }
+
     /** 1 to 9; 4 is the normal weight. */
     var boldness: Int
         get() = if (!customLook) 4 else sp.getInt("boldness", 4)
