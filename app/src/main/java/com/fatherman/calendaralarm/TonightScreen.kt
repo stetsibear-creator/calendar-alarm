@@ -212,7 +212,7 @@ class TonightScreen(private val app: MainActivity) {
                     app.render()
                 }
             }
-            if (Draft.offer && unsaved()) button("Save these loadout settings") {
+            if (Draft.offer && unsaved()) button("Save loadout") {
                 saveDraft()
                 app.render()
             }
@@ -377,7 +377,11 @@ class TonightScreen(private val app: MainActivity) {
                             }
                         }
                     }
-                    b.textSize = 16f
+                    // Always on one line, a little smaller when the name is long.
+                    b.isSingleLine = true
+                    b.setPadding(dp(14), 0, dp(14), 0)
+                    b.setAutoSizeTextTypeUniformWithConfiguration(10, 16, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
+                    b.layoutParams = b.layoutParams.also { it.height = dp(52) }
                     b.minHeight = dp(52)
                     b.minimumHeight = b.minHeight
                 }
@@ -463,7 +467,7 @@ class TonightScreen(private val app: MainActivity) {
                 changed { it.with(new, at) }
             }
             for (i in 0..l.steps.size) {
-                button("+   here") { put(i) }.let {
+                button("+   Add here") { put(i) }.let {
                     it.contentDescription = if (i == 0) "Before " + l.nameOf(l.steps[0]) else "After " + l.nameOf(l.steps[i - 1])
                     it.textSize = 15f
                     it.minHeight = dp(44)
