@@ -169,6 +169,8 @@ class AlarmsScreen(private val app: MainActivity) {
             if (auto) {
                 words.setTextColor(Theme.ink(back))
                 words.typeface = Fonts.medium
+                // Only the name is in the middle; the lines under it start at the left.
+                words.gravity = android.view.Gravity.CENTER
             }
             words.maxLines = 2
             words.ellipsize = android.text.TextUtils.TruncateAt.END
