@@ -59,8 +59,8 @@ class CiReceiver : BroadcastReceiver() {
                 AlarmEngine.put(context, Alarm("rem:d0@$now", Alarm.SOURCE_REMINDER, "Feed the cat", "Snoozed 1 of 3", now + 40 * AlarmLogic.MINUTE, now, snoozeCount = 1))
                 val l = Loadouts.current(context)
                 for (i in 0..1) {
-                    val ready = Planner.nextReady(now, l, 7 * 60 + i * 30, false)
-                    AlarmEngine.addGroup(context, emptySet()) { taken -> Planner.toAlarms(l, Planner.build(l, ready, false), now, taken = taken) }
+                    val ready = Planner.nextClock(now, 7 * 60 + i * 30)
+                    AlarmEngine.addGroup(context, emptySet()) { taken -> Planner.toAlarms(Planner.build(l, ready), now, taken = taken) }
                 }
                 AlarmLog.add(context, "CI DEMO " + AlarmEngine.all(context).size)
             }
@@ -76,11 +76,14 @@ class CiReceiver : BroadcastReceiver() {
             "plan" -> {
                 val wake = System.currentTimeMillis() + 150_000L
                 val l = Loadout(
-                    "ci", "ci", early = 0, getReady = 10, extra = 0, warnGaps = listOf(1, 1), sleep = 60,
-                    wind = 0, windWarn = 0, leaveWarn = 9
+                    "ci", "ci", listOf(
+                        Step(Planner.BED_WARN, gap = 0), Step(Planner.BED_WIND, gap = 0), Step(Planner.BEDTIME, gap = 60),
+                        Step(Planner.warning(0), gap = 1), Step(Planner.warning(1), gap = 1), Step(Planner.WAKE_FINAL, gap = 1, puzzle = Puzzles.MATH),
+                        Step(Planner.LEAVE_SOON, gap = 9, notify = true), Step(Planner.LEAVE)
+                    ), beEarly = false
                 )
-                val plan = Planner.build(l, wake + 10 * AlarmLogic.MINUTE, false)
-                val alarms = Planner.toAlarms(l, plan, System.currentTimeMillis())
+                val plan = Planner.build(l, wake + 10 * AlarmLogic.MINUTE)
+                val alarms = Planner.toAlarms(plan, System.currentTimeMillis())
                 AlarmEngine.addGroup(context, setOf(Planner.group(wake))) { alarms }
                 AlarmLog.add(context, "CI PLAN " + alarms.size)
             }
