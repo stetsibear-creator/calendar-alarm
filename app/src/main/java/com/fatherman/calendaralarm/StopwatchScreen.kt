@@ -56,7 +56,8 @@ class StopwatchScreen(private val app: MainActivity) {
             dial.keepScreenOn = true
             val tick = object : Runnable {
                 override fun run() {
-                    if (!dial.isAttachedToWindow) return
+                    // Coming back to the app draws this anew, which starts it again.
+                    if (!dial.isAttachedToWindow || !MainActivity.showing) return
                     paint()
                     dial.postDelayed(this, 31)
                 }

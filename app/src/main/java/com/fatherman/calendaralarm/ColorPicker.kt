@@ -261,6 +261,11 @@ private fun Ui.shapeControls(app: MainActivity) {
     space(8)
     var soft = prefs.softness
     slider("Corner softness", soft, 0, 10, { prefs.softness = soft; app.reskin() }, "") { soft = it }
+    var size = prefs.cellSize
+    slider("Background shape size", size, 50, 250, { prefs.cellSize = size; app.reskin() }) {
+        size = it
+        app.shapeSize(it)
+    }
 }
 
 /** Each kind of border with its own width and color. */
@@ -327,6 +332,33 @@ private fun Ui.fontControls(app: MainActivity) {
     }
 }
 
+/** All of the background's colors lighter or darker together, seen at once while sliding. The middle is as he picked them. */
+private fun Ui.lightBar(app: MainActivity) = panel("All background colors") {
+    val prefs = Prefs(act)
+    val ends = hrow(4)
+    ends.addView(label2("Lighter", 14f, Theme.dim), LinearLayout.LayoutParams(0, -2, 1f))
+    ends.addView(label2("Darker", 14f, Theme.dim))
+    val bar = android.widget.SeekBar(act)
+    bar.max = 200
+    bar.progress = prefs.gradientLight
+    bar.contentDescription = "All background colors, lighter or darker"
+    tint(bar)
+    bar.setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
+        override fun onProgressChanged(b: android.widget.SeekBar, p: Int, byUser: Boolean) {
+            if (!byUser) return
+            // The middle is easy to find again.
+            if (p != 100 && p in 95..105) b.progress = 100
+            app.light(b.progress)
+        }
+        override fun onStartTrackingTouch(b: android.widget.SeekBar) {}
+        override fun onStopTrackingTouch(b: android.widget.SeekBar) {
+            prefs.gradientLight = b.progress
+            app.reskin()
+        }
+    })
+    box.addView(bar, LinearLayout.LayoutParams(-1, -2))
+}
+
 /** The moving page background: its colors, its speeds and how the shapes are filled. */
 private fun Ui.gradientControls(app: MainActivity) {
     val prefs = Prefs(act)
@@ -335,6 +367,7 @@ private fun Ui.gradientControls(app: MainActivity) {
         prefs.gradient = list.joinToString(",")
         app.reskin()
     }
+    lightBar(app)
     panel("Colors") {
         shades.withIndex().chunked(4).forEach { some ->
             val r = hrow(8)

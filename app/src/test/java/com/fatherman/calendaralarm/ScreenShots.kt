@@ -139,6 +139,29 @@ class ScreenShots {
         app.open.addAll(listOf("look:font", "font:Future", "font:Fun"))
         app.render()
         shot("a_settings_fonts", 7800)
+        // All of the background lighter or darker, but not its lines.
+        val lines = Theme.colorOf(app, "cell")
+        for ((light, end) in listOf(0 to -1, 200 to -0x1000000, 60 to null, 140 to null)) {
+            app.prefs.gradientLight = light
+            app.reskin()
+            if (end != null) org.junit.Assert.assertTrue(Theme.gradient.all { it == end })
+            org.junit.Assert.assertEquals(lines, Theme.colorOf(app, "cell"))
+            app.show(MainActivity.ALARMS)
+            shot("a_light_$light", 1660)
+        }
+        app.prefs.gradientLight = 100
+        app.reskin()
+        app.show(MainActivity.SETTINGS)
+        app.light(150)
+        app.light(100)
+        for (size in listOf(50, 250)) {
+            app.prefs.cellSize = size
+            app.reskin()
+            shot("a_size_$size", 1660)
+        }
+        app.shapeSize(170)
+        app.prefs.cellSize = 100
+        app.reskin()
         // Closing the long dropdown from its bottom brings its title to the top.
         save(app.window.decorView, "a_page", 1660)
         ShadowLooper.idleMainLooper()
@@ -349,8 +372,9 @@ class ScreenShots {
         tap("Set these")
         org.junit.Assert.assertEquals(1, nights().size)
         skip().isChecked = true
-        find(org.robolectric.shadows.ShadowDialog.getLatestDialog().window!!.decorView) { it.text.toString() == "Turn off" }!!.performClick()
+        // Late in the morning the alarms just set are for the day after, and there is nothing to ask about.
         val coming = Planner.sameDay(nights().single(), Planner.comingMorning(System.currentTimeMillis()))
+        if (coming) find(org.robolectric.shadows.ShadowDialog.getLatestDialog().window!!.decorView) { it.text.toString() == "Turn off" }!!.performClick()
         org.junit.Assert.assertEquals(!coming, AlarmEngine.all(app).any { Picking.isPlan(it) && it.enabled })
         skip().isChecked = false
         org.junit.Assert.assertTrue(AlarmEngine.all(app).filter { Picking.isPlan(it) }.all { it.enabled })

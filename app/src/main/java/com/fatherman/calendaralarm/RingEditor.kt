@@ -390,7 +390,7 @@ fun Ui.seekLook(s: SeekBar, color: Int, empty: Int, line: Int) {
     s.setPadding(dp(18), dp(6), dp(18), dp(6))
 }
 
-private fun Ui.tint(s: SeekBar) {
+internal fun Ui.tint(s: SeekBar) {
     seekLook(s, Theme.fit(Theme.accent, back), Theme.buttonFill(back), edge())
 }
 
