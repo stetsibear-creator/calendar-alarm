@@ -63,6 +63,9 @@ class MainActivity : Activity() {
     var colorKey = ""
     /** What the timer wheels stand at, in seconds. */
     var timerSeconds = 0
+    /** The name and sound of the timer being set; without a sound of its own it takes the default for timers. */
+    var timerName = ""
+    var timerRing: Ring? = null
     /** The loadout whose settings are showing on the Tonight screen. */
     var editingLoadout: String? = null
 
@@ -441,7 +444,7 @@ class MainActivity : Activity() {
             words.includeFontPadding = false
             words.typeface = Fonts.regular
             // Wide letters get smaller rather than touching the ends.
-            val room = (width - bar.dp(6)) * 0.66f
+            val room = (width - bar.dp(6)) * (if (Theme.shape == Shapes.DIAMOND) 0.56f else 0.66f)
             val needs = words.paint.measureText(name)
             if (needs > room) words.textSize = 11f * room / needs
             item.addView(words)

@@ -297,9 +297,20 @@ class ScreenShots {
         shot("b_stopped")
         app.show(MainActivity.TIMER)
         app.timerSeconds = 300
+        app.timerName = "Pasta"
+        app.open.add("timerSound")
+        app.timerRing = Ring(sound = "calm_kalimba", loudness = 60, fade = 20, snoozes = 0)
         app.render()
-        find(app.window.decorView) { it.contentDescription == "Start" }?.performClick()
-        shot("b_timer", 2200)
+        shot("b_timer_sound", 3600)
+        find(app.window.decorView) { it.text.toString().endsWith("Make default for new timers") }!!.performClick()
+        find(app.window.decorView) { it.contentDescription == "Start" }!!.performClick()
+        shot("b_timer", 2800)
+        // The alarm carries the name and sound, and the next timer starts from the new default.
+        val timer = AlarmEngine.all(app).single { it.source == Alarm.SOURCE_TIMER }
+        org.junit.Assert.assertEquals("Pasta", timer.title)
+        org.junit.Assert.assertEquals("calm_kalimba", timer.ring!!.sound)
+        org.junit.Assert.assertEquals(0, timer.ring!!.snoozes)
+        org.junit.Assert.assertEquals(60, TimerScreen(app).usual.loudness)
         fill(app)
         app.show(MainActivity.ALARMS)
         AlarmsScreen(app).edit(blank, null)
