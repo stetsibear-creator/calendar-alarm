@@ -171,6 +171,19 @@ object Strobe {
     }
 
     /**
+     * Which of the phone's [most] steps of light to use, 0 for off. The low part of a blink goes down with the high one, as far
+     * as the phone has steps for it; only when the high part is on the lowest step itself is there nothing dimmer but off.
+     */
+    internal fun step(level: Float, percent: Int, most: Int, blinking: Boolean): Int {
+        val top = Math.round(most * percent.coerceIn(1, 100) / 100f).coerceIn(1, most)
+        val now = Math.round(top * level)
+        return if (now >= 1 || !blinking || top < 2) now else Math.round(top * LOW).coerceIn(1, top - 1)
+    }
+
+    /** The low part of a blink, as a share of the high one. */
+    private const val LOW = 0.05f
+
+    /**
      * On a phone that can dim its light, a blink goes bright and dim instead of on and off: each
      * switching off made the phone drop its "Flashlight on" notice and add it again on the next flash.
      */
@@ -179,14 +192,8 @@ object Strobe {
         val id = find(cm)
         val most = levels(cm, id)
         if (android.os.Build.VERSION.SDK_INT >= 33 && most > 1) {
-            val top = Math.round(most * percent.coerceIn(1, 100) / 100f).coerceIn(1, most)
-            val now = Math.round(top * level)
-            when {
-                now >= 1 -> cm.turnOnTorchWithStrengthLevel(id, now)
-                // A dim light left on is only dark enough beside a much brighter one.
-                blinking && top >= 4 -> cm.turnOnTorchWithStrengthLevel(id, 1)
-                else -> cm.setTorchMode(id, false)
-            }
+            val now = step(level, percent, most, blinking)
+            if (now > 0) cm.turnOnTorchWithStrengthLevel(id, now) else cm.setTorchMode(id, false)
         } else cm.setTorchMode(id, level >= 0.5f)
         true
     } catch (_: Throwable) {

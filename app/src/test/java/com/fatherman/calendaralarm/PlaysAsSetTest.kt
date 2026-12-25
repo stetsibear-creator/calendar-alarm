@@ -222,6 +222,13 @@ class PlaysAsSetTest {
         assertEquals(wrong.joinToString("\n"), 0, wrong.size)
     }
 
+    @Test fun theLowPartOfABlinkGoesDownWithTheHighOne() {
+        fun pair(percent: Int, most: Int) = Strobe.step(1f, percent, most, true) to Strobe.step(0f, percent, most, true)
+        assertEquals(listOf(5 to 1, 3 to 1, 2 to 1, 1 to 0), listOf(100, 60, 40, 20).map { pair(it, 5) })
+        assertEquals(listOf(100 to 5, 60 to 3, 20 to 1, 5 to 1), listOf(100, 60, 20, 5).map { pair(it, 100) })
+        assertEquals("the end of the ringing is dark", 0, Strobe.step(0f, 100, 5, false))
+    }
+
     @Test fun vibrationFollowsItsSpeed() {
         assertEquals(listOf(0L, 500L, 900L, 500L, 2500L), Buzz.timed("pulse", 100)!!.toList())
         assertEquals(listOf(0L, 250L, 450L, 250L, 1250L), Buzz.timed("pulse", 200)!!.toList())
