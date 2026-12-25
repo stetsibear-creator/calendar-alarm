@@ -242,7 +242,7 @@ class TimerScreen(private val app: MainActivity) {
             val tick = object : Runnable {
                 override fun run() {
                     // Coming back to the app draws this anew, which starts it again.
-                    if (!time.isAttachedToWindow || !app.showing) return
+                    if (!time.isAttachedToWindow || !MainActivity.showing) return
                     val ms = now()
                     time.text = Counting.countdown(ms)
                     if (ms > 0) time.postDelayed(this, 200) else Notices.clearTimer(app, t.id)
