@@ -1052,6 +1052,7 @@ class ScreenShots {
             val at = android.graphics.Rect(0, 0, title.width, title.height)
             page.offsetDescendantRectToMyCoords(title, at)
             val most = maxOf(0, page.getChildAt(0).height - page.height)
+            File("build/shots/close.txt").appendText("$name top ${at.top} most $most scroll ${page.scrollY}\n")
             org.junit.Assert.assertEquals(minOf(at.top - 16, most), page.scrollY)
             return page.scrollY to most
         }
