@@ -57,7 +57,9 @@ data class Ring(
     /** When the lights change: "" starts with the alarm, or one of [lightTimes]. */
     val lightWhen: String = "",
     /** For [LIGHTS_LATER]: minutes after the alarm at which the lights are done. */
-    val lightEnd: Int = 10
+    val lightEnd: Int = 10,
+    /** Only for timers: a countdown in the notifications while it runs. */
+    val countdown: Boolean = true
 ) {
     companion object {
         const val PULSE = "pulse"

@@ -91,6 +91,8 @@ class MainActivity : Activity() {
     /** Open rows of the default settings, for alarms and for calendar alarms. */
     val alarmRows = Rows("default:")
     val calendarRows = Rows("calendar default:")
+    val timerRows = Rows("timer:")
+    val timerDefaultRows = Rows("timer default:")
 
     override fun attachBaseContext(base: android.content.Context) {
         super.attachBaseContext(base)

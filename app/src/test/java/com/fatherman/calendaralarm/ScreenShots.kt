@@ -620,10 +620,10 @@ class ScreenShots {
         app.timerName = "Tea"
         find(app.window.decorView) { it.text.toString().endsWith("Add to loadouts") }!!.performClick()
         app.timerName = "Pasta"
-        find(app.window.decorView) { it.text.toString().endsWith("Make default for new timers") }!!.performClick()
+        find(app.window.decorView) { it.text.toString().endsWith("Save as default") }!!.performClick()
         ShadowLooper.idleMainLooper()
         org.junit.Assert.assertNotEquals("calm_kalimba", TimerScreen(app).usual.sound)
-        find(org.robolectric.shadows.ShadowDialog.getLatestDialog().window!!.decorView) { it.text.toString() == "Make default" }!!.performClick()
+        find(org.robolectric.shadows.ShadowDialog.getLatestDialog().window!!.decorView) { it.text.toString() == "Save as default" }!!.performClick()
         find(app.window.decorView) { it.contentDescription == "Start" }!!.performClick()
         shot("b_timer", 2800)
         // The alarm carries the name and sound, and the next timer starts from the new default.
@@ -703,31 +703,69 @@ class ScreenShots {
         app.prefs.customLook = false
     }
 
-    /** The presets in every shape; one tap puts it on the wheels, two change it. */
+    /** The timer tab in every shape, and what one and two taps on a preset do. */
     @Test
     fun presets() {
         val app = Robolectric.buildActivity(MainActivity::class.java).setup().get()
         app.prefs.customLook = true
         fun key(s: String) = find(app.window.decorView) { it.text.toString() == s }!!
+        fun inner(v: View): Boolean = (v.background as android.graphics.drawable.LayerDrawable).let { l -> (0 until l.numberOfLayers).any { (l.getDrawable(it) as? Hex)?.twice == true } }
         for ((kind, _) in Shapes.all) {
             app.prefs.shape = kind
             app.prefs.borderWidth = 6
+            app.prefs.fineBorder = 6
             app.reskin()
             app.show(MainActivity.TIMER)
             ShadowLooper.idleMainLooper()
-            save(app.window.decorView, "t_" + kind, 2600)
+            save(app.window.decorView, "t_" + kind, 2400)
         }
-        fun timers() = AlarmEngine.all(app).count { it.source == Alarm.SOURCE_TIMER }
-        key("20:00").performClick()
-        key("20:00").performClick()
-        dialog("t_change", 1500)
-        ShadowLooper.idleMainLooper(1, java.util.concurrent.TimeUnit.SECONDS)
-        org.junit.Assert.assertEquals("two taps only change it", 0, app.timerSeconds)
-        key("2:00").performClick()
-        ShadowLooper.idleMainLooper(1, java.util.concurrent.TimeUnit.SECONDS)
+        fun timers() = AlarmEngine.all(app).filter { it.source == Alarm.SOURCE_TIMER }
+        val two = key("2:00")
+        org.junit.Assert.assertTrue(inner(two))
+        two.performClick()
         org.junit.Assert.assertEquals(120, app.timerSeconds)
-        org.junit.Assert.assertEquals("a tap starts nothing", 0, timers())
-        save(app.window.decorView, "t_set", 2600)
+        org.junit.Assert.assertFalse("one more tap is enough", inner(two))
+        ShadowLooper.idleMainLooper(1100, java.util.concurrent.TimeUnit.MILLISECONDS)
+        org.junit.Assert.assertTrue("back once a tap no longer edits", inner(two))
+        two.performClick()
+        two.performClick()
+        dialog("t_change", 1500)
+        org.junit.Assert.assertEquals("nothing starts by itself", 0, timers().size)
+        // Without its countdown there is no notification; with it there is one.
+        val notes = org.robolectric.Shadows.shadowOf(app.getSystemService(android.app.NotificationManager::class.java))
+        for (on in listOf(false, true)) {
+            app.timerSeconds = 300
+            app.timerName = if (on) "Pasta" else ""
+            app.timerRing = TimerScreen(app).usual.copy(countdown = on)
+            app.render()
+            find(app.window.decorView) { it.contentDescription == "Start" }!!.performClick()
+            ShadowLooper.idleMainLooper(300, java.util.concurrent.TimeUnit.MILLISECONDS)
+            val t = timers().maxByOrNull { it.fireAt }!!
+            org.junit.Assert.assertEquals(on, t.ring!!.countdown)
+            org.junit.Assert.assertEquals(on, timers().any { notes.getNotification(it.id, 0) != null })
+            org.junit.Assert.assertEquals("", t.ring!!.vibrate)
+        }
+        save(app.window.decorView, "t_running", 2400)
+        // The notification: what was set, and under it the time left.
+        val shown = timers().mapNotNull { t -> notes.getNotification(t.id, 0) }.single()
+        @Suppress("DEPRECATION")
+        for ((name, v) in listOf("t_notice" to shown.contentView, "t_notice_big" to shown.bigContentView)) {
+            val page = android.widget.LinearLayout(app)
+            page.orientation = android.widget.LinearLayout.VERTICAL
+            page.setPadding(30, 30, 30, 30)
+            page.setBackgroundColor(android.graphics.Color.LTGRAY)
+            page.addView(v.apply(app, page))
+            org.junit.Assert.assertNotNull(find(page) { it.text.toString() == "Pasta  00 05 00" })
+            save(page, name, 200)
+        }
+        app.open.add(TimerScreen.SOUND)
+        app.render()
+        ShadowLooper.idleMainLooper()
+        save(app.window.decorView, "t_settings", 3400)
+        app.open.add(SettingsScreen.TIMERS)
+        app.show(MainActivity.SETTINGS)
+        ShadowLooper.idleMainLooper()
+        save(app.window.decorView, "t_gear", 3000)
     }
 
     /** Every puzzle in every shape on the ringing screen of his phone. */

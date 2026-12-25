@@ -21,6 +21,20 @@ class TimerScreen(private val app: MainActivity) {
         const val LOADOUTS = "timerLoadouts"
         private const val MOST_RECENTS = 5
         private const val PRESETS = 8
+
+        /** The time a timer was set to, always as hours, minutes and seconds with two digits each. */
+        fun digits(seconds: Int) = String.format(java.util.Locale.US, "%02d %02d %02d", seconds / 3600, seconds / 60 % 60, seconds % 60)
+
+        /** [name] with the time the running timer [id] was set to, unless it says so already. */
+        fun titleOf(ctx: Context, id: String, name: String): String {
+            val all = try {
+                JSONArray(Storage.ctx(ctx).getSharedPreferences("timers", Context.MODE_PRIVATE).getString("running", "[]"))
+            } catch (_: Throwable) {
+                JSONArray()
+            }
+            val t = (0 until all.length()).mapNotNull { all.optJSONObject(it) }.firstOrNull { it.optString("id") == id } ?: return name
+            return t.optString("name").ifEmpty { "Timer" } + "  " + digits(t.optInt("total"))
+        }
     }
 
     /** A timer that can be started again as it was: one of his loadouts, or a recent one. */
@@ -81,17 +95,25 @@ class TimerScreen(private val app: MainActivity) {
 
     /** The sound every new timer starts with. A timer has no snooze. */
     internal var usual: Ring
-        get() = RingJson.parse(sp.getString("ring", "") ?: "") ?: app.prefs.usualRing().copy(snoozes = 0, again = 0)
+        get() = RingJson.parse(sp.getString("ring", "") ?: "") ?: app.prefs.usualRing().copy(snoozes = 0, again = 0, vibrate = "")
         set(v) = sp.edit().putString("ring", RingJson.write(v).toString()).apply()
+
+    /** Timers always vibrated, without a setting for it. Now that there is one it starts off, like everything he has not chosen. */
+    private fun vibrationIsNew() {
+        if (sp.getBoolean("ownVibration", false)) return
+        RingJson.parse(sp.getString("ring", "") ?: "")?.let { usual = it.copy(vibrate = "") }
+        for (key in listOf("loadouts", "recents")) keep(key, savedOnes(key).map { it.copy(ring = it.ring.copy(vibrate = "")) })
+        sp.edit().putBoolean("ownVibration", true).apply()
+    }
 
     private fun lengthName(seconds: Int) = Counting.countdown(seconds * 1000L)
 
     /** Hands the timer to the alarm engine, to ring [ms] from now. */
     private fun arm(t: Running, ms: Long) {
         val at = System.currentTimeMillis() + ms
-        val name = t.name.ifEmpty { "Timer " + lengthName(t.total) }
+        val name = t.name.ifEmpty { "Timer " + digits(t.total) }
         AlarmEngine.put(app, Alarm(t.id, Alarm.SOURCE_TIMER, name, "Timer", at, at, snoozeMax = 0, ring = t.ring))
-        Notices.timer(app, t.id, name, at)
+        if (t.ring?.countdown != false) Notices.timer(app, t.id, name, at) else Notices.clearTimer(app, t.id)
     }
 
     private fun disarm(id: String) {
@@ -112,10 +134,12 @@ class TimerScreen(private val app: MainActivity) {
         // The same timer again moves up instead of filling the list.
         val again = savedOnes("recents").filter { it.name != name || it.seconds != seconds || it.ring != ring }
         keep("recents", (listOf(Saved(newId(), name, seconds, ring, false)) + again).take(MOST_RECENTS))
-        app.render()
+        // Up to where it now runs.
+        app.show(MainActivity.TIMER)
     }
 
     fun render(ui: Ui) {
+        vibrationIsNew()
         val alarms = AlarmEngine.all(app).associateBy { it.id }
         // A running timer whose alarm is gone has rung and been turned off.
         val all = timers()
@@ -125,10 +149,9 @@ class TimerScreen(private val app: MainActivity) {
             saveTimers(live)
         }
         val first = ui.box.childCount
-        picker(ui)
         for (t in live) card(ui, t, alarms[t.id])
+        picker(ui)
         loadouts(ui)
-        presetList(ui)
         recents(ui)
         // The cards here stand closer than on other screens.
         for (i in first + 1 until ui.box.childCount) (ui.box.getChildAt(i).layoutParams as LinearLayout.LayoutParams).let { it.topMargin = it.topMargin * 3 / 4 }
@@ -142,8 +165,6 @@ class TimerScreen(private val app: MainActivity) {
         val b = ui.pictureButton(R.drawable.ic_play, "Play timer?", main = true) {
             app.timerAsk = ""
             begin(t.name, t.seconds, t.ring)
-            // Up to where it now runs.
-            app.show(MainActivity.TIMER)
         }
         b.minHeight = ui.dp(56)
         b.minimumHeight = b.minHeight
@@ -249,15 +270,23 @@ class TimerScreen(private val app: MainActivity) {
         }
     }
 
+    /** One line, as high as a closed drop-down: name over the time left, pause and cancel. */
     private fun card(ui: Ui, t: Running, alarm: Alarm?) = ui.card {
-        val head = hrow()
-        head.addView(label2(t.name.ifEmpty { "Timer " + lengthName(t.total) }, 17f), LinearLayout.LayoutParams(0, -2, 1f))
-        head.addView(iconButton(R.drawable.ic_edit, "Rename timer", Theme.accent) {
-            askText("Timer name", t.name) { new -> rename(t.id, new) }
-        }, LinearLayout.LayoutParams(dp(56), dp(44)))
+        box.setPadding(dp(26), 0, dp(20), 0)
+        val r = hrow(0)
+        r.layoutParams.height = dp(72)
         fun now() = if (t.left >= 0) t.left else (alarm?.fireAt ?: 0L) - System.currentTimeMillis()
-        val time: TextView = text(Counting.countdown(now()), Theme.text, 40f, true)
-        time.gravity = Gravity.CENTER
+        val col = vcolumn(r)
+        col.addView(label2(t.name.ifEmpty { "Timer" } + "  " + digits(t.total) + if (t.left >= 0) " \u00B7 paused" else "", 13f, Theme.dim).also {
+            it.maxLines = 1
+            it.ellipsize = android.text.TextUtils.TruncateAt.END
+            it.includeFontPadding = false
+        })
+        val time = label2(Counting.countdown(now()), 28f)
+        time.typeface = Fonts.bold
+        time.includeFontPadding = false
+        time.maxLines = 1
+        col.addView(time)
         if (t.left < 0) {
             val tick = object : Runnable {
                 override fun run() {
@@ -270,73 +299,55 @@ class TimerScreen(private val app: MainActivity) {
             }
             time.post(tick)
         }
-        pictureRow(
-            Choice(R.drawable.ic_close, "", "Cancel timer") {
-                saveTimers(timers().filter { it.id != t.id })
+        fun put(v: android.view.View) = r.addView(v, LinearLayout.LayoutParams(dp(46), dp(46)).also { it.marginStart = dp(8) })
+        put(iconButton(if (t.left < 0) R.drawable.ic_pause else R.drawable.ic_play, if (t.left < 0) "Pause" else "Resume") {
+            if (t.left < 0) {
+                val left = maxOf(now(), 1000L)
+                saveTimers(timers().map { if (it.id == t.id) it.copy(left = left) else it })
                 disarm(t.id)
-                app.render()
-            },
-            Choice(if (t.left < 0) R.drawable.ic_pause else R.drawable.ic_play, "", if (t.left < 0) "Pause" else "Resume", t.left >= 0) {
-                if (t.left < 0) {
-                    val left = maxOf(now(), 1000L)
-                    saveTimers(timers().map { if (it.id == t.id) it.copy(left = left) else it })
-                    disarm(t.id)
-                } else {
-                    saveTimers(timers().map { if (it.id == t.id) it.copy(left = -1) else it })
-                    arm(t, t.left)
-                }
-                app.render()
-            },
-            high = 56
-        )
-    }
-
-    private fun rename(id: String, name: String) {
-        val list = timers().map { if (it.id == id) it.copy(name = name) else it }
-        saveTimers(list)
-        // One that is running rings at the same moment, only under its new name.
-        val t = list.firstOrNull { it.id == id && it.left < 0 }
-        val left = (AlarmEngine.all(app).firstOrNull { it.id == id }?.fireAt ?: 0L) - System.currentTimeMillis()
-        if (t != null && left > 0) arm(t, left)
-        app.render()
-    }
-
-    /** Song, volume and fade in of the timer being set, and the choice to keep them for every new one. */
-    private fun soundRow(ui: Ui) {
-        var r = app.timerRing ?: usual
-        fun words() = ui.soundWords(r)
-        fun set(new: Ring) {
-            val again = RingTest.what == RingTest.SOUND
-            app.timerRing = new
-            if (again) RingTest.start(app, new, RingTest.SOUND) { app.render() }
+            } else {
+                saveTimers(timers().map { if (it.id == t.id) it.copy(left = -1) else it })
+                arm(t, t.left)
+            }
             app.render()
-        }
-        ui.expander(SOUND, "Sound", words(), app.open, { RingTest.stop(); app.render() }) { shown ->
-            slider("Volume", r.loudness, 10, 100, { set(r) }) {
-                r = r.copy(loudness = it)
-                shown.text = words()
-                RingTest.volume(it)
+        })
+        put(iconButton(R.drawable.ic_close, "Cancel timer") {
+            saveTimers(timers().filter { it.id != t.id })
+            disarm(t.id)
+            app.render()
+        })
+    }
+
+    /** Everything the timer being set does when it is over, and the way to and from the default. */
+    private fun settingsRow(ui: Ui) {
+        var r = app.timerRing ?: usual
+        ui.expander(SOUND, "Settings", ui.soundWords(r), app.open, { RingTest.stop(); app.render() }) {
+            ringRows(r, app.timerRows, app::render, timer = true) {
+                r = it
+                app.timerRing = it
             }
-            setting("Sound fade in", Counting.countdown(r.fade * 1000L)) {
-                askLength("Sound fade in", r.fade, 30) { set(r.copy(fade = it)) }
-            }
-            val playing = RingTest.what == RingTest.SOUND
-            wideButton(if (playing) R.drawable.ic_stop else R.drawable.ic_play, if (playing) "Stop" else "Test sound") {
-                if (playing) RingTest.stop() else RingTest.start(app, r, RingTest.SOUND) { app.render() }
-                app.render()
-            }
-            if (playing) seekBar()
-            soundList(r.sound, true, { r.copy(sound = it) }, app::render) { set(r.copy(sound = it)) }
             wideButton(R.drawable.ic_add, "Add to loadouts") { addLoadout(r) }
             if (r == usual) text("").text = pictured(R.drawable.ic_check, "Default for new timers", Theme.fit(Theme.good, back), 18)
-            else wideButton(R.drawable.ic_check, "Make default for new timers") {
-                confirm("Use this sound, volume and fade for every new timer?", "Make default") {
-                    usual = r
+            else {
+                wideButton(R.drawable.ic_check, "Save as default") {
+                    confirm("Use these settings for every new timer?", "Save as default") {
+                        usual = r
+                        app.timerRing = null
+                        app.render()
+                    }
+                }
+                wideButton(R.drawable.ic_reset, "Load default") {
                     app.timerRing = null
                     app.render()
                 }
             }
         }
+    }
+
+    /** The same settings under the gear, where a change counts at once for every new timer. */
+    internal fun defaults(ui: Ui) {
+        vibrationIsNew()
+        ui.ringRows(usual, app.timerDefaultRows, app::render, timer = true) { usual = it }
     }
 
     /** Hour, minute and second wheels. */
@@ -360,52 +371,51 @@ class TimerScreen(private val app: MainActivity) {
     }
 
     private fun picker(ui: Ui) = ui.card {
-        durationWheels(this, app.timerSeconds) { app.timerSeconds = it }
-        field(app.timerName, "Timer name...").addTextChangedListener(afterText { app.timerName = it })
-        soundRow(this)
+        val wheels = LinearLayout(act)
+        wheels.orientation = LinearLayout.VERTICAL
+        box.addView(wheels, LinearLayout.LayoutParams(-1, -2))
+        fun turn() {
+            wheels.removeAllViews()
+            durationWheels(Ui(act, wheels, back), app.timerSeconds) { app.timerSeconds = it }
+        }
+        turn()
+        var name: android.widget.EditText? = null
+        presetRows(this) { p ->
+            app.timerSeconds = p.seconds
+            turn()
+            Fonts.dress(wheels)
+            if (p.name.isNotEmpty()) name?.setText(p.name)
+        }
+        name = field(app.timerName, "Timer name...").also { it.addTextChangedListener(afterText { t -> app.timerName = t }) }
+        settingsRow(this)
         wideButton(R.drawable.ic_play, "", "Start", true) {
             if (app.timerSeconds <= 0) app.toast("Set a time first")
             else begin(app.timerName.trim(), app.timerSeconds)
         }
     }
 
-    /** A tap puts one on the wheels, a double tap changes it. The same room on both sides, below, and between the title and the first row. */
-    private fun presetList(ui: Ui) = ui.card {
-        val room = dp(13)
-        val side = room + (dp(2) * Theme.border).toInt()
-        box.setPadding(side, box.paddingTop, side, side)
-        val head = label2("Presets", 17f)
-        head.includeFontPadding = false
-        box.addView(head)
-        val grid = ShapeGrid(act, 4, dp(8))
-        box.clipChildren = false
-        // From the bottom of the letters, not of their line.
-        box.addView(grid, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = (room - head.paint.fontMetricsInt.descent).coerceAtLeast(0) })
-        presets().forEachIndexed { i, p ->
-            val b = label2(if (p.name.isEmpty()) lengthName(p.seconds) else p.name + "\n" + lengthName(p.seconds), if (p.name.isEmpty()) 15f else 12f)
-            b.gravity = Gravity.CENTER
-            b.maxLines = 2
-            b.setTextColor(Theme.ink(Theme.raised))
-            b.background = pressable(outlined(Theme.raised, 20, style = Hex.REGULAR), Theme.ink(Theme.raised))
-            b.contentDescription = p.name.ifEmpty { "Timer" } + " " + lengthName(p.seconds) + ", double tap to change"
-            // A tap waits a moment, in case a second one follows.
-            var waiting: Runnable? = null
-            b.setOnClickListener {
-                val first = waiting
-                if (first == null) waiting = Runnable {
-                    waiting = null
-                    app.timerSeconds = p.seconds
-                    if (p.name.isNotEmpty()) app.timerName = p.name
-                    app.toast("Timer set to " + lengthName(p.seconds))
-                    app.render()
-                }.also { b.postDelayed(it, android.view.ViewConfiguration.getDoubleTapTimeout().toLong()) }
+    /** Small buttons under the wheels: a tap puts one on them, a double tap changes it. */
+    private fun presetRows(ui: Ui, load: (Preset) -> Unit) = with(ui) {
+        val all = presets()
+        all.chunked(4).forEachIndexed { line, four ->
+            val r = hrow(if (line == 0) 6 else 4)
+            for (i in 0 until 4) {
+                val p = four.getOrNull(i)
+                val b = plainButton(if (p == null) "" else (if (p.name.isEmpty()) "" else p.name + " ") + lengthName(p.seconds), false)
+                b.setPadding(dp(6), 0, dp(6), 0)
+                b.minWidth = 0
+                b.minimumWidth = 0
+                b.minHeight = 0
+                b.minimumHeight = 0
+                b.maxLines = 1
+                b.setAutoSizeTextTypeUniformWithConfiguration(8, 14, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
+                r.addView(b, LinearLayout.LayoutParams(0, dp(36), 1f).also { if (i > 0) it.marginStart = dp(4) })
+                if (p == null) b.visibility = android.view.View.INVISIBLE
                 else {
-                    b.removeCallbacks(first)
-                    waiting = null
-                    changePreset(ui, i, p)
+                    b.contentDescription = p.name.ifEmpty { "Timer" } + " " + lengthName(p.seconds) + ", double tap to change"
+                    TwoTaps(b, { load(p) }) { changePreset(ui, line * 4 + i, p) }
                 }
             }
-            grid.addView(b)
         }
     }
 

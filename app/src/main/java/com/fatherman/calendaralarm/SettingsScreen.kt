@@ -27,6 +27,7 @@ class SettingsScreen(private val app: MainActivity) {
         const val LOG = "Alarm log"
         const val DEFAULTS = "Default alarm settings"
         const val CALENDAR_DEFAULTS = "Default calendar alarm settings"
+        const val TIMERS = "Timer"
         const val RINGING = "When an alarm rings"
         const val COLORS = "Appearance"
 
@@ -64,6 +65,7 @@ class SettingsScreen(private val app: MainActivity) {
             ringChecks(app)
         }
         calendar(ui)
+        ui.fold(TIMERS, TIMERS, "Default settings for new timers", app.open, app::render) { TimerScreen(app).defaults(this) }
         topEntries(ui)
         val under = if (prefs.customLook) "Colors, background, shapes, borders, font, app icon" else "Custom look, app icon"
         ui.fold(COLORS, COLORS, under, app.open, app::render) {
@@ -120,6 +122,7 @@ class SettingsScreen(private val app: MainActivity) {
             })
             b
         }
+        val taps = ArrayList<TwoTaps>()
         fun paint() {
             shown.text = "Keeps quiet for ${prefs.quietSeconds} seconds"
             buttons.forEachIndexed { i, b ->
@@ -127,27 +130,21 @@ class SettingsScreen(private val app: MainActivity) {
                 b.background = outlined(if (on) Theme.accent else Theme.raised, 16, style = Hex.POINTED)
                 b.setTextColor(if (on) Theme.onAccent else Theme.ink(Theme.raised))
             }
-        }
-        var last = -1
-        var lastAt = 0L
-        buttons.forEachIndexed { i, b ->
-            b.setOnClickListener {
-                val now = android.os.SystemClock.uptimeMillis()
-                if (last == i && now - lastAt < 400L) {
-                    askNumber("Quiet for (seconds)", times[i], 5, 120) { n ->
-                        prefs.quietButtons = times.mapIndexed { j, x -> if (i == j) n else x }
-                        prefs.quietSeconds = n
-                        app.render()
-                    }
-                } else {
-                    prefs.quietSeconds = times[i]
-                    paint()
-                }
-                last = i
-                lastAt = now
-            }
+            for (t in taps) t.show()
         }
         paint()
+        buttons.forEachIndexed { i, b ->
+            taps.add(TwoTaps(b, {
+                prefs.quietSeconds = times[i]
+                paint()
+            }) {
+                askNumber("Quiet for (seconds)", times[i], 5, 120) { n ->
+                    prefs.quietButtons = times.mapIndexed { j, x -> if (i == j) n else x }
+                    prefs.quietSeconds = n
+                    app.render()
+                }
+            })
+        }
     }
 
     /** By day, and inside a day by the set of alarms. */

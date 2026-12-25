@@ -13,6 +13,6 @@ class TimerNoticeReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
         val id = intent?.getStringExtra(EXTRA_ID) ?: return
         val t = AlarmEngine.all(context).firstOrNull { it.id == id } ?: return
-        if (!t.ringing && t.fireAt > System.currentTimeMillis() + 500L) Notices.timer(context, id, t.title, t.fireAt)
+        if (!t.ringing && t.ring?.countdown != false && t.fireAt > System.currentTimeMillis() + 500L) Notices.timer(context, id, t.title, t.fireAt)
     }
 }
