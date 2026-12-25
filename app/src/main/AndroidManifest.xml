@@ -6388,6 +6388,12 @@
             android:foregroundServiceType="systemExempted|mediaPlayback" />
 
         <service
+            android:name=".CountdownService"
+            android:directBootAware="true"
+            android:exported="false"
+            android:foregroundServiceType="systemExempted" />
+
+        <service
             android:name=".LightService"
             android:directBootAware="true"
             android:exported="false"

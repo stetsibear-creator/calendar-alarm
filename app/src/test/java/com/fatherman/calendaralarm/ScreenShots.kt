@@ -560,6 +560,28 @@ class ScreenShots {
         org.junit.Assert.assertEquals(end.second, end.first)
     }
 
+    /** The countdown's notice is a colored one of a service, and goes when its alarms go. */
+    @Test
+    fun countdownNotice() {
+        val app = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        fill(app)
+        val s = Robolectric.buildService(CountdownService::class.java).create()
+        org.junit.Assert.assertEquals(android.app.Service.START_STICKY, s.get().onStartCommand(null, 0, 1))
+        org.junit.Assert.assertTrue(CountdownService.running)
+        val n = org.robolectric.Shadows.shadowOf(s.get()).lastForegroundNotification
+        org.junit.Assert.assertTrue(n.extras.getBoolean(android.app.Notification.EXTRA_COLORIZED))
+        org.junit.Assert.assertEquals("Time left until Get in bed", n.extras.getCharSequence(android.app.Notification.EXTRA_TITLE).toString())
+        val box = android.widget.FrameLayout(app)
+        box.setBackgroundColor(n.color)
+        @Suppress("DEPRECATION")
+        box.addView(n.contentView.apply(app, box))
+        save(box, "n_countdown", 200)
+        AlarmStore(app).save(emptyList())
+        org.junit.Assert.assertEquals(android.app.Service.START_NOT_STICKY, s.get().onStartCommand(null, 0, 2))
+        s.destroy()
+        org.junit.Assert.assertFalse(CountdownService.running)
+    }
+
     /** An alarm goes above a folder, a pinned one never takes part. */
     @Test
     @Config(sdk = [34], qualifiers = "w384dp-h832dp-xhdpi")
