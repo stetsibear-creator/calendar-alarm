@@ -15,6 +15,7 @@ fun Ui.expander(
     warn: String = "", build: Ui.(TextView) -> Unit
 ) {
     val isOpen = key in open
+    val mark = ((open as? Rows)?.mark ?: "") + key
     val inner = LinearLayout(act)
     inner.orientation = LinearLayout.VERTICAL
     // A border round the whole thing only while it is open: closed, the row's own is enough.
@@ -48,7 +49,7 @@ fun Ui.expander(
             redraw()
         }
     }
-    inner.tag = "fold:$key"
+    inner.tag = "fold:$mark"
     if (!isOpen) return
     val body = LinearLayout(act)
     body.orientation = LinearLayout.VERTICAL
@@ -56,7 +57,7 @@ fun Ui.expander(
     inner.addView(body, LinearLayout.LayoutParams(-1, -2))
     with(Ui(act, body, back)) {
         build(v)
-        closeTab(inner, key, title, true) {
+        closeTab(inner, mark, title, true) {
             open.remove(key)
             redraw()
         }
@@ -76,8 +77,13 @@ private fun fadeText(seconds: Int) = Counting.countdown(seconds * 1000L)
 /**
  * Sound, vibration, flashlight, Govee lights and snooze. [onChange] only has to save; [redraw] draws again.
  * [chime] is for a notification: no snooze, no lights. [canAgain] adds "Ring until done"; alarms with their own "later" buttons leave it out.
+ * [upNow] adds "Are you up?" and is what counts while the alarm itself says nothing about it. [usual] is for the default
+ * settings, where the sound that is picked becomes the usual one.
  */
-fun Ui.ringRows(current: Ring, open: MutableSet<String>, redraw: () -> Unit, canAgain: Boolean = false, chime: Boolean = false, onChange: (Ring) -> Unit) {
+fun Ui.ringRows(
+    current: Ring, open: MutableSet<String>, redraw: () -> Unit, canAgain: Boolean = false, chime: Boolean = false,
+    upNow: Int? = null, usual: Boolean = false, onChange: (Ring) -> Unit
+) {
     var r = if (chime) current.copy(fade = minOf(current.fade, ChimeService.MOST_FADE)) else current
     fun save(new: Ring) {
         r = new
@@ -106,7 +112,7 @@ fun Ui.ringRows(current: Ring, open: MutableSet<String>, redraw: () -> Unit, can
     }
     fun soundText() = soundWords(r)
 
-    expander("sound", "Sound", soundText(), open, redraw) { shown ->
+    expander("sound", if (usual) "Usual sound" else "Sound", soundText(), open, redraw) { shown ->
         slider("Volume", r.loudness, 10, 100, { save(r) }) {
             r = r.copy(loudness = it)
             shown.text = soundText()
@@ -119,6 +125,15 @@ fun Ui.ringRows(current: Ring, open: MutableSet<String>, redraw: () -> Unit, can
             askLength("Sound fade in", r.fade, 30) { set(r.copy(fade = it)) }
         }
         testButton(RingTest.SOUND, "Test sound")
+        if (usual) {
+            label("TAP A SOUND TO MAKE IT THE USUAL ONE")
+            val prefs = Prefs(act)
+            soundList(prefs.soundKey, false, { r.copy(sound = it) }, redraw) {
+                prefs.soundKey = it
+                set(r.copy(sound = ""), RingTest.SOUND)
+            }
+            return@expander
+        }
         if (RingTest.what == RingTest.SOUND) seekBar()
         soundList(r.sound, true, { r.copy(sound = it) }, redraw) { set(r.copy(sound = it), RingTest.SOUND) }
     }
@@ -179,6 +194,16 @@ fun Ui.ringRows(current: Ring, open: MutableSet<String>, redraw: () -> Unit, can
         stepper("Times allowed (0 is off)", r.snoozes, 0, 20) { set(r.copy(snoozes = it)) }
         if (r.snoozes > 0) setting("Length", "${r.snoozeMinutes} min") {
             askNumber("Snooze length (minutes)", r.snoozeMinutes, 1, 120, listOf(5, 9, 10, 15)) { set(r.copy(snoozeMinutes = it)) }
+        }
+    }
+
+    if (upNow != null) {
+        val up = if (r.up >= 0) r.up else upNow
+        expander("up", "Are you up?", if (up > 0) "Asks after " + hoursText(up) else "Off", open, redraw) {
+            switch("Ask after it is turned off", up > 0) { set(r.copy(up = if (it) Prefs(act).upMinutes else 0)) }
+            if (up > 0) setting("Time until it asks", hoursText(up)) {
+                askNumber("Time until it asks (minutes)", up, 1, 60, listOf(3, 5, 10, 15, 30)) { set(r.copy(up = it)) }
+            }
         }
     }
 

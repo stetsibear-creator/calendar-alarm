@@ -61,7 +61,7 @@ fun Ui.puzzleRow(
         chips(Puzzles.mistakeChoices.map { it to "$it%" }, percent) { set(Puzzles.typeSpec(mode, it, times)) }
         label("YOU TYPE")
         chips(Puzzles.modes, mode) { set(Puzzles.typeSpec(it, percent, times)) }
-        label("ON THIS ALARM")
+        label("REMINDERS TO TYPE")
         for (l in lines) {
             val r = hrow()
             r.addView(label2("\u2022  " + l, 16f), LinearLayout.LayoutParams(0, -2, 1f))

@@ -3,7 +3,7 @@ package com.fatherman.calendaralarm
 import org.json.JSONObject
 
 /**
- * Regular alarm settings he added to calendar alarms, for a whole event or one reminder of it.
+ * Regular alarm settings he added to calendar alarms, for a whole event or one reminder of it. Others follow [Prefs.calendarDefault].
  *
  * "7" is event 7 and "7|10" its reminder 10 minutes before; for an event that repeats these count for every date.
  * "7@1700000000000" and "7@1700000000000|10" are the same for the one date that starts then, and come first.
@@ -39,13 +39,30 @@ object CalendarExtras {
         Reminders.decode(o.optString("read"))
     )
 
+    private fun write(e: Extra) = JSONObject().put("puzzle", e.puzzle).put("read", Reminders.encode(e.read))
+        .also { if (e.ring != null) it.put("ring", RingJson.write(e.ring)) }
+
+    fun encode(e: Extra): String = write(e).toString()
+    fun decode(s: String): Extra? = if (s.isEmpty()) null else parse(read(s))?.takeIf { it.ring != null }
+
     private fun JSONObject.set(key: String, e: Extra?) {
-        if (e == null) remove(key) else {
-            val o = JSONObject().put("puzzle", e.puzzle).put("read", Reminders.encode(e.read))
-            if (e.ring != null) o.put("ring", RingJson.write(e.ring))
-            put(key, o)
-        }
+        if (e == null) remove(key) else put(key, write(e))
     }
+
+    /** The event [a] belongs to, the same for every date of one that repeats. */
+    fun main(prefs: Prefs, a: Alarm): String = series(prefs)[event(a)] ?: event(a)
+
+    /** [e] with the default settings for all it does not say itself. */
+    fun full(prefs: Prefs, e: Extra?): Extra {
+        val usual = prefs.calendarDefault
+        return if (e == null || e == Extra()) usual else if (e.ring == null) e.copy(ring = usual.ring) else e
+    }
+
+    /** True if [a] does not follow the default settings. */
+    fun has(prefs: Prefs, a: Alarm): Boolean = load(prefs).first(places(series(prefs), a)).let { it != null && it != Extra() }
+
+    // One date comes before all dates, and there a reminder before the whole event.
+    private fun places(series: Map<String, String>, a: Alarm) = wholes(series, a).flatMap { listOf(it + before(a), it) }
 
     /** Where settings for the whole event of [a] can stand, the most particular first. */
     private fun wholes(all: Map<String, String>, a: Alarm) = listOf(date(a), event(a), all[event(a)] ?: event(a)).distinct()
@@ -92,12 +109,7 @@ object CalendarExtras {
 
     fun apply(prefs: Prefs, list: List<Alarm>): List<Alarm> {
         val o = load(prefs)
-        if (o.length() == 0) return list
         val series = series(prefs)
-        return list.map { a ->
-            // One date comes before all dates, and there a reminder before the whole event.
-            val e = o.first(wholes(series, a).flatMap { listOf(it + before(a), it) })
-            if (e == null) a else a.copy(ring = e.ring, puzzle = e.puzzle, read = e.read)
-        }
+        return list.map { a -> full(prefs, o.first(places(series, a))).let { a.copy(ring = it.ring, puzzle = it.puzzle, read = it.read) } }
     }
 }

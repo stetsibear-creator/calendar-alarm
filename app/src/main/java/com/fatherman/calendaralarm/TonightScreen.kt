@@ -465,7 +465,10 @@ class TonightScreen(private val app: MainActivity) {
             label("2. TAP WHERE IT GOES")
             fun put(at: Int) {
                 val id = if (kind == Planner.ADDED || kind == Planner.WAKE) kind + "#" + UUID.randomUUID().toString().take(8) else kind
-                val new = Step(id, if (kind == Planner.ADDED) name.ifEmpty { "My alarm" } else "", notify = notify, puzzle = if (kind == Planner.WAKE_FINAL) Puzzles.MATH else "")
+                val start = prefs.alarmDefault
+                val new = Step(id, if (kind == Planner.ADDED) name.ifEmpty { "My alarm" } else "", notify = notify,
+                    puzzle = if (kind == Planner.WAKE_FINAL) Puzzles.MATH else if (notify) "" else start.puzzle, read = if (notify || kind == Planner.WAKE_FINAL) emptyList() else start.read,
+                    ring = start.ring!!.let { if (kind == Planner.WAKE_FINAL) it.copy(snoozes = 0, again = 0) else it.copy(again = 0) })
                 d.dismiss()
                 changed { it.with(new, at) }
             }
@@ -505,14 +508,19 @@ class TonightScreen(private val app: MainActivity) {
             }
             // Read again each time: a volume change saves without drawing this anew.
             fun now() = shown().step(id) ?: s
-            ringRows(ringOf(s), openRows, redraw, chime = s.notify) { r -> change { it.copy(ring = r) } }
+            val upNow = UpCheck.old(prefs, s.role)
+            ringRows(ringOf(s), openRows, redraw, chime = s.notify, upNow = upNow) { r -> change { it.copy(ring = r) } }
             if (!s.notify) puzzleRow(s.puzzle, s.read, openRows, redraw, ringOf(s).quiet, { q ->
                 change { it.copy(ring = ringOf(now()).copy(quiet = q)) }
             }) { p, r -> change { it.copy(puzzle = p, read = r) } }
+            copyTo(loadoutTargets(app, id) + CopyTargets.alarms(app), {
+                val x = now()
+                CalendarExtras.Extra(ringOf(x).let { it.copy(up = if (it.up >= 0) it.up else upNow) }, x.puzzle, x.read)
+            }, puzzle = !s.notify) { unsavedWords(app) }
             wideButton(R.drawable.ic_copy, "Sound settings to all", "Copy sound settings to all alarms here") {
                 val from = ringOf(now())
                 rework { x -> x.copy(steps = x.steps.map { it.copy(ring = ringOf(it).withOutputOf(from)) }) }
-                app.toast("Copied to all ${l.steps.size} alarms. Snooze and Play after dismiss were not copied.")
+                app.toast("Copied to all ${l.steps.size} alarms. Snooze, Are you up? and Play after dismiss were not copied.")
             }
             val buttons = ArrayList<Choice>()
             if (l.steps.size > 1) buttons.add(Choice(R.drawable.ic_trash, "", "Delete this alarm") {
@@ -577,6 +585,23 @@ internal object Draft {
         stopNow()
     }
 }
+
+/** The alarms of the loadout on screen, to copy settings to. Like any change there, it has to be saved with "Save loadout". */
+internal fun loadoutTargets(app: MainActivity, but: String = ""): List<CopyTarget> {
+    fun shown() = Loadouts.current(app).let { Draft.of(it) ?: it }
+    val l = shown()
+    return l.steps.filter { it.id != but }.map { s ->
+        CopyTarget("Loadout: " + l.name, l.nameOf(s)) { e, puzzle ->
+            Draft.keep(shown().change(s.id) { x ->
+                if (x.notify || !puzzle) x.copy(ring = e.ring) else x.copy(ring = e.ring, puzzle = e.puzzle, read = e.read)
+            }, Loadouts.current(app))
+        }
+    }
+}
+
+/** What is still to do after copying to a loadout. */
+internal fun unsavedWords(app: MainActivity) =
+    if (Draft.of(Loadouts.current(app)) == null) "" else ". Loadout \"${Loadouts.current(app).name}\" has unsaved changes."
 
 /** Two thin lines from corner to corner. */
 private class Cross(color: Int, width: Float) : android.graphics.drawable.Drawable() {

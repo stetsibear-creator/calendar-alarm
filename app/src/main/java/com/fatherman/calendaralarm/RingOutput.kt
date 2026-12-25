@@ -16,7 +16,7 @@ object RingJson {
         .put("sound", r.sound).put("loudness", r.loudness).put("fade", r.fade)
         .put("snoozeMinutes", r.snoozeMinutes).put("snoozes", r.snoozes).put("again", r.again)
         .put("vibrate", r.vibrate).put("power", r.power).put("strobe", r.strobe).put("scene", r.scene)
-        .put("lightFade", r.lightFade).put("quiet", r.quiet).put("flash", r.flash)
+        .put("lightFade", r.lightFade).put("quiet", r.quiet).put("flash", r.flash).put("up", r.up)
         .also { if (r.echo != Echo()) it.put("echo", write(r.echo)) }
 
     fun write(e: Echo): JSONObject = JSONObject().put("on", e.on).put("lists", org.json.JSONArray(e.lists)).put("after", e.after).put("pick", e.pick)
@@ -45,7 +45,8 @@ object RingJson {
             vibrate = o.optString("vibrate", d.vibrate), power = o.optInt("power", d.power),
             strobe = o.optString("strobe", d.strobe), scene = o.optString("scene", d.scene),
             lightFade = o.optInt("lightFade", -1), quiet = o.optBoolean("quiet", true),
-            flash = o.optInt("flash", d.flash), echo = echo(o.optJSONObject("echo"))
+            flash = o.optInt("flash", d.flash), echo = echo(o.optJSONObject("echo")),
+            up = o.optInt("up", -1)
         )
     }
 

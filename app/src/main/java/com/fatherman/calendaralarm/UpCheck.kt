@@ -20,7 +20,7 @@ import android.widget.LinearLayout
 import java.util.Date
 
 /**
- * "Are you up?": asked a few minutes after WAKE UP NOW was turned off. Until he answers, that alarm waits in the list
+ * "Are you up?": asked a few minutes after an alarm that has it on was turned off. Until he answers, that alarm waits in the list
  * like a snoozed one, so it rings again by itself whatever happens to the question.
  */
 object UpCheck {
@@ -34,22 +34,35 @@ object UpCheck {
     // ---------- rules ----------
 
     /** True while [a] will ring again unless he says he is up. */
-    fun waits(a: Alarm) = a.upAt != 0L && a.role == Planner.WAKE_FINAL && a.source == Alarm.SOURCE_PLAN &&
-        a.enabled && !a.ringing && a.snoozeCount > 0
+    fun waits(a: Alarm) = a.upAt != 0L && can(a) && a.enabled && !a.ringing && a.snoozeCount > 0
 
-    /** The [list] after [done] were turned off: each last wake-up among them waits instead of being over. */
-    fun begin(list: List<Alarm>, done: List<Alarm>, minutes: Int, now: Long, skipped: String = ""): List<Alarm> {
+    /** Every alarm but those of the calendar, and the set-alarm reminder, which asks again by itself. */
+    private fun can(a: Alarm) = !a.quiet && a.role != Planner.TOMORROW && (a.source == Alarm.SOURCE_PLAN || a.source == Alarm.SOURCE_REMINDER)
+
+    /** What counts for a wake-up alarm of the kind [role] whose own settings say nothing. */
+    fun old(prefs: Prefs, role: String) = if (role == Planner.WAKE_FINAL && prefs.upCheck) prefs.upMinutes else 0
+
+    /** Minutes until [a] asks, or 0. */
+    fun minutes(prefs: Prefs, a: Alarm): Int =
+        if (!can(a)) 0 else a.ring?.up?.takeIf { it >= 0 } ?: if (a.source == Alarm.SOURCE_PLAN) old(prefs, a.role) else 0
+
+    /** The [list] after [done] were turned off: each among them that asks, after so many [minutes], waits instead of being over. */
+    fun begin(list: List<Alarm>, done: List<Alarm>, now: Long, skipped: String = "", minutes: (Alarm) -> Int): List<Alarm> {
+        fun series(a: Alarm) = a.id.substringBefore('@')
         val again = done.filter { a ->
-            a.role == Planner.WAKE_FINAL && a.source == Alarm.SOURCE_PLAN && (skipped.isEmpty() || !Planner.sameDay(a.group, skipped)) &&
-                // Its group was switched off while it rang.
-                list.filter { it.source == Alarm.SOURCE_PLAN && it.group == a.group }.let { l -> l.none { it.held } || l.any { it.enabled } }
+            minutes(a) > 0 && if (a.source == Alarm.SOURCE_PLAN)
+                (skipped.isEmpty() || !Planner.sameDay(a.group, skipped)) &&
+                    // Its group was switched off while it rang.
+                    list.filter { it.source == Alarm.SOURCE_PLAN && it.group == a.group }.let { l -> l.none { it.held } || l.any { it.enabled } }
+            // The same for the series of one that repeats.
+            else list.filter { series(it) == series(a) && it.id != a.id }.let { l -> l.isEmpty() || l.any { it.enabled } }
+        }.map {
+            val at = now + minutes(it) * AlarmLogic.MINUTE
+            it.copy(enabled = true, ringing = false, ringingSince = 0L, held = false, snoozeCount = 1, upAt = at, fireAt = at + ANSWER)
         }.associateBy { it.id }
-        val at = now + minutes * AlarmLogic.MINUTE
-        return list.map { x ->
-            again[x.id]?.copy(
-                enabled = true, ringing = false, ringingSince = 0L, held = false, snoozeCount = 1, upAt = at, fireAt = at + ANSWER
-            ) ?: x
-        }
+        val here = list.map { it.id }.toSet()
+        // One that repeats has left the list already, only its next time is there.
+        return list.map { again[it.id] ?: it } + again.values.filter { it.id !in here }
     }
 
     /** Marks the questions that are due as asked. He always gets the whole time to answer, also when the phone was off. */
@@ -65,7 +78,7 @@ object UpCheck {
 
     /** He is up: what was asked is over. [all] takes back the questions still to come too. */
     fun answer(list: List<Alarm>, all: Boolean): List<Alarm> =
-        list.map { if (waits(it) && (all || it.upAt == ASKED)) AlarmLogic.spent(it) else it }
+        list.mapNotNull { if (!waits(it) || !all && it.upAt != ASKED) it else if (AlarmLogic.staysWhenDone(it)) AlarmLogic.spent(it) else null }
 
     // ---------- the question ----------
 

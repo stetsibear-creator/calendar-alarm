@@ -143,6 +143,16 @@ class Prefs(context: Context) {
         vibrate = if (vibrate) Ring.PULSE else ""
     )
 
+    /** What every new alarm starts with. Alarms that exist are not touched by a change here. */
+    var alarmDefault: CalendarExtras.Extra
+        get() = CalendarExtras.decode(sp.getString("alarmDefault", "") ?: "") ?: CalendarExtras.Extra(usualRing().copy(vibrate = "", up = 0))
+        set(v) { sp.edit().putString("alarmDefault", CalendarExtras.encode(v)).apply() }
+
+    /** What calendar alarms without settings of their own use. */
+    var calendarDefault: CalendarExtras.Extra
+        get() = CalendarExtras.decode(sp.getString("calendarDefault", "") ?: "") ?: CalendarExtras.Extra(usualRing().copy(vibrate = "", snoozes = 0, up = 0))
+        set(v) { sp.edit().putString("calendarDefault", CalendarExtras.encode(v)).apply() }
+
     /** The six "Remind me later" choices of calendar alarms, in minutes. */
     var laterMinutes: List<Int>
         get() = ids("laterMinutes").mapNotNull { it.toIntOrNull() }.takeIf { it.size == 6 } ?: listOf(5, 15, 30, 60, 300, 1440)
@@ -210,6 +220,7 @@ class Prefs(context: Context) {
         set(v) { sp.edit().putInt("quietSeconds", v).apply() }
 
     /** "Are you up?" after the last wake-up alarm, and after how many minutes (see UpCheck). */
+    /** From when only WAKE UP NOW asked, for the whole app at once: still counts for one whose own settings say nothing. */
     var upCheck: Boolean
         get() = sp.getBoolean("upCheck", true)
         set(v) { sp.edit().putBoolean("upCheck", v).apply() }

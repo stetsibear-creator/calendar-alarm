@@ -231,14 +231,20 @@ class ScreenShots {
         SettingsScreen.uncover(app.open, SettingsScreen.ECHO)
         org.junit.Assert.assertTrue(SettingsScreen.RINGING in app.open)
         app.open.addAll(listOf(
-            SettingsScreen.CALENDAR, "Sounds", "Govee lights", "Puzzles", "Saved reminders", "Top of the alarm list", "top:tonight",
+            SettingsScreen.CALENDAR, SettingsScreen.DEFAULTS, SettingsScreen.CALENDAR_DEFAULTS, "Govee lights", "Puzzles", "Saved reminders", "Top of the alarm list", "top:tonight",
             SettingsScreen.QUIET, SettingsScreen.COLORS, "look:icon"
         ))
         app.render()
         shot("a_settings_all", 9000)
+        app.alarmRows.addAll(listOf("sound", "vibration", "up", "puzzle"))
+        app.render()
+        shot("a_defaults", 7000)
+        app.alarmRows.clear()
         app.show(MainActivity.ALARMS)
         AlarmsScreen(app).edit(blank, AlarmEngine.all(app).first { it.title == "Laundry" })
         dialog("a_edit")
+        find(org.robolectric.shadows.ShadowDialog.getLatestDialog().window!!.decorView) { it.text.toString().contains("Copy settings to...") }!!.performClick()
+        dialog("a_copy_to", 3600)
         blank.confirm("Delete the 3 alarms of this wake-up? Your saved loadout stays.", "Delete") {}
         dialog("a_confirm", 700)
         blank.askDate(System.currentTimeMillis()) {}
@@ -704,7 +710,7 @@ class ScreenShots {
         val app = Robolectric.buildActivity(MainActivity::class.java).setup().get()
         fun wait(ms: Long) = ShadowLooper.idleMainLooper(ms, java.util.concurrent.TimeUnit.MILLISECONDS)
         app.show(MainActivity.SETTINGS)
-        app.open.addAll(listOf(SettingsScreen.COLORS, "look:font", "font:Fun", SettingsScreen.RINGING, "Sounds", "Puzzles", SettingsScreen.QUIET))
+        app.open.addAll(listOf(SettingsScreen.COLORS, "look:font", "font:Fun", SettingsScreen.RINGING, SettingsScreen.DEFAULTS, "Puzzles", SettingsScreen.QUIET))
         app.render()
         wait(400)
         fun close(key: String, name: String): Pair<Int, Int> {

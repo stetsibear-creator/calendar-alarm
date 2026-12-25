@@ -25,6 +25,8 @@ class SettingsScreen(private val app: MainActivity) {
         const val ECHO = "Play after dismiss"
         const val QUIET = "Quiet while I touch the screen"
         const val LOG = "Alarm log"
+        const val DEFAULTS = "Default alarm settings"
+        const val CALENDAR_DEFAULTS = "Default calendar alarm settings"
         const val RINGING = "When an alarm rings"
         const val COLORS = "Appearance"
 
@@ -51,8 +53,8 @@ class SettingsScreen(private val app: MainActivity) {
                 }
             }
         }
-        ui.fold(RINGING, RINGING, "Sounds, play after dismiss, lights, puzzles", app.open, app::render) {
-            sound(this)
+        ui.fold(RINGING, RINGING, "Default alarm settings, play after dismiss, lights, puzzles", app.open, app::render) {
+            defaults(this)
             subfold(ECHO, ECHO, app.open, app::render) { echoSettings(app) }
             subfold("Govee lights", "Govee lights", app.open, app::render) { lightSettings(app) }
             subfold("Puzzles", "Puzzles", app.open, app::render, "Quiet time, saved reminders") {
@@ -235,16 +237,33 @@ class SettingsScreen(private val app: MainActivity) {
         }
     }
 
-    private fun sound(ui: Ui) = ui.subfold("Sounds", "Sounds", app.open, app::render) {
-        val current = if (prefs.soundKey in Sounds.ordered(app)) prefs.soundKey else Sounds.builtins[0].key
-        soundList(current, false, { Ring(sound = it, loudness = prefs.loudness) }, app::render) {
-            prefs.soundKey = it
-            app.render()
+    /** Every setting an alarm has, as what a new one starts with. */
+    private fun defaults(ui: Ui) = ui.subfold(DEFAULTS, DEFAULTS, app.open, app::render, "For new alarms only, not a master switch") {
+        val now = prefs.alarmDefault
+        ringRows(now.ring!!, app.alarmRows, app::render, canAgain = true, upNow = 0, usual = true) { prefs.alarmDefault = prefs.alarmDefault.copy(ring = it) }
+        puzzleRow(now.puzzle, now.read, app.alarmRows, app::render, now.ring.quiet, { q ->
+            prefs.alarmDefault = prefs.alarmDefault.let { it.copy(ring = it.ring!!.copy(quiet = q)) }
+        }) { p, r -> prefs.alarmDefault = prefs.alarmDefault.copy(puzzle = p, read = r) }
+    }
+
+    /** The same for calendar alarms, which follow it until they get settings of their own. */
+    private fun calendarDefaults(ui: Ui) = ui.subfold(
+        CALENDAR_DEFAULTS, CALENDAR_DEFAULTS, app.open, app::render, "For calendar alarms without own settings"
+    ) {
+        fun save(change: (CalendarExtras.Extra) -> CalendarExtras.Extra) {
+            prefs.calendarDefault = change(prefs.calendarDefault)
+            app.refreshAsync()
         }
+        val now = prefs.calendarDefault
+        ringRows(now.ring!!, app.calendarRows, app::render) { r -> save { it.copy(ring = r) } }
+        puzzleRow(now.puzzle, now.read, app.calendarRows, app::render, now.ring.quiet, { q ->
+            save { it.copy(ring = it.ring!!.copy(quiet = q)) }
+        }) { p, r -> save { it.copy(puzzle = p, read = r) } }
     }
 
     private fun calendar(ui: Ui) = ui.section(CALENDAR, app.open, app::render) {
         calendars(this)
+        calendarDefaults(this)
         panel("When they ring") {
             switch("Ring when the event starts", prefs.alarmAtStart) {
                 prefs.alarmAtStart = it

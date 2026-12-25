@@ -521,6 +521,9 @@ class AlarmsScreen(private val app: MainActivity) {
                     prefs.tomorrowRing = it
                     AlarmEngine.ensureTomorrow(app)
                 }
+                copyTo(CopyTargets.alarms(app, reminder = false) + loadoutTargets(app), {
+                    CalendarExtras.Extra((prefs.tomorrowRing ?: prefs.usualRing().copy(snoozes = 0)).let { it.copy(up = maxOf(it.up, 0)) })
+                }, puzzle = false) { unsavedWords(app) }
             }
             button("Done", true) { d.dismiss() }
         }.setOnDismissListener { app.render() }
@@ -555,9 +558,10 @@ class AlarmsScreen(private val app: MainActivity) {
             else -> "once"
         }
         var days = old?.days?.takeIf { it != 0 } ?: 0b0111110
-        var puzzle = old?.puzzle ?: ""
-        var read = old?.read ?: emptyList()
-        var ring = old?.let { Ring.of(it, prefs.usualRing()) } ?: prefs.usualRing()
+        val start = prefs.alarmDefault
+        var puzzle = old?.puzzle ?: start.puzzle
+        var read = old?.read ?: start.read
+        var ring = old?.let { Ring.of(it, prefs.usualRing()) } ?: start.ring!!
         val openRows = HashSet<String>()
 
         val plan = old != null && Picking.isPlan(old)
@@ -611,10 +615,18 @@ class AlarmsScreen(private val app: MainActivity) {
             told()
             // The heads-up before leaving is only a notification with sound.
             val chime = plan && old!!.quiet
-            ringRows(ring, openRows, redraw, canAgain = !plan, chime = chime) { ring = it }
+            val upNow = if (plan) UpCheck.old(prefs, old!!.role) else 0
+            ringRows(ring, openRows, redraw, canAgain = !plan, chime = chime, upNow = upNow) { ring = it }
             if (!chime) puzzleRow(puzzle, read, openRows, redraw, ring.quiet, { ring = ring.copy(quiet = it) }) { p, r ->
                 puzzle = p
                 read = r
+            }
+            copyTo(
+                CopyTargets.alarms(app, old?.let { ListOrder.key(it) } ?: "") + loadoutTargets(app),
+                { CalendarExtras.Extra(ring.copy(up = if (ring.up >= 0) ring.up else upNow), puzzle, read) }, puzzle = !chime
+            ) {
+                app.render()
+                unsavedWords(app)
             }
             fun save() {
                 if (plan) {

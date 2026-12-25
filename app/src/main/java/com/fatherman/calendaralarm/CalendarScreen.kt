@@ -27,7 +27,7 @@ class CalendarScreen(private val app: MainActivity) {
             ui.fold("cal:$key", first.title + " (" + list.size + ")", fmt.format(Date(first.eventStart)), app.open, app::render, tag = ui.badge(first.fireAt, true)) {
                 for (a in list) line(ClockFormat("h:mm a").format(Date(a.fireAt)), a.label,
                     SimpleDateFormat("EEE MMM d", Locale.getDefault()).format(Date(a.fireAt)) +
-                        if (a.ring != null || a.puzzle.isNotEmpty() || a.read.isNotEmpty()) " · own settings" else "") {
+                        if (CalendarExtras.has(prefs, a)) " · own settings" else "") {
                     edit(this, "This reminder", a, true)
                 }
                 button(if (list.size == 1) "Alarm settings for this event" else "Alarm settings for all ${list.size}") {
@@ -46,20 +46,24 @@ class CalendarScreen(private val app: MainActivity) {
         val prefs = app.prefs
         val openRows = HashSet<String>()
         val own = CalendarExtras.own(prefs, a, reminder)
-        val parent = (if (reminder) CalendarExtras.whole(prefs, a) else null) ?: CalendarExtras.Extra()
-        val first = own ?: parent
+        val parent = CalendarExtras.full(prefs, if (reminder) CalendarExtras.whole(prefs, a) else null)
+        val first = if (own == null) parent else CalendarExtras.full(prefs, own)
         var now = going ?: first
         var gone = false
         fun change(new: CalendarExtras.Extra) {
             now = new
             gone = false
         }
-        fun ring() = now.ring ?: prefs.usualRing().copy(snoozes = 0)
+        fun ring() = now.ring ?: prefs.calendarDefault.ring!!
         ui.sheet(title) { d, redraw ->
             ringRows(ring(), openRows, redraw) { change(now.copy(ring = it)) }
             puzzleRow(now.puzzle, now.read, openRows, redraw, now.ring?.quiet ?: true, { q ->
                 change(now.copy(ring = ring().copy(quiet = q)))
             }) { p, r -> change(now.copy(puzzle = p, read = r)) }
+            copyTo(CopyTargets.events(app, a), { now.copy(ring = ring()) }) {
+                app.refreshAsync()
+                ""
+            }
             if (own != null && !gone) wideButton(R.drawable.ic_trash, "These settings", "Remove these settings") {
                 now = parent
                 gone = true

@@ -186,11 +186,11 @@ class RingChecksTest {
         assertNull(question())
         // "No wake-up alarm" for that day.
         val list = listOf(AlarmLogic.spent(wake), leave)
-        assertEquals(list, UpCheck.begin(list, listOf(rung(wake)), 5, now, night))
-        assertTrue(UpCheck.waits(UpCheck.begin(list, listOf(rung(wake)), 5, now, "plan:2027-1-13")[0]))
+        assertEquals(list, UpCheck.begin(list, listOf(rung(wake)), now, night) { 5 })
+        assertTrue(UpCheck.waits(UpCheck.begin(list, listOf(rung(wake)), now, "plan:2027-1-13") { 5 }[0]))
         // The group was switched off while it rang.
         val none = listOf(AlarmLogic.spent(wake), leave.copy(enabled = false, held = true))
-        assertEquals(none, UpCheck.begin(none, listOf(rung(wake)), 5, now))
+        assertEquals(none, UpCheck.begin(none, listOf(rung(wake)), now) { 5 })
         Prefs(app).upCheck = false
         off(rung(wake), leave)
         assertFalse(one().enabled)
@@ -216,6 +216,42 @@ class RingChecksTest {
         assertFalse(one(snoozed.id).enabled)
         AlarmEngine.imUp(app, all = true)
         assertFalse(one(snoozed.id).enabled || one().enabled)
+    }
+
+    @Test fun everyAlarmCanAskButNoCalendarAlarm() {
+        val asks = Ring(up = 7)
+        val once = Alarm("rem:1@5", Alarm.SOURCE_REMINDER, "Once", "Reminder", now - min, now - min, ring = asks)
+        off(rung(once))
+        assertEquals(10.0, (one(once.id).fireAt - now) / 60_000.0, 0.2)
+        pass(7 * min)
+        AlarmEngine.sync(app)
+        assertNotNull(question())
+        AlarmEngine.imUp(app)
+        assertEquals("It stays, switched off", listOf(false), list().map { it.enabled })
+        // One that repeats has its next time in the list as well.
+        val clock = AlarmLogic.clockMinutes(once)
+        val daily = Alarm("rem:2@5", Alarm.SOURCE_REMINDER, "Daily", "Every day", now - min, now - min, ring = asks, repeatDays = 1, repeatAt = clock)
+        save(daily)
+        assertTrue(AlarmEngine.startRinging(app, daily.id))
+        assertTrue(AlarmEngine.dismissRinging(app, true))
+        assertEquals(listOf(true, false), list().sortedBy { it.fireAt }.map { UpCheck.waits(it) })
+        pass(7 * min)
+        AlarmEngine.sync(app)
+        pass(3 * min)
+        assertTrue(AlarmEngine.startRinging(app, daily.id))
+        assertEquals("No second series", 2, list().size)
+        assertTrue(AlarmEngine.dismissRinging(app, true))
+        AlarmEngine.imUp(app, all = true)
+        assertEquals(listOf(1), list().map { it.repeatDays })
+        // An early wake-up too, and WAKE UP NOW can have it off.
+        val early = plan(Planner.WAKE, now - min, id = "$night:e").copy(ring = asks)
+        off(rung(early), leave)
+        assertTrue(UpCheck.waits(one(early.id)))
+        off(rung(wake.copy(ring = Ring(up = 0))), leave)
+        assertFalse(one().enabled)
+        val event = Alarm("5_1_2", Alarm.SOURCE_CALENDAR, "Event", "", now - min, now - min, ring = asks)
+        off(rung(event))
+        assertTrue(list().isEmpty())
     }
 
     // ---------- battery ----------

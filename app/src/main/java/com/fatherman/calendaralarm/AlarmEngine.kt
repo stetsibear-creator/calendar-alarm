@@ -102,6 +102,19 @@ object AlarmEngine {
         sync(ctx)
     }
 
+    /** Gives the alarm with this key (see [ListOrder.key]), its snoozed copy included, the settings [e]. */
+    fun restyle(ctx: Context, key: String, e: CalendarExtras.Extra, puzzle: Boolean) {
+        synchronized(lock) {
+            val s = AlarmStore(ctx)
+            s.save(s.load().map {
+                if (ListOrder.key(it) != key || it.ringing) it
+                // Only a notification: nothing to solve.
+                else if (it.quiet || !puzzle) it.copy(ring = e.ring) else it.copy(ring = e.ring, puzzle = e.puzzle, read = e.read)
+            })
+        }
+        sync(ctx)
+    }
+
     /** A folder's master switch. */
     fun switchFolder(ctx: Context, f: Folder, on: Boolean) {
         synchronized(lock) {
@@ -249,12 +262,12 @@ object AlarmEngine {
                 snoozeCount = 0, repeatDays = 0, label = "Still not set"
             )
         }
-        if (prefs.upCheck) keep = UpCheck.begin(keep, ringing, prefs.upMinutes, now, prefs.skipMorning)
+        keep = UpCheck.begin(keep, ringing, now, prefs.skipMorning) { UpCheck.minutes(prefs, it) }
         s.save(keep)
         ringing
     }
 
-    /** "I'm up": the last wake-up alarm does not ring again. */
+    /** "I'm up": the alarm that asked does not ring again. */
     fun imUp(ctx: Context, all: Boolean = false) {
         synchronized(lock) {
             val s = AlarmStore(ctx)

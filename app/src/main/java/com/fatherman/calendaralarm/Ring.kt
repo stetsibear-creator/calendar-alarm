@@ -51,7 +51,9 @@ data class Ring(
     val quiet: Boolean = true,
     /** Brightness of the flashlight in percent, on phones that can dim it. */
     val flash: Int = 100,
-    val echo: Echo = Echo()
+    val echo: Echo = Echo(),
+    /** Minutes until "Are you up?" after it is turned off, 0 is off; -1 is an alarm from before each had its own (see UpCheck). */
+    val up: Int = -1
 ) {
     companion object {
         const val PULSE = "pulse"
