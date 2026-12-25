@@ -42,7 +42,9 @@ data class Alarm(
     /** Id of the folder it is in, or "". */
     val folder: String = "",
     /** It was on when its folder was switched off, so switching the folder on brings it back. */
-    val held: Boolean = false
+    val held: Boolean = false,
+    /** The night countdown runs to it. */
+    val count: Boolean = false
 ) {
     companion object {
         const val SOURCE_CALENDAR = "calendar"

@@ -1,6 +1,7 @@
 package com.fatherman.calendaralarm
 
 import android.view.Gravity
+import android.widget.LinearLayout
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -11,7 +12,6 @@ class TonightScreen(private val app: MainActivity) {
     private val prefs = app.prefs
     private val day = SimpleDateFormat("EEE", Locale.getDefault())
     private val time = ClockFormat("h:mm a")
-    private val dayTime = ClockFormat("EEE h:mm a")
 
     /**
      * "No wake-up alarm" for the coming morning. It only holds for that one: the next day starts with it off again,
@@ -42,20 +42,60 @@ class TonightScreen(private val app: MainActivity) {
     private fun timeColumn(ui: Ui) =
         maxOf(ui.dp(80), ui.label2("", 16f).paint.measureText("12:00 PM").toInt() + ui.dp(12))
 
-    private fun save(new: Loadout) {
-        Loadouts.save(app, new)
+    /** The loadout on screen: as he is changing it, or as saved. */
+    private fun shown(): Loadout {
+        val saved = Loadouts.current(app)
+        return Draft.of(saved) ?: saved
+    }
+
+    private fun unsaved(): Boolean = Loadouts.current(app).let { Draft.of(it) ?: it } != Loadouts.current(app)
+
+    /** Changes of "Edit loadout" wait here until he saves them. */
+    private fun rework(change: (Loadout) -> Loadout) {
+        Draft.keep(change(shown()), Loadouts.current(app))
+    }
+
+    private fun changed(change: (Loadout) -> Loadout) {
+        rework(change)
         app.render()
+    }
+
+    /** What is picked anew each night, at the top, is kept right away and never makes a loadout "Unsaved". */
+    private fun pick(change: (Loadout) -> Loadout) {
+        val saved = Loadouts.current(app)
+        val draft = Draft.of(saved)
+        Loadouts.save(app, change(saved))
+        if (draft != null) Draft.keep(change(draft), change(saved))
+        app.render()
+    }
+
+    private fun saveDraft() {
+        Loadouts.save(app, shown())
+        Draft.clear()
+        app.toast("Loadout saved")
+    }
+
+    /** "Status: Saved", small, at the left. */
+    private fun Ui.status() {
+        val unsaved = unsaved()
+        val words = if (unsaved) "Unsaved" else "Saved"
+        val t = android.text.SpannableString("Status: $words")
+        t.setSpan(
+            android.text.style.ForegroundColorSpan(Theme.fit(if (unsaved) Theme.bad else Theme.good, back)), t.length - words.length, t.length,
+            android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+        )
+        text("", Theme.text, 12.5f).text = t
     }
 
     fun render(ui: Ui) {
         // Catches a changed checkbox.
         Countdown.update(app)
         val all = Loadouts.all(app)
-        val l = Loadouts.current(app)
+        val l = shown()
         val now = System.currentTimeMillis()
-        val somewhere = prefs.somewhere
-        val ready = Planner.nextReady(now, l, l.readyAt, somewhere)
-        val plan = Planner.build(l, ready, somewhere)
+        // After "Start now from", the time at the top is exactly that far away; otherwise it is the next one the clock shows.
+        val ready = Draft.ready.takeIf { it > now && Draft.readyFor == l.id } ?: Planner.nextReady(now, l)
+        val plan = Planner.build(l, ready)
         val saved = AlarmEngine.all(app)
         val editing = app.editingLoadout == l.id
 
@@ -67,67 +107,70 @@ class TonightScreen(private val app: MainActivity) {
             it.setTextColor(Theme.ink(Theme.surface))
             it.setShadowLayer(0f, 0f, 0f, 0)
             it.setPadding(ui.dp(12), ui.dp(5), ui.dp(12), ui.dp(5))
-            it.layoutParams = android.widget.LinearLayout.LayoutParams(-2, -2).also { p -> p.topMargin = ui.dp(8) }
+            it.layoutParams = LinearLayout.LayoutParams(-2, -2).also { p -> p.topMargin = ui.dp(8) }
         }
-        val choices: List<Pair<String, CharSequence>> = all.map { it.id to it.name } +
+        val choices: List<Pair<String, CharSequence>> = all.map { it.id to (if (it.id == l.id) l.name else it.name) } +
             ("" to ui.pictured(R.drawable.ic_add, "New", Theme.ink(Theme.raised), 18))
         ui.chips(choices, l.id, { if (it.isEmpty()) "New loadout" else null }) { id ->
-            if (id.isEmpty()) saveAsNew(ui, l) else {
+            fun go() {
+                Draft.clear()
                 prefs.lastLoadout = id
                 app.editingLoadout = null
                 app.render()
             }
+            when {
+                id.isEmpty() -> saveAsNew(ui, l)
+                id == l.id -> {}
+                unsaved() -> ui.sheet("\"${l.name}\" is not saved") { d, _ ->
+                    button("Save loadout", true) {
+                        d.dismiss()
+                        saveDraft()
+                        go()
+                    }
+                    button("Don't save") {
+                        d.dismiss()
+                        go()
+                    }
+                    closeButton(d)
+                }.setOnDismissListener { app.render() }
+                else -> go()
+            }
         }
 
-        val wake = Planner.wakeAt(l, ready, somewhere)
-        val group = Planner.group(wake)
+        val group = Planner.group(Planner.dayOf(plan))
         // The groups this day already has, by name.
         val there = saved.filter { Picking.isPlan(it) && Planner.sameDay(it.group, group) && !it.ringing }.groupBy { it.group }
         val names = there.map { (g, list) -> "\"" + Picking.night(app, g, list).name + "\"" }.joinToString(" and ")
         val clash = if (there.size == 1) "There's already a $names alarm group for this day" else "There are already $names alarm groups for this day"
-        val future = plan.filter { it.at > now }
-        val past = plan.filter { it.at <= now }
+        val rings = plan.filter { !it.quiet }
+        val past = rings.count { it.at <= now }
+        val asking = Draft.pressed && Draft.readyFor == l.id
 
         ui.heroCard {
             text(l.name, Theme.text, 18f, true)
-            val big = label2(clockText(l.readyAt), 52f, light = true)
+            if (l.longestGap() < Planner.SLEEP) text("No gap of 5 hours or more to sleep", Theme.bad, 14f, true)
+            // The last alarm of the loadout, which rings at the time below it.
+            val last = l.nameOf(l.steps.last())
+            box.addView(fitted(last + " " + dayOf(ready), 31f).also { it.gravity = Gravity.CENTER }, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = dp(6) })
+            val big = label2(clock(ready), 52f, light = true)
             big.gravity = Gravity.CENTER
-            big.contentDescription = "Up and ready by " + clockText(l.readyAt)
+            big.contentDescription = last + " " + clock(ready)
             big.background = pressable(frame(20, Hex.POINTED), Theme.ink(back))
-            big.setOnClickListener { askTime(l.readyAt, "Up and ready by") { save(l.copy(readyAt = it)) } }
-            box.addView(big)
-            note("Up and ready by " + day.format(Date(ready))).gravity = Gravity.CENTER
-            switch("I have to be somewhere (+${hoursText(l.extra)})", somewhere) {
-                prefs.somewhere = it
-                app.render()
-            }
-            innerCard {
-                if (there.isNotEmpty()) text(clash, Theme.bad, 12f, true)
-                text("What will be set (" + future.size + " alarms)", Theme.text, 16f, true)
-                // Past ones stay in the list, with a red X over their time.
-                for (p in plan) {
-                    val gone = p.at <= now
-                    val extras = ArrayList<String>()
-                    if (p.quiet) extras.add("notification with sound")
-                    if (!p.quiet && l.puzzleAt(p.key).isNotEmpty()) extras.add("puzzle: " + Puzzles.name(l.puzzleAt(p.key)))
-                    val r = hrow(6)
-                    r.background = rounded(Theme.surface, 12).apply { setStroke(dp(2), android.graphics.Color.BLACK, Hex.FINE) }
-                    r.setPadding(dp(12), dp(8), dp(10), dp(8))
-                    val row = Ui(act, r, Theme.surface)
-                    val at = row.label2(time.format(Date(p.at)), 16f, Theme.accent)
-                    if (gone) {
-                        // An X drawn over just the time, corner to corner.
-                        at.foreground = Cross(Theme.fit(Theme.bad, Theme.surface), dp(2).toFloat())
-                        at.contentDescription = at.text.toString() + ", past, will not be set"
-                    }
-                    val column = android.widget.LinearLayout(act)
-                    column.addView(at)
-                    r.addView(column, android.widget.LinearLayout.LayoutParams(timeColumn(row), -2))
-                    val col = row.vcolumn(r)
-                    col.addView(row.fitted(p.title, 16f, if (gone) Theme.dim else Theme.text))
-                    if (extras.isNotEmpty()) col.addView(row.label2(extras.joinToString(", "), 13f, Theme.dim))
+            big.setOnClickListener {
+                askTime(minutes(ready), last) { m ->
+                    Draft.stopNow()
+                    pick { it.copy(readyAt = m) }
                 }
             }
+            box.addView(big)
+            startNow(this, l, asking)
+            early(this, l)
+            innerCard {
+                if (there.isNotEmpty()) text(clash, Theme.bad, 12f, true)
+                text("What will be set (" + count(rings.size) + (if (past > 0) ", $past off" else "") + ")", Theme.text, 16f, true)
+                for (p in plan) planned(this, l, p, now)
+            }
+            status()
             fun set(old: Set<String>) {
                 app.askedNight = ""
                 val new = AlarmEngine.addGroup(app, old) { taken ->
@@ -135,20 +178,26 @@ class TonightScreen(private val app: MainActivity) {
                     val alive = taken + free
                     // A deleted group of this day may have left its name behind.
                     prefs.namePlan(free, "", alive)
-                    prefs.noteNight(free, Planner.times(l, ready, somewhere).getValue(Planner.BEDTIME), l.id, alive)
-                    Planner.toAlarms(l, plan, System.currentTimeMillis(), taken = taken)
+                    prefs.noteNight(free, plan.first().at, l.id, alive)
+                    Planner.toAlarms(plan, System.currentTimeMillis(), taken = taken)
                 }
                 // Tomorrow is now set, so it stops asking.
                 AlarmEngine.answeredTomorrow(app)
                 if (prefs.skipMorning.isNotEmpty()) prefs.skipMorning = ""
                 AlarmEngine.ensureTomorrow(app)
                 prefs.lastLoadout = l.id
-                app.toast("${new.size} alarms set")
+                Draft.offer = unsaved()
+                Draft.stopNow()
+                app.toast(count(new.count { !it.quiet && it.enabled }) + " set")
                 app.render()
             }
             // Asked about exactly this; anything changed since then asks anew.
-            val night = "$l|$ready|$somewhere|${there.keys}"
-            if (there.isEmpty() || app.askedNight != night) button("Set these ${future.size} alarms", true) {
+            val night = "$l|$ready|${there.keys}"
+            if (asking) {
+                // The time above is not settled until he confirms it.
+                val wait = button("Set these " + count(rings.size), true) { app.toast("Press Confirm first") }
+                wait.alpha = 0.4f
+            } else if (there.isEmpty() || app.askedNight != night) button("Set these " + count(rings.size), true) {
                 if (there.isEmpty()) set(emptySet()) else {
                     app.askedNight = night
                     app.render()
@@ -163,6 +212,10 @@ class TonightScreen(private val app: MainActivity) {
                     app.render()
                 }
             }
+            if (Draft.offer && unsaved()) button("Save these loadout settings") {
+                saveDraft()
+                app.render()
+            }
         }
 
         ui.card {
@@ -171,195 +224,351 @@ class TonightScreen(private val app: MainActivity) {
                 app.render()
             }
             foldHead("Edit loadout", "", editing) { toggle() }
-            if (editing) settings(this, l, ready, somewhere, all.size)
+            if (editing) settings(this, l, ready, all.size)
             closeTab(box, "loadout:edit", "Edit loadout", editing) { toggle() }
         }
     }
 
-    /** A new loadout starts from the one on screen, with the normal alarm names. */
+    private fun count(n: Int) = if (n == 1) "1 alarm" else "$n alarms"
+
+    private fun clock(at: Long) = clockText(minutes(at))
+
+    private fun minutes(at: Long): Int = java.util.Calendar.getInstance().let {
+        it.timeInMillis = at
+        it.get(java.util.Calendar.HOUR_OF_DAY) * 60 + it.get(java.util.Calendar.MINUTE)
+    }
+
+    /** "Fri", or "Jan 4" when a weekday alone would be unclear. */
+    private fun dayOf(at: Long): String =
+        if (at - System.currentTimeMillis() > 7 * 24 * AlarmLogic.HOUR) SimpleDateFormat("MMM d", Locale.getDefault()).format(Date(at)) else day.format(Date(at))
+
+    /**
+     * Fills in the time above so that the picked alarm is right now and the last one comes as long after it as in the loadout.
+     * The first press fills it in, the second confirms it. Two quick taps, or none picked yet, choose the alarm.
+     */
+    private fun startNow(ui: Ui, l: Loadout, asking: Boolean) = with(ui) {
+        val from = l.step(l.from)
+        fun choose() {
+            sheet("Start now from") { d, _ ->
+                for (s in l.steps.dropLast(1)) setting(l.nameOf(s), hoursText(l.toEnd(s.id)), "") {
+                    d.dismiss()
+                    Draft.stopNow()
+                    pick { it.copy(from = s.id) }
+                }
+                closeButton(d)
+            }
+        }
+        fun fill(pressed: Boolean) {
+            val at = Planner.readyFrom(System.currentTimeMillis(), l)
+            Draft.ready = at
+            Draft.readyFor = l.id
+            Draft.pressed = pressed
+            pick { it.copy(readyAt = minutes(at)) }
+        }
+        val words = when {
+            from == null -> "Start now from\u2026"
+            asking -> "Confirm"
+            else -> "Start now from " + l.nameOf(from) + " (" + hoursText(l.toEnd(from.id)) + ")"
+        }
+        val b = button(words, asking) {
+            val t = android.os.SystemClock.uptimeMillis()
+            val twice = t - Draft.tapped < 400L
+            Draft.tapped = t
+            when {
+                from == null -> choose()
+                twice -> {
+                    // The first of the two taps had already filled in the time.
+                    Draft.undoFill()?.let { old -> pick { it.copy(readyAt = old) } }
+                    choose()
+                }
+                else -> {
+                    if (!asking) Draft.before = l.readyAt
+                    fill(!asking)
+                }
+            }
+        }
+        b.setOnLongClickListener {
+            choose()
+            true
+        }
+    }
+
+    /** "Be early" with its minutes in a box, and its switch. */
+    private fun early(ui: Ui, l: Loadout) = with(ui) {
+        val r = hrow(8)
+        r.addView(label2("Be early", 16f), LinearLayout.LayoutParams(0, -2, 1f))
+        val t = label2(hoursText(l.early), 16f, Theme.ink(Theme.field))
+        t.setTextColor(Theme.ink(Theme.field))
+        t.gravity = Gravity.CENTER
+        t.minWidth = dp(84)
+        t.setPadding(dp(12), dp(10), dp(12), dp(10))
+        t.background = pressable(outlined(Theme.field, 12, fine = true), Theme.ink(Theme.field))
+        t.contentDescription = "Minutes to be early, " + hoursText(l.early)
+        t.setOnClickListener {
+            askNumber("Be early (minutes)", l.early, 1, 240, listOf(5, 10, 15, 30)) { n -> settled { it.copy(early = n, beEarly = true) } }
+        }
+        r.addView(t, LinearLayout.LayoutParams(-2, -2).also { it.marginEnd = dp(12) })
+        r.addView(bareSwitch(l.beEarly, "Be early") { on -> settled { it.copy(beEarly = on) } })
+    }
+
+    /** A change that keeps the alarms counted from now where they are: only the time at the top moves. */
+    private fun settled(change: (Loadout) -> Loadout) {
+        val before = shown().lead
+        val now = Draft.ready > 0 && Draft.readyFor == shown().id
+        if (now) Draft.ready += (change(shown()).lead - before) * AlarmLogic.MINUTE
+        pick { x -> change(x).let { if (now) it.copy(readyAt = minutes(Draft.ready)) else it } }
+    }
+
+    /** One line of "What will be set". */
+    private fun planned(ui: Ui, l: Loadout, p: Planned, now: Long) = with(ui) {
+        val gone = p.at <= now
+        val extras = ArrayList<String>()
+        if (p.quiet) extras.add("notification")
+        if (!p.quiet && p.step.puzzle.isNotEmpty()) extras.add("puzzle: " + Puzzles.name(p.step.puzzle))
+        if (gone) extras.add("off, already past")
+        val r = hrow(6)
+        r.background = rounded(Theme.surface, 12).apply { setStroke(dp(2), android.graphics.Color.BLACK, Hex.FINE) }
+        r.setPadding(dp(12), dp(8), dp(10), dp(8))
+        val row = Ui(act, r, Theme.surface)
+        val at = row.label2(time.format(Date(p.at)), 16f, Theme.accent)
+        // An X drawn over just the time, corner to corner.
+        if (gone) at.foreground = Cross(Theme.fit(Theme.bad, Theme.surface), dp(2).toFloat())
+        val column = LinearLayout(act)
+        column.addView(at)
+        r.addView(column, LinearLayout.LayoutParams(timeColumn(row), -2))
+        val col = row.vcolumn(r)
+        col.addView(row.fitted(p.title, 16f, if (gone) Theme.dim else Theme.text))
+        if (extras.isNotEmpty()) col.addView(row.label2(extras.joinToString(", "), 13f, Theme.dim))
+    }
+
+    /** A new loadout starts from the one on screen, with the normal alarm names and no countdowns. */
     private fun saveAsNew(ui: Ui, from: Loadout) = ui.askText("Name for the new loadout", "") { name ->
         if (name.isEmpty()) return@askText
-        val new = from.copy(id = UUID.randomUUID().toString(), name = name, names = emptyMap())
+        val new = from.copy(id = UUID.randomUUID().toString(), name = name, from = "", steps = from.steps.map {
+            it.copy(name = if (it.role == Planner.ADDED) it.name else "", count = false)
+        })
         Loadouts.save(app, new)
+        Draft.clear()
         prefs.lastLoadout = new.id
         app.editingLoadout = new.id
         app.render()
     }
 
-    /** Everything a loadout holds: its name, its numbers, and the chain from getting ready for bed to leaving. */
-    private fun settings(ui: Ui, l: Loadout, ready: Long, somewhere: Boolean, count: Int) = with(ui) {
+    /** Everything a loadout holds: its name and its alarms in order, with the time between them. */
+    private fun settings(ui: Ui, l: Loadout, ready: Long, count: Int) = with(ui) {
         setting("Name", l.name) {
-            askText("Loadout name", l.name) { if (it.isNotEmpty()) save(l.copy(name = it)) }
+            askText("Loadout name", l.name) { n -> if (n.isNotEmpty()) changed { it.copy(name = n) } }
         }
-        fun Ui.minutes(name: String, value: Int, min: Int, max: Int, presets: List<Int>, set: (Int) -> Loadout) =
-            setting(name, if (value == 0) "Off" else hoursText(value)) {
-                askNumber("$name (minutes)", value, min, max, presets) { save(set(it)) }
-            }
-        minutes("Extra when you have to be somewhere", l.extra, 0, 600, listOf(10, 15, 30, 45)) { l.copy(extra = it) }
-        minutes("Be early", l.early, 0, 120, listOf(0, 5, 10, 15)) { l.copy(early = it) }
-        label("COUNTDOWN NOTIFICATION")
-        for (key in Planner.counted) if (key == Planner.WAKE_FINAL || key !in l.removed)
-            check("Until " + l.nameOf(key), key in l.countTo) { save(l.copy(countTo = if (it) l.countTo + key else l.countTo - key)) }
-
         label("THE ALARMS IN ORDER")
-        val times = Planner.times(l, ready, somewhere)
-        val steps = l.steps()
-        val mine = l.added.sortedBy { times.getValue(it.key) }.toMutableList()
-
-        fun Ui.step(key: String) {
-            if (key !in steps) return
-            val extras = ArrayList<String>()
-            l.added.firstOrNull { it.key == key }?.let { extras.add(nearText(l, it)) }
-            if (key == Planner.LEAVE_SOON) extras.add("notification with sound")
-            l.puzzleAt(key).takeIf { it.isNotEmpty() && key != Planner.LEAVE_SOON }?.let { extras.add("puzzle: " + Puzzles.name(it)) }
-            val r = hrow(8)
-            r.background = pressable(frame(14), Theme.ink(back))
-            r.minimumHeight = dp(56)
-            r.setPadding(dp(12), dp(6), dp(10), dp(6))
-            r.addView(label2(time.format(Date(times.getValue(key))), 16f, Theme.accent), android.widget.LinearLayout.LayoutParams(timeColumn(this), -2))
-            val col = vcolumn(r)
-            col.addView(label2(l.nameOf(key), 16f))
-            if (extras.isNotEmpty()) col.addView(label2(extras.joinToString(" \u00B7 "), 13f, Theme.dim))
-            r.addView(label2("\u203A", 22f, Theme.dim))
-            r.setOnClickListener { stepSheet(this, key) }
-        }
-        /** The time between two alarms. His own alarms that fall before [next] are shown first. */
-        fun Ui.gap(next: String, title: String, words: String, kind: String, minutes: Int, min: Int, max: Int, set: (Int) -> Loadout) {
-            while (mine.isNotEmpty() && times.getValue(mine[0].key) < times.getValue(next)) step(mine.removeAt(0).key)
-            val b = button("\u2193   " + hoursText(minutes) + " " + words) { askGap(title, kind, minutes, min, max) { save(set(it)) } }
-            b.textSize = 16f
-            b.minHeight = dp(52)
-            b.minimumHeight = b.minHeight
-        }
+        val times = Planner.times(l, ready)
         innerCard {
-            while (mine.isNotEmpty() && times.getValue(mine[0].key) < times.getValue(Planner.BED_WARN)) step(mine.removeAt(0).key)
-            step(Planner.BED_WARN)
-            if (Planner.BED_WARN in steps) gap(Planner.BED_WIND, l.nameOf(Planner.BED_WARN), "until " + l.nameOf(Planner.BED_WIND),
-                Planner.BED_WARN, l.windWarn, 1, 240) { l.copy(windWarn = it) }
-            step(Planner.BED_WIND)
-            if (Planner.BED_WARN in steps || Planner.BED_WIND in steps) gap(Planner.BEDTIME, l.nameOf(Planner.BED_WIND),
-                "until " + l.nameOf(Planner.BEDTIME), Planner.BED_WIND, l.wind, 0, 240) { l.copy(wind = it) }
-            step(Planner.BEDTIME)
-            gap(if (l.warnGaps.isEmpty()) Planner.WAKE_FINAL else Planner.warning(0), "Time asleep", "asleep",
-                Planner.BEDTIME, l.sleep, 30, 960) { l.copy(sleep = it) }
-            l.warnGaps.forEachIndexed { i, g ->
-                step(Planner.warning(i))
-                val next = if (i + 1 < l.warnGaps.size) Planner.warning(i + 1) else Planner.WAKE_FINAL
-                gap(next, l.nameOf(Planner.warning(i)), "until " + l.nameOf(next), Planner.WAKE, g, 1, 240) { n ->
-                    l.copy(warnGaps = l.warnGaps.mapIndexed { j, x -> if (i == j) n else x })
+            for ((_, minutes) in Draft.lost) text("The deleted gap was " + hoursText(minutes) + " long", Theme.warn, 14f, true)
+            l.steps.forEachIndexed { i, s ->
+                step(this, l, s, times.getValue(s.id))
+                if (i < l.steps.size - 1) {
+                    val next = l.nameOf(l.steps[i + 1])
+                    val b = button("\u2193   " + hoursText(s.gap) + " until " + next) {
+                        // He has seen it now.
+                        Draft.lost.removeAll { it.first == s.id || l.step(it.first) == null }
+                        askGap("Until $next", s.gap, 0, 960) { n ->
+                            changed {
+                                // With no time after it, the heads-up has nothing to announce.
+                                if (n == 0 && s.id == Planner.LEAVE_SOON) it.gone(s.id) else it.change(s.id) { x -> x.copy(gap = n) }
+                            }
+                        }
+                    }
+                    b.textSize = 16f
+                    b.minHeight = dp(52)
+                    b.minimumHeight = b.minHeight
                 }
             }
-            step(Planner.WAKE_FINAL)
-            gap(if (Planner.LEAVE_SOON in steps) Planner.LEAVE_SOON else Planner.LEAVE, "Getting ready",
-                "getting ready" + (if (somewhere && l.extra > 0) " + ${hoursText(l.extra)} extra" else ""),
-                Planner.READY, l.getReady, 0, 480) { l.copy(getReady = it) }
-            step(Planner.LEAVE_SOON)
-            if (Planner.LEAVE_SOON in steps) gap(Planner.LEAVE, l.nameOf(Planner.LEAVE_SOON), "until " + l.nameOf(Planner.LEAVE),
-                Planner.LEAVE_SOON, l.leaveWarn, 1, 240) { l.copy(leaveWarn = it) }
-            step(Planner.LEAVE)
-            while (mine.isNotEmpty()) step(mine.removeAt(0).key)
-            wideButton(R.drawable.ic_add, "Add alarm", main = true) { addStep(this, l) }
+            wideButton(R.drawable.ic_add, "Add alarm", main = true) { addStep(this) }
+        }
+        if (unsaved()) wideButton(R.drawable.ic_undo, "Undo changes") {
+            Draft.clear()
+            app.render()
         }
         wideButton(R.drawable.ic_copy, "Save as new", "Save as a new loadout") { saveAsNew(this, l) }
         wideButton(R.drawable.ic_trash, "Delete loadout") {
             if (count == 1) app.toast("Keep at least one loadout")
             else confirm("Delete the loadout \"${l.name}\"? Alarms already set stay.", "Delete") {
+                Draft.clear()
                 Loadouts.delete(app, l.id)
                 app.editingLoadout = null
                 app.render()
             }
         }
         button("Save loadout", true) {
-            app.toast("Loadout saved")
+            saveDraft()
             app.editingLoadout = null
             app.render()
         }
+        status()
     }
 
-    private fun nearText(l: Loadout, a: Added): String =
-        hoursText(kotlin.math.abs(a.minutes)) + (if (a.minutes < 0) " before " else " after ") + l.nameOf(a.near)
-
-    /** Another warning, a deleted alarm put back, or one of his own. */
-    private fun addStep(ui: Ui, l: Loadout) = ui.sheet("Add an alarm") { d, _ ->
-        wideButton(R.drawable.ic_add, "Wake-up warning") {
-            d.dismiss()
-            save(l.copy(warnGaps = l.warnGaps + Planner.WARNING_GAP))
-        }
-        for (key in Planner.stepNames.keys) if (key in l.removed) wideButton(R.drawable.ic_undo, l.nameOf(key), "Put back " + l.nameOf(key)) {
-            d.dismiss()
-            save(l.copy(removed = l.removed - key))
-        }
-        wideButton(R.drawable.ic_add, "My own alarm", main = true) {
-            d.dismiss()
-            val a = Added(UUID.randomUUID().toString().take(8), "My alarm")
-            save(l.copy(added = l.added + a))
-            stepSheet(ui, a.key)
-        }
-        closeButton(d)
+    /** One alarm in "Edit loadout". A notification has its switch right here. */
+    private fun step(ui: Ui, l: Loadout, s: Step, at: Long) = with(ui) {
+        val extras = ArrayList<String>()
+        if (s.notify) extras.add("notification")
+        if (!s.notify && s.puzzle.isNotEmpty()) extras.add("puzzle: " + Puzzles.name(s.puzzle))
+        if (s.count) extras.add("countdown")
+        val r = hrow(8)
+        r.background = pressable(frame(14), Theme.ink(back))
+        r.minimumHeight = dp(56)
+        r.setPadding(dp(12), dp(6), dp(10), dp(6))
+        r.addView(label2(time.format(Date(at)), 16f, Theme.accent), LinearLayout.LayoutParams(timeColumn(this), -2))
+        val col = vcolumn(r)
+        col.addView(label2(l.nameOf(s), 16f))
+        if (extras.isNotEmpty()) col.addView(label2(extras.joinToString(" \u00B7 "), 13f, Theme.dim))
+        if (s.notify) r.addView(bareSwitch(s.on, l.nameOf(s) + " on or off") { on -> changed { it.change(s.id) { x -> x.copy(on = on) } } })
+        else r.addView(label2("\u203A", 22f, Theme.dim))
+        r.setOnClickListener { stepSheet(this, s.id) }
     }
 
-    /** One alarm of the loadout: its name, its settings, and for his own ones when it rings. */
-    private fun stepSheet(ui: Ui, key: String) {
-        val chime = key == Planner.LEAVE_SOON
+    /** What to add, and between which two of the alarms he has now. */
+    private fun addStep(ui: Ui) {
+        // Normal alarms this loadout does not have, one more warning, or one of his own.
+        val l = shown()
+        val kinds = listOf(Planner.ADDED, Planner.WAKE) + Planner.stepNames.keys.filter { k -> l.steps.none { it.id == k } }
+        fun words(kind: String) = when (kind) {
+            Planner.ADDED -> "My own alarm"
+            Planner.WAKE -> "Wake-up warning"
+            else -> Planner.stepNames.getValue(kind)
+        }
+        var kind = Planner.ADDED
+        var name = ""
+        var notify = false
+        ui.sheet("Add an alarm") { d, redraw ->
+            label("1. WHICH ALARM")
+            chips(kinds.map { it to words(it) }, kind) {
+                kind = it
+                notify = it == Planner.LEAVE_SOON
+                redraw()
+            }
+            if (kind == Planner.ADDED) setting("Name", name.ifEmpty { "My alarm" }) {
+                askText("Alarm name", name) {
+                    name = it
+                    redraw()
+                }
+            }
+            chips(listOf(false to "Alarm", true to "Notification"), notify) {
+                notify = it
+                redraw()
+            }
+            label("2. TAP WHERE IT GOES")
+            fun put(at: Int) {
+                val id = if (kind == Planner.ADDED || kind == Planner.WAKE) kind + "#" + UUID.randomUUID().toString().take(8) else kind
+                val new = Step(id, if (kind == Planner.ADDED) name.ifEmpty { "My alarm" } else "", notify = notify, puzzle = if (kind == Planner.WAKE_FINAL) Puzzles.MATH else "")
+                d.dismiss()
+                changed { it.with(new, at) }
+            }
+            for (i in 0..l.steps.size) {
+                button("+   here") { put(i) }.let {
+                    it.contentDescription = if (i == 0) "Before " + l.nameOf(l.steps[0]) else "After " + l.nameOf(l.steps[i - 1])
+                    it.textSize = 15f
+                    it.minHeight = dp(44)
+                    it.minimumHeight = it.minHeight
+                }
+                if (i < l.steps.size) text(l.nameOf(l.steps[i]), Theme.text, 16f).gravity = Gravity.CENTER
+            }
+            closeButton(d)
+        }
+    }
+
+    /** One alarm of the loadout: its name, whether it rings or only notifies, its countdown and its settings. */
+    private fun stepSheet(ui: Ui, id: String) {
         val openRows = HashSet<String>()
-        ui.sheet(Loadouts.current(app).nameOf(key)) { d, redraw ->
-            val l = Loadouts.current(app)
-            fun change(edit: (Loadout) -> Loadout) = Loadouts.save(app, edit(Loadouts.current(app)))
+        fun name() = shown().let { l -> l.step(id)?.let { l.nameOf(it) } ?: "" }
+        ui.sheet(name()) { d, redraw ->
+            val l = shown()
+            val s = l.step(id) ?: return@sheet
+            fun change(edit: (Step) -> Step) = rework { it.change(id, edit) }
             val usual = prefs.usualRing()
-            fun ringFor(from: Loadout, k: String) =
-                from.ringAt(k) ?: if (k == Planner.WAKE_FINAL) usual.copy(snoozes = 0) else usual
-            setting("Name", l.nameOf(key)) {
-                askText("Alarm name (empty = normal name)", l.nameOf(key)) { name ->
-                    change { x ->
-                        val own = x.added.any { it.key == key }
-                        if (own) x.copy(added = x.added.map { if (it.key == key && name.isNotEmpty()) it.copy(name = name) else it })
-                        // Leaving the normal name as it is must not freeze "1/5" in it.
-                        else x.copy(names = if (name.isEmpty() || name == x.copy(names = x.names - key).nameOf(key)) x.names - key else x.names + (key to name))
-                    }
+            fun ringOf(x: Step) = x.ring ?: if (x.role == Planner.WAKE_FINAL) usual.copy(snoozes = 0) else usual
+            setting("Name", l.nameOf(s)) {
+                askText("Alarm name (empty = normal name)", l.nameOf(s)) { new ->
+                    // Leaving the normal name as it is must not freeze "1/5" in it.
+                    change { it.copy(name = if (new.isEmpty() || new == l.normalName(s)) (if (s.role == Planner.ADDED) s.name else "") else new) }
                     redraw()
                 }
             }
-            val own = l.added.firstOrNull { it.key == key }
-            if (own != null) {
-                fun move(new: Added) {
-                    change { x -> x.copy(added = x.added.map { if (it.key == key) new else it }) }
-                    redraw()
-                }
-                label("WHEN IT RINGS")
-                button(hoursText(kotlin.math.abs(own.minutes))) {
-                    askGap("How long", Planner.ADDED, kotlin.math.abs(own.minutes), 1, 960) {
-                        move(own.copy(minutes = if (own.minutes < 0) -it else it))
-                    }
-                }
-                chips(listOf(false to "After", true to "Before"), own.minutes < 0) { before ->
-                    move(own.copy(minutes = kotlin.math.abs(own.minutes) * if (before) -1 else 1))
-                }
-                chips(Planner.stepNames.keys.map { it to l.nameOf(it) }, own.near) { move(own.copy(near = it)) }
+            chips(listOf(false to "Alarm", true to "Notification"), s.notify) { n ->
+                change { it.copy(notify = n, on = true) }
+                redraw()
             }
+            check("Countdown notification", s.count) { on -> change { it.copy(count = on) } }
             // Read again each time: a volume change saves without drawing this anew.
-            ringRows(ringFor(l, key), openRows, redraw, chime = chime) { r -> change { it.copy(rings = it.rings + (key to r)) } }
-            if (!chime) puzzleRow(l.puzzleAt(key), l.readsAt(key), openRows, redraw, ringFor(l, key).quiet, { q ->
-                change { it.copy(rings = it.rings + (key to ringFor(it, key).copy(quiet = q))) }
-            }) { p, r ->
-                change { it.copy(puzzles = it.puzzles + (key to p), reads = it.reads + (key to r)) }
-            }
+            fun now() = shown().step(id) ?: s
+            ringRows(ringOf(s), openRows, redraw, chime = s.notify) { r -> change { it.copy(ring = r) } }
+            if (!s.notify) puzzleRow(s.puzzle, s.read, openRows, redraw, ringOf(s).quiet, { q ->
+                change { it.copy(ring = ringOf(now()).copy(quiet = q)) }
+            }) { p, r -> change { it.copy(puzzle = p, read = r) } }
             wideButton(R.drawable.ic_copy, "Sound settings to all", "Copy sound settings to all alarms here") {
-                val now = Loadouts.current(app)
-                val from = ringFor(now, key)
-                val keys = now.steps()
-                Loadouts.save(app, now.copy(rings = now.rings + keys.associateWith { ringFor(now, it).withOutputOf(from) }))
-                app.toast("Copied to all ${keys.size} alarms. Snooze and Play after dismiss were not copied.")
+                val from = ringOf(now())
+                rework { x -> x.copy(steps = x.steps.map { it.copy(ring = ringOf(it).withOutputOf(from)) }) }
+                app.toast("Copied to all ${l.steps.size} alarms. Snooze and Play after dismiss were not copied.")
             }
             val buttons = ArrayList<Choice>()
-            if (key != Planner.WAKE_FINAL) buttons.add(Choice(R.drawable.ic_trash, "", "Delete this alarm") {
-                confirm("Delete \"${l.nameOf(key)}\" from this loadout?", "Delete") {
+            if (l.steps.size > 1) buttons.add(Choice(R.drawable.ic_trash, "", "Delete this alarm") {
+                confirm("Delete \"${l.nameOf(s)}\" from this loadout?", "Delete") {
                     d.dismiss()
-                    save(Loadouts.current(app).without(key))
+                    changed { it.gone(id) }
                 }
             })
-            buttons.add(Choice(0, "Save loadout", main = true) { d.dismiss() })
+            buttons.add(Choice(0, "Done", main = true) { d.dismiss() })
             pictureRow(*buttons.toTypedArray(), high = 56)
         }.setOnDismissListener { app.render() }
+    }
+
+    /** Deletes an alarm and remembers a long gap that went with it, to say so above the list. */
+    private fun Loadout.gone(id: String): Loadout {
+        val i = steps.indexOfFirst { it.id == id }
+        val near = steps.getOrNull(i - 1)?.id ?: ""
+        for (g in gapsAround(id)) if (g > 120) Draft.lost.add(near to g)
+        return without(id)
+    }
+}
+
+/** What he is changing on the Tonight screen. It lives until the app is closed. */
+private object Draft {
+    private var loadout: Loadout? = null
+    /** Long gaps that were deleted: the alarm before them and their minutes. */
+    val lost = ArrayList<Pair<String, Int>>()
+    /** Alarms were set from changes that are not saved. */
+    var offer = false
+
+    /** The moment the last alarm is for after "Start now from", or 0, and the loadout that was for. */
+    var ready = 0L
+    var readyFor = ""
+    /** Filled in, waiting for "Confirm". */
+    var pressed = false
+    var tapped = 0L
+    /** The time that was at the top before the first press. */
+    var before = -1
+
+    fun of(saved: Loadout) = loadout?.takeIf { it.id == saved.id }
+
+    fun keep(new: Loadout, saved: Loadout) {
+        loadout = new.takeIf { it != saved }
+    }
+
+    fun stopNow() {
+        ready = 0L
+        pressed = false
+        before = -1
+    }
+
+    fun undoFill(): Int? {
+        val old = before.takeIf { it >= 0 }
+        stopNow()
+        return old
+    }
+
+    fun clear() {
+        loadout = null
+        offer = false
+        lost.clear()
+        stopNow()
     }
 }
 

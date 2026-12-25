@@ -423,6 +423,47 @@ class ScreenShots {
         app.editingLoadout = Loadouts.current(app).id
         app.render()
         shot("b_loadout_edit", 5600)
+        // The first press of "Start now from" fills in the time, the second settles it; until then nothing can be set.
+        Loadouts.save(app, Loadouts.current(app).copy(from = Planner.BEDTIME))
+        app.render()
+        tap("Start now from")
+        shot("b_now_confirm", 2600)
+        tap("Set these")
+        org.junit.Assert.assertTrue(nights().isEmpty())
+        ShadowLooper.idleMainLooper(600, java.util.concurrent.TimeUnit.MILLISECONDS)
+        tap("Confirm")
+        tap("Set these")
+        org.junit.Assert.assertEquals(1, nights().size)
+        org.junit.Assert.assertEquals(listOf(Planner.BED_WARN, Planner.BED_WIND, Planner.BEDTIME), AlarmEngine.all(app).filter { Picking.isPlan(it) && !it.enabled }.map { it.role })
+        app.show(MainActivity.ALARMS)
+        app.open.add(nights().single())
+        app.render()
+        shot("b_now_list", 3400)
+        AlarmStore(app).save(emptyList())
+        app.show(MainActivity.TONIGHT)
+        // A deleted alarm next to the night's long gap: told in orange and red, and not saved until he says so.
+        fun row(words: String) {
+            var v: android.view.View = find(app.window.decorView) { it.text.toString() == words }!!
+            while (!v.hasOnClickListeners()) v = v.parent as android.view.View
+            v.performClick()
+        }
+        fun top() = org.robolectric.shadows.ShadowDialog.getLatestDialog()
+        row("Sleep time")
+        save(top().window!!.decorView, "b_step", 2600)
+        fun trash(v: android.view.View): android.view.View? = if (v.contentDescription == "Delete this alarm") v else
+            (v as? android.view.ViewGroup)?.let { g -> (0 until g.childCount).firstNotNullOfOrNull { trash(g.getChildAt(it)) } }
+        trash(top().window!!.decorView)!!.performClick()
+        find(top().window!!.decorView) { it.text.toString() == "Delete" }!!.performClick()
+        ShadowLooper.idleMainLooper()
+        app.render()
+        shot("b_gap_lost", 5600)
+        org.junit.Assert.assertNotNull(Loadouts.current(app).step(Planner.BEDTIME))
+        tap("Add alarm")
+        save(top().window!!.decorView, "b_add_step", 3400)
+        top().dismiss()
+        find(app.window.decorView) { it.text.toString().contains("until Get in bed") }!!.performClick()
+        save(top().window!!.decorView, "b_gap", 1700)
+        top().dismiss()
         app.editingLoadout = null
         app.show(MainActivity.ALARMS)
         // The hour 12 as 00, in the list, the wheels and a notification, which also has his icon.

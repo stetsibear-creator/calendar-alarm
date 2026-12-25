@@ -222,11 +222,16 @@ class Prefs(context: Context) {
         get() = sp.getString("reminders", "") ?: ""
         set(v) { sp.edit().putString("reminders", v).apply() }
 
-    /** The five quick times for one kind of gap (see Planner.quickTimes). */
-    fun quickTimes(kind: String): List<Int> =
-        ids("quick_$kind").mapNotNull { it.toIntOrNull() }.takeIf { it.size == 5 } ?: Planner.quickTimes.getValue(kind)
+    /** The quick times for the gaps of all loadouts. */
+    var quickTimes: List<Int>
+        get() = ids("quickGaps").mapNotNull { it.toIntOrNull() }.takeIf { it.size == Planner.quickTimes.size } ?: Planner.quickTimes
+        set(v) = sp.edit().putString("quickGaps", v.joinToString(",")).apply()
 
-    fun setQuickTimes(kind: String, times: List<Int>) = sp.edit().putString("quick_$kind", times.joinToString(",")).apply()
+    /** The loadouts as they were before build 69 wrote them in a new way, in case something is missing. */
+    var loadoutsBefore: String
+        get() = sp.getString("loadoutsBefore", "") ?: ""
+        set(v) { sp.edit().putString("loadoutsBefore", v).apply() }
+
 
     private fun ids(key: String) = (sp.getString(key, "") ?: "").split(',').filter { it.isNotEmpty() }
 
@@ -292,11 +297,6 @@ class Prefs(context: Context) {
     var skipMorning: String
         get() = sp.getString("skipMorning", "") ?: ""
         set(v) { sp.edit().putString("skipMorning", v).apply() }
-
-    /** "I have to be somewhere": adds the loadout's extra getting-ready time. */
-    var somewhere: Boolean
-        get() = sp.getBoolean("somewhere", arriveMinutes >= 0)
-        set(v) { sp.edit().putBoolean("somewhere", v).apply() }
 
     var scheme: String
         get() = sp.getString("scheme", "") ?: ""

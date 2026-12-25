@@ -256,7 +256,8 @@ object AlarmEngine {
     /** True once the coming morning has its alarms, or he said it gets none. */
     fun covered(ctx: Context, list: List<Alarm>, now: Long): Boolean {
         val morning = Planner.comingMorning(now)
-        return Prefs(ctx).skipMorning == morning || list.any { it.role == Planner.WAKE_FINAL && Planner.sameDay(it.group, morning) && it.enabled }
+        return Prefs(ctx).skipMorning == morning || list.filter { it.source == Alarm.SOURCE_PLAN && Planner.sameDay(it.group, morning) }
+            .groupBy { it.group }.values.any { Planner.mainOf(it)?.enabled == true }
     }
 
     fun answeredTomorrow(ctx: Context) {

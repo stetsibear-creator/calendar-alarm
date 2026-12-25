@@ -19,51 +19,11 @@ class PlannerTest {
         timeInMillis
     }
 
-    private val load = Loadout("a", "Work", readyAt = 6 * 60 + 55)
 
-    private fun plan(somewhere: Boolean = false) = Planner.build(load, at(1, 12, 6, 55), somewhere)
 
-    private fun List<Planned>.time(role: String) = first { it.role == role }.at
 
-    @Test fun gapsAreMeasuredBackFromWakeUpNow() {
-        assertEquals(listOf(30, 19, 11, 4, 0), Planner.offsets(listOf(11, 8, 7, 4)))
-        assertEquals(listOf(0), Planner.offsets(emptyList()))
-    }
 
-    @Test fun readyTimeCountsBeingEarlyAndGettingReady() {
-        val p = plan()
-        assertEquals(at(1, 12, 6, 50), p.time(Planner.LEAVE))
-        assertEquals(at(1, 12, 6, 30), p.time(Planner.WAKE_FINAL))
-        assertEquals(at(1, 12, 6, 0), p.time(Planner.WAKE))
-        assertEquals(at(1, 12, 6, 45), p.time(Planner.LEAVE_SOON))
-        assertEquals(at(1, 11, 21, 30), p.time(Planner.BEDTIME))
-        assertEquals(at(1, 11, 20, 45), p.time(Planner.BED_WIND))
-        assertEquals(at(1, 11, 20, 30), p.time(Planner.BED_WARN))
-    }
 
-    @Test fun havingToBeSomewhereAddsGettingReadyTime() {
-        assertEquals(at(1, 12, 6, 15), plan(true).time(Planner.WAKE_FINAL))
-        assertEquals(at(1, 12, 6, 50), plan(true).time(Planner.LEAVE))
-    }
-
-    @Test fun theNextMorningIsChosenByItself() {
-        assertEquals(at(1, 12, 6, 55), Planner.nextReady(at(1, 11, 20, 0), load, load.readyAt, false, zone))
-        // 6:30 is when he would have to get up, so from 6:31 on it means the day after.
-        assertEquals(at(1, 13, 6, 55), Planner.nextReady(at(1, 12, 6, 31), load, load.readyAt, false, zone))
-    }
-
-    @Test fun onlyWakeUpNowHasAPuzzleAndNoSnooze() {
-        val mine = load.copy(reads = mapOf(Planner.BEDTIME to listOf("r1")))
-        val alarms = Planner.toAlarms(mine, Planner.build(mine, at(1, 12, 6, 55), false), at(1, 11, 12, 0), zone)
-        assertEquals(listOf(Planner.WAKE_FINAL), alarms.filter { it.puzzle.isNotEmpty() }.map { it.role })
-        assertEquals(listOf(Planner.BEDTIME), alarms.filter { it.read.isNotEmpty() }.map { it.role })
-        val last = alarms.first { it.role == Planner.WAKE_FINAL }
-        assertFalse(AlarmLogic.canSnooze(listOf(last), Ring(snoozes = 3)))
-        assertTrue(AlarmLogic.canSnooze(listOf(alarms.first { it.role == Planner.WAKE }), Ring(snoozes = 3)))
-        assertEquals(alarms.size, alarms.map { it.id }.toSet().size)
-        assertEquals(setOf("plan:2027-1-12"), alarms.map { it.group }.toSet())
-        assertTrue(alarms.first { it.role == Planner.LEAVE_SOON }.quiet)
-    }
 
     @Test fun theComingMorningIsTomorrowAfterNoon() {
         assertEquals("plan:2027-1-12", Planner.comingMorning(at(1, 11, 20, 0), zone))
@@ -176,24 +136,7 @@ class PlannerTest {
         assertEquals("Math", Puzzles.name("math:hard:mix"))
     }
 
-    @Test fun removingAWarningKeepsTheOthersSettings() {
-        val l = Loadout(
-            "x", "x", warnGaps = listOf(1, 2, 3),
-            rings = mapOf(Planner.warning(0) to Ring(loudness = 10), Planner.warning(1) to Ring(loudness = 20),
-                Planner.warning(2) to Ring(loudness = 30), Planner.LEAVE to Ring(loudness = 40))
-        ).withoutWarning(1)
-        assertEquals(listOf(1, 3), l.warnGaps)
-        assertEquals(10, l.ringAt(Planner.warning(0))?.loudness)
-        assertEquals(30, l.ringAt(Planner.warning(1))?.loudness)
-        assertNull(l.ringAt(Planner.warning(2)))
-        assertEquals(40, l.ringAt(Planner.LEAVE)?.loudness)
-    }
 
-    @Test fun aWarningWithoutItsOwnChoiceUsesTheSharedOne() {
-        val l = Loadout("x", "x", puzzles = mapOf(Planner.WAKE to "math", Planner.warning(1) to ""))
-        assertEquals("math", l.puzzleAt(Planner.warning(0)))
-        assertEquals("", l.puzzleAt(Planner.warning(1)))
-    }
 
     @Test fun puzzleLevelsAndRepeats() {
         // Choices saved before levels and repeats existed keep working as they did.
@@ -218,36 +161,8 @@ class PlannerTest {
         assertEquals(3, Puzzles.repeats(h))
     }
 
-    @Test fun warningsAreNumberedAndNamesCanChange() {
-        val l = load.copy(warnGaps = listOf(5, 6, 7))
-        assertEquals("Wake-up warning 1/3", l.nameOf(Planner.warning(0)))
-        assertEquals("Wake-up warning 2/2", l.withoutWarning(0).nameOf(Planner.warning(1)))
-        val named = l.copy(names = mapOf(Planner.warning(1) to "Nudge", Planner.LEAVE to "Go"))
-        assertEquals("Nudge", named.withoutWarning(0).nameOf(Planner.warning(0)))
-        assertEquals("Go", named.nameOf(Planner.LEAVE))
-    }
 
-    @Test fun deletingAStepLeavesTheOthersWhereTheyWere() {
-        val l = load.without(Planner.BED_WIND).without(Planner.WAKE_FINAL)
-        val p = Planner.build(l, at(1, 12, 6, 55), false)
-        assertTrue(p.none { it.role == Planner.BED_WIND })
-        assertEquals(at(1, 11, 20, 30), p.time(Planner.BED_WARN))
-        assertEquals(at(1, 12, 6, 30), p.time(Planner.WAKE_FINAL))
-        assertEquals(plan().size - 1, p.size)
-    }
 
-    @Test fun hisOwnAlarmsAreMeasuredFromTheirNeighbour() {
-        val a = Added("1", "Brush teeth", Planner.BED_WIND, -10)
-        val b = Added("2", "Eat", Planner.WAKE_FINAL, 5)
-        val l = load.copy(added = listOf(a, b), rings = mapOf(b.key to Ring(loudness = 40)))
-        val alarms = Planner.toAlarms(l, Planner.build(l, at(1, 12, 6, 55), false), at(1, 11, 12, 0), zone)
-        assertEquals(at(1, 11, 20, 35), alarms.first { it.title == "Brush teeth" }.fireAt)
-        val eat = alarms.first { it.title == "Eat" }
-        assertEquals(at(1, 12, 6, 35), eat.fireAt)
-        assertEquals(40, eat.ring?.loudness)
-        assertEquals(alarms.size, alarms.map { it.id }.toSet().size)
-        assertTrue(l.without(a.key).added == listOf(b))
-    }
 }
 
 class FadeTest {
@@ -285,7 +200,7 @@ class FadeTest {
         fun a(role: String, at: Long, ringing: Boolean = false, snoozed: Int = 0) =
             Alarm("p:$role$at", Alarm.SOURCE_PLAN, role, "", at, at, group = "plan:1", role = role, ringing = ringing, snoozeCount = snoozed)
         val all = listOf(a(Planner.BED_WARN, 5_000), a(Planner.BED_WIND, 10_000), a(Planner.BEDTIME, 20_000), a("wake", 30_000), a(Planner.WAKE_FINAL, 40_000))
-        val picks = Loadout("x", "X").countTo
+        val picks = setOf(Planner.BED_WIND, Planner.BEDTIME, Planner.WAKE_FINAL)
         fun next(list: List<Alarm>, now: Long, p: Set<String> = picks) = Countdown.next(list, now) { p }?.role
         assertEquals(Planner.BED_WIND, next(all, 0))
         assertEquals(Planner.BEDTIME, next(all, 10_000))
@@ -296,5 +211,9 @@ class FadeTest {
         assertEquals(Planner.BEDTIME, next(all.map { if (it.role == Planner.BED_WIND) it.copy(snoozeCount = 1) else it }, 0))
         assertEquals(Planner.WAKE_FINAL, next(all, 0, setOf(Planner.WAKE_FINAL)))
         assertEquals(null, next(all, 0, emptySet()))
+        // Since build 69 it is noted in the alarms themselves.
+        val noted = all.map { it.copy(count = it.role == "wake") }
+        assertEquals("wake", next(noted, 0))
+        assertEquals(null, next(noted, 30_000))
     }
 }

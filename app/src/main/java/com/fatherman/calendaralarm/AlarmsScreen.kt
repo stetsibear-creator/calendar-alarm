@@ -202,18 +202,21 @@ class AlarmsScreen(private val app: MainActivity) {
     }
 
     /** One night's alarms from Tonight: a folder like any other, but always pinned right under Tonight and the reminder. */
-    private fun wakeUps(ui: Ui, key: String, list: List<Alarm>, twice: Boolean) {
-        val f = Picking.night(app, key, list)
+    private fun wakeUps(ui: Ui, key: String, all: List<Alarm>, twice: Boolean) {
+        val f = Picking.night(app, key, all)
+        // Notifications are no alarms: the last alarm only mentions them.
+        val list = all.filter { !it.quiet }
+        if (list.isEmpty()) return
         val inside = list.map { it.copy(folder = key) }
-        val wake = list.firstOrNull { it.role == Planner.WAKE_FINAL } ?: list.last()
+        val wake = Planner.mainOf(all) ?: list.last()
         val on = list.any { it.enabled }
         val picked = list.count { it.id in app.picked }
         // Shown until it is time to get in bed.
-        val bed = list.firstOrNull { it.role == Planner.BED_WIND && it.enabled && it.fireAt > System.currentTimeMillis() }?.fireAt
+        val bed = Planner.bedOf(all)?.takeIf { it.enabled && it.fireAt > System.currentTimeMillis() }?.fireAt
         val under = when {
             picked > 0 -> "$picked of ${list.size} selected"
             !on -> "Off"
-            wake.enabled && wake.role == Planner.WAKE_FINAL -> (if (bed == null) "" else "Bedtime " + time.format(Date(bed)) + " \u00B7 ") + "Up at " + time.format(Date(wake.fireAt))
+            wake.enabled -> (if (bed == null) "" else "Bedtime " + time.format(Date(bed)) + " \u00B7 ") + "Up at " + time.format(Date(wake.fireAt))
             // The wake-up itself is over or off: what still comes is named instead.
             else -> list.filter { it.enabled }.minByOrNull { it.fireAt }!!.let { it.title + " at " + time.format(Date(it.fireAt)) }
         }
@@ -244,12 +247,21 @@ class AlarmsScreen(private val app: MainActivity) {
                 }
                 small(r, R.drawable.ic_trash, "Delete folder") {
                     confirm("Delete the ${list.size} alarms of this wake-up? Your saved loadout stays.", "Delete") {
-                        Picking.delete(app, Picking.Chosen(listOf(f), inside, emptyList()), false)
+                        Picking.delete(app, Picking.Chosen(listOf(f), all.map { it.copy(folder = key) }, emptyList()), false)
                     }
                 }
             }
-        }, { for (a in inside) row(this, a, f.name) },
+        }, {
+            val last = inside.maxByOrNull { it.eventStart }
+            for (a in inside) row(this, a, f.name, if (a === last) notices(all, a) else "")
+        },
             bed)
+    }
+
+    /** "Notifies 5 min before", for the card of the last alarm. */
+    private fun notices(all: List<Alarm>, last: Alarm): String {
+        val to = all.filter { it.quiet && it.enabled && it.eventStart <= last.eventStart }.sortedBy { it.eventStart }
+        return if (to.isEmpty()) "" else "Notifies " + to.joinToString(", ") { hoursText(((last.eventStart - it.eventStart) / AlarmLogic.MINUTE).toInt()) } + " before"
     }
 
     /** The folder's name in tiny, faint words, centered at the top of each alarm in it; the time left is at the end of that line. */
@@ -339,7 +351,7 @@ class AlarmsScreen(private val app: MainActivity) {
     }
 
     private fun tonight(ui: Ui, saved: List<Alarm>) {
-        val next = saved.filter { it.role == Planner.WAKE_FINAL && it.enabled }.minOfOrNull { it.fireAt }
+        val next = saved.filter { Picking.isPlan(it) }.groupBy { it.group }.values.mapNotNull { Planner.mainOf(it) }.filter { it.enabled }.minOfOrNull { it.fireAt }
         ui.heroCard({ app.show(MainActivity.TONIGHT) }, fixed = true) {
             val r = hrow()
             val moon = ImageView(act)
@@ -363,7 +375,7 @@ class AlarmsScreen(private val app: MainActivity) {
     }
 
     /** One alarm: a big time, its switch and its pin. */
-    private fun row(ui: Ui, a: Alarm, folder: String = "") = ui.card(if (folder.isEmpty()) 12 else 7) {
+    private fun row(ui: Ui, a: Alarm, folder: String = "", under: String = "") = ui.card(if (folder.isEmpty()) 12 else 7) {
         if (folder.isNotEmpty()) tag(this, folder, a)
         val r = hrow()
         // A handle or pin would mean nothing inside a night of wake-ups.
@@ -392,6 +404,7 @@ class AlarmsScreen(private val app: MainActivity) {
             both.setSpan(android.text.style.ForegroundColorSpan(quiet), a.title.length, both.length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
             words(a.title, 2)
             (col.getChildAt(col.childCount - 1) as android.widget.TextView).text = both
+            if (under.isNotEmpty()) col.addView(label2(under, 11f, quiet))
         }
         else {
             // The time left stands beside the day, so the clock has the whole line.

@@ -316,23 +316,27 @@ class Ui(val act: Activity, val box: LinearLayout, val back: Int = Theme.bg) {
     }
 
     /**
-     * The length of a gap: five quick buttons over a wheel. One tap on a button turns the wheel there,
-     * two taps change the button itself, for every gap of the same [kind].
+     * The length of a gap: two rows of quick buttons over a wheel. One tap on a button turns the wheel there,
+     * two taps change the button itself, for every gap of every loadout.
      */
-    fun askGap(title: String, kind: String, current: Int, min: Int, max: Int, onOk: (Int) -> Unit) {
+    fun askGap(title: String, current: Int, min: Int, max: Int, onOk: (Int) -> Unit) {
         val prefs = Prefs(act)
         var v = current.coerceIn(min, max)
         sheet(title, centered = true) { d, redraw ->
-            val times = prefs.quickTimes(kind)
-            val r = LinearLayout(act)
-            r.gravity = Gravity.CENTER
-            val buttons = times.map { n ->
+            val times = prefs.quickTimes
+            var r = LinearLayout(act)
+            val buttons = times.mapIndexed { i, n ->
+                if (i % 5 == 0) {
+                    r = LinearLayout(act)
+                    r.gravity = Gravity.CENTER
+                    box.addView(r, full(if (i == 0) 10 else 6))
+                }
                 val b = plainButton(if (n < 60) "$n\nmin" else "${n / 60} h" + if (n % 60 > 0) "\n${n % 60} min" else "", false)
                 b.setPadding(0, 0, 0, 0)
                 b.minWidth = 0
                 b.minimumWidth = 0
                 b.contentDescription = hoursText(n)
-                r.addView(b, LinearLayout.LayoutParams(0, dp(62), 1f).also {
+                r.addView(b, LinearLayout.LayoutParams(0, dp(58), 1f).also {
                     it.marginStart = dp(3)
                     it.marginEnd = dp(3)
                 })
@@ -343,7 +347,6 @@ class Ui(val act: Activity, val box: LinearLayout, val back: Int = Theme.bg) {
                 b.background = outlined(if (on) Theme.accent else Theme.raised, 16, style = Hex.POINTED)
                 b.setTextColor(if (on) Theme.onAccent else Theme.ink(Theme.raised))
             }
-            box.addView(r, full(10))
             val wheel = wheel(columns(), max - min + 1, v - min, false, title, { hoursText(it + min) }, {
                 typeNumber("$title (minutes)", v) {
                     v = it.coerceIn(min, max)
@@ -360,8 +363,8 @@ class Ui(val act: Activity, val box: LinearLayout, val back: Int = Theme.bg) {
                     val now = android.os.SystemClock.uptimeMillis()
                     if (last == i && now - lastAt < 400L) {
                         last = -1
-                        askNumber("Change this button", times[i], min, max, show = { hoursText(it) }) { n ->
-                            prefs.setQuickTimes(kind, times.mapIndexed { j, x -> if (i == j) n else x })
+                        askNumber("Change this button (minutes)", times[i], min, max, show = { hoursText(it) }) { n ->
+                            prefs.quickTimes = times.mapIndexed { j, x -> if (i == j) n else x }
                             v = n
                             redraw()
                         }

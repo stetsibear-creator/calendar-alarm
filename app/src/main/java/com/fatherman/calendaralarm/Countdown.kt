@@ -64,7 +64,9 @@ object Countdown {
         }.sortedBy { it.fireAt }
         val first = night.firstOrNull() ?: return null
         val picked = kinds(first.group)
-        return night.firstOrNull { it.group == first.group && it.role in picked }
+        val mine = night.filter { it.group == first.group }
+        // Nights set until build 68 do not have it noted in the alarms.
+        return mine.firstOrNull { it.count } ?: if (alarms.any { it.group == first.group && it.count }) null else mine.firstOrNull { it.role in picked }
     }
 
     /** Shows, plans or removes the countdown to match the alarms. Safe to call at any time. */
@@ -129,7 +131,7 @@ object Countdown {
         val next = next(alarms, now) { group ->
             // The loadout noted when the night was set; an older night goes by the current one.
             val noted = Prefs(ctx).nightLoadout(group)
-            (Loadouts.all(ctx).firstOrNull { it.id == noted } ?: Loadouts.current(ctx)).countTo
+            (Loadouts.all(ctx).firstOrNull { it.id == noted } ?: Loadouts.current(ctx)).steps.filter { it.count }.map { it.role }.toSet()
         }
         if (next == null) {
             am.cancel(again)
