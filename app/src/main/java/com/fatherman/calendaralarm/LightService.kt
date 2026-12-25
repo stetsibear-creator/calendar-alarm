@@ -108,12 +108,13 @@ class LightService : Service() {
             if (seconds > 0) AlarmLog.add(this, "LIGHTS start: " + s.name + ", over " + Counting.countdown(seconds * 1000L))
             // Each bulb on its own, so a slow one does not hold up the others.
             val near = AtomicInteger()
+            val reached = AtomicInteger()
             val missed = java.util.Collections.synchronizedList(ArrayList<String>())
             val bulbs = s.bulbs.filter { it.mode.isNotEmpty() }
             for (b in bulbs) kids.add(Thread {
                 try {
                     val why = if (seconds <= 0) "" else BulbLink.obstacle(this, b).ifEmpty {
-                        overBluetooth(b, seconds, begin) { near.get() == 0 && missed.size >= 2 }
+                        overBluetooth(b, seconds, begin, { reached.get() == 0 && missed.size >= 2 }) { reached.incrementAndGet() }
                     }
                     if (seconds > 0 && why.isEmpty()) near.incrementAndGet()
                     else {
@@ -160,7 +161,7 @@ class LightService : Service() {
     }
 
     /** Changes [b] in as many small steps as there are. Returns "" once it is done, or why it did not work. */
-    private fun overBluetooth(b: Bulb, seconds: Int, begin: Long, giveUp: () -> Boolean): String {
+    private fun overBluetooth(b: Bulb, seconds: Int, begin: Long, giveUp: () -> Boolean, onReached: () -> Unit): String {
         var link: BulbLink? = null
         var calls = 0
         val off = b.mode == "off"
@@ -168,6 +169,7 @@ class LightService : Service() {
         val goal = if (off) 1 else b.brightness
         try {
             link = BulbLink.open(this, b, giveUp)
+            onReached()
             val was = link.now()
             if (off && !was.on) return ""
             fun tint(l: BulbLink) = if (white) l.white(b.kelvin) else l.color(b.color and 0xFFFFFF)
@@ -233,6 +235,9 @@ class LightService : Service() {
             return ""
         } catch (e: IOException) {
             return e.message ?: "lost"
+        } catch (e: RuntimeException) {
+            // Bluetooth or its permission went away.
+            return e.javaClass.simpleName
         } finally {
             link?.close()
         }
