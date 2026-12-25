@@ -41,7 +41,7 @@ class AlarmsScreen(private val app: MainActivity) {
     }
 
     private val NEAR = 8
-    private val FAR = 24
+    private val FAR = 16
 
     /** Cards that belong together: [near] each other, and [far] from what is above them. */
     private fun cluster(ui: Ui, far: Int, near: Int, build: Ui.() -> Unit): LinearLayout {
