@@ -349,6 +349,10 @@ class MainActivity : Activity() {
         title.background = ui.rounded((Theme.ink(Theme.ink(Theme.page)) and 0x00FFFFFF) or 0x73000000, 16)
         title.setPadding(ui.dp(14), ui.dp(2), ui.dp(16), ui.dp(4))
         r.addView(title, LinearLayout.LayoutParams(-2, -2))
+        val version = ui.label2("v " + packageManager.getPackageInfo(packageName, 0).versionName, 12f, Theme.dim)
+        version.background = ui.rounded((Theme.ink(Theme.ink(Theme.page)) and 0x00FFFFFF) or 0x73000000, 10)
+        version.setPadding(ui.dp(6), ui.dp(1), ui.dp(6), ui.dp(2))
+        r.addView(version, LinearLayout.LayoutParams(-2, -2).also { it.marginStart = ui.dp(6) })
         r.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
         if (tab != SETTINGS && Health.problems(this).isNotEmpty()) {
             val warn = ui.label2("\u26A0", 20f, Theme.warn)
