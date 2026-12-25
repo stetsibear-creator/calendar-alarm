@@ -54,8 +54,8 @@ object UpCheck {
                 (skipped.isEmpty() || !Planner.sameDay(a.group, skipped)) &&
                     // Its group was switched off while it rang.
                     list.filter { it.source == Alarm.SOURCE_PLAN && it.group == a.group }.let { l -> l.none { it.held } || l.any { it.enabled } }
-            // The same for the series of one that repeats.
-            else list.filter { series(it) == series(a) && it.id != a.id }.let { l -> l.isEmpty() || l.any { it.enabled } }
+            // The same for one that repeats: its series was switched off or deleted while it rang.
+            else a.repeatAt < 0 || list.any { series(it) == series(a) && it.id != a.id && it.repeatDays > 0 && it.enabled }
         }.map {
             val at = now + minutes(it) * AlarmLogic.MINUTE
             it.copy(enabled = true, ringing = false, ringingSince = 0L, held = false, snoozeCount = 1, upAt = at, fireAt = at + ANSWER)

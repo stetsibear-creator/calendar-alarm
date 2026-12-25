@@ -64,7 +64,7 @@ class CalendarScreen(private val app: MainActivity) {
                 app.refreshAsync()
                 ""
             }
-            if (own != null && !gone) wideButton(R.drawable.ic_trash, "These settings", "Remove these settings") {
+            if (own != null && own != CalendarExtras.Extra() && !gone) wideButton(R.drawable.ic_trash, "These settings", "Remove these settings") {
                 now = parent
                 gone = true
                 redraw()

@@ -29,6 +29,31 @@ class LookTest {
     }
 
     @Test
+    fun copyingLeavesWhatTheOtherKindCantShow() {
+        val ctx: Context = RuntimeEnvironment.getApplication()
+        val from = Ring("sunrise_bells", 40, snoozes = 7, again = 10, vibrate = "rapid", up = 9)
+        val mine = Ring("soft_chimes", 90, snoozes = 2, again = 0, vibrate = "", up = 5)
+        fun all(e: Ring, again: Boolean = true, up: Boolean = true, chime: Boolean = false, puzzle: Boolean = true) =
+            Copied(CalendarExtras.Extra(e, "math"), puzzle, again, up, chime)
+        assertEquals("One of his own gets everything", from, all(from).ring(mine, true, true))
+        assertEquals("A wake-up alarm has no Not done yet", from.copy(again = 0), all(from).ring(mine, false, true))
+        assertEquals("The reminder knows nothing of Are you up", from.copy(again = 0, up = 5), all(from, again = false, up = false).ring(mine, true, true))
+        val soft = all(from, chime = true, puzzle = false)
+        assertEquals("A notification only gives sound and vibration", mine.copy(sound = "sunrise_bells", loudness = 40, vibrate = "rapid"), soft.ring(mine, true, true))
+        assertEquals("tiles", soft.puzzle("tiles"))
+        // Through the saved list, to one that wakes and one of his own.
+        val at = System.currentTimeMillis() + AlarmLogic.HOUR
+        val wake = Alarm("plan:x:w", Alarm.SOURCE_PLAN, "WAKE UP NOW", "", at, at, group = "plan:x", role = Planner.WAKE_FINAL, puzzle = "tiles", ring = mine)
+        val own = Alarm("rem:1@5", Alarm.SOURCE_REMINDER, "Own", "", at, at, ring = mine)
+        AlarmStore(ctx).save(listOf(wake, own))
+        for (a in listOf(wake, own)) AlarmEngine.restyle(ctx, ListOrder.key(a), all(from))
+        val list = AlarmStore(ctx).load()
+        assertEquals(listOf(from.copy(again = 0), "math"), list.single { it.id == wake.id }.let { listOf(it.ring, it.puzzle) })
+        assertEquals(from, list.single { it.id == own.id }.ring)
+        AlarmStore(ctx).save(emptyList())
+    }
+
+    @Test
     fun aColorGoesBackToTheSavedDefault() {
         val p = Prefs(RuntimeEnvironment.getApplication())
         p.customLook = true

@@ -231,11 +231,13 @@ fun Ui.badge(at: Long, calendar: Boolean = false, color: Int? = null): TextView 
             val words = "\u23F1 $count $unit"
             // The same words again would still make Android measure the whole list anew.
             if (t.text.toString() != words) {
+                val s = android.text.SpannableString(words)
+                fun span(what: Any, from: Int, to: Int) = s.setSpan(what, from, to, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
                 val slash = words.indexOf('/')
-                // The sixths are smaller than the hours, so "7 2/6" is not read as 72.
-                t.text = if (slash < 0) words else android.text.SpannableString(words).also {
-                    it.setSpan(android.text.style.RelativeSizeSpan(0.78f), slash - 1, slash + 2, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-                }
+                if (slash > 0) span(Fraction(), slash - 1, slash + 2)
+                // Number, fraction and unit stand close together; only the clock keeps its distance.
+                for (i in 2 until words.length) if (words[i] == ' ') span(android.text.style.RelativeSizeSpan(0.5f), i, i + 1)
+                t.text = s
                 t.contentDescription = "Rings in $count $word"
             }
             if (color != null) {
@@ -262,6 +264,40 @@ fun Ui.badge(at: Long, calendar: Boolean = false, color: Int? = null): TextView 
         t.setPadding(dp(10), dp(2), dp(10), dp(2))
     }
     return t
+}
+
+/** Draws "5/6" as a fraction: one number over the other with a line between them. As high as the line it stands in. */
+private class Fraction : android.text.style.ReplacementSpan() {
+    private val box = android.graphics.Rect()
+
+    private fun small(paint: android.graphics.Paint) = android.graphics.Paint(paint).also { it.textSize = paint.textSize * 0.68f }
+
+    private fun wide(p: android.graphics.Paint, text: CharSequence, start: Int) =
+        maxOf(p.measureText(text, start, start + 1), p.measureText(text, start + 2, start + 3))
+
+    override fun getSize(paint: android.graphics.Paint, text: CharSequence, start: Int, end: Int, fm: android.graphics.Paint.FontMetricsInt?): Int {
+        if (fm != null) paint.getFontMetricsInt(fm)
+        return Math.ceil((wide(small(paint), text, start) + paint.textSize * 0.1f).toDouble()).toInt()
+    }
+
+    override fun draw(canvas: android.graphics.Canvas, text: CharSequence, start: Int, end: Int, x: Float, top: Int, y: Int, bottom: Int, paint: android.graphics.Paint) {
+        val p = small(paint)
+        val em = paint.textSize
+        val width = wide(p, text, start) + em * 0.1f
+        // Around the middle of the large numbers beside it.
+        paint.getTextBounds("0", 0, 1, box)
+        val middle = y + box.exactCenterY()
+        val thick = maxOf(em * 0.075f, 1.5f)
+        val gap = em * 0.09f
+        fun one(at: Int, base: (android.graphics.Rect) -> Float) {
+            val s = text.subSequence(at, at + 1).toString()
+            p.getTextBounds(s, 0, 1, box)
+            canvas.drawText(s, x + (width - p.measureText(s)) / 2, base(box), p)
+        }
+        one(start) { middle - thick / 2 - gap - it.bottom }
+        one(start + 2) { middle + thick / 2 + gap - it.top }
+        canvas.drawRect(x, middle - thick / 2, x + width, middle + thick / 2, p)
+    }
 }
 
 fun hoursText(minutes: Int): String = when {

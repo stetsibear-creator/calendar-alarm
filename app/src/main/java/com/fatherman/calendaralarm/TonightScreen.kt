@@ -526,7 +526,7 @@ class TonightScreen(private val app: MainActivity) {
             copyTo(loadoutTargets(app, id) + CopyTargets.alarms(app), {
                 val x = now()
                 CalendarExtras.Extra(ringOf(x).let { it.copy(up = if (it.up >= 0) it.up else upNow) }, x.puzzle, x.read)
-            }, puzzle = !s.notify) { unsavedWords(app) }
+            }, puzzle = !s.notify, chime = s.notify) { unsavedWords(app) }
             wideButton(R.drawable.ic_copy, "Sound settings to all", "Copy sound settings to all alarms here") {
                 val from = ringOf(now())
                 rework { x -> x.copy(steps = x.steps.map { it.copy(ring = ringOf(it).withOutputOf(from)) }) }
@@ -601,9 +601,11 @@ internal fun loadoutTargets(app: MainActivity, but: String = ""): List<CopyTarge
     fun shown() = Loadouts.current(app).let { Draft.of(it) ?: it }
     val l = shown()
     return l.steps.filter { it.id != but }.map { s ->
-        CopyTarget("Loadout: " + l.name, l.nameOf(s)) { e, puzzle ->
+        CopyTarget("Loadout: " + l.name, l.nameOf(s)) { c ->
             Draft.keep(shown().change(s.id) { x ->
-                if (x.notify || !puzzle) x.copy(ring = e.ring) else x.copy(ring = e.ring, puzzle = e.puzzle, read = e.read)
+                val usual = app.prefs.usualRing()
+                val new = x.copy(ring = c.ring(x.ring ?: if (x.role == Planner.WAKE_FINAL) usual.copy(snoozes = 0) else usual, again = false, up = true))
+                if (x.notify) new else new.copy(puzzle = c.puzzle(x.puzzle), read = c.read(x.read))
             }, Loadouts.current(app))
         }
     }

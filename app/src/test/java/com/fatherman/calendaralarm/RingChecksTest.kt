@@ -243,6 +243,12 @@ class RingChecksTest {
         assertTrue(AlarmEngine.dismissRinging(app, true))
         AlarmEngine.imUp(app, all = true)
         assertEquals(listOf(1), list().map { it.repeatDays })
+        // Deleted while it rang: nothing more to ask.
+        save(daily)
+        assertTrue(AlarmEngine.startRinging(app, daily.id))
+        AlarmEngine.remove(app, list().filter { !it.ringing }.map { it.id }.toSet())
+        assertTrue(AlarmEngine.dismissRinging(app, true))
+        assertTrue(list().isEmpty())
         // An early wake-up too, and WAKE UP NOW can have it off.
         val early = plan(Planner.WAKE, now - min, id = "$night:e").copy(ring = asks)
         off(rung(early), leave)

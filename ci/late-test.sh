@@ -45,6 +45,18 @@ for p in memory tiles; do
   ci --es do dismiss --ez cheat true; silent; sleep 1
 done
 
+# --- "Are you up?" on one of his own alarms: asks, rings again unanswered, ends with "I'm up"
+dark
+ci --es do set --es id upme --ei s 5 --ei up 1; waitlog "RANG: upme" 20; sleep 3
+ci --es do dismiss; check "it is off first" 'waitlog "DISMISSED: upme" 8 && silent'
+check "Are you up? is asked after a minute" 'waitlog "ASKED: Are you up?" 90'
+sleep 4; shot are_you_up; check "the question fills the dark screen" 'dump | grep -q "I.m up"'
+check "without an answer it rings again" 'for i in $(seq 230); do [ $(alog | grep -c "RANG: upme") -ge 2 ] && break; sleep 1; done; [ $(alog | grep -c "RANG: upme") -ge 2 ] && waitsound 10'
+ci --es do dismiss; sleep 1; silent
+check "and asks again" 'for i in $(seq 90); do [ $(alog | grep -c "ASKED: Are you up?") -ge 2 ] && break; sleep 1; done; [ $(alog | grep -c "ASKED: Are you up?") -ge 2 ]'
+sleep 4; check "I'm up ends it" 'tap "I.m up" && waitlog "ANSWERED: I" 8 && ! have | grep "upme" | grep -q " on$"'
+adb shell input keyevent HOME; sleep 1
+
 # --- a repeating reminder sets the next one as soon as it rings
 ci --es do add --es id daily --ei s 5 --ei repeat 1
 waitlog "RANG: daily" 20; ci --es do dismiss; sleep 3

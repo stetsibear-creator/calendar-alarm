@@ -28,7 +28,8 @@ class CiReceiver : BroadcastReceiver() {
                     sound = intent.getStringExtra("sound") ?: "", loudness = intent.getIntExtra("loud", 100), fade = intent.getIntExtra("fade", 0),
                     snoozeMinutes = 1, snoozes = intent.getIntExtra("snoozes", 0), again = intent.getIntExtra("again", 0),
                     vibrate = intent.getStringExtra("vib") ?: "", power = intent.getIntExtra("power", 100),
-                    strobe = intent.getStringExtra("strobe") ?: "", flash = intent.getIntExtra("flash", 100), quiet = d.quiet
+                    strobe = intent.getStringExtra("strobe") ?: "", flash = intent.getIntExtra("flash", 100), quiet = d.quiet,
+                    up = intent.getIntExtra("up", 0)
                 )
                 val group = "plan:2030-1-1"
                 val a = when (kind) {

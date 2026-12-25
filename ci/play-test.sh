@@ -91,7 +91,7 @@ ci --es do scrollto --es what "'Close $NAME'"; sleep 1; shot look_night_end
 film closenight "" adb shell input tap $(mid "Close $NAME")
 tab Settings
 adb shell input tap $(mid "When an alarm rings, "); sleep 2
-adb shell input tap $(mid "Sounds, closed"); sleep 2; shot look_sounds
+adb shell input tap $(mid "Default alarm settings, "); sleep 2; adb shell input tap $(mid "Usual sound, "); sleep 2; shot look_sounds
 ci --es do scrollto --es what "'Close When an alarm rings'"; sleep 1; shot look_sounds_end
 film closelong "fold:When an alarm rings" adb shell input tap $(mid "Close When an alarm rings")
 shot look_after_close

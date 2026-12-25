@@ -101,6 +101,14 @@ data class Ring(
         )
     }
 
+    /**
+     * This alarm with the settings of [o], as far as both kinds have them: a notification ([chime]) only gives what is heard
+     * and felt, and "Not done yet" ([again]) and "Are you up?" ([up]) stay as they are here if one of the two can't show them.
+     */
+    fun given(o: Ring, chime: Boolean, again: Boolean, up: Boolean): Ring =
+        if (chime) copy(sound = o.sound, loudness = o.loudness, fade = o.fade, vibrate = o.vibrate, power = o.power, strobe = o.strobe, flash = o.flash)
+        else o.copy(again = if (again) o.again else this.again, up = if (up) o.up else this.up)
+
     /** Everything that is heard, felt or seen from [o]; snoozing stays as it is here. */
     fun withOutputOf(o: Ring) = copy(
         sound = o.sound, loudness = o.loudness, fade = o.fade, vibrate = o.vibrate, power = o.power,

@@ -521,7 +521,7 @@ class AlarmsScreen(private val app: MainActivity) {
                 }
                 copyTo(CopyTargets.alarms(app, reminder = false) + loadoutTargets(app), {
                     CalendarExtras.Extra((prefs.tomorrowRing ?: prefs.usualRing().copy(snoozes = 0)).let { it.copy(up = maxOf(it.up, 0)) })
-                }, puzzle = false) { unsavedWords(app) }
+                }, puzzle = false, up = false) { unsavedWords(app) }
             }
             button("Done", true) { d.dismiss() }
         }.setOnDismissListener { app.render() }
@@ -621,7 +621,7 @@ class AlarmsScreen(private val app: MainActivity) {
             }
             copyTo(
                 CopyTargets.alarms(app, old?.let { ListOrder.key(it) } ?: "") + loadoutTargets(app),
-                { CalendarExtras.Extra(ring.copy(up = if (ring.up >= 0) ring.up else upNow), puzzle, read) }, puzzle = !chime
+                { CalendarExtras.Extra(ring.copy(up = if (ring.up >= 0) ring.up else upNow), puzzle, read) }, puzzle = !chime, again = !plan, chime = chime
             ) {
                 app.render()
                 unsavedWords(app)

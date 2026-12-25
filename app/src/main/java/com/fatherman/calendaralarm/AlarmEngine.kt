@@ -102,14 +102,18 @@ object AlarmEngine {
         sync(ctx)
     }
 
-    /** Gives the alarm with this key (see [ListOrder.key]), its snoozed copy included, the settings [e]. */
-    fun restyle(ctx: Context, key: String, e: CalendarExtras.Extra, puzzle: Boolean) {
+    /** Gives the alarm with this key (see [ListOrder.key]), its snoozed copy included, the settings [c]. */
+    fun restyle(ctx: Context, key: String, c: Copied) {
+        val usual = Prefs(ctx).usualRing()
         synchronized(lock) {
             val s = AlarmStore(ctx)
             s.save(s.load().map {
                 if (ListOrder.key(it) != key || it.ringing) it
-                // Only a notification: nothing to solve.
-                else if (it.quiet || !puzzle) it.copy(ring = e.ring) else it.copy(ring = e.ring, puzzle = e.puzzle, read = e.read)
+                else {
+                    val new = it.copy(ring = c.ring(Ring.of(it, usual), again = it.source == Alarm.SOURCE_REMINDER, up = true))
+                    // Only a notification: nothing to solve.
+                    if (it.quiet) new else new.copy(puzzle = c.puzzle(it.puzzle), read = c.read(it.read))
+                }
             })
         }
         sync(ctx)
