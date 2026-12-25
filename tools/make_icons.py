@@ -21,7 +21,42 @@ SCHEMES = [
     ("Neon", "#1A0533", "#05010D", "#39F3FF", "#12021F", "#FF2BD6", "#C6FF3D"),
     ("Sand", "#F6E3C1", "#D6B07A", "#5A3A1B", "#FFF8EA", "#C0462B", "#8A6434"),
     ("Slate", "#7B8794", "#2B333D", "#F2F4F7", "#171C22", "#4FD1C5", "#C3CCD6"),
+    # Added later. Their icons are numbered after the first 16 colors' ones, so no older icon changes its number.
+    ("Pink", "#FF7AC6", "#B0166F", "#FFF3FA", "#4A0630", "#FFE066", "#FFB8E0"),
+    ("Hot pink", "#FF2E93", "#5B0036", "#FFFFFF", "#33001E", "#5CF2FF", "#FF9CCB"),
+    ("Lavender", "#E9DDFF", "#B49AF0", "#FFFFFF", "#38236B", "#FF7FB0", "#7C5CC4"),
+    ("Violet", "#8A4DFF", "#2A0A73", "#F7F2FF", "#1B0548", "#FFC24B", "#BFA0FF"),
+    ("Royal", "#3F6BFF", "#0A1E80", "#F3F6FF", "#071350", "#FFD23F", "#A5B9FF"),
+    ("Navy", "#1F3A68", "#07142B", "#EAF1FF", "#050E1F", "#FF8A4C", "#7FA3DE"),
+    ("Ice", "#F2FCFF", "#A9DDF0", "#1D6C8C", "#F7FDFF", "#FF6F91", "#5FB3CF"),
+    ("Turquoise", "#4FF0DC", "#0C8F8A", "#F2FFFD", "#04413F", "#FF6B6B", "#B4FBF1"),
+    ("Mint", "#D6FFE9", "#79D9AB", "#155E41", "#F5FFFA", "#FF7A59", "#3E9C74"),
+    ("Lime", "#C8F54A", "#5E9A06", "#FBFFEF", "#24400A", "#FF4F79", "#E6FFA0"),
+    ("Olive", "#A3A65A", "#3F421A", "#FBFBEC", "#22240D", "#FFB347", "#D5D79C"),
+    ("Yellow", "#FFE94D", "#F0A800", "#3B2A00", "#FFFBE0", "#D7263D", "#8A6500"),
+    ("Amber", "#FFC14D", "#B85A00", "#FFF9EE", "#472200", "#2EC4B6", "#FFE0A6"),
+    ("Orange", "#FF8A1F", "#A83200", "#FFF7F0", "#431300", "#FFE45E", "#FFC48F"),
+    ("Coral", "#FF9A8B", "#D9485F", "#FFF6F4", "#5A1220", "#FFE08A", "#FFCFC7"),
+    ("Peach", "#FFE5D4", "#FFB38F", "#8C3B21", "#FFF9F5", "#2A9D8F", "#D9764F"),
+    ("Wine", "#9B2C4E", "#3A0719", "#FFF0F4", "#24040F", "#F5C26B", "#DE8CA5"),
+    ("Chocolate", "#8B5A3C", "#2E1709", "#FFF4E8", "#1C0D04", "#FFB65C", "#D3A583"),
+    ("Copper", "#2B1A12", "#0C0603", "#E8935A", "#160B06", "#FFD9B8", "#A85C2F"),
+    ("Silver", "#F0F2F5", "#A6AEB9", "#2F3845", "#FBFCFD", "#D7263D", "#6C7786"),
+    ("White gold", "#FFFDF5", "#EADFC0", "#8A6A1F", "#FFFEFA", "#C79A2E", "#B99A55"),
+    ("Blood", "#2A0508", "#080001", "#FF3B4E", "#160204", "#FFD9DC", "#A01522"),
+    ("Toxic", "#0F1F0A", "#030702", "#8CFF3C", "#081205", "#F5FF6B", "#3FA51A"),
+    ("Sunset", "#FF9A56", "#6A1B9A", "#FFF8F2", "#35094F", "#FFE45E", "#FFB0C8"),
+    ("Aurora", "#22E1A2", "#3B1C8C", "#F4FFFB", "#1A0B47", "#FF8AD8", "#9DF5D7"),
+    ("Cotton candy", "#FFB3E6", "#8FC7FF", "#FFFFFF", "#4B3A78", "#FF5FA2", "#6C8FD6"),
+    ("Fire", "#FFD23F", "#C2150C", "#FFFBF0", "#4A0705", "#5A0A00", "#FF8A3D"),
+    ("Deep sea", "#0A3D3A", "#02100F", "#6FF5E0", "#031A18", "#FFB84D", "#1E8F83"),
 ]
+
+# Colors that were there from the start: picture x 16 + color. The others follow after all of those.
+FIRST = 16
+
+def number(i, j):
+    return i * FIRST + j if j < FIRST else len(PICTURES) * FIRST + i * (len(SCHEMES) - FIRST) + j - FIRST
 
 # The icon a new install shows: the alarm clock in Black.
 DEFAULT = 17
@@ -192,11 +227,11 @@ def main():
     aliases = []
     for i, (_, shapes) in enumerate(PICTURES):
         for j, s in enumerate(SCHEMES):
-            k = i * n + j
+            k = number(i, j)
             name = "ic_launcher" + (str(k) if k else "")
             write(f"{RES}/drawable/ic_fg{k}.xml", vector(shapes(), s))
             write(f"{RES}/mipmap-anydpi-v26/{name}.xml", HEAD + f'<adaptive-icon {NS}>\n    <background android:drawable="@drawable/ic_bg{j}" />\n    <foreground android:drawable="@drawable/ic_fg{k}" />\n</adaptive-icon>\n')
-            aliases.append(f'''        <activity-alias
+            aliases.append((k, f'''        <activity-alias
             android:name=".Icon{k}"
             android:targetActivity=".MainActivity"
             android:icon="@mipmap/{name}"
@@ -207,17 +242,18 @@ def main():
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
-''')
+'''))
     path = "app/src/main/AndroidManifest.xml"
     text = open(path).read()
     block = re.compile(r"[ \t]*<activity-alias\b.*?</activity-alias>\n\n?", re.S)
     first = block.search(text).start()
     text = block.sub("", text)
-    write(path, text[:first] + "\n".join(aliases) + "\n" + text[first:])
-    rows = ",\n".join("        " + ", ".join("R.mipmap.ic_launcher" + (str(i * n + j) if i * n + j else "") for j in range(n)) for i in range(len(PICTURES)))
+    write(path, text[:first] + "\n".join(a for _, a in sorted(aliases)) + "\n" + text[first:])
+    all_k = list(range(len(PICTURES) * n))
+    rows = ",\n".join("        " + ", ".join("R.mipmap.ic_launcher" + (str(k) if k else "") for k in all_k[a:a + 12]) for a in range(0, len(all_k), 12))
     write("app/src/main/java/com/fatherman/calendaralarm/AppIcons.kt", f'''package com.fatherman.calendaralarm
 
-/** Written by tools/make_icons.py. Icon number = picture x number of colors + color. */
+/** Written by tools/make_icons.py. Icon numbers never change: colors added later come after all older icons. */
 object IconList {{
     const val DEFAULT = {DEFAULT}
     val pictures = listOf({", ".join(f'"{a}"' for a, _ in PICTURES)})
@@ -225,6 +261,13 @@ object IconList {{
     val images = intArrayOf(
 {rows}
     )
+    private const val FIRST = {FIRST}
+    private val old = pictures.size * FIRST
+    private val added = colors.size - FIRST
+
+    fun number(picture: Int, color: Int) = if (color < FIRST) picture * FIRST + color else old + picture * added + color - FIRST
+    fun picture(number: Int) = if (number < old) number / FIRST else (number - old) / added
+    fun color(number: Int) = if (number < old) number % FIRST else FIRST + (number - old) % added
 }}
 ''')
     if len(sys.argv) > 1:

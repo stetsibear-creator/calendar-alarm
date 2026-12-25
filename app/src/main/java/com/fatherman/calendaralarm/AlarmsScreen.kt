@@ -75,7 +75,7 @@ class AlarmsScreen(private val app: MainActivity) {
         ui.box.addView(whole, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = ui.dp(12) })
         val step = ui.dp(9)
         if (isOpen) {
-            val see = ui.rounded((Theme.surface and 0x00FFFFFF) or ((Theme.folderSolid * 255 / 100) shl 24), 24)
+            val see = ui.rounded(Theme.glass(Theme.surface), 24)
             see.setStroke(wide, line)
             whole.background = android.graphics.drawable.InsetDrawable(see, ui.dp(7), ui.dp(26), ui.dp(7), 0)
             whole.setPadding(0, 0, 0, 0)
@@ -115,6 +115,7 @@ class AlarmsScreen(private val app: MainActivity) {
             status(col, under, next, count)
             end(r)
         }
+        whole.tag = "fold:$key"
         if (!isOpen) return
         val below = LinearLayout(ui.act)
         below.orientation = LinearLayout.VERTICAL
@@ -123,6 +124,7 @@ class AlarmsScreen(private val app: MainActivity) {
         with(Ui(ui.act, below, Theme.surface)) {
             tools?.invoke(this)
             inside?.invoke(this)
+            closeTab(whole, key, title, true) { openOrClose() }
         }
     }
 

@@ -50,12 +50,75 @@ fun Ui.fold(
 ) = card {
     foldHead(key, title, under, open, redraw, tag, good)
     if (key in open) build()
+    closeTab(box, key, title, key in open) {
+        open.remove(key)
+        redraw()
+    }
 }
 
 /** The same, inside another panel. */
 fun Ui.subfold(key: String, title: String, open: MutableSet<String>, redraw: () -> Unit, build: Ui.() -> Unit) = innerCard {
     foldHead(key, title, "", open, redraw, null, "")
     if (key in open) build()
+    closeTab(box, key, title, key in open) {
+        open.remove(key)
+        redraw()
+    }
+}
+
+/**
+ * A dropdown that fills more than three quarters of the screen gets a little tab at its bottom that closes it too.
+ * Closed that way, its title goes to the top of the screen and lights up once. [whole] is all of the dropdown.
+ */
+fun Ui.closeTab(whole: LinearLayout, key: String, title: String, isOpen: Boolean, close: () -> Unit) {
+    val mark = "fold:$key"
+    whole.tag = mark
+    if (!isOpen) return
+    val t = label2("\u25B4", 20f)
+    t.gravity = Gravity.CENTER
+    t.includeFontPadding = false
+    t.contentDescription = "Close $title"
+    t.background = pressable(outlined(Theme.buttonFill(back), 12, style = Hex.POINTED), Theme.ink(back))
+    t.setTextColor(Theme.ink(Theme.buttonFill(back)))
+    t.visibility = android.view.View.GONE
+    box.addView(t, LinearLayout.LayoutParams(dp(96), dp(36)).also {
+        it.gravity = Gravity.CENTER_HORIZONTAL
+        it.topMargin = dp(10)
+    })
+    val much = act.resources.displayMetrics.heightPixels * 3 / 4
+    whole.addOnLayoutChangeListener { _, _, top, _, bottom, _, _, _, _ ->
+        if (bottom - top > much && t.visibility != android.view.View.VISIBLE) t.post { t.visibility = android.view.View.VISIBLE }
+    }
+    t.setOnClickListener {
+        // The page itself stays when everything on it is drawn again.
+        var page: android.view.ViewParent? = t.parent
+        while (page != null && page !is android.widget.ScrollView) page = page.parent
+        close()
+        val scroll = page as? android.widget.ScrollView ?: return@setOnClickListener
+        scroll.postDelayed({
+            val v = scroll.findViewWithTag<android.view.View>(mark) ?: return@postDelayed
+            val at = android.graphics.Rect(0, 0, v.width, v.height)
+            scroll.offsetDescendantRectToMyCoords(v, at)
+            scroll.scrollTo(0, maxOf(0, at.top - dp(8)))
+            lightUp(v)
+        }, 60)
+    }
+}
+
+/** A dull color that comes and goes once over [v]. */
+private fun Ui.lightUp(v: android.view.View) {
+    val glow = rounded(Theme.blend(Theme.accent, android.graphics.Color.GRAY, 0.5f), 20)
+    glow.alpha = 0
+    v.foreground = glow
+    val a = android.animation.ValueAnimator.ofInt(0, 130, 0)
+    a.duration = 1_500
+    a.addUpdateListener { glow.alpha = it.animatedValue as Int }
+    a.addListener(object : android.animation.AnimatorListenerAdapter() {
+        override fun onAnimationEnd(animation: android.animation.Animator) {
+            v.foreground = null
+        }
+    })
+    a.start()
 }
 
 private fun Ui.foldHead(

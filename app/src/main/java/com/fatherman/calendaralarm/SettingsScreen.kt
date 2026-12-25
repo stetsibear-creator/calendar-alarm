@@ -156,20 +156,20 @@ class SettingsScreen(private val app: MainActivity) {
 
     private fun icons(ui: Ui) = ui.section("App icon", app.open, app::render) {
         val count = IconList.colors.size
-        val picture = prefs.iconIndex / count
-        val color = prefs.iconIndex % count
+        val picture = IconList.picture(prefs.iconIndex)
+        val color = IconList.color(prefs.iconIndex)
         fun choose(p: Int, c: Int) {
-            prefs.iconIndex = p * count + c
+            prefs.iconIndex = IconList.number(p, c)
             app.toast("Icon will change after you leave the app.")
             app.render()
         }
         ui.iconGrid(listOf(prefs.iconIndex), 1, 96, { IconList.pictures[picture] + ", " + IconList.colors[color] }, { false }) {}
         label("PICTURE")
-        ui.iconGrid(IconList.pictures.indices.map { it * count + color }, 4, 68,
-            { IconList.pictures[it / count] }, { it == prefs.iconIndex }) { choose(it / count, color) }
+        ui.iconGrid(IconList.pictures.indices.map { IconList.number(it, color) }, 4, 68,
+            { IconList.pictures[IconList.picture(it)] }, { it == prefs.iconIndex }) { choose(IconList.picture(it), color) }
         label("ICON COLORS")
-        ui.iconGrid((0 until count).map { picture * count + it }, 4, 56,
-            { IconList.colors[it % count] }, { it == prefs.iconIndex }) { choose(picture, it % count) }
+        ui.iconGrid((0 until count).map { IconList.number(picture, it) }, 4, 56,
+            { IconList.colors[IconList.color(it)] }, { it == prefs.iconIndex }) { choose(picture, IconList.color(it)) }
     }
 
     /** Home screen icons shown as pictures, [across] to a row; the chosen one has a ring. */

@@ -15,14 +15,14 @@ fun Ui.echoRow(r: Ring, open: MutableSet<String>, redraw: () -> Unit, set: (Echo
     // It can only be heard once the alarm is quiet.
     fun put(new: Echo) = set(new.copy(after = true))
     expander("echo", SettingsScreen.ECHO, short, open, redraw) {
-        soundCells(hrow(6), "Off", !e.on, null, {}, { put(e.copy(on = false)) }, null, false, null)
+        wider(SOUND_ROOM) { soundCells(hrow(6), "Off", !e.on, null, {}, { put(e.copy(on = false)) }, null, false, null) }
         if (files.isNotEmpty()) {
             val shown = random && RANDOM in open
-            soundCells(hrow(6), (if (drawn.isEmpty()) "Random" else "Random of ${drawn.size}") + if (shown) "  \u25BE" else "  \u25B8", random, null, {}, {
+            wider(SOUND_ROOM) { soundCells(hrow(6), (if (drawn.isEmpty()) "Random" else "Random of ${drawn.size}") + if (shown) "  \u25BE" else "  \u25B8", random, null, {}, {
                 // The first tap picks it and opens it; after that a tap opens and closes it.
                 if (random && shown) open.remove(RANDOM) else open.add(RANDOM)
                 if (random) redraw() else put(e.copy(on = true, pick = ""))
-            }, null, false, null)
+            }, null, false, null) }
             if (shown) for (m in files) check(m.name, m in drawn) { on ->
                 // Deleted ones go by themselves.
                 put(e.copy(lists = files.filter { if (it.id == m.id) on else it in drawn }.map { it.id }))
@@ -43,10 +43,10 @@ private fun Ui.chooseFile(done: (Music) -> Unit) {
 private fun Ui.fileList(files: List<Music>, picked: String, redraw: () -> Unit, onPick: (Music) -> Unit) {
     val app = act as? MainActivity ?: return
     val (starred, others) = files.partition { it.star }
-    fun part(list: List<Music>, all: (List<Music>) -> List<Music>) = dragList(list, {
+    fun Ui.part(list: List<Music>, all: (List<Music>) -> List<Music>) = dragList(list, {
         Alexa.arrange(app, all(it))
         redraw()
-    }, 46, grip = 29) { m, r ->
+    }, SmallCell().high, small = SmallCell()) { m, r ->
         val playing = ClipPlayer.testing == m.id
         soundCells(r, m.name, m.id == picked, m.star, {
             Alexa.save(app, m.copy(star = !m.star))
@@ -58,8 +58,10 @@ private fun Ui.fileList(files: List<Music>, picked: String, redraw: () -> Unit, 
             }
         }
     }
-    if (starred.isNotEmpty()) part(starred) { it + others }
-    if (others.isNotEmpty()) part(others) { starred + it }
+    wider(SOUND_ROOM) {
+        if (starred.isNotEmpty()) part(starred) { it + others }
+        if (others.isNotEmpty()) part(others) { starred + it }
+    }
 }
 
 /** Every file: tap or gear to change it. */

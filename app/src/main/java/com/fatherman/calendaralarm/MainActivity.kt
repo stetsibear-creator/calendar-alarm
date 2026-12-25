@@ -83,6 +83,17 @@ class MainActivity : Activity() {
     /** Which folding panels are open. */
     val open = HashSet<String>()
 
+    override fun attachBaseContext(base: android.content.Context) {
+        super.attachBaseContext(base)
+        Fonts.size(this, base)
+    }
+
+    /** Another size of words needs every screen made anew; he stays where he was. */
+    fun resize() = recreate()
+
+    /** Where the screen was scrolled to before it was made anew. */
+    private var startAt = 0
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         prefs = Prefs(this)
@@ -90,25 +101,26 @@ class MainActivity : Activity() {
         Theme.bars(window)
         savedInstanceState?.getStringArrayList("open")?.let { open.addAll(it) }
         tab = savedInstanceState?.getString(EXTRA_TAB) ?: intent.getStringExtra(EXTRA_TAB) ?: ALARMS
+        savedInstanceState?.let {
+            colorKey = it.getString("colorKey") ?: ""
+            before = it.getString("before") ?: ALARMS
+            startAt = it.getInt("scroll")
+        }
         if (savedInstanceState == null) intent.getStringExtra(EXTRA_PANEL)?.let { open.add(it) }
         val root = LinearLayout(this)
         root.orientation = LinearLayout.VERTICAL
         root.background = Theme.background(resources.displayMetrics.density)
         page = root
         root.fitsSystemWindows = true
-        scroll = ScrollView(this)
-        content = LinearLayout(this)
-        content.orientation = LinearLayout.VERTICAL
+        scroll = newPage()
+        content = scroll.getChildAt(0) as LinearLayout
         val pad = (16 * resources.displayMetrics.density).toInt()
-        // Room at the end so the round add button never covers the last row.
-        content.setPadding(pad, pad, pad, pad * 7)
-        scroll.addView(content)
         banner = LinearLayout(this)
         banner.orientation = LinearLayout.VERTICAL
         banner.setPadding(pad * 5 / 4, pad * 3 / 4, pad * 5 / 4, pad)
         root.addView(banner, LinearLayout.LayoutParams(-1, -2).also { it.setMargins(pad / 2, pad / 2, pad / 2, 0) })
         styleBanner()
-        val middle = FrameLayout(this)
+        middle = FrameLayout(this)
         middle.addView(scroll)
         add = addButton()
         val side = (64 * resources.displayMetrics.density).toInt()
@@ -130,47 +142,162 @@ class MainActivity : Activity() {
         CalendarJobService.arm(this)
     }
 
+    /** An empty page that scrolls. */
+    private fun newPage(): ScrollView {
+        val s = ScrollView(this)
+        val c = LinearLayout(this)
+        c.orientation = LinearLayout.VERTICAL
+        val pad = (16 * resources.displayMetrics.density).toInt()
+        // Room at the end so the round add button never covers the last row.
+        c.setPadding(pad, pad, pad, pad * 7)
+        s.addView(c)
+        return s
+    }
+
     // ---------- swiping between tabs ----------
 
     private var downX = 0f
     private var downY = 0f
-    private var downScroll = 0
-    private var mostY = 0f
     private var mayswipe = false
+    private var speed: android.view.VelocityTracker? = null
+    private lateinit var middle: FrameLayout
+    /** The screen being dragged in beside this one, its tab, and the side it comes from (1 is the right). */
+    private var beside: ScrollView? = null
+    private var besideTab = ""
+    private var side = 0
+    private var dragging = false
+    private var gliding: android.animation.ValueAnimator? = null
 
     /**
-     * A quick, flat flick to the side moves one tab over. Anything that wanders up or down is left alone,
-     * so scrolling never changes tabs.
+     * The screens move with the finger, like the pages of a home screen: let go past a third of the way, or with a
+     * flick, and the next one glides in; otherwise it glides back. Up and down stays scrolling.
      */
     override fun dispatchTouchEvent(e: android.view.MotionEvent): Boolean {
         val dp = resources.displayMetrics.density
+        // While a screen glides into place, touches wait.
+        if (gliding != null) return true
         when (e.actionMasked) {
             android.view.MotionEvent.ACTION_DOWN -> {
                 downX = e.rawX
                 downY = e.rawY
-                downScroll = scroll.scrollY
-                mostY = 0f
+                speed?.recycle()
+                speed = android.view.VelocityTracker.obtain()
                 mayswipe = tab in SWIPED && !picking && !slidesSideways(window.decorView, e.rawX.toInt(), e.rawY.toInt())
             }
-            android.view.MotionEvent.ACTION_POINTER_DOWN -> mayswipe = false
-            android.view.MotionEvent.ACTION_MOVE -> mostY = maxOf(mostY, kotlin.math.abs(e.rawY - downY))
-            android.view.MotionEvent.ACTION_UP -> {
-                val dx = e.rawX - downX
-                val dy = maxOf(mostY, kotlin.math.abs(e.rawY - downY))
-                val next = SWIPED.indexOf(tab) + if (dx < 0) 1 else -1
-                if (mayswipe && kotlin.math.abs(dx) >= 90 * dp && dy <= minOf(kotlin.math.abs(dx) * 0.4f, 60 * dp) &&
-                    e.eventTime - e.downTime <= 500 && kotlin.math.abs(scroll.scrollY - downScroll) <= 8 * dp &&
-                    next in SWIPED.indices
-                ) {
-                    // Whatever was under the finger must not take this as a tap.
-                    e.action = android.view.MotionEvent.ACTION_CANCEL
-                    super.dispatchTouchEvent(e)
-                    show(SWIPED[next])
-                    return true
-                }
+            android.view.MotionEvent.ACTION_POINTER_DOWN -> if (!dragging) mayswipe = false
+        }
+        val dx = e.rawX - downX
+        val dy = e.rawY - downY
+        // The finger's place on the screen, not in the view, which itself is moving.
+        val seen = android.view.MotionEvent.obtain(e)
+        seen.setLocation(e.rawX, e.rawY)
+        speed?.addMovement(seen)
+        seen.recycle()
+        if (!dragging && mayswipe && e.actionMasked == android.view.MotionEvent.ACTION_MOVE) {
+            if (kotlin.math.abs(dy) > 14 * dp && kotlin.math.abs(dy) >= kotlin.math.abs(dx) * 0.8f) mayswipe = false
+            else if (kotlin.math.abs(dx) > 14 * dp && kotlin.math.abs(dx) > kotlin.math.abs(dy) * 1.4f) {
+                dragging = true
+                // It starts moving from here, without a jump.
+                downX = e.rawX
+                // Whatever was under the finger must not take this as a tap.
+                val stop = android.view.MotionEvent.obtain(e)
+                stop.action = android.view.MotionEvent.ACTION_CANCEL
+                super.dispatchTouchEvent(stop)
+                stop.recycle()
+                return true
             }
         }
-        return super.dispatchTouchEvent(e)
+        if (!dragging) return super.dispatchTouchEvent(e)
+        when (e.actionMasked) {
+            android.view.MotionEvent.ACTION_MOVE -> drag(dx)
+            android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> {
+                speed?.computeCurrentVelocity(1000)
+                val fast = speed?.xVelocity ?: 0f
+                val far = middle.translationOfPage()
+                val on = beside != null && e.actionMasked == android.view.MotionEvent.ACTION_UP &&
+                    (if (kotlin.math.abs(fast) > 500 * dp) fast * side < 0 else kotlin.math.abs(far) > middle.width / 3f)
+                glide(on)
+            }
+        }
+        return true
+    }
+
+    private fun View.translationOfPage() = scroll.translationX
+
+    /** Moves both screens [dx] from where they rest. */
+    private fun drag(dx: Float) {
+        val to = if (dx < 0) 1 else -1
+        if (dx != 0f && to != side) {
+            dropBeside()
+            side = to
+            val next = SWIPED.getOrNull(SWIPED.indexOf(tab) + to)
+            if (next != null) {
+                val p = newPage()
+                besideTab = next
+                beside = p
+                // Under the round add button.
+                middle.addView(p, 0)
+                entering(next)
+                draw(next, p.getChildAt(0) as LinearLayout)
+                Fonts.dress(p)
+            }
+        }
+        // At either end it only gives a little.
+        place(if (beside == null) dx / 5 else dx)
+    }
+
+    private fun place(x: Float) {
+        scroll.translationX = x
+        beside?.translationX = x + side * middle.width
+        // The add button belongs to the alarm list and travels with it.
+        if (besideTab == ALARMS && beside != null) {
+            add.visibility = View.VISIBLE
+            add.translationX = x + side * middle.width
+        } else if (tab == ALARMS) add.translationX = x
+    }
+
+    private fun glide(on: Boolean) {
+        val from = scroll.translationX
+        val to = if (on) -side * middle.width.toFloat() else 0f
+        val a = android.animation.ValueAnimator.ofFloat(from, to)
+        gliding = a
+        a.duration = (120 + 160 * kotlin.math.abs(to - from) / maxOf(1, middle.width)).toLong()
+        a.interpolator = android.view.animation.DecelerateInterpolator()
+        a.addUpdateListener { place(it.animatedValue as Float) }
+        a.addListener(object : android.animation.AnimatorListenerAdapter() {
+            override fun onAnimationEnd(animation: android.animation.Animator) = settle(on)
+        })
+        a.start()
+    }
+
+    /** The dragged-in screen becomes the screen, or goes away again. */
+    private fun settle(on: Boolean) {
+        gliding = null
+        dragging = false
+        // The rest of a touch that came during the glide belongs to nothing.
+        mayswipe = false
+        if (isDestroyed) return
+        val p = beside
+        if (on && p != null) {
+            middle.removeView(scroll)
+            scroll = p
+            content = p.getChildAt(0) as LinearLayout
+            tab = besideTab
+            beside = null
+        }
+        dropBeside()
+        scroll.translationX = 0f
+        add.translationX = 0f
+        render()
+    }
+
+    private fun dropBeside() {
+        beside?.let { middle.removeView(it) }
+        beside = null
+        besideTab = ""
+        side = 0
+        add.translationX = 0f
+        if (tab != ALARMS) add.visibility = View.GONE
     }
 
     /** True if something that is itself dragged sideways is at this spot. */
@@ -213,6 +340,9 @@ class MainActivity : Activity() {
     override fun onSaveInstanceState(outState: Bundle) {
         outState.putString(EXTRA_TAB, tab)
         outState.putStringArrayList("open", ArrayList(open))
+        outState.putString("colorKey", colorKey)
+        outState.putString("before", before)
+        outState.putInt("scroll", scroll.scrollY)
         super.onSaveInstanceState(outState)
     }
 
@@ -313,13 +443,18 @@ class MainActivity : Activity() {
         window.decorView.postDelayed(noteGone, 2_500L + msg.length * 35L)
     }
 
-    fun show(name: String) {
-        if (name == SETTINGS && tab != SETTINGS) before = tab
-        tab = name
-        // The timer screen always starts closed, with the default sound.
+    /** The timer screen always starts closed, with the default sound. */
+    private fun entering(name: String) {
+        if (name != TIMER) return
         open.remove(TimerScreen.SOUND)
         timerRing = null
         timerAsk = ""
+    }
+
+    fun show(name: String) {
+        if (name == SETTINGS && tab != SETTINGS) before = tab
+        tab = name
+        entering(name)
         Picking.stop(this)
         // Before drawing, which keeps the place it finds.
         scroll.scrollTo(0, 0)
@@ -349,17 +484,17 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun header(ui: Ui) {
+    private fun header(ui: Ui, tab: String) {
         val r = ui.hrow()
         if (tab == TONIGHT) r.addView(knob(ui, R.drawable.ic_back, "Back to alarms") { show(ALARMS) },
             LinearLayout.LayoutParams(ui.dp(52), ui.dp(56)).also { it.marginEnd = ui.dp(8) })
         val title = ui.label2(if (tab == TONIGHT) prefs.tonightName else tab, 30f, light = true)
         // A plate behind it, so no line of the background runs through the words.
-        title.background = ui.rounded((Theme.ink(Theme.ink(Theme.page)) and 0x00FFFFFF) or 0x73000000, 16)
+        title.background = ui.rounded(Theme.glass(Theme.ink(Theme.ink(Theme.page))), 16)
         title.setPadding(ui.dp(14), ui.dp(2), ui.dp(16), ui.dp(4))
         r.addView(title, LinearLayout.LayoutParams(-2, -2))
         val version = ui.label2("v " + packageManager.getPackageInfo(packageName, 0).versionName, 12f, Theme.dim)
-        version.background = ui.rounded((Theme.ink(Theme.ink(Theme.page)) and 0x00FFFFFF) or 0x73000000, 10)
+        version.background = ui.rounded(Theme.glass(Theme.ink(Theme.ink(Theme.page))), 10)
         version.setPadding(ui.dp(6), ui.dp(1), ui.dp(6), ui.dp(2))
         r.addView(version, LinearLayout.LayoutParams(-2, -2).also { it.marginStart = ui.dp(6) })
         r.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
@@ -392,12 +527,23 @@ class MainActivity : Activity() {
     }
 
     fun render() {
-        val y = scroll.scrollY
+        val y = if (startAt > 0) startAt else scroll.scrollY
+        startAt = 0
         content.removeAllViews()
-        val ui = Ui(this, content, Theme.page)
-        header(ui)
         renderBanner()
-        when (tab) {
+        draw(tab, content)
+        add.visibility = if (tab == ALARMS && !picking) View.VISIBLE else View.GONE
+        refreshActions()
+        renderTabs()
+        Fonts.dress(page)
+        scroll.post { scroll.scrollTo(0, y) }
+    }
+
+    /** Fills [into] with the screen called [name]. */
+    private fun draw(name: String, into: LinearLayout) {
+        val ui = Ui(this, into, Theme.page)
+        header(ui, name)
+        when (name) {
             TONIGHT -> TonightScreen(this).render(ui)
             CALENDAR -> CalendarScreen(this).render(ui)
             SETTINGS -> SettingsScreen(this).render(ui)
@@ -405,11 +551,6 @@ class MainActivity : Activity() {
             STOPWATCH -> StopwatchScreen(this).render(ui)
             else -> AlarmsScreen(this).render(ui)
         }
-        add.visibility = if (tab == ALARMS && !picking) View.VISIBLE else View.GONE
-        refreshActions()
-        renderTabs()
-        Fonts.dress(page)
-        scroll.post { scroll.scrollTo(0, y) }
     }
 
     /** One line along the bottom; more tabs than fit would scroll sideways. */
@@ -421,7 +562,7 @@ class MainActivity : Activity() {
             TIMER to R.drawable.ic_tab_timer, STOPWATCH to R.drawable.ic_tab_stopwatch
         )
         // See-through, so the moving background shows between the tabs.
-        strip.background = bar.rounded((Theme.surface and 0x00FFFFFF) or 0x99000000.toInt(), 26, Hex.PLATE).apply { setStroke(bar.dp(3), Theme.line) }
+        strip.background = bar.rounded(Theme.glass(Theme.surface), 26, Hex.PLATE).apply { setStroke(bar.dp(3), Theme.line) }
         val rim = bar.dp(5) + (bar.dp(2) * Theme.border).toInt()
         strip.setPadding(rim, rim - bar.dp(2), rim, rim - bar.dp(2))
         val margin = (16 * resources.displayMetrics.density).toInt() / 2

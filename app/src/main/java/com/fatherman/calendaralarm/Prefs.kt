@@ -300,7 +300,7 @@ class Prefs(context: Context) {
 
     /** The lines between the shapes of the background; as wide as the other borders until he sets it. */
     var cellBorder: Int
-        get() = sp.getInt("cellBorder", borderWidth)
+        get() = sp.getInt("cellBorder", minOf(borderWidth, 10))
         set(v) = sp.edit().putInt("cellBorder", v).apply()
 
     /** Every background shape has a color of its own instead of showing the gradient through it. */
@@ -308,7 +308,7 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("ownFill", true)
         set(v) = sp.edit().putBoolean("ownFill", v).apply()
 
-    /** How solid the backing of an open folder is, in percent. */
+    /** How solid see-through cards are, in percent: open folders, the tabs, titles. */
     var folderSolid: Int
         get() = sp.getInt("folderSolid", 80)
         set(v) = sp.edit().putInt("folderSolid", v).apply()
@@ -316,6 +316,41 @@ class Prefs(context: Context) {
     var font: String
         get() = sp.getString("font", "") ?: ""
         set(v) = sp.edit().putString("font", v).apply()
+
+    /** Percent of the normal size of all words. */
+    var fontSize: Int
+        get() = sp.getInt("fontSize", 100).coerceIn(70, 130)
+        set(v) = sp.edit().putInt("fontSize", v).apply()
+
+    /** Everything set under "Color schematics". */
+    private val look = listOf("surface", "raised", "line", "accent", "bg", "cell", "alarmTop", "alarmBottom").map { "color_$it" } +
+        listOf("scheme", "gradient", "gradientSpeed", "hexSpeed", "ownFill", "font", "boldness", "fontSize")
+
+    val hasDefaultLook get() = sp.contains("defaultLook")
+
+    fun saveDefaultLook() {
+        val o = org.json.JSONObject()
+        val now = sp.all
+        for (k in look) now[k]?.let { o.put(k, it) }
+        sp.edit().putString("defaultLook", o.toString()).apply()
+    }
+
+    fun loadDefaultLook() {
+        val o = try {
+            org.json.JSONObject(sp.getString("defaultLook", "") ?: "")
+        } catch (_: Throwable) {
+            return
+        }
+        val e = sp.edit()
+        for (k in look) when (val v = o.opt(k)) {
+            is Int -> e.putInt(k, v)
+            is Boolean -> e.putBoolean(k, v)
+            is String -> e.putString(k, v)
+            // It was not set when the default was saved.
+            else -> e.remove(k)
+        }
+        e.apply()
+    }
 
     /** 1 to 9; 4 is the normal weight. */
     var boldness: Int

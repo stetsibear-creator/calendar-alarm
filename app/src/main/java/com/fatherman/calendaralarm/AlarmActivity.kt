@@ -26,6 +26,11 @@ import java.util.Locale
 /** The ringing alarm. It fills the whole screen: title and time, then the puzzle, with the buttons at the bottom. */
 class AlarmActivity : Activity() {
 
+    override fun attachBaseContext(base: android.content.Context) {
+        super.attachBaseContext(base)
+        Fonts.size(this, base)
+    }
+
     companion object {
         /** True while this screen is the one being looked at. */
         @Volatile

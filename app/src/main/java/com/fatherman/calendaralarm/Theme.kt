@@ -68,7 +68,6 @@ object Theme {
                 (g.map { Color.blue(it) }.average() * 0.25).toInt()
             )
         }
-        if (key == "strip") return gradientOf(ctx).firstOrNull() ?: colorOf(ctx, "bg")
         if (key == "line") {
             val panel = colorOf(ctx, "surface")
             return mix(ink(panel), panel, 0.4f)
@@ -104,7 +103,7 @@ object Theme {
         hexSpeed = prefs.hexSpeed
         shape = prefs.shape
         soft = prefs.softness.coerceIn(0, 10) / 10f
-        border = prefs.borderWidth.coerceIn(1, 10) / 4f
+        border = prefs.borderWidth.coerceIn(1, 15) / 4f
         cellBorder = prefs.cellBorder.coerceIn(1, 10) / 4f
         ownFill = prefs.ownFill
         folderSolid = prefs.folderSolid.coerceIn(0, 100)
@@ -117,7 +116,6 @@ object Theme {
             gradient.map { Color.blue(it) }.average().toInt()
         )
         cell = colorOf(ctx, "cell")
-        strip = colorOf(ctx, "strip")
         text = ink(surface)
         dim = mix(text, surface, 0.66f)
         good = status(surface, "#1B7A45", "#8FE3B0")
@@ -134,8 +132,6 @@ object Theme {
         private set
     /** The lines of the background's shapes. */
     private var cell = 0
-    /** The strip behind the phone's own time and battery. */
-    private var strip = 0
     private var speed = 3
     private var hexSpeed = 3
     private var ownFill = true
@@ -150,6 +146,9 @@ object Theme {
     private var cellBorder = 1f
     var folderSolid = 80
         private set
+
+    /** [color] as see-through as he set it. */
+    fun glass(color: Int, solid: Int = folderSolid) = (color and 0x00FFFFFF) or ((solid * 255 / 100) shl 24)
 
     fun background(density: Float) = Honeycomb(gradient, speed, hexSpeed, cell, shape, soft, ownFill, cellBorder, density)
 
@@ -195,16 +194,17 @@ object Theme {
         else -> color
     }
 
-    /** Status and navigation bar in the background color, with icons that stay visible. */
+    /** The moving background runs up behind the phone's own time and battery, whose icons stay visible. */
     @Suppress("DEPRECATION")
     fun bars(window: Window) {
-        window.statusBarColor = strip
+        window.statusBarColor = Color.TRANSPARENT
+        if (android.os.Build.VERSION.SDK_INT >= 29) window.isStatusBarContrastEnforced = false
         window.navigationBarColor = bg
         val top = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
         val low = View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
         val view = window.decorView
         view.systemUiVisibility = (view.systemUiVisibility and (top or low).inv()) or
-            (if (bright(strip)) top else 0) or (if (bright(bg)) low else 0)
+            View.SYSTEM_UI_FLAG_LAYOUT_STABLE or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or (if (ink(page) != Color.WHITE) top else 0) or (if (bright(bg)) low else 0)
     }
 
     private fun status(back: Int, onLight: String, onDark: String) =

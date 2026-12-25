@@ -117,9 +117,25 @@ class ScreenShots {
         app.colorKey = "gradient"
         app.render()
         shot("a_settings_background", 5600)
-        app.colorKey = "strip"
+        app.colorKey = "font"
+        app.open.addAll(listOf("font:Future", "font:Fun"))
         app.render()
-        shot("a_settings_strip", 5600)
+        shot("a_settings_fonts", 7800)
+        // Closing the long dropdown from its bottom brings its title to the top.
+        save(app.window.decorView, "a_page", 1660)
+        ShadowLooper.idleMainLooper()
+        val close = picture(app.window.decorView, "Close " + SettingsScreen.COLORS)!!
+        org.junit.Assert.assertEquals(View.VISIBLE, close.visibility)
+        close.performClick()
+        save(app.window.decorView, "a_page", 1660)
+        ShadowLooper.idleMainLooper(100, java.util.concurrent.TimeUnit.MILLISECONDS)
+        org.junit.Assert.assertFalse(SettingsScreen.COLORS in app.open)
+        ShadowLooper.idleMainLooper(700, java.util.concurrent.TimeUnit.MILLISECONDS)
+        save(app.window.decorView, "a_closed_from_below", 1660)
+        app.open.add(SettingsScreen.COLORS)
+        app.render()
+        app.open.removeAll(setOf("font:Future", "font:Fun"))
+        app.open.remove(SettingsScreen.SHAPES)
         app.open.addAll(listOf(SettingsScreen.ECHO, SettingsScreen.CALENDAR, "Sounds", "Saved reminders", "App icon", "Top of the alarm list", "Quiet while I touch the screen"))
         app.open.remove(SettingsScreen.COLORS)
         app.render()
@@ -225,7 +241,8 @@ class ScreenShots {
         p.shape = Shapes.LONG
         p.softness = 5
         p.borderWidth = 4
-        for (f in Fonts.all) {
+        // One of each kind; all of them would take too long.
+        for (f in Fonts.kinds.map { it.second.last() } + Fonts.all.filter { it.key in listOf("pressstart2p", "greatvibes", "unbounded", "bebasneue") }) {
             p.font = f.key
             p.boldness = 9
             page("f_" + f.key, 2200)
@@ -383,6 +400,71 @@ class ScreenShots {
             org.junit.Assert.assertTrue("Dismiss off screen: $kind $soft $at", off.height > 0 && at.top >= 0 && at.bottom <= 1664)
             a.finish()
         }
+    }
+
+    /** The largest and the smallest words, and the widest borders. */
+    @Test
+    fun sizes() {
+        val prefs = Prefs(org.robolectric.RuntimeEnvironment.getApplication())
+        prefs.borderWidth = 15
+        for (size in listOf(70, 130)) {
+            prefs.fontSize = size
+            val app = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+            org.junit.Assert.assertEquals(size / 100f, app.resources.configuration.fontScale, 0.01f)
+            fill(app)
+            for (t in listOf(MainActivity.ALARMS, MainActivity.TIMER)) {
+                app.show(t)
+                ShadowLooper.idleMainLooper()
+                save(app.window.decorView, "z_${size}_" + t.lowercase(), 2600)
+            }
+            ringing(app, "z_${size}_ringing")
+            app.finish()
+        }
+    }
+
+    /** Dragging a screen aside brings in the next one; a short drag or one at the end does not. */
+    @Test
+    fun swiping() {
+        val app = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        fill(app)
+        app.render()
+        ShadowLooper.idleMainLooper()
+        save(app.window.decorView, "s_before", 1660)
+        val wide = app.window.decorView.width.toFloat()
+        val y = app.window.decorView.height * 0.6f
+        fun swipe(from: Float, to: Float, picture: String = "") {
+            val start = android.os.SystemClock.uptimeMillis()
+            var now = start
+            fun send(action: Int, x: Float) {
+                val e = android.view.MotionEvent.obtain(start, now, action, x, y, 0)
+                app.dispatchTouchEvent(e)
+                e.recycle()
+            }
+            send(android.view.MotionEvent.ACTION_DOWN, from)
+            for (i in 1..10) {
+                now += 80
+                send(android.view.MotionEvent.ACTION_MOVE, from + (to - from) * i / 10)
+            }
+            // Held still for a moment, so it is no flick.
+            now += 400
+            send(android.view.MotionEvent.ACTION_MOVE, to)
+            if (picture.isNotEmpty()) save(app.window.decorView, picture, 1660)
+            now += 80
+            send(android.view.MotionEvent.ACTION_UP, to)
+            ShadowLooper.idleMainLooper(1, java.util.concurrent.TimeUnit.SECONDS)
+        }
+        fun tab() = android.os.Bundle().also { b ->
+            MainActivity::class.java.getDeclaredMethod("onSaveInstanceState", android.os.Bundle::class.java).also { it.isAccessible = true }.invoke(app, b)
+        }.getString(MainActivity.EXTRA_TAB)
+        swipe(wide * 0.9f, wide * 0.3f, "s_half")
+        org.junit.Assert.assertEquals(MainActivity.CALENDAR, tab())
+        save(app.window.decorView, "s_after", 1660)
+        swipe(wide * 0.5f, wide * 0.4f)
+        org.junit.Assert.assertEquals(MainActivity.CALENDAR, tab())
+        swipe(wide * 0.1f, wide * 0.8f)
+        org.junit.Assert.assertEquals(MainActivity.ALARMS, tab())
+        swipe(wide * 0.1f, wide * 0.9f)
+        org.junit.Assert.assertEquals(MainActivity.ALARMS, tab())
     }
 
     /** Play after dismiss, its settings and the flashlight. */

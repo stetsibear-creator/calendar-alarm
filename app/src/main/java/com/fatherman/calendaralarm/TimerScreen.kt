@@ -199,7 +199,7 @@ class TimerScreen(private val app: MainActivity) {
             }, cell())
         }
         val (pinned, loose) = all.partition { it.pinned }
-        if (pinned.isNotEmpty()) dragList(pinned, { change(it + loose) }, 42, { frame(14) }, 30, { question(this, it) }) { t, r ->
+        if (pinned.isNotEmpty()) dragList(pinned, { change(it + loose) }, 42, { frame(14) }, null, { question(this, it) }) { t, r ->
             describe(this, t, r)
             buttons(t, r)
         }

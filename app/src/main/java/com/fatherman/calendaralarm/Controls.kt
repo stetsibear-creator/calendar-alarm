@@ -97,6 +97,36 @@ fun Ui.pictureButton(res: Int, words: String, what: String = words, main: Boolea
     return b
 }
 
+/** The first tap only turns [b] into a question; a second one within a few seconds does it. */
+fun Ui.twice(b: Button, ask: String, run: () -> Unit) {
+    var asked = false
+    var words: CharSequence = ""
+    var look: Drawable? = null
+    var ink = 0
+    val undo = Runnable {
+        asked = false
+        b.text = words
+        b.background = look
+        b.setTextColor(ink)
+    }
+    b.setOnClickListener {
+        if (asked) {
+            b.removeCallbacks(undo)
+            undo.run()
+            run()
+        } else {
+            asked = true
+            words = b.text
+            look = b.background
+            ink = b.currentTextColor
+            b.text = ask
+            b.background = pressable(outlined(Theme.go, 16, style = Hex.POINTED), Theme.onGo)
+            b.setTextColor(Theme.onGo)
+            b.postDelayed(undo, 4_000L)
+        }
+    }
+}
+
 /** A [pictureButton] across the whole width. */
 fun Ui.wideButton(res: Int, words: String, what: String = words, main: Boolean = false, onClick: () -> Unit): Button {
     val b = pictureButton(res, words, what, main, onClick)
@@ -191,6 +221,53 @@ fun Ui.iconButton(res: Int, what: String, color: Int = Theme.text, size: Int = 4
     return i
 }
 
+/**
+ * The small picture buttons beside a sound's name. Shapes with straight or slanted sides fill the whole height
+ * of the row and lie side by side with one even gap; the others keep their true form.
+ */
+class SmallCell(kind: String = Theme.shape) {
+    private val tall = kind in listOf(Shapes.HEX, Shapes.SQUARE, Shapes.WAVY, Shapes.DIAMOND)
+    val high = 48
+    val wide = when {
+        kind == Shapes.DIAMOND -> 42
+        tall -> 35
+        else -> 38
+    }
+    /** Between two cells; slanted sides run alongside each other, so their boxes overlap. */
+    val gap = when {
+        kind == Shapes.DIAMOND -> -11
+        kind == Shapes.HEX -> 1
+        tall -> 3
+        else -> 1
+    }
+
+    fun shape(ui: Ui, v: ImageView) {
+        if (tall) {
+            val look = ui.rounded(Theme.buttonFill(ui.back), 10, Hex.KNOB).apply { setStroke(ui.dp(2), ui.edge()) }
+            v.background = if (v.hasOnClickListeners()) pressable(look, Theme.ink(ui.back)) else look
+        }
+        val side = ui.dp((wide - 21) / 2)
+        val up = ui.dp((high - 21) / 2)
+        v.setPadding(side, up, side, up)
+    }
+}
+
+/** Lets [build] use [by] dp more on both sides than its panel normally gives. */
+fun Ui.wider(by: Int, build: Ui.() -> Unit) {
+    val l = LinearLayout(act)
+    l.orientation = LinearLayout.VERTICAL
+    box.addView(l, LinearLayout.LayoutParams(-1, -2).also {
+        it.marginStart = -dp(by)
+        it.marginEnd = -dp(by)
+    })
+    for (g in listOfNotNull(box, box.parent as? android.view.ViewGroup)) {
+        g.clipToPadding = false
+        g.clipChildren = false
+    }
+    l.clipChildren = false
+    Ui(act, l, back).build()
+}
+
 /** A setting: its name on the left, its value on the right. It reads as a line to edit, not a button. */
 fun Ui.setting(name: String, value: String, under: String = "", onClick: () -> Unit): TextView? {
     val r = hrow(8)
@@ -275,7 +352,7 @@ fun Ui.bareSwitch(on: Boolean, what: String, onChange: (Boolean) -> Unit): HexSw
  * Rows that can be put in another order by dragging the handle on their left.
  * [fill] fills the space to the right of the handle. A row can show what [instead] gives and nothing else.
  */
-fun <T> Ui.dragList(items: List<T>, onMove: (List<T>) -> Unit, height: Int = 52, edge: ((T) -> Drawable)? = null, grip: Int = 36,
+fun <T> Ui.dragList(items: List<T>, onMove: (List<T>) -> Unit, height: Int = 52, edge: ((T) -> Drawable)? = null, small: SmallCell? = null,
     instead: (Ui.(T) -> View?)? = null, fill: Ui.(T, LinearLayout) -> Unit) {
     val list = LinearLayout(act)
     list.orientation = LinearLayout.VERTICAL
@@ -292,16 +369,20 @@ fun <T> Ui.dragList(items: List<T>, onMove: (List<T>) -> Unit, height: Int = 52,
         val handle = ImageView(act)
         handle.setImageResource(R.drawable.ic_drag)
         handle.setColorFilter(Theme.ink(Theme.buttonFill(back)))
-        val inset = dp(if (grip < 36) 4 else 8)
-        handle.setPadding(inset, dp(8), inset, dp(8))
+        handle.setPadding(dp(8), dp(8), dp(8), dp(8))
         handle.contentDescription = "Drag to move"
         handle.background = frame(10, Hex.REGULAR)
-        r.addView(handle, LinearLayout.LayoutParams(dp(grip), dp(height)))
+        r.addView(handle, LinearLayout.LayoutParams(dp(small?.wide ?: 36), dp(height)))
         val content = LinearLayout(act)
         content.orientation = LinearLayout.HORIZONTAL
         content.gravity = Gravity.CENTER_VERTICAL
         r.addView(content, LinearLayout.LayoutParams(0, -2, 1f))
         Ui(act, content, back).fill(item, content)
+        if (small != null) {
+            small.shape(this, handle)
+            // The cells reach a little into each other's boxes, never into each other.
+            for (g in listOf(content, r, list)) g.clipChildren = false
+        }
         if (edge != null) {
             r.background = edge(item)
             r.setPadding(dp(10), dp(6), dp(10), dp(6))
