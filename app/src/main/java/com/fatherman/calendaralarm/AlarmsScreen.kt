@@ -73,13 +73,12 @@ class AlarmsScreen(private val app: MainActivity) {
     )
 
     /** The small line under a title, with the time left after it. */
-    private fun Ui.status(col: LinearLayout, under: String, next: Long?, count: Int = -1, bed: Long? = null, middle: Boolean = false, on: Int = 0) {
+    private fun Ui.status(col: LinearLayout, under: String, next: Long?, count: Int = -1, bed: Long? = null, moon: Boolean = false, on: Int = 0) {
         val r = if (count >= 0) SnugRow(act) else LinearLayout(act)
-        r.clipChildren = !middle
-        r.gravity = if (middle) android.view.Gravity.CENTER else android.view.Gravity.CENTER_VERTICAL
+        r.gravity = android.view.Gravity.CENTER_VERTICAL
         if (count >= 0) {
             // Tonight's groups carry its moon.
-            if (middle) r.addView(ImageView(act).also { it.setImageResource(R.drawable.ic_moon_full) },
+            if (moon) r.addView(ImageView(act).also { it.setImageResource(R.drawable.ic_moon_full) },
                 LinearLayout.LayoutParams(dp(26), dp(26)).also { it.marginEnd = dp(7) })
             val icon = ImageView(act)
             icon.setImageResource(R.drawable.ic_folder)
@@ -99,9 +98,7 @@ class AlarmsScreen(private val app: MainActivity) {
         if (next != null) r.addView(badge(next).also { it.maxLines = 1 },
             LinearLayout.LayoutParams(-2, -2).also { if (count < 0) it.marginStart = dp(8) })
         col.addView(r)
-        if (count >= 0 && under.isNotEmpty()) col.addView((if (middle) fitted(under, 13f, Theme.dim) else label2(under, 13f, Theme.dim)).also {
-            if (middle) it.gravity = android.view.Gravity.CENTER
-        })
+        if (count >= 0 && under.isNotEmpty()) col.addView(if (moon) fitted(under, 13f, Theme.dim) else label2(under, 13f, Theme.dim))
     }
 
     /**
@@ -172,7 +169,6 @@ class AlarmsScreen(private val app: MainActivity) {
             if (auto) {
                 words.setTextColor(Theme.ink(back))
                 words.typeface = Fonts.medium
-                words.gravity = android.view.Gravity.CENTER
             }
             words.maxLines = 2
             words.ellipsize = android.text.TextUtils.TruncateAt.END
@@ -711,9 +707,8 @@ private class SnugRow(ctx: android.content.Context) : LinearLayout(ctx) {
 
     override fun dispatchDraw(canvas: android.graphics.Canvas) {
         if (share == 1f) return super.dispatchDraw(canvas)
-        val middle = gravity and android.view.Gravity.HORIZONTAL_GRAVITY_MASK == android.view.Gravity.CENTER_HORIZONTAL
         canvas.save()
-        canvas.scale(share, share, if (middle) width / 2f else 0f, height / 2f)
+        canvas.scale(share, share, 0f, height / 2f)
         super.dispatchDraw(canvas)
         canvas.restore()
     }
