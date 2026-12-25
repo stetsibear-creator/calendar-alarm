@@ -74,7 +74,7 @@ class AlarmsScreen(private val app: MainActivity) {
 
     /** The small line under a title, with the time left after it. */
     private fun Ui.status(col: LinearLayout, under: String, next: Long?, count: Int = -1, bed: Long? = null, middle: Boolean = false, on: Int = 0) {
-        val r = LinearLayout(act)
+        val r = if (count >= 0) SnugRow(act) else LinearLayout(act)
         r.clipChildren = !middle
         r.gravity = if (middle) android.view.Gravity.CENTER else android.view.Gravity.CENTER_VERTICAL
         if (count >= 0) {
@@ -693,5 +693,28 @@ class AlarmsScreen(private val app: MainActivity) {
             at, at, puzzle = puzzle, repeatDays = every, repeatAt = if (every > 0) minutes else -1,
             read = read, days = mask
         )
+    }
+}
+
+/** One line that gets smaller as a whole when it would not fit, so nothing in it is cut off. */
+private class SnugRow(ctx: android.content.Context) : LinearLayout(ctx) {
+    private var share = 1f
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val room = MeasureSpec.getSize(widthMeasureSpec)
+        super.onMeasure(MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED), heightMeasureSpec)
+        val need = measuredWidth
+        if (MeasureSpec.getMode(widthMeasureSpec) == MeasureSpec.UNSPECIFIED) return
+        share = if (need > room) room.toFloat() / need else 1f
+        setMeasuredDimension(room, measuredHeight)
+    }
+
+    override fun dispatchDraw(canvas: android.graphics.Canvas) {
+        if (share == 1f) return super.dispatchDraw(canvas)
+        val middle = gravity and android.view.Gravity.HORIZONTAL_GRAVITY_MASK == android.view.Gravity.CENTER_HORIZONTAL
+        canvas.save()
+        canvas.scale(share, share, if (middle) width / 2f else 0f, height / 2f)
+        super.dispatchDraw(canvas)
+        canvas.restore()
     }
 }

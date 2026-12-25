@@ -103,7 +103,7 @@ class ScreenShots {
             folder = folder, enabled = on
         )
         fun plan(i: Int, name: String, role: String) = Alarm(
-            "plan:x:$role:$i", Alarm.SOURCE_PLAN, name, "", now + i * 3_600_000L, now + i * 3_600_000L, group = "plan:x", role = role, count = role == Planner.BED_WIND || role == Planner.WAKE_FINAL
+            "plan:x:$role:$i", Alarm.SOURCE_PLAN, name, "", now + i * 3_600_000L + 1_800_000L, now + i * 3_600_000L + 1_800_000L, group = "plan:x", role = role, count = role == Planner.BED_WIND || role == Planner.WAKE_FINAL
         )
         Folders.save(app, Folder("f1", "Work days"))
         Folders.save(app, Folder("f2", "Weekend"))
