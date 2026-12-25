@@ -222,6 +222,20 @@ class PlaysAsSetTest {
         assertEquals(wrong.joinToString("\n"), 0, wrong.size)
     }
 
+    @Test fun vibrationFollowsItsSpeed() {
+        assertEquals(listOf(0L, 500L, 900L, 500L, 2500L), Buzz.timed("pulse", 100)!!.toList())
+        assertEquals(listOf(0L, 250L, 450L, 250L, 1250L), Buzz.timed("pulse", 200)!!.toList())
+        assertEquals(listOf(0L, 1000L, 1800L, 1000L, 5000L), Buzz.timed("pulse", 50)!!.toList())
+        // Never shorter than a motor can follow, and one without pauses stays as it is.
+        assertEquals(listOf(0L, 40L, 40L), Buzz.timed("rapid", 300)!!.toList())
+        assertEquals(Buzz.timed("nonstop", 100)!!.toList(), Buzz.timed("nonstop", 300)!!.toList())
+        assertEquals(null, Buzz.timed("", 100))
+        val r = Ring(pace = 170)
+        assertEquals(170, RingJson.read(RingJson.write(r))!!.pace)
+        assertEquals(170, Ring().withOutputOf(r).pace)
+        assertEquals(170, Ring().given(r, chime = true, again = false, up = false).pace)
+    }
+
     @Test fun aNewerAlarmTakesOverWithItsOwnSettings() {
         val one = kinds(Ring(loudness = 30, vibrate = "", strobe = "on")).getValue("own")
         val two = kinds(Ring(loudness = 90, vibrate = "rapid", strobe = "")).getValue("calendar")

@@ -59,7 +59,9 @@ data class Ring(
     /** For [LIGHTS_LATER]: minutes after the alarm at which the lights are done. */
     val lightEnd: Int = 10,
     /** Only for timers: a countdown in the notifications while it runs. */
-    val countdown: Boolean = true
+    val countdown: Boolean = true,
+    /** Vibration speed in percent: at 200 its buzzes and pauses are half as long. */
+    val pace: Int = 100
 ) {
     companion object {
         const val PULSE = "pulse"
@@ -119,12 +121,12 @@ data class Ring(
      * and felt, and "Not done yet" ([again]) and "Are you up?" ([up]) stay as they are here if one of the two can't show them.
      */
     fun given(o: Ring, chime: Boolean, again: Boolean, up: Boolean): Ring =
-        if (chime) copy(sound = o.sound, loudness = o.loudness, fade = o.fade, vibrate = o.vibrate, power = o.power, strobe = o.strobe, flash = o.flash)
+        if (chime) copy(sound = o.sound, loudness = o.loudness, fade = o.fade, vibrate = o.vibrate, power = o.power, pace = o.pace, strobe = o.strobe, flash = o.flash)
         else o.copy(again = if (again) o.again else this.again, up = if (up) o.up else this.up)
 
     /** Everything that is heard, felt or seen from [o]; snoozing stays as it is here. */
     fun withOutputOf(o: Ring) = copy(
-        sound = o.sound, loudness = o.loudness, fade = o.fade, vibrate = o.vibrate, power = o.power,
+        sound = o.sound, loudness = o.loudness, fade = o.fade, vibrate = o.vibrate, power = o.power, pace = o.pace,
         strobe = o.strobe, flash = o.flash, scene = o.scene, lightFade = o.lightFade, lightWhen = o.lightWhen, lightEnd = o.lightEnd
     )
 }

@@ -16,7 +16,7 @@ object RingJson {
         .put("sound", r.sound).put("loudness", r.loudness).put("fade", r.fade)
         .put("snoozeMinutes", r.snoozeMinutes).put("snoozes", r.snoozes).put("again", r.again)
         .put("vibrate", r.vibrate).put("power", r.power).put("strobe", r.strobe).put("scene", r.scene)
-        .put("lightFade", r.lightFade).put("lightWhen", r.lightWhen).put("lightEnd", r.lightEnd).put("countdown", r.countdown).put("quiet", r.quiet).put("flash", r.flash).put("up", r.up)
+        .put("lightFade", r.lightFade).put("lightWhen", r.lightWhen).put("lightEnd", r.lightEnd).put("countdown", r.countdown).put("pace", r.pace).put("quiet", r.quiet).put("flash", r.flash).put("up", r.up)
         .also { if (r.echo != Echo()) it.put("echo", write(r.echo)) }
 
     fun write(e: Echo): JSONObject = JSONObject().put("on", e.on).put("lists", org.json.JSONArray(e.lists)).put("after", e.after).put("pick", e.pick)
@@ -44,7 +44,7 @@ object RingJson {
             snoozes = o.optInt("snoozes", d.snoozes), again = o.optInt("again", d.again),
             vibrate = o.optString("vibrate", d.vibrate), power = o.optInt("power", d.power),
             strobe = o.optString("strobe", d.strobe), scene = o.optString("scene", d.scene),
-            lightFade = o.optInt("lightFade", -1), lightWhen = o.optString("lightWhen", d.lightWhen), lightEnd = o.optInt("lightEnd", d.lightEnd), countdown = o.optBoolean("countdown", true), quiet = o.optBoolean("quiet", true),
+            lightFade = o.optInt("lightFade", -1), lightWhen = o.optString("lightWhen", d.lightWhen), lightEnd = o.optInt("lightEnd", d.lightEnd), countdown = o.optBoolean("countdown", true), pace = o.optInt("pace", d.pace), quiet = o.optBoolean("quiet", true),
             flash = o.optInt("flash", d.flash), echo = echo(o.optJSONObject("echo")),
             up = o.optInt("up", -1)
         )
@@ -68,10 +68,19 @@ object Buzz {
         else -> longArrayOf(0, 500, 900, 500, 2500)
     }
 
+    /** [pattern] at [pace] percent of its speed. Shorter than about 40 ms a motor neither starts nor stops. */
+    internal fun timed(type: String, pace: Int): LongArray? = pattern(type)?.let { p ->
+        if (type == "nonstop") p
+        else LongArray(p.size) { if (p[it] == 0L) 0L else (p[it] * 100 / pace.coerceIn(SLOWEST, FASTEST)).coerceAtLeast(40L) }
+    }
+
+    const val SLOWEST = 30
+    const val FASTEST = 300
+
     /** [power] is a percent; 100 is Android's own upper limit, so it cannot be pushed past what is safe. */
-    fun start(ctx: Context, type: String, power: Int = 100) {
+    fun start(ctx: Context, type: String, power: Int = 100, pace: Int = 100) {
         try {
-            val p = pattern(type) ?: return
+            val p = timed(type, pace) ?: return
             val attrs = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM)
                 .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
             val v = ctx.getSystemService(Vibrator::class.java) ?: return
@@ -213,7 +222,7 @@ object RingTest {
         what = part
         key = r.sound
         if (part == ALL || part == SOUND) sound = AlarmSound(c, r.copy(fade = 0)).also { it.start() }
-        if (part == ALL || part == VIBRATION) Buzz.start(c, r.vibrate, r.power)
+        if (part == ALL || part == VIBRATION) Buzz.start(c, r.vibrate, r.power, r.pace)
         if (part == ALL || part == FLASH) Strobe.start(c, r.strobe, r.flash)
         // Long enough to listen through a song.
         handler.postDelayed({ stop() }, if (part == SOUND) 600_000L else 20_000L)

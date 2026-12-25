@@ -82,7 +82,7 @@ class ChimeService : Service() {
         wake = getSystemService(PowerManager::class.java)
             .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "calendaralarm:chime").also { it.acquire(lasts + 5_000L) }
         sound = AlarmSound(this, ring).also { it.start() }
-        Buzz.start(this, ring.vibrate, ring.power)
+        Buzz.start(this, ring.vibrate, ring.power, ring.pace)
         Strobe.start(this, ring.strobe, ring.flash)
         handler.postDelayed({ end() }, lasts)
         return START_NOT_STICKY

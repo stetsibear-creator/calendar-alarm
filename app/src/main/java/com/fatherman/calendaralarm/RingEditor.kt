@@ -138,12 +138,17 @@ fun Ui.ringRows(
         soundList(r.sound, true, { r.copy(sound = it) }, redraw) { set(r.copy(sound = it), RingTest.SOUND) }
     }
 
-    fun buzzText() = Ring.name(Ring.vibrations, r.vibrate) + if (r.vibrate.isNotEmpty()) " \u00B7 ${r.power}%" else ""
+    fun buzzText() = Ring.name(Ring.vibrations, r.vibrate) + if (r.vibrate.isNotEmpty()) " \u00B7 ${r.power}%" + (if (r.pace != 100 && r.vibrate != "nonstop") " \u00B7 speed ${r.pace}%" else "") else ""
     expander("vibration", "Vibration", buzzText(), open, redraw) { shown ->
         chips(Ring.vibrations, r.vibrate) { set(r.copy(vibrate = it), RingTest.VIBRATION) }
         if (r.vibrate.isNotEmpty()) {
             slider("Strength", r.power, 10, 100, { set(r, RingTest.VIBRATION) }) {
                 r = r.copy(power = it)
+                shown.text = buzzText()
+            }
+            // One without pauses has no speed.
+            if (r.vibrate != "nonstop") slider("Speed", r.pace, Buzz.SLOWEST, Buzz.FASTEST, { set(r, RingTest.VIBRATION) }) {
+                r = r.copy(pace = it)
                 shown.text = buzzText()
             }
             testButton(RingTest.VIBRATION, "Test vibration")

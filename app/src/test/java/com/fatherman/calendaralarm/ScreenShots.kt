@@ -779,7 +779,7 @@ class ScreenShots {
         page.setPadding(30, 30, 30, 30)
         page.setBackgroundColor(Theme.surface)
         Ui(app, page, Theme.surface).ringRows(
-            Ring(scene = "s", lightFade = 360, lightWhen = Ring.LIGHTS_LATER), mutableSetOf("lights"), {}, canAgain = true, upNow = 0
+            Ring(scene = "s", lightFade = 360, lightWhen = Ring.LIGHTS_LATER, pace = 200), mutableSetOf("lights", "vibration"), {}, canAgain = true, upNow = 0
         ) {}
         Fonts.dress(page)
         save(page, "p_lights", 1800)
