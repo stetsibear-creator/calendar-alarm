@@ -60,7 +60,10 @@ object Theme {
     var fineLine = 0
     /** The thicker borders, round what matters more. */
     var thickLine = 0
+    /** Inside open cards. */
     var bg = 0
+    /** A darker shade of the cards, for the bars that never lie inside one. */
+    var under = 0
     var surface = 0
     var raised = 0
     /** Behind what he types. */
@@ -135,6 +138,7 @@ object Theme {
         go = Color.parseColor(if (custom) "#1F8A4C" else "#3F7F62")
         surface = colorOf(ctx, "surface")
         bg = colorOf(ctx, "inside")
+        under = defaultOf(ctx, "inside")
         line = colorOf(ctx, "line")
         thickLine = colorOf(ctx, "line2")
         fineLine = colorOf(ctx, "line3")

@@ -567,12 +567,12 @@ class MainActivity : Activity() {
         if (tab != SETTINGS && problems.isNotEmpty()) {
             val warn = ui.label2("\u26A0", 20f, Theme.warn)
             // It lies on its own dark or light button, not on the background.
-            warn.setTextColor(Theme.fit(Theme.warn, Theme.bg))
+            warn.setTextColor(Theme.fit(Theme.warn, Theme.under))
             warn.setShadowLayer(0f, 0f, 0f, 0)
             warn.gravity = Gravity.CENTER
             warn.includeFontPadding = false
             warn.contentDescription = "Permissions need attention"
-            warn.background = pressable(ui.frame(10, Hex.REGULAR).apply { setStroke(ui.dp(3), Theme.thickLine, Hex.ROUND) }, Theme.ink(Theme.bg))
+            warn.background = pressable(ui.frame(10, Hex.REGULAR).apply { setStroke(ui.dp(3), Theme.thickLine, Hex.ROUND) }, Theme.ink(Theme.under))
             warn.setOnClickListener { settings(SettingsScreen.SETUP) }
             r.addView(warn, LinearLayout.LayoutParams(ui.dp(44), ui.dp(48)).also { it.marginEnd = ui.dp(8) })
         }
@@ -677,7 +677,7 @@ class MainActivity : Activity() {
             val item = LinearLayout(this)
             item.orientation = LinearLayout.VERTICAL
             item.gravity = Gravity.CENTER
-            val color = if (on) Theme.accent else Theme.buttonFill(Theme.bg)
+            val color = if (on) Theme.accent else Theme.buttonFill(Theme.under)
             val ink = Theme.ink(color)
             item.background = pressable(bar.rounded(color, 22, Hex.POINTED).apply {
                 setStroke(bar.dp(2), if (on) Theme.onAccent else Theme.line)
