@@ -218,13 +218,13 @@ class CountdownService : android.app.Service() {
 
     private val hand = android.os.Handler(android.os.Looper.getMainLooper())
 
-    /** While the screen is on it is sent again every half minute, so newer notices do not stay above it. */
+    /** Sent again when the screen turns on and with each new minute, so newer notices do not stay above it. */
     private val again = object : Runnable {
         override fun run() {
             hand.removeCallbacks(this)
             if (!getSystemService(android.os.PowerManager::class.java).isInteractive) return
             if (running) Countdown.update(this@CountdownService)
-            hand.postDelayed(this, 30_000L)
+            hand.postDelayed(this, 60_200L - System.currentTimeMillis() % 60_000L)
         }
     }
 
@@ -235,7 +235,7 @@ class CountdownService : android.app.Service() {
     override fun onCreate() {
         super.onCreate()
         registerReceiver(screen, android.content.IntentFilter(Intent.ACTION_SCREEN_ON).also { it.addAction(Intent.ACTION_USER_PRESENT) })
-        hand.postDelayed(again, 30_000L)
+        hand.postDelayed(again, 60_200L - System.currentTimeMillis() % 60_000L)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
