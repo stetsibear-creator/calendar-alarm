@@ -469,38 +469,46 @@ class Prefs(context: Context) {
 
     val hasDefaultLook get() = sp.contains("defaultLook")
 
+    private fun defaultLook() = try {
+        org.json.JSONObject(sp.getString("defaultLook", "") ?: "")
+    } catch (_: Throwable) {
+        null
+    }
+
     /** Whether everything in "Appearance" is as in his saved default. */
-    fun isDefaultLook(): Boolean {
-        val o = try {
-            org.json.JSONObject(sp.getString("defaultLook", "") ?: "")
-        } catch (_: Throwable) {
-            return false
-        }
+    fun isDefaultLook() = defaultLook()?.let { isLook(it) } ?: false
+
+    fun saveDefaultLook() = sp.edit().putString("defaultLook", currentLook().toString()).apply()
+
+    fun loadDefaultLook() {
+        loadLook(defaultLook() ?: return)
+    }
+
+    /** His own loadouts of it (see Looks). */
+    var looks: String
+        get() = sp.getString("looks", "") ?: ""
+        set(v) = sp.edit().putString("looks", v).apply()
+
+    fun isLook(o: org.json.JSONObject): Boolean {
         val now = sp.all
         return (if (o.has("forms")) look + forms else look).all { (now[it] ?: "").toString() == (o.opt(it) ?: "").toString() }
     }
 
-    fun saveDefaultLook() {
+    fun currentLook(): org.json.JSONObject {
         val o = org.json.JSONObject()
         val now = sp.all
         for (k in look + forms) now[k]?.let { o.put(k, it) }
-        o.put("forms", true)
-        sp.edit().putString("defaultLook", o.toString()).apply()
+        return o.put("forms", true)
     }
 
-    fun loadDefaultLook() {
-        val o = try {
-            org.json.JSONObject(sp.getString("defaultLook", "") ?: "")
-        } catch (_: Throwable) {
-            return
-        }
+    fun loadLook(o: org.json.JSONObject) {
         val e = sp.edit()
-        // A default saved before build 57 knows nothing of shapes and borders, so those stay as they are.
+        // One saved before build 57 knows nothing of shapes and borders, so those stay as they are.
         for (k in if (o.has("forms")) look + forms else look) when (val v = o.opt(k)) {
             is Int -> e.putInt(k, v)
             is Boolean -> e.putBoolean(k, v)
             is String -> e.putString(k, v)
-            // It was not set when the default was saved.
+            // It was not set when this was saved.
             else -> e.remove(k)
         }
         e.apply()

@@ -1110,6 +1110,46 @@ class ScreenShots {
         }
     }
 
+    /** Loadouts of the whole look: the default always on top, his own to save, load, rename and delete. */
+    @Test
+    fun lookLoadouts() {
+        val app = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        val p = app.prefs
+        p.customLook = true
+        p.softness = 3
+        p.saveDefaultLook()
+        app.open.addAll(listOf(SettingsScreen.COLORS, "look:loadouts"))
+        app.show(MainActivity.SETTINGS)
+        fun top() = org.robolectric.shadows.ShadowDialog.getLatestDialog().window!!.decorView
+        fun wait() = ShadowLooper.idleMainLooper(50, java.util.concurrent.TimeUnit.MILLISECONDS)
+        fun words(v: View, s: String) = find(v) { it.text.toString() == s }
+        val page = app.window.decorView
+        org.junit.Assert.assertNotNull(words(page, "Default\nStatus: in use"))
+        p.softness = 9
+        p.setColorOverride("surface", "#3A203F")
+        Theme.load(app)
+        app.render()
+        wait()
+        words(page, "+ Save as a new loadout")!!.performClick()
+        words(top(), "Loadout 1")!!.let { (it as android.widget.EditText).setText("Purple") }
+        words(top(), "Save")!!.performClick()
+        wait()
+        org.junit.Assert.assertNotNull(words(page, "Default\nStatus: not in use"))
+        org.junit.Assert.assertNotNull(words(page, "Purple\nStatus: in use"))
+        p.softness = 5
+        app.render()
+        wait()
+        save(page, "l_looks", 4200)
+        words(page, "Purple\nStatus: not in use")!!.performClick()
+        words(page, "Load \"Purple\"?")!!.performClick()
+        org.junit.Assert.assertEquals(9, p.softness)
+        org.junit.Assert.assertEquals("#3A203F", p.colorOverride("surface"))
+        p.loadDefaultLook()
+        org.junit.Assert.assertEquals(3, p.softness)
+        org.junit.Assert.assertEquals("", p.colorOverride("surface"))
+        org.junit.Assert.assertEquals("Purple", Looks.all(app).single().name)
+    }
+
     /** Ten saved colors above every wheel: one tap uses, two change the button and leave the color being edited alone. */
     @Test
     fun savedColors() {

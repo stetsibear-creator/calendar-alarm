@@ -184,6 +184,7 @@ fun Ui.appearance(app: MainActivity, icons: Ui.() -> Unit) {
             app.resize()
         }
     }
+    if (own) lookLoadouts(app)
 }
 
 /** A color wheel and a darkness slider for one of the app's colors; [shown] hears every change while dragging. */
