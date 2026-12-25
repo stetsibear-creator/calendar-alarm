@@ -545,6 +545,8 @@ class MainActivity : Activity() {
 
     /** Fills [into] with the screen called [name]. */
     private fun draw(name: String, into: LinearLayout) {
+        // Room below only where the round button would cover the last row.
+        into.setPadding(into.paddingLeft, into.paddingTop, into.paddingRight, into.paddingLeft * if (name == ALARMS) 7 else 1)
         val ui = Ui(this, into, Theme.page)
         header(ui, name)
         when (name) {
