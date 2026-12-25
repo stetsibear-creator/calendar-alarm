@@ -468,9 +468,11 @@ class TonightScreen(private val app: MainActivity) {
                     redraw()
                 }
             }
-            chips(listOf(false to "Alarm", true to "Notification"), notify) {
-                notify = it
-                redraw()
+            special {
+                chips(listOf(false to "Alarm", true to "Notification"), notify) {
+                    notify = it
+                    redraw()
+                }
             }
             label("2. TAP WHERE IT GOES")
             fun put(at: Int) {
@@ -512,9 +514,11 @@ class TonightScreen(private val app: MainActivity) {
                     redraw()
                 }
             }
-            chips(listOf(false to "Alarm", true to "Notification"), s.notify) { n ->
-                change { it.copy(notify = n, on = true) }
-                redraw()
+            special {
+                chips(listOf(false to "Alarm", true to "Notification"), s.notify) { n ->
+                    change { it.copy(notify = n, on = true) }
+                    redraw()
+                }
             }
             // Read again each time: a volume change saves without drawing this anew.
             fun now() = shown().step(id) ?: s

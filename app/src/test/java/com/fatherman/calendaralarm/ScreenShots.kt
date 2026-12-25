@@ -351,7 +351,7 @@ class ScreenShots {
                 field("Words")
                 innerCard { text("Card inside a card") }
             }
-            Ui(app, page, Theme.page).heroCard({}, fixed = true, calm = true) { text("On top, all corners") }
+            Ui(app, page, Theme.page).heroCard({}, fixed = true, alarm = true) { text("On top, all corners") }
             val dial = StopwatchDial(app, Theme.page)
             dial.show(3_723_450L, 23_450L)
             page.addView(dial, android.widget.LinearLayout.LayoutParams(-1, -2))
@@ -659,6 +659,48 @@ class ScreenShots {
                 a.finish()
             }
         }
+    }
+
+    /** "Set alarm reminder" beside an ordinary alarm, its pop-up, and what only some alarms have. */
+    @Test
+    fun reminderLikeTheOthers() {
+        val app = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        fun at(h: Int, plus: Int = 0) = java.util.Calendar.getInstance().also {
+            it.set(java.util.Calendar.HOUR_OF_DAY, h); it.set(java.util.Calendar.MINUTE, 0); it.add(java.util.Calendar.DAY_OF_YEAR, plus)
+        }.timeInMillis
+        val base = System.currentTimeMillis()
+        val list = listOf(1, 5, 9, 13, 18, 22).map { h -> if (at(h) > base) at(h) else at(h, 1) }.mapIndexed { i, t ->
+            Alarm("rem:q$i@$t", Alarm.SOURCE_REMINDER, "Alarm $i", "Reminder", t, t)
+        } + at(9, 3).let { Alarm("rem:far@$it", Alarm.SOURCE_REMINDER, "Far", "Reminder", it, it) }
+        for ((custom, name) in listOf(false to "q_plain", true to "q_custom")) {
+            app.prefs.customLook = custom
+            app.reskin()
+            AlarmStore(app).save(AlarmStore(app).load().filter { it.role == Planner.TOMORROW } + list)
+            app.show(MainActivity.ALARMS)
+            app.render()
+            ShadowLooper.idleMainLooper()
+            save(app.window.decorView, name, 2900)
+            var v: View? = find(app.window.decorView) { it.text.toString() == app.prefs.reminderName }
+            while (v != null && !v.hasOnClickListeners()) v = v.parent as? View
+            v!!.performClick()
+            dialog(name + "_sheet", 2000)
+            val page = android.widget.LinearLayout(app)
+            page.orientation = android.widget.LinearLayout.VERTICAL
+            page.setPadding(30, 30, 30, 30)
+            page.setBackgroundColor(Theme.surface)
+            Ui(app, page, Theme.surface).run {
+                chips(listOf(1 to "Alarm", 2 to "Notification"), 1) {}
+                special { chips(listOf(1 to "Alarm", 2 to "Notification"), 1) {} }
+                switch("Ordinary", true) {}
+                special { switch("Special", true) {} }
+                setting("Ordinary", "5 min") {}
+                special { setting("Special", "5 min") {} }
+                for (h in listOf(5, 10, 23, 30)) page.addView(badge(base + h * AlarmLogic.HOUR, true), android.widget.LinearLayout.LayoutParams(-2, -2).also { it.topMargin = 14 })
+            }
+            Fonts.dress(page)
+            save(page, name + "_parts", 1000)
+        }
+        app.prefs.customLook = false
     }
 
     /** Every puzzle in every shape on the ringing screen of his phone. */

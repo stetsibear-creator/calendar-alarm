@@ -244,6 +244,15 @@ object Theme {
     fun amColor(back: Int) = if (custom) status(back, "#B35300", "#FFA23E") else status(back, "#7A5424", "#D9B48A")
     fun pmColor(back: Int) = if (custom) status(back, "#1257B5", "#62B0FF") else status(back, "#31588C", "#96B4D9")
 
+    /** For the time left until [at]: orange or blue by the clock, with a quarter of the other in the last 3 hours before noon or midnight. */
+    fun clockColor(at: Long, back: Int): Int {
+        val c = java.util.Calendar.getInstance()
+        c.timeInMillis = at
+        val minutes = c.get(java.util.Calendar.HOUR_OF_DAY) * 60 + c.get(java.util.Calendar.MINUTE)
+        val own = if (minutes < 720) amColor(back) else pmColor(back)
+        return if (720 - minutes % 720 > 180) own else blend(if (minutes < 720) pmColor(back) else amColor(back), own, 0.25f)
+    }
+
     private fun goodOn(back: Int) = status(back, "#1B7A45", if (custom) "#8FE3B0" else "#93C9AA")
     private fun warnOn(back: Int) = status(back, "#9A5B00", if (custom) "#FFC98A" else "#D9B48A")
     private fun badOn(back: Int) = status(back, "#B3261E", if (custom) "#FF6257" else "#E58B85")
