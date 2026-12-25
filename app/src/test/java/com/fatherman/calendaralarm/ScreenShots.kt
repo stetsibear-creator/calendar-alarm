@@ -457,7 +457,7 @@ class ScreenShots {
         tap("Set these")
         org.junit.Assert.assertTrue(nights().isEmpty())
         shot("b_set_confirm", 3500)
-        ShadowLooper.idleMainLooper(5, java.util.concurrent.TimeUnit.SECONDS)
+        ShadowLooper.idleMainLooper(2600, java.util.concurrent.TimeUnit.MILLISECONDS)
         tap("Set these")
         tap("Confirm")
         org.junit.Assert.assertEquals(1, nights().size)
@@ -528,6 +528,14 @@ class ScreenShots {
         tap("Start now from")
         shot("b_now_confirm", 2600)
         org.junit.Assert.assertTrue(nights().isEmpty())
+        // Left alone, it is itself again, and so is the time at the top.
+        fun words() = find(app.window.decorView) { it.text.toString().startsWith("Start now from") }
+        org.junit.Assert.assertNull(words())
+        val filled = Loadouts.current(app).readyAt
+        ShadowLooper.idleMainLooper(2600, java.util.concurrent.TimeUnit.MILLISECONDS)
+        org.junit.Assert.assertNotNull(words())
+        org.junit.Assert.assertNotEquals(filled, Loadouts.current(app).readyAt)
+        tap("Start now from")
         // The same button, now with the words of the one at the bottom, sets them.
         tap("Set these")
         org.junit.Assert.assertEquals(1, nights().size)

@@ -208,7 +208,9 @@ class TonightScreen(private val app: MainActivity) {
                     app.toast(clash)
                 }
             }
-            if (there.isEmpty()) twice(button("Set these " + count(rings.size), true) {}, "Confirm") { set(emptySet()) }
+            // Up there it has been tapped once already, so one more is enough here too.
+            if (asking && app.askedNight != night) button("Set these " + count(rings.size), true) { settle() }
+            else if (there.isEmpty()) twice(button("Set these " + count(rings.size), true) {}, "Confirm") { set(emptySet()) }
             // Here the first tap asks what to do with the group that is there.
             else if (app.askedNight != night) button("Set these " + count(rings.size), true) { question() }.twice(true)
             else {
@@ -218,7 +220,7 @@ class TonightScreen(private val app: MainActivity) {
                 button(if (there.size == 1) "Add it and remove $names" else "Add it and remove the other ${there.size}") { set(there.keys) }
                 wideButton(R.drawable.ic_close, "Cancel") {
                     app.askedNight = ""
-                    app.render()
+                    if (asking) unpress() else app.render()
                 }
             }
             if (Draft.offer && unsaved()) button("Save loadout") {
@@ -283,14 +285,19 @@ class TonightScreen(private val app: MainActivity) {
                     Draft.ready = at
                     Draft.readyFor = l.id
                     Draft.pressed = true
+                    app.askedNight = ""
                     pick { it.copy(readyAt = minutes(at)) }
+                    app.window.decorView.postDelayed({
+                        // Not while he is choosing what to do with the group that is there.
+                        if (Draft.pressed && Draft.ready == at && app.askedNight.isEmpty() && !app.isDestroyed) unpress()
+                    }, ASKS)
                 }
             }
         }
         val r = if (from == null) pictureRow(start, high = 56)
         else pictureRow(start, Choice(R.drawable.ic_edit, "", "Change the alarm it starts from") {
             // A time that was filled in but not set goes back first.
-            Draft.undoFill()?.let { old -> pick { it.copy(readyAt = old) } }
+            unpress()
             choose()
         }, high = 56)
         (r.getChildAt(0) as android.widget.Button).let {
@@ -300,6 +307,12 @@ class TonightScreen(private val app: MainActivity) {
             it.setPadding(dp(14), 0, dp(14), 0)
             it.setAutoSizeTextTypeUniformWithConfiguration(11, 16, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
         }
+    }
+
+    /** Takes the first tap on "Start now from" back, and the time it put at the top. */
+    private fun unpress() {
+        val old = Draft.undoFill()
+        if (old != null) pick { it.copy(readyAt = old) } else app.render()
     }
 
     /** "Be early" with its minutes in a box, and its switch. */

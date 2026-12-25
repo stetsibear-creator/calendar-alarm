@@ -127,7 +127,10 @@ fun Ui.pictureButton(res: Int, words: String, what: String = words, main: Boolea
     return b
 }
 
-/** The first tap only turns [b] into a question; a second one within a few seconds does it. Give [b] its background before this. */
+/** How long any button that asks for a second tap waits for it before it is itself again. */
+const val ASKS = 2_500L
+
+/** The first tap only turns [b] into a question; a second one within [ASKS] does it. Give [b] its background before this. */
 fun Ui.twice(b: Button, ask: String, run: () -> Unit) {
     var asked = false
     var words: CharSequence = ""
@@ -152,7 +155,7 @@ fun Ui.twice(b: Button, ask: String, run: () -> Unit) {
             b.text = ask
             b.background = pressable(outlined(Theme.go, 16, style = Hex.POINTED), Theme.onGo)
             b.setTextColor(Theme.onGo)
-            b.postDelayed(undo, 4_000L)
+            b.postDelayed(undo, ASKS)
         }
     }
     // The question has none: there one tap is enough.

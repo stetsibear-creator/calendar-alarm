@@ -180,7 +180,7 @@ class TimerScreen(private val app: MainActivity) {
                 app.timerAsk = ""
                 app.render()
             }
-        }, 6_000L)
+        }, ASKS)
     }
 
     /** Two lines: name and length, then fade, volume and song. */
