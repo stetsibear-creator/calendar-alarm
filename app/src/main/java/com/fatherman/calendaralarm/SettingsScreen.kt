@@ -357,6 +357,16 @@ class SettingsScreen(private val app: MainActivity) {
                     app.settings(CALENDAR)
                     app.toast("Tick your calendar again under $CALENDAR")
                 }
+            Health.Item.NEARBY ->
+                if (Build.VERSION.SDK_INT >= 31) {
+                    if (prefs.askedNearby && !app.shouldShowRequestPermissionRationale(Manifest.permission.BLUETOOTH_CONNECT)) {
+                        open(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkg))
+                        app.toast("Tap Permissions, then Nearby devices, then Allow")
+                    } else {
+                        prefs.askedNearby = true
+                        app.requestPermissions(arrayOf(Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_SCAN), MainActivity.REQ_NEARBY)
+                    }
+                }
             Health.Item.SYNC -> open(Intent(Settings.ACTION_SYNC_SETTINGS))
             Health.Item.NOTIFICATIONS ->
                 if (Build.VERSION.SDK_INT >= 33 &&

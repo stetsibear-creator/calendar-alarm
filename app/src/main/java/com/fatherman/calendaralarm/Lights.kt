@@ -42,18 +42,32 @@ object Fade {
      * Steps from [from] to [target], up or down, over [seconds], that look even: an eye sees the first few percent as a big change
      * and the last forty as nearly none, so equal percents look finished long before the end. None when nothing changes.
      */
-    fun steps(from: Int, target: Int, seconds: Int, color: Boolean = false): List<Step> {
+    fun steps(from: Int, target: Int, seconds: Int, color: Boolean = false, gap: Int = if (color) COLOR_GAP else GAP): List<Step> {
         if (seconds <= 0) return listOf(Step(0, target, 1f))
         if (!color && from == target) return emptyList()
-        val n = (seconds / if (color) COLOR_GAP else GAP).coerceIn(1, 60)
-        val a = Math.pow(from / 100.0, 1 / EYE)
-        val b = Math.pow(target / 100.0, 1 / EYE)
+        val n = (seconds / gap).coerceIn(1, 60)
         var last = from
         return (1..n).mapNotNull {
-            val now = if (it == n) target else Math.round(100 * Math.pow(a + (b - a) * it / n, EYE)).toInt().coerceIn(1, 100)
+            val now = level(from, target, it.toFloat() / n)
             // Nothing to send while the number stays the same.
             if (!color && now == last && it < n) null else Step(seconds * 1000L * it / n, now, it.toFloat() / n).also { last = now }
         }
+    }
+
+    /** The brightness once [part] (0 to 1) of the change is over. */
+    fun level(from: Int, target: Int, part: Float): Int {
+        if (part >= 1f) return target
+        val a = Math.pow(from / 100.0, 1 / EYE)
+        val b = Math.pow(target / 100.0, 1 / EYE)
+        return Math.round(100 * Math.pow(a + (b - a) * maxOf(part, 0f), EYE)).toInt().coerceIn(1, 100)
+    }
+
+    /** Seconds between steps over the internet, so that a change of a minute or less, [used] commands included, stays under the limit. */
+    fun gap(seconds: Int, color: Boolean, used: Int): Int {
+        val usual = if (color) COLOR_GAP else GAP
+        if (seconds > 60) return usual
+        val steps = maxOf(1, (9 - used) / if (color) 2 else 1)
+        return maxOf(usual, (seconds + steps - 1) / steps)
     }
 
     private const val EYE = 2.2

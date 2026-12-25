@@ -23,7 +23,8 @@ object Health {
         DND("Do Not Disturb is not silencing alarms", "Do Not Disturb is silencing alarms"),
         CALENDAR("Calendar access", "Calendar access is off"),
         CALENDAR_FOUND("Your calendar is on this phone", "Your calendar was not found"),
-        SYNC("Account sync", "Account sync is off, so new calendar events will not arrive")
+        SYNC("Account sync", "Account sync is off, so new calendar events will not arrive"),
+        NEARBY("Nearby devices, for smooth light changes", "Smooth light changes are off")
     }
 
     fun isOk(ctx: Context, item: Item): Boolean {
@@ -50,6 +51,7 @@ object Health {
                 ctx.checkSelfPermission(Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED
             Item.CALENDAR_FOUND -> calendarFound(ctx)
             Item.SYNC -> ContentResolver.getMasterSyncAutomatically()
+            Item.NEARBY -> BulbLink.allowed(ctx) || Prefs(ctx).goveeKey.isEmpty() || Govee.bulbs(ctx).isEmpty()
         }
     }
 

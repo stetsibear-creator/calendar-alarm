@@ -127,11 +127,13 @@ object Notices {
 
     /** Warns as soon as a phone setting could stop alarms, and clears itself once fixed. */
     fun health(ctx: Context) {
-        var bad = Health.problems(ctx)
+        // Lights that change in jumps do not stop an alarm.
+        fun found() = Health.problems(ctx) - Health.Item.NEARBY
+        var bad = found()
         // Right after an update a permission can look switched off for a moment.
         if (bad.isNotEmpty()) {
             Thread.sleep(4_000L)
-            bad = Health.problems(ctx)
+            bad = found()
         }
         if (bad.isEmpty()) {
             ctx.getSystemService(NotificationManager::class.java).cancel(ID_HEALTH)

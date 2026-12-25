@@ -131,6 +131,30 @@ class PlannerTest {
         assertTrue(six.count { it.atMs < 60_000 } <= 6)
         assertEquals(1, Fade.steps(100, 1, 360).last().brightness)
         assertTrue(Fade.steps(50, 50, 360).isEmpty())
+        // A change of a minute never needs more than 10 commands, whatever it took to get the bulb ready.
+        for (color in listOf(false, true)) for (used in 0..4) for (s in listOf(10, 30, 60)) {
+            val n = Fade.steps(1, 100, s, color, Fade.gap(s, color, used)).size * (if (color) 2 else 1)
+            assertTrue("$s $color $used", n + used <= 10)
+        }
+        // Over Bluetooth a step is never more than 2 percent, asked for every 150 ms over a minute.
+        val fine = (0..400).map { Fade.level(1, 100, it / 400f) }
+        assertTrue(fine.zipWithNext().all { (a, b) -> b - a in 0..2 })
+        assertEquals(100, fine.last())
+        assertEquals(listOf(80, 1), listOf(Fade.level(80, 1, 0f), Fade.level(80, 1, 1f)))
+    }
+
+    /** Against commands of a real phone and light, published by egold555/Govee-Reverse-Engineering. */
+    @Test fun bulbCommandsAreAsGoveeWritesThem() {
+        fun hex(s: String) = s.chunked(2).map { it.toInt(16).toByte() }.toByteArray()
+        val key = BulbWire.sessionKey(hex("9e6122db157166686c5d658a2de1cdfbc9202c8e"))!!
+        org.junit.Assert.assertArrayEquals(hex("3ced005c862462cb58c0fa5753826089c5128c78"), BulbWire.seal(key, BulbWire.power(false)))
+        org.junit.Assert.assertArrayEquals(hex("9eea057b3a50524ada34503afca43690c5128c8e"), BulbWire.seal(key, BulbWire.color(0xFF0000)))
+        val f = BulbWire.white(2700)
+        org.junit.Assert.assertArrayEquals(f, BulbWire.open(key, BulbWire.seal(key, f)))
+        assertTrue(BulbWire.valid(f))
+        assertEquals(2700, (f[6].toInt() and 255 shl 8) or (f[7].toInt() and 255))
+        assertEquals("C5:32:32:36:72:4E", BulbWire.address("1f:80:c5:32:32:36:72:4e"))
+        assertEquals(null, BulbWire.address("123456"))
     }
 
     @Test fun lightsChangeWhenChosen() {

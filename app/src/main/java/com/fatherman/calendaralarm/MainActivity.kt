@@ -34,6 +34,7 @@ class MainActivity : Activity() {
         const val STOPWATCH = "Stopwatch"
         const val REQ_CAL = 1
         const val REQ_NOTIF = 2
+        const val REQ_NEARBY = 7
         private const val REQ_PICK = 3
         private const val REQ_CLIP = 5
         /** The bottom tabs, in the order they are shown and swiped through. */
@@ -711,7 +712,7 @@ class MainActivity : Activity() {
         banner.visibility = if (problems.isEmpty()) View.GONE else View.VISIBLE
         if (problems.isEmpty()) return
         val ui = Ui(this, banner, Theme.alert)
-        ui.text("Alarms may not work right", Color.WHITE, 17f, true)
+        ui.text(if (problems == listOf(Health.Item.NEARBY)) "Lights may not work right" else "Alarms may not work right", Color.WHITE, 17f, true)
         // The rest move up as these are fixed, so the banner never covers the whole screen.
         for (item in problems.take(3)) ui.fixRow(item.problem) { SettingsScreen(this).fix(item) }
         if (problems.size > 3) ui.text("${problems.size - 3} more after these", Theme.alertText, 13f)

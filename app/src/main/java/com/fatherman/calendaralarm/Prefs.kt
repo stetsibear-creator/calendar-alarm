@@ -87,6 +87,10 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("askedCalendar", false)
         set(v) { sp.edit().putBoolean("askedCalendar", v).apply() }
 
+    var askedNearby: Boolean
+        get() = sp.getBoolean("askedNearby", false)
+        set(v) { sp.edit().putBoolean("askedNearby", v).apply() }
+
     var lastRefresh: Long
         get() = sp.getLong("lastRefresh", 0L)
         set(v) { sp.edit().putLong("lastRefresh", v).apply() }
@@ -175,6 +179,11 @@ class Prefs(context: Context) {
     var lightsAhead: String
         get() = sp.getString("lightsAhead", "") ?: ""
         set(v) { sp.edit().putString("lightsAhead", v).apply() }
+
+    /** How each bulb was reached over Bluetooth the last time; see BulbLink. */
+    var bulbLinks: Map<String, String>
+        get() = (sp.getString("bulbLinks", "") ?: "").split('\n').filter { '=' in it }.associate { it.substringBefore('=') to it.substringAfter('=') }
+        set(v) { sp.edit().putString("bulbLinks", v.entries.joinToString("\n") { it.key + "=" + it.value }).apply() }
 
     /** The last scene set and when, as "id|time". */
     var lightsLast: String
