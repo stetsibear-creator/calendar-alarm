@@ -339,7 +339,7 @@ class ScreenShots {
         ShadowLooper.idleMainLooper()
         val sheet = org.robolectric.shadows.ShadowDialog.getLatestDialog()
         save(sheet.window!!.decorView, "b_night_edit", 2600)
-        find(sheet.window!!.decorView) { it.hint?.toString() == "Alarm title..." }!!.text = "Up"
+        (find(sheet.window!!.decorView) { it.hint?.toString() == "Alarm title..." } as android.widget.EditText).setText("Up")
         find(sheet.window!!.decorView) { it.text.toString() == "Save" }!!.performClick()
         ShadowLooper.idleMainLooper()
         org.junit.Assert.assertEquals(one.title, AlarmEngine.all(app).single { it.id == one.id }.title)
