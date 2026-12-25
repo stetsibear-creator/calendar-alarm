@@ -93,7 +93,7 @@ class AlarmsScreen(private val app: MainActivity) {
         }
         // A folder's row is narrow, so its words go under the count rather than squeezing the time left.
         if (count < 0) r.addView(label2(under, 13f, Theme.dim))
-        if (bed != null) r.addView(badge(bed, color = Theme.pmColor(back)),
+        if (bed != null) r.addView(badge(bed, passes = true),
             LinearLayout.LayoutParams(-2, -2).also { it.marginEnd = dp(8) })
         if (next != null) r.addView(badge(next).also { it.maxLines = 1 },
             LinearLayout.LayoutParams(-2, -2).also { if (count < 0) it.marginStart = dp(8) })
@@ -281,12 +281,12 @@ class AlarmsScreen(private val app: MainActivity) {
     }
 
     /** The time, the main thing on the card: as large as there is room for. */
-    private fun clockLine(ui: Ui, col: LinearLayout, a: Alarm) {
+    private fun clockLine(ui: Ui, col: LinearLayout, minutes: Int, on: Boolean) {
         val t = ClockText(ui.act)
         t.textSize = 46f
         // A little toward the middle, the same in every card so the times stay in line.
         t.setPadding(ui.dp(16), 0, 0, 0)
-        t.show(clockText(AlarmLogic.clockMinutes(a)), Theme.fit(if (a.enabled) Theme.text else Theme.dim, ui.back), ui.back)
+        t.show(clockText(minutes), Theme.fit(if (on) Theme.text else Theme.dim, ui.back), ui.back)
         col.addView(t, LinearLayout.LayoutParams(-1, -2))
     }
 
@@ -394,7 +394,7 @@ class AlarmsScreen(private val app: MainActivity) {
         })
         val day = if (AlarmLogic.again(a)) "Again at " + time.format(Date(a.fireAt)) else if (a.repeatDays > 0 || !a.enabled && !Picking.isPlan(a)) AlarmLogic.shortRepeat(a) else dayText(a.fireAt)
         if (folder.isEmpty()) words(a.title, 1)
-        clockLine(this, col, a)
+        clockLine(this, col, AlarmLogic.clockMinutes(a), a.enabled)
         // The day is quieter than the name.
         val quiet = Theme.fit(Theme.dim, back)
         if (folder.isNotEmpty()) {
@@ -405,12 +405,7 @@ class AlarmsScreen(private val app: MainActivity) {
             if (under.isNotEmpty()) col.addView(label2(under, 11f, quiet))
         }
         else {
-            // The time left stands beside the day, so the clock has the whole line.
-            val low = LinearLayout(act)
-            low.gravity = android.view.Gravity.CENTER_VERTICAL
-            low.addView(label2(day, 14.3f, quiet).also { it.maxLines = 1 })
-            if (a.enabled) low.addView(badge(a.fireAt), LinearLayout.LayoutParams(-2, -2).also { it.marginStart = dp(10) })
-            col.addView(low)
+            dayLine(this, col, day, if (a.enabled) a.fireAt else null)
         }
         val picking = app.picking
         fun toggle() = Picking.toggleAlarm(app, a)
@@ -433,6 +428,15 @@ class AlarmsScreen(private val app: MainActivity) {
         }
     }
 
+    /** The day, and beside it the time left, so the clock has a whole line. */
+    private fun dayLine(ui: Ui, col: LinearLayout, day: String, next: Long?) {
+        val low = LinearLayout(ui.act)
+        low.gravity = android.view.Gravity.CENTER_VERTICAL
+        low.addView(ui.label2(day, 14.3f, Theme.fit(Theme.dim, ui.back)).also { it.maxLines = 1 })
+        if (next != null) low.addView(ui.badge(next), LinearLayout.LayoutParams(-2, -2).also { it.marginStart = ui.dp(10) })
+        col.addView(low)
+    }
+
     private fun dayText(at: Long): String {
         val name = day.format(Date(at))
         val now = System.currentTimeMillis()
@@ -443,29 +447,25 @@ class AlarmsScreen(private val app: MainActivity) {
         }
     }
 
-    /** Made like Tonight, only quieter: a picture, its name and its switch. A tap opens its settings, as with any alarm. */
-    private fun tomorrow(ui: Ui, waiting: List<Alarm>) = ui.heroCard({ reminderSheet(ui) }, fixed = true, calm = true) {
-        val at = prefs.tomorrowAt
-        val days = prefs.tomorrowDays
+    /** An alarm like his own, in the shape and gradient of Tonight above it. A bell stands where the others have handle and pin. */
+    private fun tomorrow(ui: Ui, waiting: List<Alarm>) = ui.heroCard({ reminderSheet(ui) }, fixed = true, alarm = true) {
+        val on = prefs.tomorrowAt >= 0
         val again = waiting.firstOrNull { it.role == Planner.TOMORROW && it.repeatDays == 0 }
-        val under = when {
-            again != null -> "Asking again at " + time.format(Date(again.fireAt))
-            at < 0 -> "Off"
-            else -> clockText(at) + " \u00B7 " + AlarmLogic.shortDays(days)
-        }
         val next = waiting.filter { it.role == Planner.TOMORROW }.minOfOrNull { it.fireAt }
         val r = hrow()
         val bell = ImageView(act)
         bell.setImageResource(R.drawable.ic_bell_full)
-        r.addView(bell, LinearLayout.LayoutParams(dp(28), dp(28)).also { it.marginEnd = dp(12) })
+        // As wide as handle and pin, so the times of all cards are in line.
+        bell.setPadding(dp(14), 0, dp(10), 0)
+        r.addView(bell, LinearLayout.LayoutParams(dp(58), dp(56)))
         val col = vcolumn(r)
-        (col.layoutParams as LinearLayout.LayoutParams).marginEnd = dp(8)
-        val name = fitted(prefs.reminderName, 19f, light = true)
-        name.maxLines = 2
-        name.ellipsize = android.text.TextUtils.TruncateAt.END
-        col.addView(name)
-        status(col, under, if (at >= 0) next else null)
-        r.addView(bareSwitch(at >= 0, prefs.reminderName + " on or off") { switchReminder(it) })
+        col.addView(label2(prefs.reminderName, 16.4f, if (on) Theme.text else Theme.dim).also {
+            it.maxLines = 1
+            it.ellipsize = android.text.TextUtils.TruncateAt.END
+        })
+        clockLine(this, col, if (on) prefs.tomorrowAt else prefs.tomorrowLast, on)
+        dayLine(this, col, if (on && again != null) "Again at " + time.format(Date(again.fireAt)) else AlarmLogic.shortDays(prefs.tomorrowDays), if (on) next else null)
+        r.addView(bareSwitch(on, prefs.reminderName + " on or off") { switchReminder(it) })
     }
 
     private fun switchReminder(on: Boolean) {
@@ -477,54 +477,69 @@ class AlarmsScreen(private val app: MainActivity) {
         app.render()
     }
 
+    /** The same pop-up as for any alarm, without what this one can't have: a single date, a puzzle, deleting. */
     private fun reminderSheet(ui: Ui) {
         val openRows = HashSet<String>()
-        ui.sheet(prefs.reminderName) { d, redraw ->
-            val at = prefs.tomorrowAt
-            val days = prefs.tomorrowDays
-            switch("On", at >= 0) {
-                switchReminder(it)
+        var minutes = if (prefs.tomorrowAt >= 0) prefs.tomorrowAt else prefs.tomorrowLast
+        var name = prefs.reminderName
+        var repeat = if (prefs.tomorrowDays == 0) "daily" else "days"
+        var days = prefs.tomorrowDays.takeIf { it != 0 } ?: 0b0111110
+        var wait = prefs.nagMinutes
+        var ring = prefs.tomorrowRing ?: prefs.usualRing().copy(snoozes = 0)
+        var changed = false
+        ui.sheet("Change alarm") { d, redraw ->
+            timeWheels(minutes) { minutes = it }
+            field(name, "Alarm title...").addTextChangedListener(afterText { name = it })
+            label("REPEAT")
+            chips(listOf("daily" to "Every day", "days" to "Chosen days"), repeat) {
+                repeat = it
                 redraw()
             }
-            if (at >= 0) {
-                setting("Asks at", clockText(at)) {
-                    askTime(at, "Ask me at") {
-                        prefs.tomorrowAt = it
-                        AlarmEngine.ensureTomorrow(app)
-                        AlarmEngine.ringNextReminder(app)
-                        redraw()
-                    }
-                }
-                val all = if (days == 0) 127 else days
-                weekdays(all) { bit ->
-                    val new = all xor bit
-                    if (new == 0) app.toast("Pick at least one day") else {
-                        prefs.tomorrowDays = if (new == 127) 0 else new
-                        AlarmEngine.ensureTomorrow(app)
-                        redraw()
-                    }
-                }
-                val wait = prefs.nagMinutes
+            if (repeat == "days") weekdays(days) { bit ->
+                days = days xor bit
+                redraw()
+            }
+            special {
                 switch("Keep asking until tomorrow is set", wait > 0) {
-                    prefs.nagMinutes = if (it) 30 else 0
+                    wait = if (it) 30 else 0
                     redraw()
                 }
                 if (wait > 0) setting("Asks again every", hoursText(wait)) {
                     askNumber("Ask again every (minutes)", wait, 1, 600, listOf(5, 10, 15, 30, 60)) { n ->
-                        prefs.nagMinutes = n
+                        wait = n
                         redraw()
                     }
                 }
-                ringRows(prefs.tomorrowRing ?: prefs.usualRing().copy(snoozes = 0), openRows, redraw) {
-                    prefs.tomorrowRing = it
-                    AlarmEngine.ensureTomorrow(app)
-                }
-                copyTo(CopyTargets.alarms(app, reminder = false) + loadoutTargets(app), {
-                    CalendarExtras.Extra((prefs.tomorrowRing ?: prefs.usualRing().copy(snoozes = 0)).let { it.copy(up = maxOf(it.up, 0)) })
-                }, puzzle = false, up = false) { unsavedWords(app) }
             }
-            button("Done", true) { d.dismiss() }
-        }.setOnDismissListener { app.render() }
+            ringRows(ring, openRows, redraw) {
+                ring = it
+                changed = true
+            }
+            copyTo(CopyTargets.alarms(app, reminder = false) + loadoutTargets(app), {
+                CalendarExtras.Extra(ring.copy(up = maxOf(ring.up, 0)))
+            }, puzzle = false, up = false) {
+                app.render()
+                unsavedWords(app)
+            }
+            pictureRow(Choice(R.drawable.ic_close, "", "Cancel") { d.dismiss() }, Choice(0, "Save", main = true) {
+                val new = if (repeat == "daily" || days and 127 == 127) 0 else days and 127
+                if (repeat == "days" && days and 127 == 0) app.toast("Pick at least one day") else {
+                    d.dismiss()
+                    val moved = prefs.tomorrowAt != minutes
+                    if (name.trim() != prefs.reminderName) prefs.reminderName = name.trim()
+                    prefs.tomorrowDays = new
+                    prefs.nagMinutes = wait
+                    if (changed) prefs.tomorrowRing = ring
+                    // Saved, it is on, like any alarm.
+                    prefs.tomorrowAt = minutes
+                    AlarmEngine.ensureTomorrow(app)
+                    if (moved) AlarmEngine.ringNextReminder(app)
+                    AlarmEngine.all(app).filter { it.role == Planner.TOMORROW && it.repeatDays > 0 }.minOfOrNull { it.fireAt }
+                        ?.let { app.toast("Alarm set for " + dayText(it) + " " + time.format(Date(it))) }
+                    app.render()
+                }
+            }, high = 56)
+        }
     }
 
     private fun askDelete(ui: Ui, a: Alarm) =

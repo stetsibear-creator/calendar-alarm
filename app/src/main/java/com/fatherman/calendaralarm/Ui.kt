@@ -23,6 +23,14 @@ import java.util.Locale
 /** Building blocks shared by every screen, in the style of his "Dream alarm" page. */
 class Ui(val act: Activity, val box: LinearLayout, val back: Int = Theme.bg) {
 
+    /** Rows and choices drawn now have a light gradient (see [special]). */
+    private var tinted = false
+
+    /** For settings that only this kind of alarm has: like the others, with a light gradient over them. */
+    fun special(build: Ui.() -> Unit) = Ui(act, box, back).also { it.tinted = true }.build()
+
+    private fun Hex.tint(color: Int) = if (tinted) gradient(Theme.blend(Theme.accent, color, 0.34f), color) else this
+
     fun dp(v: Int): Int = (v * act.resources.displayMetrics.density).toInt()
 
     fun rounded(color: Int, radius: Int = 14, style: Int = Hex.CUT) = Hex(color, dp(radius).toFloat(), style)
@@ -38,7 +46,7 @@ class Ui(val act: Activity, val box: LinearLayout, val back: Int = Theme.bg) {
 
     /** For rows, switches and the like inside a card: the finest border. */
     fun frame(radius: Int = 12, style: Int = Hex.CUT, on: Boolean = false) =
-        rounded(Theme.buttonFill(back), radius, style).apply { setStroke(dp(if (on) 3 else 2), if (on) Theme.fit(Theme.accent, back) else edge(), Hex.FINE) }
+        rounded(Theme.buttonFill(back), radius, style).tint(Theme.buttonFill(back)).apply { setStroke(dp(if (on) 3 else 2), if (on) Theme.fit(Theme.accent, back) else edge(), Hex.FINE) }
 
     private fun full(top: Int = 0) = LinearLayout.LayoutParams(
         LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
@@ -151,7 +159,7 @@ class Ui(val act: Activity, val box: LinearLayout, val back: Int = Theme.bg) {
             if (value == selected) {
                 b.background = outlined(Theme.accent, 16, style = Hex.POINTED)
                 b.setTextColor(Theme.onAccent)
-            }
+            } else if (tinted) Theme.buttonFill(back).let { b.background = pressable(outlined(it, 16, style = Hex.POINTED).tint(it), Theme.ink(it)) }
             b.setOnClickListener { onPick(value) }
             r.addView(b)
         }

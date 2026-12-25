@@ -209,12 +209,20 @@ fun afterText(change: (String) -> Unit) = object : android.text.TextWatcher {
 }
 
 /**
- * The small "rings in" number of an alarm: green within a day, red beyond it. A calendar alarm's is
- * black on a light tag. One with its own [color] is gone once its time has passed. It goes inside a line that is there anyway, so no card grows for it.
+ * The small "rings in" number of an alarm: orange or blue by when it rings (see Theme.clockColor), red more than a day ahead.
+ * A calendar alarm's is black on a light tag until that last day. With [passes] it is gone once its time has come.
+ * It goes inside a line that is there anyway, so no card grows for it.
  */
-fun Ui.badge(at: Long, calendar: Boolean = false, color: Int? = null): TextView {
+fun Ui.badge(at: Long, calendar: Boolean = false, passes: Boolean = false): TextView {
     val t = label2("", 13f, Theme.text)
     t.maxLines = 1
+    fun tag(on: Boolean) {
+        t.background = if (on) rounded(android.graphics.Color.parseColor("#E9E9EE"), 10, Hex.POINTED) else null
+        if (on) t.setTextColor(android.graphics.Color.BLACK)
+        if (on) t.setShadowLayer(0f, 0f, 0f, 0)
+        t.setPadding(dp(if (on) 10 else 0), dp(2), dp(if (on) 10 else 0), dp(2))
+    }
+    var wasSoon: Boolean? = null
     // Keeps itself current while it is on screen, so the minutes count down.
     val tick = object : Runnable {
         override fun run() {
@@ -240,10 +248,11 @@ fun Ui.badge(at: Long, calendar: Boolean = false, color: Int? = null): TextView 
                 t.text = s
                 t.contentDescription = "Rings in $count $word"
             }
-            if (color != null) {
-                t.setTextColor(if (at - now < 24 * AlarmLogic.HOUR) color else Theme.bad)
-                if (at <= now) t.visibility = android.view.View.GONE
-            } else if (!calendar) t.setTextColor(if (at - now < 24 * AlarmLogic.HOUR) Theme.good else Theme.bad)
+            val soon = at - now <= 24 * AlarmLogic.HOUR
+            if (!calendar || soon) t.setTextColor(if (soon) Theme.clockColor(at, back) else Theme.bad)
+            if (calendar && soon != wasSoon) tag(!soon)
+            wasSoon = soon
+            if (passes && at <= now) t.visibility = android.view.View.GONE
             t.removeCallbacks(this)
             if (t.isAttachedToWindow) t.postDelayed(this, if (seconds <= 75) 250L else 5_000L)
         }
@@ -257,12 +266,6 @@ fun Ui.badge(at: Long, calendar: Boolean = false, color: Int? = null): TextView 
     tick.run()
     t.typeface = Fonts.bold
     t.includeFontPadding = false
-    if (calendar) {
-        t.setTextColor(android.graphics.Color.BLACK)
-        t.setShadowLayer(0f, 0f, 0f, 0)
-        t.background = rounded(android.graphics.Color.parseColor("#E9E9EE"), 10, Hex.POINTED)
-        t.setPadding(dp(10), dp(2), dp(10), dp(2))
-    }
     return t
 }
 
