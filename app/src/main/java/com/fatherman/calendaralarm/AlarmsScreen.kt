@@ -182,16 +182,20 @@ class AlarmsScreen(private val app: MainActivity) {
             list.firstOrNull { it.role == Planner.BED_WIND && it.enabled && it.fireAt > System.currentTimeMillis() }?.fireAt)
     }
 
-    /** The folder's name in tiny words at the top of each alarm in it. */
+    /** The folder's name in tiny, faint words, centered at the top of each alarm in it; the time left is at the end of that line. */
     private fun tag(ui: Ui, name: String, a: Alarm) {
         val r = ui.hrow()
-        val t = ui.label2(name, 10f, Theme.dim)
+        val t = ui.label2(name, 9f, Theme.blend(Theme.dim, Theme.surface, 0.7f))
         t.maxLines = 1
         t.ellipsize = android.text.TextUtils.TruncateAt.END
-        // Clear of the cut corner.
-        t.setPadding(ui.dp(8), 0, 0, 0)
-        r.addView(t, LinearLayout.LayoutParams(0, -2, 1f))
-        if (a.enabled) r.addView(ui.badge(a.fireAt), LinearLayout.LayoutParams(-2, -2).also { it.marginStart = ui.dp(8) })
+        t.gravity = android.view.Gravity.CENTER
+        // As much room before the name as after it, so it is in the middle of the card.
+        r.addView(android.view.View(ui.act), LinearLayout.LayoutParams(0, 1, 1f))
+        r.addView(t, LinearLayout.LayoutParams(0, -2, 2f))
+        val end = LinearLayout(ui.act)
+        end.gravity = android.view.Gravity.END
+        if (a.enabled) end.addView(ui.badge(a.fireAt))
+        r.addView(end, LinearLayout.LayoutParams(0, -2, 1f))
     }
 
     /** The big time. In a group the time left is up on the name's line, where there is room for it. */
@@ -303,7 +307,8 @@ class AlarmsScreen(private val app: MainActivity) {
         if (a.snoozeCount > 0) extras.add(a.label)
         if (a.puzzle.isNotEmpty() || a.read.isNotEmpty()) extras.add("puzzle")
         if ((a.ring?.again ?: 0) > 0) extras.add("\"Not done yet\"")
-        col.addView(label2(extras.joinToString(" · "), 13f, Theme.dim).also {
+        // The same color as the time above it.
+        col.addView(label2(extras.joinToString(" · "), 14.3f, if (a.enabled) Theme.text else Theme.dim).also {
             it.maxLines = 2
             it.ellipsize = android.text.TextUtils.TruncateAt.END
         })
