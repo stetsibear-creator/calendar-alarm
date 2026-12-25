@@ -20,16 +20,17 @@
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
     <!-- directBootAware: the marked parts work after a restart, before the first unlock. -->
-    <!-- The icon here is what the phone shows on the left of notifications. It can't change while installed, so it is his pick: Sundial, Navy. -->
+    <!-- The icon here is what the phone shows on the left of notifications. It can't change while installed, so it is see-through; his pick is shown on the right. -->
     <application
         android:name=".App"
         android:allowBackup="true"
-        android:icon="@mipmap/ic_launcher177"
+        android:icon="@mipmap/ic_blank"
         android:label="@string/app_name"
         android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
 
         <activity
             android:name=".MainActivity"
+            android:icon="@mipmap/ic_launcher177"
             android:exported="true"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden">
         </activity>
@@ -6372,6 +6373,7 @@
 
         <activity
             android:name=".AlarmActivity"
+            android:icon="@mipmap/ic_launcher177"
             android:directBootAware="true"
             android:exported="false"
             android:launchMode="singleTask"
@@ -6424,6 +6426,7 @@
 
         <activity
             android:name=".UpActivity"
+            android:icon="@mipmap/ic_launcher177"
             android:directBootAware="true"
             android:exported="false"
             android:launchMode="singleTask"
