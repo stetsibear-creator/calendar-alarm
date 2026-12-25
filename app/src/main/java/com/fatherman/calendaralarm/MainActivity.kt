@@ -363,6 +363,7 @@ class MainActivity : Activity() {
     override fun onStart() {
         super.onStart()
         showing = true
+        Countdown.retry(this)
     }
 
     override fun onStop() {
