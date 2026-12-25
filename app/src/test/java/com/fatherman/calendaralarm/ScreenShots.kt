@@ -1100,6 +1100,47 @@ class ScreenShots {
         }
     }
 
+    /** Ten saved colors above every wheel: one tap uses, two change the button and leave the color being edited alone. */
+    @Test
+    fun savedColors() {
+        val app = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        app.open.addAll(listOf(SettingsScreen.COLORS, "look:colors"))
+        app.prefs.customLook = true
+        Theme.load(app)
+        app.colorKey = "inside"
+        app.show(MainActivity.SETTINGS)
+        fun button(n: Int) = SavedColors.shown.entries.filter { it.value == n && it.key.isAttachedToWindow }
+        fun wait(ms: Long) = ShadowLooper.idleMainLooper(ms, java.util.concurrent.TimeUnit.MILLISECONDS)
+        fun hex(c: Int) = String.format("#%06X", c and 0xFFFFFF)
+        val p = app.prefs
+        save(app.window.decorView, "k_colors", 3600)
+        org.junit.Assert.assertEquals(1, button(4).size)
+        val old = p.colorOverride("inside")
+        button(4)[0].key.performClick()
+        org.junit.Assert.assertEquals(hex(SavedColors.all(app)[4]), p.colorOverride("inside"))
+        button(4)[0].key.performClick()
+        org.junit.Assert.assertEquals(old, p.colorOverride("inside"))
+        val sheet = org.robolectric.shadows.ShadowDialog.getLatestDialog().window!!.decorView
+        save(sheet, "k_change", 1700)
+        val code = ArrayList<android.widget.EditText>()
+        fun seek(v: View) {
+            if (v is android.widget.EditText) code.add(v)
+            if (v is android.view.ViewGroup) for (i in 0 until v.childCount) seek(v.getChildAt(i))
+        }
+        seek(sheet)
+        code[0].setText("#123456")
+        find(sheet) { it.text.toString() == "Use this color" }!!.performClick()
+        wait(50)
+        org.junit.Assert.assertEquals("#123456", hex(SavedColors.all(app)[4]))
+        org.junit.Assert.assertEquals(SavedColors.COUNT, SavedColors.all(app).size)
+        button(4)[0].key.performClick()
+        wait(1500)
+        org.junit.Assert.assertEquals("#123456", hex(Theme.bg))
+        save(app.window.decorView, "k_after", 3600)
+        Ui(app, android.widget.LinearLayout(app)).pickColor("Bulb color", 0xFF8800, darkness = false) {}
+        save(org.robolectric.shadows.ShadowDialog.getLatestDialog().window!!.decorView, "k_bulb", 1700)
+    }
+
     /** Another size of the shapes or the gradient keeps the middle of the screen where it is, however far they drifted. */
     @Test
     fun growsFromTheMiddle() {

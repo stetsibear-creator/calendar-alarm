@@ -360,6 +360,20 @@ class Prefs(context: Context) {
 
     fun setColorOverride(part: String, hex: String) = sp.edit().putString("color_$part", hex).apply()
 
+    /** His ten saved colors as numbers (see SavedColors). */
+    var savedColors: String
+        get() = sp.getString("savedColors", "") ?: ""
+        set(v) = sp.edit().putString("savedColors", v).apply()
+
+    /** The colors he has picked himself so far, also while his own look is off. */
+    fun ownColors(): List<Int> = listOf("surface", "raised", "accent", "field").mapNotNull {
+        try {
+            android.graphics.Color.parseColor(sp.getString("color_$it", ""))
+        } catch (_: Throwable) {
+            null
+        }
+    } + (sp.getString("gradient", "") ?: "").split(',').mapNotNull { it.toIntOrNull() }
+
     /** The background's colors as numbers, or "" for the two that follow the app's colors. */
     var gradient: String
         get() = if (!customLook) Plain.gradient else sp.getString("gradient", "") ?: ""
@@ -448,7 +462,7 @@ class Prefs(context: Context) {
         set(v) = sp.edit().putInt("fontSize", v).apply()
 
     /** Everything set under "Appearance", but not the app icon. */
-    private val look = listOf("surface", "raised", "field", "line", "line2", "line3", "accent", "bg", "cell", "alarmTop", "alarmBottom").map { "color_$it" } +
+    private val look = listOf("surface", "raised", "field", "line", "line2", "line3", "accent", "bg", "cell", "alarmTop", "alarmBottom", "inside").map { "color_$it" } +
         listOf("scheme", "gradient", "gradientLight", "gradientSize", "gradientSpeed", "hexSpeed", "ownFill", "font", "boldness", "fontSize")
     private val forms = listOf("shape", "softness", "borderWidth", "fineBorder", "thickBorder", "cellBorder", "cellSize", "folderSolid", "depth", "zeroHour") +
         Shapes.all.map { "depth_" + it.first }

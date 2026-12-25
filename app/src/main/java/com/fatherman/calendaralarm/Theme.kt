@@ -44,13 +44,14 @@ object Theme {
     class Part(val key: String, val name: String, val use: String)
 
     val parts = listOf(
-        Part("surface", "Primary", "Boxes and pop-ups"),
-        Part("raised", "Secondary", "Buttons and rows"),
-        Part("field", "Text boxes", "What you type in"),
-        Part("line", "Tertiary", "Thin borders: cards"),
-        Part("line3", "Thinner borders", "Buttons, rows, switches, text boxes"),
-        Part("line2", "Thick borders", "Pinned cards, tabs and pop-ups"),
-        Part("accent", "Accent", "Selected things, sliders, times")
+        Part("surface", "Cards", "Cards and pop-ups"),
+        Part("inside", "Inside open cards", "Behind the cards of an open drop-down, empty checkboxes"),
+        Part("raised", "Buttons", "Buttons and rows"),
+        Part("field", "Typing boxes", "What you type in"),
+        Part("line", "Card borders", "Cards"),
+        Part("line3", "Button borders", "Buttons, rows, switches, typing boxes"),
+        Part("line2", "Pinned card borders", "Pinned cards, tabs and pop-ups"),
+        Part("accent", "Highlights", "Selected things, sliders, times")
     )
 
     /** The borders round boxes and buttons. */
@@ -89,6 +90,8 @@ object Theme {
     private fun scheme(p: Prefs) = schemes.firstOrNull { it.name == p.scheme } ?: schemes[0]
 
     fun defaultOf(ctx: Context, key: String): Int {
+        // Until he picks one, a darker shade of the cards.
+        if (key == "inside") return colorOf(ctx, "surface").let { mix(if (ink(it) == Color.WHITE) Color.BLACK else Color.WHITE, it, 0.35f) }
         if (!Prefs(ctx).customLook) Plain.colors[key]?.let { return Color.parseColor(it) }
         // Until he picks his own, the alarm screen follows the app's colors.
         if (key == "alarmTop") return mix(colorOf(ctx, "accent"), colorOf(ctx, "bg"), 0.45f)
@@ -131,8 +134,7 @@ object Theme {
         custom = Prefs(ctx).customLook
         go = Color.parseColor(if (custom) "#1F8A4C" else "#3F7F62")
         surface = colorOf(ctx, "surface")
-        // Boxes inside boxes are a shade of the Primary color.
-        bg = mix(if (ink(surface) == Color.WHITE) Color.BLACK else Color.WHITE, surface, 0.35f)
+        bg = colorOf(ctx, "inside")
         line = colorOf(ctx, "line")
         thickLine = colorOf(ctx, "line2")
         fineLine = colorOf(ctx, "line3")

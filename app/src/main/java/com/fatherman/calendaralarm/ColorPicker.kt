@@ -67,7 +67,7 @@ private fun Ui.colorCard(app: MainActivity, key: String, title: String, under: S
 /** One of each kind of border side by side, as they will look. Gives back what paints them again. */
 private fun Ui.borderSample(key: String, hsv: FloatArray, widths: Widths): () -> Unit {
     val r = hrow(10)
-    val boxes = listOf("Thinner", "Thin", "Thick").map { words ->
+    val boxes = listOf("Button", "Card", "Pinned").map { words ->
         label2(words, 14f).also {
             it.gravity = Gravity.CENTER
             it.maxLines = 1
@@ -123,7 +123,8 @@ private fun Ui.sample(key: String, hsv: FloatArray): () -> Unit {
         demo.addView(time, LinearLayout.LayoutParams(-1, -2))
         piece("Button", fill)
         piece("Selected", mark)
-        piece("Text box", shade("field", "#3A3A3A"))
+        piece("Typing box", shade("field", "#3A3A3A"))
+        if (key == "inside") piece("Inside an open card", shade("inside", "#1A1A1A"))
         val bar = android.widget.SeekBar(act)
         bar.progress = 60
         seekLook(bar, mark, fill, line)
@@ -149,7 +150,7 @@ fun Ui.appearance(app: MainActivity, icons: Ui.() -> Unit) {
         // Another size of words needs the screen made anew.
         if (prefs.fontSize != size) app.resize() else app.reskin()
     }
-    if (own) part("colors", "Color schematics", "Boxes, buttons, text boxes, selected things") {
+    if (own) part("colors", "Color schematics", "Cards, inside open cards, buttons, typing boxes, highlights") {
         for (p in Theme.parts) if (!p.key.startsWith("line")) colorCard(app, p.key, p.name, p.use)
         twice(button("Reset all colors") {}, "Reset all colors?") {
             val p = Prefs(act)
@@ -161,7 +162,7 @@ fun Ui.appearance(app: MainActivity, icons: Ui.() -> Unit) {
             app.reskin()
         }
     }
-    if (own) part("background", "Background", "Colors, movement, how shapes are filled") { gradientControls(app) }
+    if (own) part("background", "Moving background", "Colors, movement, how shapes are filled") { gradientControls(app) }
     if (own) part("shapes", "Shapes", if (Shapes.solid(Theme.shape)) "Which shape, corner softness, 3D" else "Which shape, corner softness") { shapeControls(app) }
     if (own) part("borders", "Borders", "Width and color of each kind") { borderControls(app) }
     if (own) part("glass", "See-through cards", "How solid they are") { glassControls(app) }
@@ -194,13 +195,39 @@ private fun Ui.picker(key: String, hsv: FloatArray, redraw: () -> Unit, shown: (
     hex.gravity = Gravity.CENTER
     hex.textSize = 15f
     hex.setTextColor(Theme.fit(Theme.text, back))
-    fun changed(done: Boolean) {
-        val c = Color.HSVToColor(hsv)
-        Prefs(act).setColorOverride(key, hexOf(c))
+    fun show(c: Int) {
         hex.text = hexOf(c)
         shown(c)
         wheel.invalidate()
         bar.invalidate()
+    }
+    // A saved color was tapped and the screen still has to follow.
+    var waiting = false
+    var before = ""
+    savedColors({
+        if (!waiting) before = Prefs(act).colorOverride(key)
+        waiting = true
+        Color.colorToHSV(it, hsv)
+        Prefs(act).setColorOverride(key, hexOf(it))
+        show(it)
+    }, {
+        waiting = false
+        Prefs(act).setColorOverride(key, before)
+        val c = Theme.colorOf(act, key)
+        Color.colorToHSV(c, hsv)
+        show(c)
+    }) {
+        if (waiting) {
+            waiting = false
+            Theme.load(act)
+            redraw()
+        }
+    }
+    fun changed(done: Boolean) {
+        waiting = false
+        val c = Color.HSVToColor(hsv)
+        Prefs(act).setColorOverride(key, hexOf(c))
+        show(c)
         if (done) {
             Theme.load(act)
             // Rebuilt after the touch is finished, not in the middle of it.
@@ -278,10 +305,10 @@ private fun Ui.shapeControls(app: MainActivity) {
 /** Each kind of border with its own width and color. */
 private fun Ui.borderControls(app: MainActivity) {
     val widths = Widths(Prefs(act))
-    colorCard(app, "line3", "Thinner borders", "Buttons, rows, switches, text boxes", widths, 0)
-    colorCard(app, "line", "Thin borders", "Cards", widths, 1)
-    colorCard(app, "line2", "Thick borders", "Pinned cards, tabs and pop-ups", widths, 2)
-    colorCard(app, "cell", "Background shape borders", "Lines between the moving shapes", widths, 3)
+    colorCard(app, "line3", "Button borders", "Buttons, rows, switches, typing boxes", widths, 0)
+    colorCard(app, "line", "Card borders", "Cards", widths, 1)
+    colorCard(app, "line2", "Pinned card borders", "Pinned cards, tabs and pop-ups", widths, 2)
+    colorCard(app, "cell", "Background lines", "Lines between the moving shapes", widths, 3)
 }
 
 /** How much of the background shows through the cards that let it through. */

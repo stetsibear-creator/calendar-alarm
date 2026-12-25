@@ -340,8 +340,8 @@ internal object Drift {
         // After a pause it goes on from where it was.
         val dt = if (last == 0L) 0.0 else (now - last).coerceIn(0L, 100L) / 1000.0
         last = now
-        // His choice: 10 is as fast as 6 was at first for the gradient, and as 6.5 was for the shapes.
-        moveField(dt * speed * 0.6 / 3.0, spread)
+        // His choice: 10 is as fast as 10.2 was at first for the gradient, and as 6.5 was for the shapes.
+        moveField(dt * speed * 1.02 / 3.0, spread)
         moveCells(dt * cellSpeed * 0.65 / 3.0, size)
     }
 

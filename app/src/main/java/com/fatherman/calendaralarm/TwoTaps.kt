@@ -13,9 +13,9 @@ fun View.twice(on: Boolean) {
 
 /**
  * One tap does [tap] at once, a second one within [WAIT] does [again]. The inner border is there while two taps are needed, and gone
- * for as long as one more is enough. [tap] must not build [v] anew, or the second tap would find another button.
+ * for as long as one more is enough; [alone] comes when none followed. [tap] must not build [v] anew, or the second tap would find another button.
  */
-class TwoTaps(private val v: View, private val tap: () -> Unit, private val again: () -> Unit) {
+class TwoTaps(private val v: View, private val tap: () -> Unit, private val alone: () -> Unit = {}, private val again: () -> Unit) {
     companion object {
         const val WAIT = 1_000L
         /** The one waiting for its second tap. A tap on another ends that. */
@@ -23,7 +23,10 @@ class TwoTaps(private val v: View, private val tap: () -> Unit, private val agai
     }
 
     private var until = 0L
-    private val over = Runnable { rest() }
+    private val over = Runnable {
+        rest()
+        alone()
+    }
 
     init {
         show()

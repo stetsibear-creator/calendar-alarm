@@ -118,7 +118,7 @@ private fun Ui.sceneSheet(app: MainActivity, start: LightScene) {
 }
 
 /** The big block shows the color under his finger; the box below shows its code and takes a typed one. */
-fun Ui.pickColor(title: String, current: Int, darkness: Boolean = true, onPick: (Int) -> Unit) {
+fun Ui.pickColor(title: String, current: Int, darkness: Boolean = true, saved: Boolean = true, onPick: (Int) -> Unit) {
     var picked = current and 0xFFFFFF
     fun code(c: Int) = String.format("#%06X", c)
     val hsv = FloatArray(3)
@@ -133,6 +133,11 @@ fun Ui.pickColor(title: String, current: Int, darkness: Boolean = true, onPick: 
         }
         show()
         box.addView(preview, LinearLayout.LayoutParams(-1, dp(80)).also { it.topMargin = dp(12) })
+
+        // Filled in below, once there is something to write to.
+        val ready = LinearLayout(act)
+        ready.orientation = LinearLayout.VERTICAL
+        box.addView(ready, LinearLayout.LayoutParams(-1, -2))
 
         val wheel = HueWheel(act, hsv)
         box.addView(wheel, LinearLayout.LayoutParams(dp(230), dp(230)).also {
@@ -174,6 +179,18 @@ fun Ui.pickColor(title: String, current: Int, darkness: Boolean = true, onPick: 
             wheel.invalidate()
             bar?.invalidate()
             show()
+        }
+        if (saved) {
+            var before = hsv.copyOf()
+            Ui(act, ready, back).savedColors({
+                before = hsv.copyOf()
+                Color.colorToHSV(it, hsv)
+                if (!darkness) hsv[2] = 1f
+                dragged()
+            }, {
+                before.copyInto(hsv)
+                dragged()
+            })
         }
         wheel.onChange = { dragged() }
         bar?.onChange = { dragged() }
