@@ -467,7 +467,8 @@ class ScreenShots {
         if (coming) find(org.robolectric.shadows.ShadowDialog.getLatestDialog().window!!.decorView) { it.text.toString() == "Turn off" }!!.performClick()
         org.junit.Assert.assertEquals(!coming, AlarmEngine.all(app).any { Picking.isPlan(it) && it.enabled })
         skip().isChecked = false
-        org.junit.Assert.assertTrue(AlarmEngine.all(app).filter { Picking.isPlan(it) }.all { it.enabled })
+        // One whose time had already passed was off from the start.
+        org.junit.Assert.assertTrue(AlarmEngine.all(app).filter { Picking.isPlan(it) && it.fireAt > System.currentTimeMillis() }.all { it.enabled })
         shot("b_night_twice", 3500)
         tap("Set these")
         org.junit.Assert.assertEquals(1, nights().size)
