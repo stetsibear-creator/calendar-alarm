@@ -92,7 +92,9 @@ class AlarmsScreen(private val app: MainActivity) {
         if (next != null) r.addView(badge(next).also { it.maxLines = 1 },
             LinearLayout.LayoutParams(-2, -2).also { if (count < 0) it.marginStart = dp(8) })
         col.addView(r)
-        if (count >= 0) col.addView(label2(under, 13f, Theme.dim).also { if (middle) it.gravity = android.view.Gravity.CENTER })
+        if (count >= 0) col.addView((if (middle) fitted(under, 13f, Theme.dim) else label2(under, 13f, Theme.dim)).also {
+            if (middle) it.gravity = android.view.Gravity.CENTER
+        })
     }
 
     /**

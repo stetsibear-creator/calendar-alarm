@@ -351,8 +351,8 @@ fun Ui.soundList(selected: String, usual: Boolean, ringOf: (String) -> Ring, red
         if (starred.isNotEmpty()) part(starred) { it + others }
         if (others.isNotEmpty()) part(others) { starred + it }
     }
-    button("Import a sound") {
-        app.pickSound { key -> onPick(key) }
+    button("Import sounds") {
+        app.pickSound({ key -> onPick(key) }, redraw)
     }
 }
 

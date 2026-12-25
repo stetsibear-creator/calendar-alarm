@@ -644,13 +644,17 @@ class MainActivity : Activity() {
 
     /** What to do with the next imported sound; without it, it becomes the usual one. */
     private var onSound: ((String) -> Unit)? = null
+    private var onSeveral: (() -> Unit)? = null
 
-    fun pickSound(then: ((String) -> Unit)? = null) {
+    /** One file goes to [then]; with several at once nothing is chosen and [redraw] shows them. */
+    fun pickSound(then: ((String) -> Unit)? = null, redraw: () -> Unit = this::render) {
         onSound = then
+        onSeveral = redraw
         val i = Intent(Intent.ACTION_OPEN_DOCUMENT)
         i.addCategory(Intent.CATEGORY_OPENABLE)
         i.type = "*/*"
         i.putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("audio/*", "video/mp4", "video/*"))
+        i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
         @Suppress("DEPRECATION")
         startActivityForResult(i, REQ_PICK)
     }
@@ -659,117 +663,120 @@ class MainActivity : Activity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         @Suppress("DEPRECATION")
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode == REQ_PICK && resultCode == RESULT_OK) {
-            val uri = data?.data ?: return
-            importSound(uri)
+        if (resultCode != RESULT_OK || data == null) return
+        // Several come as a list, a single one mostly by itself.
+        val list = data.clipData
+        val files = if (list != null) (0 until list.itemCount).mapNotNull { list.getItemAt(it).uri } else listOfNotNull(data.data)
+        if (files.isEmpty()) return
+        if (requestCode == REQ_PICK) importAll(files, "Importing", this::readSound) { key ->
+            val then = onSound
+            if (then != null) then(key) else render()
         }
-        if (requestCode == REQ_CLIP && resultCode == RESULT_OK) importClip(data?.data ?: return)
+        if (requestCode == REQ_CLIP) importAll(files, "Adding", this::readClip) { m ->
+            if (m.clip!!.to >= Clips.MAX_SECONDS * 1000) toast("Added the first 5 minutes of " + m.name)
+            val then = onClip
+            if (then != null) then(m) else render()
+        }
     }
 
     /** What to do with the next file for "Play after dismiss". */
     private var onClip: ((Music) -> Unit)? = null
 
     /** A sound or video file from the phone; only its sound is kept. */
-    fun pickClip(then: (Music) -> Unit) {
+    fun pickClip(redraw: () -> Unit, then: (Music) -> Unit) {
         onClip = then
+        onSeveral = redraw
         val i = Intent(Intent.ACTION_OPEN_DOCUMENT)
         i.addCategory(Intent.CATEGORY_OPENABLE)
         i.type = "*/*"
         i.putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("audio/*", "video/*"))
+        i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
         @Suppress("DEPRECATION")
         startActivityForResult(i, REQ_CLIP)
     }
 
     /** Adds the sound of the file at [uri] to the list, whole and under its own name. */
-    private fun importClip(uri: Uri) {
-        toast("Adding...")
-        val then = onClip
-        onClip = null
+    /** Reads the files one after another. One that cannot be read never stops the others. */
+    private fun <T : Any> importAll(files: List<Uri>, words: String, read: (Uri) -> T?, one: (T) -> Unit) {
+        toast(if (files.size == 1) "$words..." else "$words ${files.size} files...")
         Thread {
-            val copy = File(cacheDir, "import.tmp")
-            var made: Music? = null
-            try {
-                var name = "My file"
-                contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
-                    if (it.moveToFirst()) name = it.getString(0) ?: name
-                }
-                contentResolver.openInputStream(uri)?.use { i -> copy.outputStream().use { o -> i.copyTo(o) } }
-                val s = Clips.decode(copy.absolutePath)
-                if (s != null) {
-                    val m = Music(java.util.UUID.randomUUID().toString().take(8), Sounds.plain(name), "", Clip(0, s.ms))
-                    Clips.write(Clips.original(this, m.id), s)
-                    Clips.save(this, m.id, s, m.clip!!)
-                    Alexa.save(this, m)
-                    made = m
-                }
-            } catch (t: Throwable) {
-                AlarmLog.add(this, "File not read: " + t.javaClass.simpleName)
-            }
-            copy.delete()
-            val m = made
+            val made = files.mapNotNull(read)
             runOnUiThread {
                 if (isDestroyed) return@runOnUiThread
-                if (m == null) toast("That file has no sound that can be played")
-                else {
-                    toast(if (m.clip!!.to >= Clips.MAX_SECONDS * 1000) "Added the first 5 minutes of " + m.name else "Added " + m.name)
-                    if (then != null) then(m) else render()
+                val lost = files.size - made.size
+                if (files.size == 1) {
+                    if (made.isEmpty()) toast("That file has no sound that can be played")
+                    else {
+                        toast("Added")
+                        one(made[0])
+                    }
+                } else {
+                    toast("Added ${made.size} of ${files.size} files" + if (lost > 0) ". The others have no sound that can be played" else "")
+                    onSeveral?.invoke() ?: render()
                 }
+                onSound = null
+                onClip = null
+                onSeveral = null
             }
         }.start()
     }
 
-    private fun importSound(uri: Uri) {
-        toast("Importing...")
-        val appContext = applicationContext
-        Thread {
-            var key: String? = null
-            var name = "my sound"
-            var tmp: File? = null
-            try {
-                contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
-                    if (it.moveToFirst()) name = it.getString(0) ?: name
-                }
-                val part = File(Storage.ctx(appContext).filesDir, "import.tmp")
-                tmp = part
-                contentResolver.openInputStream(uri)?.use { input ->
-                    part.outputStream().use { out -> input.copyTo(out) }
-                }
-                val info = MediaMetadataRetriever()
-                val hasSound = try {
-                    info.setDataSource(part.absolutePath)
-                    info.extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO) == "yes"
-                } finally {
-                    info.release()
-                }
-                val mp = MediaPlayer()
-                val plays = try {
-                    mp.setDataSource(part.absolutePath)
-                    mp.prepare()
-                    hasSound && mp.duration > 0
-                } finally {
-                    mp.release()
-                }
-                if (plays) {
-                    val safe = name.replace(Regex("[^\\p{L}\\p{N} ._-]"), "_").replace('~', '_').take(60)
-                    val dest = File(Sounds.dir(appContext), "${System.currentTimeMillis()}~$safe")
-                    if (part.renameTo(dest)) key = "file:" + dest.name
-                }
-            } catch (_: Throwable) {
+    /** The file's own name. */
+    private fun nameOf(uri: Uri, usual: String): String =
+        contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
+            if (it.moveToFirst()) it.getString(0) else null
+        } ?: usual
+
+    private fun readClip(uri: Uri): Music? {
+        val copy = File(cacheDir, "import.tmp")
+        return try {
+            contentResolver.openInputStream(uri)?.use { i -> copy.outputStream().use { o -> i.copyTo(o) } }
+            Clips.decode(copy.absolutePath)?.let { s ->
+                val m = Music(java.util.UUID.randomUUID().toString().take(8), Sounds.plain(nameOf(uri, "My file")), "", Clip(0, s.ms))
+                Clips.write(Clips.original(this, m.id), s)
+                Clips.save(this, m.id, s, m.clip!!)
+                Alexa.save(this, m)
+                m
             }
-            tmp?.delete()
-            val done = key
-            runOnUiThread {
-                if (done != null) {
-                    val then = onSound
-                    onSound = null
-                    if (then != null) then(done) else prefs.soundKey = done
-                    toast("Imported and selected: $name")
-                } else {
-                    toast("That file has no sound that can be played")
-                }
-                if (!isDestroyed) render()
+        } catch (t: Throwable) {
+            AlarmLog.add(this, "File not read: " + t.javaClass.simpleName)
+            null
+        } finally {
+            copy.delete()
+        }
+    }
+
+    /** Copies a sound into the app and gives its key, or null if it cannot be played. */
+    private fun readSound(uri: Uri): String? {
+        val part = File(Storage.ctx(applicationContext).filesDir, "import.tmp")
+        return try {
+            contentResolver.openInputStream(uri)?.use { input -> part.outputStream().use { out -> input.copyTo(out) } }
+            val info = MediaMetadataRetriever()
+            val hasSound = try {
+                info.setDataSource(part.absolutePath)
+                info.extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO) == "yes"
+            } finally {
+                info.release()
             }
-        }.start()
+            val mp = MediaPlayer()
+            val plays = try {
+                mp.setDataSource(part.absolutePath)
+                mp.prepare()
+                hasSound && mp.duration > 0
+            } finally {
+                mp.release()
+            }
+            val safe = nameOf(uri, "my sound").replace(Regex("[^\\p{L}\\p{N} ._-]"), "_").replace('~', '_').take(60)
+            var at = System.currentTimeMillis()
+            // Two files may be done within the same moment.
+            while (File(Sounds.dir(applicationContext), "$at~$safe").exists()) at++
+            val dest = File(Sounds.dir(applicationContext), "$at~$safe")
+            if (plays && part.renameTo(dest)) "file:" + dest.name else null
+        } catch (_: Throwable) {
+            null
+        } finally {
+            part.delete()
+        }
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
