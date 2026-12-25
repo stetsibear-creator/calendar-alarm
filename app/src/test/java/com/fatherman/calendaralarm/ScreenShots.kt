@@ -775,6 +775,18 @@ class ScreenShots {
             v.background = Theme.background(2f)
             save(v, "3d_$kind", 900)
         }
+        // The light on them gets darker along with the colors.
+        for (kind in listOf(Shapes.DIAMOND, Shapes.HEX, Shapes.SQUARE)) for (light in listOf(100, 150, 175)) for (own in listOf(true, false)) {
+            p.shape = kind
+            p.depth = true
+            p.ownFill = own
+            p.gradientLight = light
+            Theme.load(app)
+            val v = View(app)
+            v.background = Theme.background(2f)
+            save(v, "3d_${kind}_${light}_$own", 900)
+        }
+        p.gradientLight = 100
         p.shape = Shapes.HEX
         org.junit.Assert.assertTrue(p.depth)
     }

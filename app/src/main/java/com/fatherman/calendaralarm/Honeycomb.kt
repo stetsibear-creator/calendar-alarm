@@ -47,8 +47,8 @@ class Honeycomb(
         }
         Path().also { Shapes.close(it, big, soft, side * 0.45f, amp = tiling.wave * unit) }
     }
-    /** The lit and the shaded sides of each shape, as light or dark to lay over it. */
-    private val sides: List<List<Pair<Path, Int>>> = if (!depth) emptyList() else tiling.cells.mapIndexed { k, p ->
+    /** The lit (above 0) and the shaded sides of each shape, with how strongly. */
+    private val sides: List<List<Pair<Path, Float>>> = if (!depth) emptyList() else tiling.cells.mapIndexed { k, p ->
         Shapes.sides(kind, p).mapNotNull { (piece, light) ->
             val path = Path()
             for (i in 0 until piece.size / 2) if (i == 0) path.moveTo(piece[0] * unit, piece[1] * unit) else path.lineTo(piece[i * 2] * unit, piece[i * 2 + 1] * unit)
@@ -61,7 +61,7 @@ class Honeycomb(
                 top.transform(Matrix().apply { setScale(0.58f, 0.58f, x, y) })
                 path.op(top, Path.Op.DIFFERENCE)
             }
-            if (path.isEmpty) null else path to ((if (light > 0) 0x00FFFFFF else 0) or ((abs(light) * 255).toInt() shl 24))
+            if (path.isEmpty) null else path to light
         }
     }
     private val middles = tiling.cells.map { p -> Shapes.middle(p).let { it.first * unit to it.second * unit } }
@@ -149,17 +149,19 @@ class Honeycomb(
                 canvas.save()
                 canvas.translate(x, y)
                 val side = if (depth) tiling.shade[k] else 0f
+                val here = if (own || depth) palette(field.at((at[0] - b.exactCenterX()) / h, (at[1] - b.exactCenterY()) / h)) else 0
+                val glow = if (depth) Theme.glow(here) else 0
                 if (own) {
-                    fill.color = shade(palette(field.at((at[0] - b.exactCenterX()) / h, (at[1] - b.exactCenterY()) / h)), side)
+                    fill.color = if (side == 0f) here else Theme.blend(if (side > 0) glow else Color.BLACK, here, abs(side))
                     canvas.drawPath(paths[k], fill)
                     canvas.drawPath(paths[k], fades[k])
                 } else if (side != 0f) {
                     // The gradient shows through, only lighter or darker.
-                    fill.color = (if (side > 0) 0x00FFFFFF else 0) or ((abs(side) * 255).toInt() shl 24)
+                    fill.color = over(glow, side)
                     canvas.drawPath(paths[k], fill)
                 }
-                if (depth) for ((path, color) in sides[k]) {
-                    fill.color = color
+                if (depth) for ((path, light) in sides[k]) {
+                    fill.color = over(glow, light)
                     canvas.drawPath(path, fill)
                 }
                 canvas.drawPath(paths[k], edge)
@@ -205,8 +207,9 @@ class Honeycomb(
         )
     }
 
-    private fun shade(c: Int, by: Float): Int =
-        if (by == 0f) c else Theme.blend(if (by > 0) Color.WHITE else Color.BLACK, c, kotlin.math.abs(by))
+    /** See-through [glow] for a lit side, black for a shaded one. */
+    private fun over(glow: Int, light: Float): Int =
+        (if (light > 0) glow and 0x00FFFFFF else 0) or ((abs(light) * 255).toInt() shl 24)
 
     /** The gradient's shape right now. Coordinates are in screen heights from the middle of the screen. */
     private class Field {

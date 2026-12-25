@@ -215,6 +215,18 @@ object Theme {
         return IntArray(colors.size) { if (share == 0f) colors[it] else mix(if (light < 100) Color.WHITE else Color.BLACK, colors[it], share) }
     }
 
+    /**
+     * What light on a shape of color [c] looks like: the same color, 2.5 times as bright, and whiter only
+     * once it can't get brighter. So a dark shape gets a dim light, never a white haze.
+     */
+    fun glow(c: Int): Int {
+        val r = Color.red(c) * 5 / 2
+        val g = Color.green(c) * 5 / 2
+        val b = Color.blue(c) * 5 / 2
+        val extra = (maxOf(r, g, b) - 255).coerceAtLeast(0)
+        return Color.rgb(minOf(255, r + extra), minOf(255, g + extra), minOf(255, b + extra))
+    }
+
     /** His color for buttons, only made lighter or darker where it could not be told from [back]. */
     fun buttonFill(back: Int): Int =
         if (apart(raised, back) >= 36) raised else {

@@ -14,6 +14,20 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class LookTest {
+    /** The light on a background shape stays in proportion when the colors get darker. */
+    @Test
+    fun lightFollowsDarkness() {
+        for (light in listOf(150, 175, 190)) {
+            val c = Theme.lit(listOf(0xFF902040.toInt()), light)[0]
+            val seen = Theme.blend(Theme.glow(c), c, 0.16f)
+            val red = android.graphics.Color.red(seen).toFloat() / android.graphics.Color.red(c)
+            assertTrue("$light: $red", red in 1.05f..1.3f)
+            assertTrue(android.graphics.Color.green(seen) <= android.graphics.Color.green(c) * 1.3f + 1)
+        }
+        assertEquals(android.graphics.Color.WHITE, Theme.glow(android.graphics.Color.WHITE))
+        assertEquals(android.graphics.Color.BLACK, Theme.glow(android.graphics.Color.BLACK))
+    }
+
     @Test
     fun ownSettingsAreKeptWhileOff() {
         val ctx: Context = RuntimeEnvironment.getApplication()
