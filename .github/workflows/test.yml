@@ -20,11 +20,11 @@ jobs:
         run: yes | "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: '8.9' }
-      - name: Unit tests and build
+      - name: Build (check* branches run the rule tests)
         run: |
           mkdir -p out
           set -o pipefail
-          gradle :app:testDebugUnitTest :app:assembleDebug :app:assembleCi -Pvc=9999 --no-daemon 2>&1 | tee out/build.txt
+          gradle :app:assembleDebug :app:assembleCi -Pvc=9999 --no-daemon 2>&1 | tee out/build.txt
       - name: Build 5, the calendar-only version, for the update test
         run: |
           git worktree add /tmp/old aee50d7
