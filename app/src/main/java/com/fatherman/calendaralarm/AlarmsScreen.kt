@@ -83,7 +83,7 @@ class AlarmsScreen(private val app: MainActivity) {
         val top = LinearLayout(ui.act)
         top.orientation = LinearLayout.VERTICAL
         top.background = pressable(if (isOpen) front() else Stacked(front(), face(), step), Theme.ink(Theme.surface), face())
-        top.setPadding(ui.dp(16), ui.dp(12), ui.dp(14), ui.dp(12) + if (isOpen) 0 else step)
+        top.setPadding(ui.dp(12), ui.dp(12), ui.dp(14), ui.dp(12) + if (isOpen) 0 else step)
         top.contentDescription = "$title, folder with $count alarms, " + if (isOpen) "open" else "closed"
         fun openOrClose() {
             if (!app.open.remove(key)) app.open.add(key)
@@ -104,12 +104,11 @@ class AlarmsScreen(private val app: MainActivity) {
             ) { openOrClose() }
             arrow.setPadding(dp(6), dp(6), dp(6), dp(6))
             r.addView(arrow, LinearLayout.LayoutParams(dp(40), dp(44)).also {
-                it.marginStart = -dp(6)
                 it.marginEnd = dp(8)
             })
             val col = vcolumn(r)
             (col.layoutParams as LinearLayout.LayoutParams).marginEnd = dp(8)
-            val words = label2(title, 18f)
+            val words = fitted(title, 18f)
             words.maxLines = 2
             words.ellipsize = android.text.TextUtils.TruncateAt.END
             col.addView(words)
@@ -352,7 +351,7 @@ class AlarmsScreen(private val app: MainActivity) {
         r.addView(bell, LinearLayout.LayoutParams(dp(28), dp(28)).also { it.marginEnd = dp(12) })
         val col = vcolumn(r)
         (col.layoutParams as LinearLayout.LayoutParams).marginEnd = dp(8)
-        val name = label2(prefs.reminderName, 19f, light = true)
+        val name = fitted(prefs.reminderName, 19f, light = true)
         name.maxLines = 2
         name.ellipsize = android.text.TextUtils.TruncateAt.END
         col.addView(name)

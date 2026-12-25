@@ -22,6 +22,14 @@ class HexSwitch(context: Context, private val ui: Ui, big: Boolean) : CompoundBu
         setPadding(0, 0, 0, 0)
     }
 
+    private var base = 0f
+
+    override fun onMeasure(widthSpec: Int, heightSpec: Int) {
+        if (base == 0f) base = textSize
+        if (text.isNotEmpty()) shrinkToLine(base, widthSpec)
+        super.onMeasure(widthSpec, heightSpec)
+    }
+
     /** The words stop where the switch begins. */
     override fun setPadding(left: Int, top: Int, right: Int, bottom: Int) {
         endPad = right

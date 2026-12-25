@@ -282,6 +282,8 @@ class MainActivity : Activity() {
         window.decorView.removeCallbacks(noteGone)
         val ui = Ui(this, LinearLayout(this), Theme.accent)
         val words = ui.label2(msg, 16f)
+        // Plain words: the colors of AM and PM cannot be read on this fill.
+        words.text = msg
         words.setTextColor(Theme.onAccent)
         words.typeface = Fonts.medium
         words.gravity = Gravity.CENTER

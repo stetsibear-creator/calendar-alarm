@@ -299,7 +299,16 @@ class AlarmActivity : Activity() {
         t.includeFontPadding = false
         t.setTextColor(Theme.ink(Theme.surface))
         t.typeface = if (light) Fonts.light else Fonts.regular
+        t.fontFeatureSettings = Fonts.figures
         return t
+    }
+
+    /** Makes all of [parts] smaller by the same share if their widest words would not fit in the panel. */
+    private fun fitAcross(vararg parts: Pair<TextClock, String>) {
+        val room = resources.displayMetrics.widthPixels - dp(80)
+        val need = parts.sumOf { (t, widest) -> t.paint.measureText(widest).toDouble() }.toFloat()
+        if (need <= room) return
+        for ((t, _) in parts) t.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, t.textSize * room / need)
     }
 
     /** Large while it rings; small while a puzzle needs the room. */
@@ -326,12 +335,17 @@ class AlarmActivity : Activity() {
         val r = ui.hrow()
         r.gravity = Gravity.CENTER or Gravity.BOTTOM
         r.isBaselineAligned = true
-        r.addView(clock("h:mm", 92f, true))
-        r.addView(clock(" a", 32f, false).also {
-            val morning = java.util.Calendar.getInstance().get(java.util.Calendar.AM_PM) == java.util.Calendar.AM
-            it.setTextColor(if (morning) Theme.amColor(Theme.surface) else Theme.pmColor(Theme.surface))
-        })
-        panel.addView(clock("EEEE, MMMM d", 26f, false), LinearLayout.LayoutParams(-1, -2).also { it.topMargin = dp(8) })
+        val hours = clock("h:mm", 92f, true)
+        val half = clock(" a", 32f, false)
+        val morning = java.util.Calendar.getInstance().get(java.util.Calendar.AM_PM) == java.util.Calendar.AM
+        half.setTextColor(if (morning) Theme.amColor(Theme.surface) else Theme.pmColor(Theme.surface))
+        // Wide fonts must not push AM or PM off the screen.
+        fitAcross(hours to "12:00", half to " PM")
+        r.addView(hours)
+        r.addView(half)
+        val date = clock("EEEE, MMMM d", 26f, false)
+        fitAcross(date to "Wednesday, September 30")
+        panel.addView(date, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = dp(8) })
         val title = ui.text(name, Theme.text, if (name.length > 40) 32f else 44f, true)
         title.gravity = Gravity.CENTER
         title.maxLines = 4
@@ -356,6 +370,12 @@ class AlarmActivity : Activity() {
         b.background = pressable(ui.rounded(fill, 28, Hex.POINTED).also { it.setStroke(dp(3), Theme.blend(ink, fill, 0.55f)) }, ink)
         b.textSize = if (name.length > 18) 20f else 26f
         b.typeface = Fonts.bold
+        // The buttons have a fixed height, so long words get smaller: one line, or two for the very long ones.
+        val room = resources.displayMetrics.widthPixels - dp(40) - b.paddingLeft - b.paddingRight
+        val need = b.paint.measureText(name)
+        val lines = if (name.length > 24) 1.8f else 1f
+        if (need > room * lines) b.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, b.textSize * room * lines / need)
+        b.maxLines = if (name.length > 24) 2 else 1
         b.layoutParams = (b.layoutParams as LinearLayout.LayoutParams).also {
             it.height = dp(height)
             it.topMargin = dp(12)

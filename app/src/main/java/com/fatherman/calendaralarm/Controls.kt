@@ -45,6 +45,37 @@ private class Picture(private val picture: Drawable, private val gap: Int) : Rep
     }
 }
 
+/** Lets words that are a little too wide get smaller instead of wrapping. Far too wide ones wrap at full size. */
+fun TextView.shrinkToLine(base: Float, widthSpec: Int, least: Float = 0.75f) {
+    if (View.MeasureSpec.getMode(widthSpec) == View.MeasureSpec.UNSPECIFIED) return
+    val room = View.MeasureSpec.getSize(widthSpec) - compoundPaddingLeft - compoundPaddingRight
+    val p = android.text.TextPaint(paint)
+    p.textSize = base
+    val need = p.measureText(text.toString())
+    val size = if (need <= room || need * least > room) base else base * room / need * 0.98f
+    if (textSize != size) setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, size)
+}
+
+private class FitText(context: android.content.Context) : TextView(context) {
+    private var base = 0f
+    override fun onMeasure(widthSpec: Int, heightSpec: Int) {
+        if (base == 0f) base = textSize
+        shrinkToLine(base, widthSpec)
+        super.onMeasure(widthSpec, heightSpec)
+    }
+}
+
+/** A [label2] that stays on one line if a little smaller size does it. */
+fun Ui.fitted(s: String, size: Float, color: Int = Theme.text, light: Boolean = false): TextView {
+    val t = FitText(act)
+    t.text = Theme.ampm(s, back)
+    t.textSize = size
+    t.setTextColor(Theme.fit(color, back))
+    lift(t)
+    t.typeface = if (light) Fonts.light else Fonts.regular
+    return t
+}
+
 /** [words] with a picture before them; with no words, the picture alone. */
 fun Ui.pictured(res: Int, words: String, color: Int, size: Int = 22): CharSequence {
     val d = act.getDrawable(res)!!.mutate()

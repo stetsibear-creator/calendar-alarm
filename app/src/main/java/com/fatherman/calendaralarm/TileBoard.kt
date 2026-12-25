@@ -106,7 +106,7 @@ class TileBoard(context: Context, private val cells: List<Shapes.Cell>, private 
         val list = cells.map { Tile(it) }
         for ((i, t) in list.withIndex()) {
             // A filler is part of the frame, so it does not pass for a button.
-            t.fill = Theme.blend(Theme.line, Theme.raised, 0.45f)
+            t.fill = Theme.line
             if (cells[i].filler) t.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             addView(t)
         }

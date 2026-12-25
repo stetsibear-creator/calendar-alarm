@@ -137,7 +137,7 @@ object Picking {
                 count(alarms, "alarm").takeIf { alarms > 0 }
             ).joinToString(", ")
             val r = ui.hrow()
-            val told = ui.label2("Deleted $words", 17f)
+            val told = ui.fitted("Deleted $words", 17f)
             r.addView(told, LinearLayout.LayoutParams(0, -2, 1.3f).also { it.marginStart = ui.dp(6) })
             tile(r, R.drawable.ic_undo, "Undo", beside = true, main = true) { undo(app, last) }
             Fonts.dress(panel)
@@ -207,11 +207,11 @@ object Picking {
         ui.sheet(title) { d, _ ->
             val inside = picked.inside.map { series(it) }.toSet().size
             val its = if (inside == 1) "the alarm" else "the $inside alarms"
-            button("Delete only $what, keep $its", true) {
+            button("Keep $its", true) {
                 d.dismiss()
                 delete(app, picked, true)
             }
-            wideButton(R.drawable.ic_trash, "Delete $what and $its") {
+            wideButton(R.drawable.ic_trash, "Delete $its too", "Delete $what and $its") {
                 d.dismiss()
                 delete(app, picked, false)
             }

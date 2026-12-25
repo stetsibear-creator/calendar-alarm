@@ -13,6 +13,10 @@ class TonightScreen(private val app: MainActivity) {
     private val time = SimpleDateFormat("h:mm a", Locale.getDefault())
     private val dayTime = SimpleDateFormat("EEE h:mm a", Locale.getDefault())
 
+    /** As wide as the widest time in the chosen font, with a gap before the name. */
+    private fun timeColumn(ui: Ui) =
+        maxOf(ui.dp(80), ui.label2("", 16f).paint.measureText("12:00 PM").toInt() + ui.dp(12))
+
     private fun save(new: Loadout) {
         Loadouts.save(app, new)
         app.render()
@@ -30,7 +34,14 @@ class TonightScreen(private val app: MainActivity) {
         val saved = AlarmEngine.all(app)
         val editing = app.editingLoadout == l.id
 
-        ui.label("LOADOUTS")
+        // On a plate, so it can be read over the moving background.
+        ui.label("LOADOUTS").let {
+            it.background = ui.rounded(Theme.surface, 10)
+            it.setTextColor(Theme.ink(Theme.surface))
+            it.setShadowLayer(0f, 0f, 0f, 0)
+            it.setPadding(ui.dp(12), ui.dp(5), ui.dp(12), ui.dp(5))
+            it.layoutParams = android.widget.LinearLayout.LayoutParams(-2, -2).also { p -> p.topMargin = ui.dp(8) }
+        }
         val choices: List<Pair<String, CharSequence>> = all.map { it.id to it.name } +
             ("" to ui.pictured(R.drawable.ic_add, "New", Theme.ink(Theme.raised), 18))
         ui.chips(choices, l.id, { if (it.isEmpty()) "New loadout" else null }) { id ->
@@ -76,18 +87,17 @@ class TonightScreen(private val app: MainActivity) {
                     r.background = rounded(Theme.surface, 12).apply { setStroke(dp(2), android.graphics.Color.BLACK) }
                     r.setPadding(dp(12), dp(8), dp(10), dp(8))
                     val row = Ui(act, r, Theme.surface)
-                    val when_ = android.widget.FrameLayout(act)
-                    when_.addView(row.label2(time.format(Date(p.at)), 16f, Theme.accent))
+                    val at = row.label2(time.format(Date(p.at)), 16f, Theme.accent)
                     if (gone) {
-                        val x = row.label2("\u2715", 26f, Theme.bad)
-                        x.gravity = Gravity.CENTER
-                        x.includeFontPadding = false
-                        x.contentDescription = "Past, will not be set"
-                        when_.addView(x, android.widget.FrameLayout.LayoutParams(-1, -1))
+                        // An X drawn over just the time, corner to corner.
+                        at.foreground = Cross(Theme.fit(Theme.bad, Theme.surface), dp(2).toFloat())
+                        at.contentDescription = at.text.toString() + ", past, will not be set"
                     }
-                    r.addView(when_, android.widget.LinearLayout.LayoutParams(dp(80), -2))
+                    val column = android.widget.LinearLayout(act)
+                    column.addView(at)
+                    r.addView(column, android.widget.LinearLayout.LayoutParams(timeColumn(row), -2))
                     val col = row.vcolumn(r)
-                    col.addView(row.label2(p.title, 16f, if (gone) Theme.dim else Theme.text))
+                    col.addView(row.fitted(p.title, 16f, if (gone) Theme.dim else Theme.text))
                     if (extras.isNotEmpty()) col.addView(row.label2(extras.joinToString(", "), 13f, Theme.dim))
                 }
             }
@@ -179,7 +189,7 @@ class TonightScreen(private val app: MainActivity) {
             r.background = pressable(frame(14), Theme.ink(back))
             r.minimumHeight = dp(56)
             r.setPadding(dp(12), dp(6), dp(10), dp(6))
-            r.addView(label2(time.format(Date(times.getValue(key))), 16f, Theme.accent), android.widget.LinearLayout.LayoutParams(dp(80), -2))
+            r.addView(label2(time.format(Date(times.getValue(key))), 16f, Theme.accent), android.widget.LinearLayout.LayoutParams(timeColumn(this), -2))
             val col = vcolumn(r)
             col.addView(label2(l.nameOf(key), 16f))
             if (extras.isNotEmpty()) col.addView(label2(extras.joinToString(" \u00B7 "), 13f, Theme.dim))
@@ -324,4 +334,32 @@ class TonightScreen(private val app: MainActivity) {
             pictureRow(*buttons.toTypedArray(), high = 56)
         }.setOnDismissListener { app.render() }
     }
+}
+
+/** Two thin lines from corner to corner. */
+private class Cross(color: Int, width: Float) : android.graphics.drawable.Drawable() {
+    private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).also {
+        it.color = color
+        it.strokeWidth = width
+        it.strokeCap = android.graphics.Paint.Cap.ROUND
+    }
+
+    override fun draw(canvas: android.graphics.Canvas) {
+        val x = paint.strokeWidth
+        // Within the height of the digits.
+        val y = bounds.height() * 0.22f
+        canvas.drawLine(bounds.left + x, bounds.top + y, bounds.right - x, bounds.bottom - y, paint)
+        canvas.drawLine(bounds.left + x, bounds.bottom - y, bounds.right - x, bounds.top + y, paint)
+    }
+
+    override fun setAlpha(alpha: Int) {
+        paint.alpha = alpha
+    }
+
+    override fun setColorFilter(filter: android.graphics.ColorFilter?) {
+        paint.colorFilter = filter
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun getOpacity() = android.graphics.PixelFormat.TRANSLUCENT
 }

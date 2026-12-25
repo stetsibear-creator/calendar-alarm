@@ -102,8 +102,7 @@ class ScreenShots {
         app.colorKey = "shape"
         app.reskin()
         shot("a_alarms", 3400)
-        app.picked.addAll(listOf("x"))
-        app.picked.clear()
+        app.picking = true
         app.picked.add(AlarmEngine.all(app).first { it.title == "Laundry" }.id)
         app.render()
         shot("a_picking", 3400)
