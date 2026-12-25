@@ -313,7 +313,8 @@ object AlarmLogic {
         0, 127 -> "Every day"
         0b0111110 -> "Weekdays"
         0b1000001 -> "Weekends"
-        else -> "Custom"
+        // One or two days by name, more would not fit.
+        else -> dayNames.filterIndexed { i, _ -> days and (1 shl i) != 0 }.let { if (it.size <= 2) it.joinToString(", ") else "Custom" }
     }
 
     /** The days it rings, as short as possible. */

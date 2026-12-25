@@ -302,9 +302,9 @@ class PuzzleViews(
         line.background = ui.outlined(Theme.surface, 24)
         line.setPadding(ui.dp(16), ui.dp(18), ui.dp(16), ui.dp(18))
         val input = EditText(act)
-        input.setTextColor(Theme.ink(Theme.raised))
-        input.setHintTextColor(Theme.fit(Theme.dim, Theme.raised))
-        input.background = ui.outlined(Theme.raised, 16, true)
+        input.setTextColor(Theme.ink(Theme.field))
+        input.setHintTextColor(Theme.fit(Theme.dim, Theme.field))
+        input.background = ui.outlined(Theme.field, 16, true)
         input.setPadding(ui.dp(16), ui.dp(14), ui.dp(16), ui.dp(14))
         input.hint = "Type here"
         input.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or

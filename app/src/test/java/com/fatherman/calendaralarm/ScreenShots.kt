@@ -112,9 +112,18 @@ class ScreenShots {
             shot("a_" + t.lowercase(), if (t == MainActivity.SETTINGS) 5600 else 2600)
         }
         app.open.addAll(listOf(SettingsScreen.COLORS, "look:colors", "look:background", "look:shapes"))
-        app.colorKey = "raised"
+        app.colorKey = "field"
+        p.setColorOverride("field", "#7A2E4F")
+        p.setColorOverride("raised", "#1E2A16")
+        Theme.load(app)
         app.render()
         shot("a_settings_colors", 5600)
+        app.show(MainActivity.TIMER)
+        shot("a_own_fields", 2000)
+        app.show(MainActivity.SETTINGS)
+        p.setColorOverride("field", "")
+        p.setColorOverride("raised", "")
+        app.reskin()
         app.open.removeAll(setOf("look:colors", "look:background", "look:shapes"))
         app.open.addAll(listOf("look:borders", "look:glass"))
         app.colorKey = "line"

@@ -361,7 +361,7 @@ class Prefs(context: Context) {
         set(v) = sp.edit().putInt("fontSize", v).apply()
 
     /** Everything set under "Appearance", but not the app icon. */
-    private val look = listOf("surface", "raised", "line", "line2", "line3", "accent", "bg", "cell", "alarmTop", "alarmBottom").map { "color_$it" } +
+    private val look = listOf("surface", "raised", "field", "line", "line2", "line3", "accent", "bg", "cell", "alarmTop", "alarmBottom").map { "color_$it" } +
         listOf("scheme", "gradient", "gradientSpeed", "hexSpeed", "ownFill", "font", "boldness", "fontSize")
     private val forms = listOf("shape", "softness", "borderWidth", "fineBorder", "thickBorder", "cellBorder", "folderSolid", "depth", "zeroHour")
 

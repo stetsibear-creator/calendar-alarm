@@ -25,7 +25,8 @@ object Theme {
 
     val parts = listOf(
         Part("surface", "Primary", "Boxes and pop-ups"),
-        Part("raised", "Secondary", "Buttons, rows and text boxes"),
+        Part("raised", "Secondary", "Buttons and rows"),
+        Part("field", "Text boxes", "What you type in"),
         Part("line", "Tertiary", "Thin borders: buttons, rows and cards"),
         Part("line3", "Thinner borders", "Rows, switches, text boxes"),
         Part("line2", "Thick borders", "Pinned cards, tabs and pop-ups"),
@@ -41,6 +42,8 @@ object Theme {
     var bg = 0
     var surface = 0
     var raised = 0
+    /** Behind what he types. */
+    var field = 0
     var accent = 0
     /** The ringing alarm's background runs from one to the other. */
     var alarmTop = 0
@@ -75,6 +78,7 @@ object Theme {
             )
         }
         if (key == "line2") return Color.BLACK
+        if (key == "field") return colorOf(ctx, "raised")
         if (key == "line3") return colorOf(ctx, "line")
         if (key == "line") {
             val panel = colorOf(ctx, "surface")
@@ -106,6 +110,7 @@ object Theme {
         thickLine = colorOf(ctx, "line2")
         fineLine = colorOf(ctx, "line3")
         raised = colorOf(ctx, "raised")
+        field = colorOf(ctx, "field")
         accent = colorOf(ctx, "accent")
         gradient = gradientOf(ctx).toIntArray()
         val prefs = Prefs(ctx)
@@ -173,9 +178,12 @@ object Theme {
         return if (own.isNotEmpty()) own else listOf(colorOf(ctx, "alarmTop"), colorOf(ctx, "alarmBottom"))
     }
 
-    /** A color for a button on [back] that can never be mistaken for it. */
+    /** His color for buttons, only made lighter or darker where it could not be told from [back]. */
     fun buttonFill(back: Int): Int =
-        if (kotlin.math.abs(luma(raised) - luma(back)) >= 14) raised else mix(ink(back), back, 0.2f)
+        if (apart(raised, back) >= 36) raised else mix(ink(raised), raised, 0.18f)
+
+    private fun apart(a: Int, b: Int) =
+        kotlin.math.abs(Color.red(a) - Color.red(b)) + kotlin.math.abs(Color.green(a) - Color.green(b)) + kotlin.math.abs(Color.blue(a) - Color.blue(b))
 
     /** Morning is orange, afternoon and night are blue. */
     fun amColor(back: Int) = status(back, "#B35300", "#FFA23E")

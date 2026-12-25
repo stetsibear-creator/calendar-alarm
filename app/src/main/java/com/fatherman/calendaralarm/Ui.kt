@@ -240,11 +240,11 @@ class Ui(val act: Activity, val box: LinearLayout, val back: Int = Theme.bg) {
         input.setText(current)
         input.setSelection(input.text.length)
         input.hint = hint
-        input.setTextColor(Theme.ink(Theme.raised))
-        input.setHintTextColor(Theme.fit(Theme.dim, Theme.raised))
+        input.setTextColor(Theme.ink(Theme.field))
+        input.setHintTextColor(Theme.fit(Theme.dim, Theme.field))
         input.highlightColor = Theme.accent and 0x66FFFFFF
-        if (Build.VERSION.SDK_INT >= 29) input.textCursorDrawable?.setTint(Theme.ink(Theme.raised))
-        input.background = outlined(Theme.raised, 12, fine = true)
+        if (Build.VERSION.SDK_INT >= 29) input.textCursorDrawable?.setTint(Theme.ink(Theme.field))
+        input.background = outlined(Theme.field, 12, fine = true)
         input.setPadding(dp(14), dp(12), dp(14), dp(12))
         box.addView(input, full(10))
         return input
