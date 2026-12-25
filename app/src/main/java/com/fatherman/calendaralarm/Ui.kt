@@ -27,8 +27,8 @@ class Ui(val act: Activity, val box: LinearLayout, val back: Int = Theme.bg) {
 
     fun rounded(color: Int, radius: Int = 14, style: Int = Hex.CUT) = Hex(color, dp(radius).toFloat(), style)
 
-    /** A filled shape with a visible edge, for everything that can be tapped or typed in. */
-    fun outlined(color: Int, radius: Int = 14, on: Boolean = false, style: Int = Hex.CUT, fine: Boolean = false) = rounded(color, radius, style).apply {
+    /** A filled shape with a visible edge, for everything that can be tapped or typed in. Inside a card it has the finest border. */
+    fun outlined(color: Int, radius: Int = 14, on: Boolean = false, style: Int = Hex.CUT, fine: Boolean = back != Theme.page) = rounded(color, radius, style).apply {
         val edge = if (on) Theme.fit(Theme.accent, back) else if (fine) Theme.fineLine else Theme.line
         if (fine) setStroke(dp(if (on) 3 else 2), edge, Hex.FINE) else setStroke(dp(if (on) 3 else 2), edge)
     }
@@ -101,7 +101,7 @@ class Ui(val act: Activity, val box: LinearLayout, val back: Int = Theme.bg) {
         b.minHeight = dp(if (main) 56 else 46)
         b.minimumHeight = b.minHeight
         // Clear of slanted ends and wide borders.
-        val side = dp(12) + (dp(2) * Theme.border).toInt()
+        val side = dp(12) + (dp(2) * (if (back != Theme.page) Theme.fineBorder else Theme.border)).toInt()
         b.setPadding(side, dp(6), side, dp(6))
         return b
     }

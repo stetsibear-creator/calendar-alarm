@@ -53,7 +53,7 @@ class PuzzleViews(
     /** The puzzle's heading, on a small plate so it never lies on the background. */
     private fun title(s: String): TextView = Ui(act, box, Theme.surface).text(s, Theme.text, 22f, true).also {
         it.gravity = Gravity.CENTER
-        it.background = ui.outlined(Theme.surface, 18)
+        it.background = ui.outlined(Theme.surface, 18, fine = false)
         it.setPadding(ui.dp(18), ui.dp(8), ui.dp(18), ui.dp(10))
         it.layoutParams = LinearLayout.LayoutParams(-2, -2).also { p ->
             p.gravity = Gravity.CENTER_HORIZONTAL
@@ -64,7 +64,7 @@ class PuzzleViews(
     private fun grid(columns: Int): GridLayout {
         val g = GridLayout(act)
         g.columnCount = columns
-        g.background = ui.outlined(Theme.surface, 28)
+        g.background = ui.outlined(Theme.surface, 28, fine = false)
         g.setPadding(ui.dp(8), ui.dp(8), ui.dp(8), ui.dp(8))
         val lp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT)
         lp.gravity = Gravity.CENTER_HORIZONTAL
@@ -118,7 +118,7 @@ class PuzzleViews(
         val head = title("")
         val panel = LinearLayout(act)
         panel.orientation = LinearLayout.VERTICAL
-        panel.background = ui.outlined(Theme.surface, 28)
+        panel.background = ui.outlined(Theme.surface, 28, fine = false)
         panel.setPadding(ui.dp(12), ui.dp(10), ui.dp(12), ui.dp(10))
         box.addView(panel, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = ui.dp(6) })
         val inside = Ui(act, panel, Theme.surface)
@@ -299,7 +299,7 @@ class PuzzleViews(
         // On a panel of its own, so the words never lie on the background.
         val line = Ui(act, box, Theme.surface).text("", Theme.text, 26f, true)
         line.gravity = Gravity.CENTER
-        line.background = ui.outlined(Theme.surface, 24)
+        line.background = ui.outlined(Theme.surface, 24, fine = false)
         line.setPadding(ui.dp(16), ui.dp(18), ui.dp(16), ui.dp(18))
         val input = EditText(act)
         input.setTextColor(Theme.ink(Theme.field))
@@ -319,7 +319,7 @@ class PuzzleViews(
         // Only shown once there is a mistake to tell about.
         val status = Ui(act, box, Theme.surface).text("", Theme.dim, 15f, true)
         status.gravity = Gravity.CENTER
-        status.background = ui.outlined(Theme.surface, 16)
+        status.background = ui.outlined(Theme.surface, 16, fine = false)
         status.setPadding(ui.dp(12), ui.dp(8), ui.dp(12), ui.dp(8))
 
         fun advance() {

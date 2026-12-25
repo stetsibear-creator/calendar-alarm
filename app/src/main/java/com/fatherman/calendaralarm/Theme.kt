@@ -27,8 +27,8 @@ object Theme {
         Part("surface", "Primary", "Boxes and pop-ups"),
         Part("raised", "Secondary", "Buttons and rows"),
         Part("field", "Text boxes", "What you type in"),
-        Part("line", "Tertiary", "Thin borders: buttons, rows and cards"),
-        Part("line3", "Thinner borders", "Rows, switches, text boxes"),
+        Part("line", "Tertiary", "Thin borders: cards"),
+        Part("line3", "Thinner borders", "Buttons, rows, switches, text boxes"),
         Part("line2", "Thick borders", "Pinned cards, tabs and pop-ups"),
         Part("accent", "Accent", "Selected things, sliders, times")
     )

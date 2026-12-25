@@ -266,8 +266,8 @@ private fun Ui.shapeControls(app: MainActivity) {
 /** Each kind of border with its own width and color. */
 private fun Ui.borderControls(app: MainActivity) {
     val widths = Widths(Prefs(act))
-    colorCard(app, "line3", "Thinner borders", "Rows, switches, text boxes", widths, 0)
-    colorCard(app, "line", "Thin borders", "Cards and buttons", widths, 1)
+    colorCard(app, "line3", "Thinner borders", "Buttons, rows, switches, text boxes", widths, 0)
+    colorCard(app, "line", "Thin borders", "Cards", widths, 1)
     colorCard(app, "line2", "Thick borders", "Pinned cards, tabs and pop-ups", widths, 2)
     colorCard(app, "cell", "Background shape borders", "Lines between the moving shapes", widths, 3)
 }

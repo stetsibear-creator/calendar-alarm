@@ -202,7 +202,7 @@ fun Ui.empty(res: Int, words: String) = card {
 fun Ui.usable(b: Button, on: Boolean) {
     b.isEnabled = on
     val fill = if (on) Theme.go else Theme.blend(Theme.go, Theme.surface, 0.3f)
-    b.background = pressable(rounded(fill, 28, Hex.POINTED).also { it.setStroke(dp(3), Theme.line, Hex.THIN) }, Theme.ink(fill))
+    b.background = pressable(rounded(fill, 28, Hex.POINTED).also { it.setStroke(dp(3), Theme.fineLine, Hex.FINE) }, Theme.ink(fill))
     b.setTextColor(if (on) Theme.onGo else Theme.fit(Theme.dim, fill))
 }
 
