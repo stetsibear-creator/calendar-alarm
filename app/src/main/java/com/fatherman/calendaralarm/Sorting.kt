@@ -50,6 +50,8 @@ fun Ui.sortable(app: MainActivity, list: LinearLayout, keys: List<String>, onMov
         var fingerY = 0f
         var startScroll = 0
         var target = from
+        // Where each of the others is or is gliding to, so a glide is started only once.
+        val moved = IntArray(keys.size)
         var page: ScrollView? = null
         // The first card has no gap above it, so the second one tells how wide it is.
         val gap = (list.getChildAt(1).layoutParams as LinearLayout.LayoutParams).topMargin
@@ -70,7 +72,9 @@ fun Ui.sortable(app: MainActivity, list: LinearLayout, keys: List<String>, onMov
                     i < from && top < middle -> { target = minOf(target, i); step() }
                     else -> 0
                 }
-                if (other.translationY != shift.toFloat()) other.animate().translationY(shift.toFloat()).setDuration(120).start()
+                if (moved[i] == shift) continue
+                moved[i] = shift
+                other.animate().translationY(shift.toFloat()).setDuration(120).start()
             }
         }
 
@@ -106,6 +110,7 @@ fun Ui.sortable(app: MainActivity, list: LinearLayout, keys: List<String>, onMov
                     fingerY = e.rawY
                     startScroll = page?.scrollY ?: 0
                     target = from
+                    moved.fill(0)
                     card.elevation = dp(8).toFloat()
                     card.alpha = 0.92f
                     handle.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
