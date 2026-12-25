@@ -35,6 +35,8 @@ class AlarmService : Service() {
         const val EXTRA_SHOWN = "shown"
 
         private const val NOTIF_ID = 42
+        /** Takes turns with [NOTIF_ID]: see [notice]. */
+        private const val NOTIF_ID2 = 52
 
         /** True while sound is on. False after a crash or kill, because the process is new. */
         @Volatile
@@ -86,6 +88,15 @@ class AlarmService : Service() {
     private val screen = android.os.Handler(android.os.Looper.getMainLooper())
     /** The alarm screen has been up for this alarm. */
     private var seen = false
+    /**
+     * Android lights a dark screen only for a notification that is new. So an alarm that starts while another one is
+     * still ringing gets one of its own instead of changing the words of the first.
+     */
+    private var notice = NOTIF_ID
+
+    /** The alarm screen is up and the phone is lit: on a dark phone nothing is being looked at. */
+    private fun onScreen() = AlarmActivity.visible && getSystemService(PowerManager::class.java).isInteractive
+
     /** The screen could not be opened directly, so a banner has to do. */
     private var loud = false
 
@@ -93,7 +104,7 @@ class AlarmService : Service() {
     private val watchScreen = object : Runnable {
         override fun run() {
             if (!running) return
-            if (!AlarmActivity.visible) {
+            if (!onScreen()) {
                 if (!seen) {
                     if (!loud) {
                         loud = true
@@ -164,8 +175,9 @@ class AlarmService : Service() {
         }
         val newest = AlarmEngine.ringing(this).maxByOrNull { it.ringingSince }
         if (newest != null && newest.id != playing) {
-            seen = AlarmActivity.visible
+            seen = onScreen()
             loud = false
+            if (playing.isNotEmpty() && !seen) notice = if (notice == NOTIF_ID) NOTIF_ID2 else NOTIF_ID
         }
         // Android requires this within seconds of every start, whatever the reason was.
         goForeground()
@@ -222,7 +234,7 @@ class AlarmService : Service() {
             }
             hushOutput()
             playing = a.id
-            if (!AlarmActivity.visible && inUse() && canTakeOver()) openScreen()
+            if (!onScreen() && inUse() && canTakeOver()) openScreen()
             screen.removeCallbacksAndMessages(null)
             screen.postDelayed(watchScreen, 1_500L)
             ring = Ring.of(a, Prefs(this).usualRing())
@@ -293,7 +305,7 @@ class AlarmService : Service() {
     private fun notification(): Notification {
         val list = AlarmEngine.ringing(this)
         // With the full screen up or about to come up, a banner on top of it would only be in the way.
-        val still = list.isEmpty() || AlarmActivity.visible || seen || (!loud && inUse() && canTakeOver())
+        val still = list.isEmpty() || onScreen() || seen || (!loud && inUse() && canTakeOver())
         val open = PendingIntent.getActivity(
             this, 1, screenIntent(),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
@@ -330,14 +342,14 @@ class AlarmService : Service() {
         }
         for (type in types) {
             try {
-                startForeground(NOTIF_ID, n, type)
+                startForeground(notice, n, type)
                 return
             } catch (t: Throwable) {
                 AlarmLog.add(this, "Foreground type $type refused: " + t.javaClass.simpleName)
             }
         }
         try {
-            startForeground(NOTIF_ID, n)
+            startForeground(notice, n)
         } catch (t: Throwable) {
             AlarmLog.add(this, "Foreground start refused: " + t.javaClass.simpleName)
         }

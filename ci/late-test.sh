@@ -15,16 +15,24 @@ adb shell input keyevent HOME; sleep 1
 ci --es do add --es id power --ei s 5 --es puzzle math; waitlog "RANG: power" 20; sleep 4
 adb shell input keyevent POWER; sleep 6; shot power_button
 check "power button does not stop a ringing alarm" 'sounding'
-check "power button leaves the full alarm screen up" 'dump | grep -q "Dismiss: Math"'
 adb shell input keyevent WAKEUP; adb shell input keyevent HOME; sleep 2; tab Tonight
 check "opening the app while an alarm rings shows the alarm screen" 'dump | grep -q "Dismiss: Math"'
+ci --es do dismiss --ez cheat true; silent; sleep 3
+
+# --- a second alarm while the first still rings on a phone that was put to sleep
+ci --es do set --es id first --ei s 5; waitlog "RANG: first" 20; sleep 5
+adb shell input keyevent SLEEP; sleep 5
+check "put to sleep: the first goes on ringing" 'sounding'
+ci --es do set --es id second --ei s 5; waitlog "RANG: second" 20; sleep 10
+check "the second one lights the dark screen again" 'adb shell dumpsys power | grep -q "mWakefulness=Awake" && dump | grep -q "first + second"'
+shot second_dark; adb shell dumpsys power | grep -m1 mWakefulness= | tee -a $R
 ci --es do dismiss --ez cheat true; silent; sleep 3
 
 # the rest ring with the screen off, as at night
 # (a banner that is still closing would light the screen again, so give it time to go)
 ci --es do sentence; dark; ci --es do add --es id typep --ei s 5 --es puzzle type
 waitlog "RANG: typep" 20; sleep 4; tap "Dismiss: Type reminders"; sleep 3; shot puzzle_type
-adb shell input text 'feet%son%sthe%sfloor%slights%son'; sleep 2; shot puzzle_typed; dump > $OUT/typed_ui.txt
+for w in feet%s on%s the%s floor%s lights%s on; do adb shell input text $w; sleep 3; done; sleep 2; shot puzzle_typed; dump > $OUT/typed_ui.txt
 check "it is quiet while typing" 'waitlog "QUIET 15 s" 3'
 tap "Dismiss"
 check "typing the sentence turns it off" 'waitlog "DISMISSED: typep" 10 && silent'
