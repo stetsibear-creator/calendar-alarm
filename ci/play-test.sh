@@ -97,6 +97,8 @@ film closelong "fold:When an alarm rings" adb shell input tap $(mid "Close When 
 shot look_after_close
 adb shell input swipe 180 600 180 250 200; sleep 1
 adb shell input tap $(mid "Appearance, "); sleep 2; shot look_appearance
+# His own settings on: without them the dropdown is too short to have a close tab.
+tap "Custom appearance"; sleep 2
 ci --es do scrollto --es what "'Close Appearance'"; sleep 1; shot look_appearance_end
 film closelast "fold:Appearance" adb shell input tap $(mid "Close Appearance")
 tab Alarms

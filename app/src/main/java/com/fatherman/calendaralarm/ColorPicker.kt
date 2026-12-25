@@ -139,7 +139,17 @@ private fun Ui.sample(key: String, hsv: FloatArray): () -> Unit {
 /** How everything looks. Each part is a dropdown of its own that holds all that belongs to it. */
 fun Ui.appearance(app: MainActivity, icons: Ui.() -> Unit) {
     fun part(key: String, title: String, under: String, build: Ui.() -> Unit) = subfold("look:$key", title, app.open, app::render, under, build)
-    part("colors", "Color schematics", "Boxes, buttons, text boxes, selected things") {
+    val prefs = Prefs(act)
+    val own = prefs.customLook
+    // Off hides his settings without changing any of them.
+    check("Custom appearance", own) {
+        val size = prefs.fontSize
+        prefs.customLook = it
+        app.colorKey = ""
+        // Another size of words needs the screen made anew.
+        if (prefs.fontSize != size) app.resize() else app.reskin()
+    }
+    if (own) part("colors", "Color schematics", "Boxes, buttons, text boxes, selected things") {
         for (p in Theme.parts) if (!p.key.startsWith("line")) colorCard(app, p.key, p.name, p.use)
         twice(button("Reset all colors") {}, "Reset all colors?") {
             val p = Prefs(act)
@@ -151,11 +161,11 @@ fun Ui.appearance(app: MainActivity, icons: Ui.() -> Unit) {
             app.reskin()
         }
     }
-    part("background", "Background", "Colors, movement, how shapes are filled") { gradientControls(app) }
-    part("shapes", "Shapes", "Which shape, corner softness") { shapeControls(app) }
-    part("borders", "Borders", "Width and color of each kind") { borderControls(app) }
-    part("glass", "See-through cards", "How solid they are") { glassControls(app) }
-    part("font", "Font", "Boldness, size, every font") { fontControls(app) }
+    if (own) part("background", "Background", "Colors, movement, how shapes are filled") { gradientControls(app) }
+    if (own) part("shapes", "Shapes", "Which shape, corner softness, 3D") { shapeControls(app) }
+    if (own) part("borders", "Borders", "Width and color of each kind") { borderControls(app) }
+    if (own) part("glass", "See-through cards", "How solid they are") { glassControls(app) }
+    if (own) part("font", "Font", "Boldness, size, every font") { fontControls(app) }
     part("icon", "App icon", "Picture and colors") { icons() }
     switch("Show the 12 in clock times as 00", Hours.zero) {
         Prefs(act).zeroHour = it
@@ -163,7 +173,7 @@ fun Ui.appearance(app: MainActivity, icons: Ui.() -> Unit) {
         Countdown.update(app)
         app.render()
     }
-    panel("Everything in Appearance") {
+    if (own) panel("Everything in Appearance") {
         val r = hrow(8)
         fun half(words: String, run: () -> Unit) {
             val b = plainButton(words, false)
@@ -265,6 +275,10 @@ private fun Ui.shapeControls(app: MainActivity) {
     slider("Background shape size", size, 50, 250, { prefs.cellSize = size; app.reskin() }) {
         size = it
         app.shapeSize(it)
+    }
+    switch("3D shapes in the background", prefs.depth) {
+        prefs.depth = it
+        app.reskin()
     }
 }
 
@@ -410,10 +424,6 @@ private fun Ui.gradientControls(app: MainActivity) {
     panel("Fill of the shapes") {
         switch("Each shape has its own color", prefs.ownFill) {
             prefs.ownFill = it
-            app.reskin()
-        }
-        switch("3D shapes in the background", prefs.depth) {
-            prefs.depth = it
             app.reskin()
         }
     }

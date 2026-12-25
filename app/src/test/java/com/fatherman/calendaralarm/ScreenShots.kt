@@ -22,7 +22,56 @@ import org.robolectric.shadows.ShadowLooper
 @Config(sdk = [34], qualifiers = "w384dp-h1500dp-xhdpi")
 class ScreenShots {
     @Before
-    fun only() = Assume.assumeTrue(System.getenv("SHOTS") != null)
+    fun only() {
+        Assume.assumeTrue(System.getenv("SHOTS") != null)
+        // Most pictures are of the looks he can set; [plainLook] takes the app's own.
+        Prefs(org.robolectric.RuntimeEnvironment.getApplication()).customLook = true
+    }
+
+    /** The app's own look, then his old settings brought back. */
+    @Test
+    @Config(sdk = [34], qualifiers = "w384dp-h832dp-xhdpi")
+    fun plainLook() {
+        val prefs = Prefs(org.robolectric.RuntimeEnvironment.getApplication())
+        prefs.customLook = false
+        val app = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        fill(app)
+        fun shot(name: String, high: Int = 1660) {
+            ShadowLooper.idleMainLooper()
+            save(app.window.decorView, name, high)
+        }
+        app.open.addAll(listOf("folder:f1", "plan:x"))
+        app.render()
+        shot("p_alarms", 3400)
+        app.show(MainActivity.TIMER)
+        app.open.add(TimerScreen.LOADOUTS)
+        app.render()
+        shot("p_timer", 2800)
+        app.show(MainActivity.STOPWATCH)
+        shot("p_stopwatch")
+        app.show(MainActivity.TONIGHT)
+        shot("p_tonight", 2600)
+        app.editingLoadout = Loadouts.current(app).id
+        app.render()
+        shot("p_loadout_edit", 4200)
+        app.editingLoadout = null
+        app.show(MainActivity.SETTINGS)
+        app.open.remove(SettingsScreen.SETUP)
+        app.open.addAll(listOf(SettingsScreen.COLORS, SettingsScreen.RINGING, "Puzzles", SettingsScreen.QUIET))
+        app.render()
+        shot("p_settings_off", 4200)
+        ringing(app, "p_ringing")
+        // Old values of his own come back with the check mark.
+        prefs.gradient = listOf(0xFFFF7A3C.toInt(), 0xFF5A1BE0.toInt(), 0xFF12B5A5.toInt()).joinToString(",")
+        prefs.borderWidth = 6
+        app.open.clear()
+        app.open.addAll(listOf(SettingsScreen.COLORS, "look:shapes"))
+        app.render()
+        find(app.window.decorView) { it.text.toString() == "Custom appearance" }!!.performClick()
+        shot("p_settings_custom", 3600)
+        app.show(MainActivity.ALARMS)
+        shot("p_custom_alarms")
+    }
 
     private fun save(v: View, name: String, high: Int = 3000) {
         v.measure(

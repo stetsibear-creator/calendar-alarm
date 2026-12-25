@@ -7,6 +7,26 @@ import android.graphics.Color
 import android.view.View
 import android.view.Window
 
+/**
+ * The app's own quiet look, used while "Custom appearance" is off. What he set under Appearance stays stored
+ * beside it, untouched; [Prefs] hands out these values instead.
+ */
+object Plain {
+    val colors = mapOf(
+        "surface" to "#292739", "raised" to "#373550", "field" to "#1C1A27", "line" to "#6A6885", "line2" to "#7C799C",
+        "line3" to "#605E7B", "accent" to "#8F8BC9", "bg" to "#1A1821", "cell" to "#24212E", "alarmTop" to "#251B27",
+        "alarmBottom" to "#17161C"
+    )
+    val gradient = listOf("#17161C", "#251B27", "#1C182C").joinToString(",") { Color.parseColor(it).toString() }
+    const val SPEED = 1
+    const val SHAPE = Shapes.SQUARE
+    const val SOFTNESS = 3
+    /** 4 is one of the old normal widths, so these are half as wide. */
+    const val BORDER = 2
+    const val CELL_BORDER = 1
+    const val SOLID = 92
+}
+
 /** The app's colors. He can change them under Color schematics; they are read once per screen. */
 object Theme {
     private class Scheme(val name: String, val bg: String, val surface: String, val raised: String, val accent: String)
@@ -56,8 +76,12 @@ object Theme {
     var bad = 0
     /** Text drawn on top of the accent color. */
     var onAccent = 0
+    /** Whether his own appearance is in use. */
+    var custom = false
+        private set
     /** Buttons that say yes: Save, Done, Set, Start. Green whatever colors he picks. */
-    val go = Color.parseColor("#1F8A4C")
+    var go = Color.parseColor("#1F8A4C")
+        private set
     val onGo = Color.WHITE
     val alert = Color.parseColor("#8E1524")
     val alertText = Color.parseColor("#FFD6DA")
@@ -65,6 +89,7 @@ object Theme {
     private fun scheme(p: Prefs) = schemes.firstOrNull { it.name == p.scheme } ?: schemes[0]
 
     fun defaultOf(ctx: Context, key: String): Int {
+        if (!Prefs(ctx).customLook) Plain.colors[key]?.let { return Color.parseColor(it) }
         // Until he picks his own, the alarm screen follows the app's colors.
         if (key == "alarmTop") return mix(colorOf(ctx, "accent"), colorOf(ctx, "bg"), 0.45f)
         if (key == "alarmBottom") return colorOf(ctx, "bg")
@@ -103,6 +128,8 @@ object Theme {
     }
 
     fun load(ctx: Context) {
+        custom = Prefs(ctx).customLook
+        go = Color.parseColor(if (custom) "#1F8A4C" else "#3F7F62")
         surface = colorOf(ctx, "surface")
         // Boxes inside boxes are a shade of the Primary color.
         bg = mix(if (ink(surface) == Color.WHITE) Color.BLACK else Color.WHITE, surface, 0.35f)
@@ -138,9 +165,9 @@ object Theme {
         cell = colorOf(ctx, "cell")
         text = ink(surface)
         dim = mix(text, surface, 0.66f)
-        good = status(surface, "#1B7A45", "#8FE3B0")
-        warn = status(surface, "#9A5B00", "#FFC98A")
-        bad = status(surface, "#B3261E", "#FF6257")
+        good = goodOn(surface)
+        warn = warnOn(surface)
+        bad = badOn(surface)
         onAccent = ink(accent)
     }
 
@@ -201,9 +228,13 @@ object Theme {
     private fun apart(a: Int, b: Int) =
         kotlin.math.abs(Color.red(a) - Color.red(b)) + kotlin.math.abs(Color.green(a) - Color.green(b)) + kotlin.math.abs(Color.blue(a) - Color.blue(b))
 
-    /** Morning is orange, afternoon and night are blue. */
-    fun amColor(back: Int) = status(back, "#B35300", "#FFA23E")
-    fun pmColor(back: Int) = status(back, "#1257B5", "#62B0FF")
+    /** Morning is orange, afternoon and night are blue; quieter ones in the app's own look. */
+    fun amColor(back: Int) = if (custom) status(back, "#B35300", "#FFA23E") else status(back, "#7A5424", "#D9B48A")
+    fun pmColor(back: Int) = if (custom) status(back, "#1257B5", "#62B0FF") else status(back, "#31588C", "#96B4D9")
+
+    private fun goodOn(back: Int) = status(back, "#1B7A45", if (custom) "#8FE3B0" else "#93C9AA")
+    private fun warnOn(back: Int) = status(back, "#9A5B00", if (custom) "#FFC98A" else "#D9B48A")
+    private fun badOn(back: Int) = status(back, "#B3261E", if (custom) "#FF6257" else "#E58B85")
 
     private val halves = Regex("(?<=\\d\\s)(AM|PM)\\b|^\\s*(AM|PM)\\s*$")
 
@@ -227,9 +258,9 @@ object Theme {
     fun fit(color: Int, back: Int): Int = when (color) {
         text -> ink(back)
         dim -> mix(ink(back), back, 0.66f)
-        good -> status(back, "#1B7A45", "#8FE3B0")
-        warn -> status(back, "#9A5B00", "#FFC98A")
-        bad -> status(back, "#B3261E", "#FF6257")
+        good -> goodOn(back)
+        warn -> warnOn(back)
+        bad -> badOn(back)
         accent -> if (kotlin.math.abs(luma(accent) - luma(back)) < 70) ink(back) else accent
         else -> color
     }

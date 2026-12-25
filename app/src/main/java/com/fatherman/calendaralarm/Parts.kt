@@ -86,14 +86,13 @@ fun Ui.closeTab(whole: LinearLayout, key: String, title: String, isOpen: Boolean
     val mark = "fold:$key"
     whole.tag = mark
     if (!isOpen) return
-    val t = label2("\u25B4", 15f)
-    t.gravity = Gravity.CENTER
-    t.includeFontPadding = false
+    val t = android.view.View(act)
     t.contentDescription = "Close $title"
     t.background = pressable(outlined(Theme.buttonFill(back), 12, style = Hex.POINTED, fine = true), Theme.ink(back))
-    t.setTextColor(Theme.ink(Theme.buttonFill(back)))
+    // The arrow pointing up: back to the title.
+    t.foreground = Triangle(Theme.ink(Theme.buttonFill(back)), dp(13).toFloat(), dp(18).toFloat(), -90f)
     t.visibility = android.view.View.GONE
-    box.addView(t, LinearLayout.LayoutParams(dp(96), dp(22)).also {
+    box.addView(t, LinearLayout.LayoutParams(dp(200), dp(48)).also {
         it.gravity = Gravity.CENTER_HORIZONTAL
         it.topMargin = dp(6)
     })
@@ -170,11 +169,37 @@ fun Ui.foldHead(
 }
 
 /** The sign of everything that opens in place: to the side while closed, down while open. */
-fun Ui.arrow(isOpen: Boolean) = label2("\u25B8", 24f, Theme.text).also {
+fun Ui.arrow(isOpen: Boolean) = android.view.View(act).also {
     it.tag = Folding.ARROW
-    // The same room on both sides, so it turns around its own middle.
-    it.setPadding(dp(5), 0, dp(5), 0)
+    // A square with the triangle in its middle, so it turns around its own middle.
+    it.background = Triangle(Theme.fit(Theme.text, back), dp(17).toFloat(), dp(20).toFloat())
+    it.layoutParams = LinearLayout.LayoutParams(dp(30), dp(30))
     it.rotation = if (isOpen) 90f else 0f
+}
+
+/** Points to the right, in the middle of its bounds; drawn so its size does not depend on the font. */
+private class Triangle(color: Int, private val long: Float, private val high: Float, private val turn: Float = 0f) : android.graphics.drawable.Drawable() {
+    private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).also { it.color = color }
+
+    override fun draw(canvas: android.graphics.Canvas) {
+        val x = bounds.exactCenterX()
+        val y = bounds.exactCenterY()
+        val p = android.graphics.Path()
+        p.moveTo(x - long / 2, y - high / 2)
+        p.lineTo(x + long / 2, y)
+        p.lineTo(x - long / 2, y + high / 2)
+        p.close()
+        canvas.save()
+        canvas.rotate(turn, x, y)
+        canvas.drawPath(p, paint)
+        canvas.restore()
+    }
+
+    override fun setAlpha(alpha: Int) {}
+    override fun setColorFilter(colorFilter: android.graphics.ColorFilter?) {}
+
+    @Deprecated("Deprecated in Java")
+    override fun getOpacity() = android.graphics.PixelFormat.TRANSLUCENT
 }
 
 fun afterText(change: (String) -> Unit) = object : android.text.TextWatcher {
