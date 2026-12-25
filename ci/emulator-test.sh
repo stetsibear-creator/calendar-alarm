@@ -260,7 +260,7 @@ check "it can be put off" 'tap "Ask me again in 1 min" && waitlog "DISMISSED: Se
 adb shell input keyevent HOME
 check "and asks again by itself" 'for i in $(seq 90); do [ $(alog | grep -c "RANG: Set tomorrow") -ge 2 ] && break; sleep 1; done; [ $(alog | grep -c "RANG: Set tomorrow") -ge 2 ] && waitsound 10'
 adb shell input keyevent WAKEUP; sleep 3
-check "No wake-up alarm ends the asking" 'tap "No wake-up alarm .stop reminding me." && waitlog "No alarm tomorrow" 8 && silent && sleep 2 && ! have | grep -q "nag:"'
+check "No wake-up alarm ends the asking" 'tap "No wake-up alarm.*stop reminding me." && waitlog "No alarm tomorrow" 8 && silent && sleep 2 && ! have | grep -q "nag:"'
 adb shell input keyevent HOME; sleep 1
 check "the app did not crash" '! adb logcat -d | grep -A3 "FATAL EXCEPTION" | grep -v "CI crash" | grep -q "fatherman.calendaralarm"'
 adb logcat -d | grep -B2 -A20 "FATAL EXCEPTION" > $OUT/fatal.txt

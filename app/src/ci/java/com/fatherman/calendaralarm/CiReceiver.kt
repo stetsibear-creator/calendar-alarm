@@ -46,6 +46,8 @@ class CiReceiver : BroadcastReceiver() {
             "demo" -> {
                 AlarmEngine.remove(context, AlarmEngine.all(context).map { it.id }.toSet())
                 val now = System.currentTimeMillis()
+                Prefs(context).gradientSpeed = 0
+                Prefs(context).hexSpeed = 0
                 Folders.replace(context, listOf(Folder("work", "Work days", true), Folder("gym", "Gym")))
                 fun a(n: Int, name: String, folder: String = "", pin: Boolean = false, on: Boolean = true) {
                     val at = Planner.nextClock(now, (6 * 60 + n * 47) % 1440)

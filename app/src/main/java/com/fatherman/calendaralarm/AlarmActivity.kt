@@ -120,12 +120,22 @@ class AlarmActivity : Activity() {
         render()
     }
 
+    /**
+     * Android covers the first screen that hides everything with "Viewing full screen", which has to be closed before
+     * anything under it can be tapped. A ringing alarm must not get that, so until he has closed it once somewhere the bottom bar stays.
+     */
+    private fun explained(): Boolean = try {
+        android.provider.Settings.Secure.getString(contentResolver, "immersive_mode_confirmations") == "confirmed"
+    } catch (_: Throwable) {
+        false
+    }
+
     /** The phone's own top row goes too: its flashlight sign would jump in and out with every flash. */
     private fun hideBars() {
         if (Build.VERSION.SDK_INT >= 30) {
             window.insetsController?.let {
                 it.systemBarsBehavior = WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-                it.hide(WindowInsets.Type.systemBars())
+                it.hide(if (explained()) WindowInsets.Type.systemBars() else WindowInsets.Type.statusBars())
             }
         } else {
             @Suppress("DEPRECATION")
@@ -385,8 +395,8 @@ class AlarmActivity : Activity() {
         b.typeface = Fonts.bold
         // The buttons have a fixed height, so long words get smaller: one line, or two for the very long ones.
         val room = resources.displayMetrics.widthPixels - dp(40) - b.paddingLeft - b.paddingRight
-        val need = b.paint.measureText(name)
-        val lines = if (name.length > 24) 1.8f else 1f
+        val need = name.split('\n').maxOf { b.paint.measureText(it) }
+        val lines = if (name.length > 24 && '\n' !in name) 1.8f else 1f
         if (need > room * lines) b.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, b.textSize * room * lines / need)
         b.maxLines = if (name.length > 24) 2 else 1
         b.layoutParams = (b.layoutParams as LinearLayout.LayoutParams).also {
@@ -432,7 +442,7 @@ class AlarmActivity : Activity() {
                 turnOff()
                 startActivity(open)
             }
-            big(ui, "No wake-up alarm (stop reminding me)", false) {
+            big(ui, "No wake-up alarm\n(stop reminding me)", false) {
                 AlarmEngine.noAlarmTomorrow(this)
                 turnOff()
             }

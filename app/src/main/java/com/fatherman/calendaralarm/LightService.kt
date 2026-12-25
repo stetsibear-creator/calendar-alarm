@@ -145,7 +145,7 @@ class LightService : Service() {
     private data class Move(val bulb: Bulb, val step: Fade.Step, val old: Int?)
 
     /** A bulb that does not answer must not stop the others. */
-    private fun attempt(b: Bulb, tries: Int = 3, send: () -> Unit) {
+    private fun attempt(b: Bulb, tries: Int = 5, send: () -> Unit) {
         for (i in 1..tries) {
             if (Thread.currentThread().isInterrupted) throw InterruptedException()
             try {
