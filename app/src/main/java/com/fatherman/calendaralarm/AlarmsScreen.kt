@@ -114,9 +114,9 @@ class AlarmsScreen(private val app: MainActivity) {
         bed: Long? = null, start: (Ui.(LinearLayout) -> Unit)? = null
     ) {
         val isOpen = key in app.open
-        // Tonight's own has the color of the other pinned ones, and a border just a little wider than a folder's.
-        val line = if (auto) Theme.thickLine else Theme.line
-        val wide = Math.round(ui.act.resources.displayMetrics.density * if (auto) 2.53f else 2f)
+        // The same border for every folder, Tonight's own too.
+        val line = Theme.line
+        val wide = ui.dp(2)
         fun face(style: Int = Hex.CUT) = ui.rounded(Theme.surface, 24, style).apply {
             // The same slight gradient as the reminder above it.
             if (auto) gradient(Theme.blend(Theme.accent, Theme.surface, 0.3f), Theme.surface)

@@ -27,7 +27,7 @@ object Countdown {
      */
     @Volatile
     private var live: Boolean? = null
-    private val hand = android.os.Handler(android.os.Looper.getMainLooper())
+    private val hand by lazy { android.os.Handler(android.os.Looper.getMainLooper()) }
 
     private fun tryLive() = android.os.Build.VERSION.SDK_INT >= 36 && live != false
 
