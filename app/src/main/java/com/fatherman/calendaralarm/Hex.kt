@@ -119,15 +119,15 @@ class Hex(
         if (opacity < 255) paint.alpha = opacity
         canvas.drawPath(path, paint)
         if (edge > 0 && twice) {
-            // A quarter as wide as the border, and three quarters of that away from it. Drawn from the outside in, so it runs exactly along it.
-            val thin = maxOf(edge * 0.25f, 1f)
-            val gap = maxOf(thin * 0.75f, 1f)
+            // 35% as wide as the border and 17.5% of it away, in a color of its own. Drawn from the outside in, so it runs exactly along it.
+            val thin = maxOf(edge * 0.35f, 1f)
+            val gap = maxOf(edge * 0.175f, 1f)
             canvas.save()
             canvas.clipPath(path)
             paint.style = Paint.Style.STROKE
             val shine = paint.shader
             paint.shader = null
-            paint.color = edgeColor
+            paint.color = Theme.inner(fill)
             if (opacity < 255) paint.alpha = opacity
             paint.strokeWidth = edge + 2 * (gap + thin)
             canvas.drawPath(path, paint)
