@@ -118,7 +118,7 @@ class ScreenShots {
         app.colorKey = "gradient"
         app.render()
         shot("a_settings_background", 5600)
-        app.open.addAll(listOf(SettingsScreen.SPOTIFY, SettingsScreen.CALENDAR, "Sounds", "Saved reminders", "App icon", "Top of the alarm list", "Quiet while I touch the screen"))
+        app.open.addAll(listOf(SettingsScreen.ECHO, SettingsScreen.CALENDAR, "Sounds", "Saved reminders", "App icon", "Top of the alarm list", "Quiet while I touch the screen"))
         app.open.remove(SettingsScreen.COLORS)
         app.render()
         shot("a_settings_all", 9000)

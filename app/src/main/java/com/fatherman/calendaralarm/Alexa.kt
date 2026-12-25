@@ -45,7 +45,12 @@ object Alexa {
     fun address(pasted: String): String? {
         val s = pasted.trim().split(Regex("\\s+")).firstOrNull { it.startsWith("https://", true) } ?: return null
         return try {
-            if (URL(s).host.contains('.')) s else null
+            when {
+                !URL(s).host.contains('.') -> null
+                // This service offers its answer in three forms; only this one says whether it worked.
+                URL(s).host.endsWith("virtualsmarthome.xyz", true) -> s.replace(Regex("response=(html|xml)", RegexOption.IGNORE_CASE), "response=json")
+                else -> s
+            }
         } catch (_: Throwable) {
             null
         }

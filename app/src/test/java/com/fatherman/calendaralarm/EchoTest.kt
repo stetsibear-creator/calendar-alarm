@@ -208,6 +208,8 @@ class EchoTest {
 
     @Test fun addressesAreCheckedAndAnswersRead() {
         assertEquals("https://x.y/z?a=1&b=2", Alexa.address("  Url: https://x.y/z?a=1&b=2 \n"))
+        assertEquals("https://www.virtualsmarthome.xyz/a.php?trigger=1&token=2&response=json",
+            Alexa.address("https://www.virtualsmarthome.xyz/a.php?trigger=1&token=2&response=html"))
         for (bad in listOf("", "http://x.y/z", "x.y/z", "https://", "https://localhost/a")) assertNull(bad, Alexa.address(bad))
         assertTrue(Alexa.saysNo("{\"success\": false}"))
         assertTrue(Alexa.saysNo("{\"URLRoutineTrigger\":{\"triggerActivationStatus\":\"error\"}}"))
