@@ -106,7 +106,7 @@ class ScreenShots {
         app.picked.add(AlarmEngine.all(app).first { it.title == "Laundry" }.id)
         app.render()
         shot("a_picking", 3400)
-        app.picked.clear()
+        Picking.stop(app)
         for (t in listOf(MainActivity.TONIGHT, MainActivity.TIMER, MainActivity.STOPWATCH, MainActivity.CALENDAR, MainActivity.SETTINGS)) {
             app.show(t)
             app.open.remove(SettingsScreen.SETUP)
@@ -316,6 +316,38 @@ class ScreenShots {
                 save(a.window.decorView, "b_ring_" + name + "_" + spec.substringBefore(':'), 1660)
                 a.finish()
             }
+        }
+    }
+
+    /** The ringing screen with everything that makes it crowded, at the height of his phone. */
+    @Test
+    @Config(sdk = [34], qualifiers = "w384dp-h832dp-xhdpi")
+    fun crowded() {
+        val app = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        val p = app.prefs
+        p.font = "orbitron"
+        p.boldness = 9
+        p.borderWidth = 10
+        val title = "Take the trash cans out to the street before the truck comes"
+        for ((kind, _) in Shapes.all) for ((soft, role) in listOf(0 to "", 5 to Planner.TOMORROW, 10 to "")) {
+            p.shape = kind
+            p.softness = soft
+            val now = System.currentTimeMillis()
+            AlarmStore(app).save(listOf(Alarm(
+                "rem:r@$now", Alarm.SOURCE_REMINDER, title, "Reminder", now, now, ringing = true, ringingSince = now,
+                role = role, puzzle = if (role.isEmpty()) "memory:hard" else "", ring = Ring(again = 10)
+            )))
+            val a = Robolectric.buildActivity(AlarmActivity::class.java).setup().get()
+            ShadowLooper.idleMainLooper()
+            val screen = a.window.decorView
+            save(screen, "r_" + kind + "_" + soft, 1664)
+            // The last button is the one that turns it off.
+            val words = if (role.isEmpty()) "Dismiss:" else "Ask me again"
+            val off = find(screen) { it.text.startsWith(words) || it.text.toString() == "Dismiss" }!!
+            val at = android.graphics.Rect(0, 0, off.width, off.height)
+            (screen as ViewGroup).offsetDescendantRectToMyCoords(off, at)
+            org.junit.Assert.assertTrue("Dismiss off screen: $kind $soft $at", off.height > 0 && at.top >= 0 && at.bottom <= 1664)
+            a.finish()
         }
     }
 
