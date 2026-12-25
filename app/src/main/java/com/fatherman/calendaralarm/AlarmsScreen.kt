@@ -215,7 +215,7 @@ class AlarmsScreen(private val app: MainActivity) {
             picked > 0 -> "$picked of ${list.size} selected"
             !on -> "Off"
             // The last one that will ring, by its own name.
-            else -> (if (bed == null) "" else "Bedtime " + time.format(Date(bed)) + " \u00B7 ") +
+            else -> (if (bed == null) "" else "Bedtime " + time.format(Date(bed)) + "\n") +
                 list.filter { it.enabled }.maxByOrNull { it.fireAt }!!.let { it.title + " at " + time.format(Date(it.fireAt)) }
         }
         val ahead = if (wake.enabled) wake.fireAt else list.filter { it.enabled }.minOfOrNull { it.fireAt }
