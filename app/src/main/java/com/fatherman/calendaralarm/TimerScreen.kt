@@ -256,10 +256,11 @@ class TimerScreen(private val app: MainActivity) {
         }
     }
 
-    /** One line: name over the time left, pause and cancel. A tap on the name changes it. */
+    /** One line, as high as a closed drop-down: name over the time left, pause and cancel. */
     private fun card(ui: Ui, t: Running, alarm: Alarm?) = ui.card {
-        box.setPadding(dp(16), dp(8), dp(12), dp(8))
+        box.setPadding(dp(26), 0, dp(20), 0)
         val r = hrow(0)
+        r.layoutParams.height = dp(72)
         fun now() = if (t.left >= 0) t.left else (alarm?.fireAt ?: 0L) - System.currentTimeMillis()
         val col = vcolumn(r)
         col.addView(label2(t.name.ifEmpty { "Timer " + lengthName(t.total) } + if (t.left >= 0) " \u00B7 paused" else "", 13f, Theme.dim).also {
@@ -272,13 +273,6 @@ class TimerScreen(private val app: MainActivity) {
         time.includeFontPadding = false
         time.maxLines = 1
         col.addView(time)
-        col.contentDescription = "Rename " + t.name.ifEmpty { "timer" }
-        col.setOnClickListener {
-            askText("Timer name", t.name) { new ->
-                rename(t.id, new)
-                app.render()
-            }
-        }
         if (t.left < 0) {
             val tick = object : Runnable {
                 override fun run() {
@@ -308,16 +302,6 @@ class TimerScreen(private val app: MainActivity) {
             disarm(t.id)
             app.render()
         })
-    }
-
-    private fun rename(id: String, name: String) {
-        val list = timers().map { if (it.id == id) it.copy(name = name) else it }
-        saveTimers(list)
-        // One that is running rings at the same moment, only under its new name.
-        val t = list.firstOrNull { it.id == id && it.left < 0 }
-        val left = (AlarmEngine.all(app).firstOrNull { it.id == id }?.fireAt ?: 0L) - System.currentTimeMillis()
-        if (t != null && left > 0) arm(t, left)
-        app.render()
     }
 
     /** Everything the timer being set does when it is over, and the way to and from the default. */
