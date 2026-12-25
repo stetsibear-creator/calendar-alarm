@@ -75,7 +75,7 @@ class AlarmStore(context: Context) {
         .put("puzzle", a.puzzle).put("snoozeMax", a.snoozeMax).put("group", a.group)
         .put("role", a.role).put("quiet", a.quiet).put("repeatDays", a.repeatDays).put("repeatAt", a.repeatAt)
         .put("read", Reminders.encode(a.read)).put("days", a.days)
-        .put("enabled", a.enabled).put("pinned", a.pinned).put("folder", a.folder).put("held", a.held).put("count", a.count)
+        .put("enabled", a.enabled).put("pinned", a.pinned).put("folder", a.folder).put("held", a.held).put("count", a.count).put("upAt", a.upAt)
         .also { o -> a.ring?.let { o.put("ring", RingJson.write(it)) } }
 
     private fun fromJson(o: JSONObject) = Alarm(
@@ -86,6 +86,6 @@ class AlarmStore(context: Context) {
         o.optString("role"), o.optBoolean("quiet"), o.optInt("repeatDays"), o.optInt("repeatAt", -1),
         Reminders.decode(o.optString("read")), o.optInt("days"),
         RingJson.read(o.optJSONObject("ring")), o.optBoolean("enabled", true), o.optBoolean("pinned"),
-        o.optString("folder"), o.optBoolean("held"), o.optBoolean("count")
+        o.optString("folder"), o.optBoolean("held"), o.optBoolean("count"), o.optLong("upAt")
     )
 }

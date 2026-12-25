@@ -117,17 +117,71 @@ class AlarmService : Service() {
         }
     }
 
+    /** Empties with the end of the ringing only: a new alarm does not start the 10 seconds over. */
+    private val dark = android.os.Handler(android.os.Looper.getMainLooper())
+
+    /** The power button makes the screen dark but not the alarm quiet; 10 seconds later the alarm screen is back. */
+    private val power = object : android.content.BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent?) {
+            dark.removeCallbacksAndMessages(null)
+            dark.postDelayed(relight, 10_000L)
+        }
+    }
+    private var watching = false
+
+    private fun lit() = getSystemService(PowerManager::class.java).isInteractive
+
+    private val relight = object : Runnable {
+        override fun run() {
+            if (!running || lit() || !Prefs(this@AlarmService).relight) return
+            if (!onCall()) {
+                // Lights it the way an alarm does that starts in the dark: see [notice].
+                seen = false
+                loud = true
+                notice = if (notice == NOTIF_ID) NOTIF_ID2 else NOTIF_ID
+                goForeground()
+                dark.postDelayed(wakeScreen, 1_500L)
+            }
+            // Still dark then, it is tried again.
+            dark.postDelayed(this, 10_000L)
+        }
+    }
+
+    /** The second way, should the notice not have done it. */
+    private val wakeScreen = Runnable {
+        if (running && !lit() && !onCall()) try {
+            // From target SDK 35 on Android wants the TURN_SCREEN_ON permission for this.
+            @Suppress("DEPRECATION")
+            getSystemService(PowerManager::class.java).newWakeLock(
+                PowerManager.SCREEN_BRIGHT_WAKE_LOCK or PowerManager.ACQUIRE_CAUSES_WAKEUP or PowerManager.ON_AFTER_RELEASE,
+                "calendaralarm:relight"
+            ).acquire(3_000L)
+        } catch (t: Throwable) {
+            AlarmLog.add(this, "Could not light the screen: " + t.javaClass.simpleName)
+        }
+    }
+
+    private fun watchPower(on: Boolean) {
+        if (on == watching) return
+        watching = on
+        dark.removeCallbacksAndMessages(null)
+        try {
+            if (on) registerReceiver(power, android.content.IntentFilter(Intent.ACTION_SCREEN_OFF)) else unregisterReceiver(power)
+        } catch (_: Throwable) {
+        }
+    }
+
     /** Unlocked and lit, which is when Android would show only a banner. */
     private fun inUse() = getSystemService(PowerManager::class.java).isInteractive &&
         !getSystemService(android.app.KeyguardManager::class.java).isKeyguardLocked
 
     /** Android lets this app open its screen over others with "Appear on top", or when it is already in front. */
     private fun canTakeOver(): Boolean {
-        val mode = getSystemService(android.media.AudioManager::class.java).mode
         // A phone call is never covered.
-        val onCall = mode != android.media.AudioManager.MODE_NORMAL
-        return !onCall && (MainActivity.showing || android.provider.Settings.canDrawOverlays(this))
+        return !onCall() && (MainActivity.showing || android.provider.Settings.canDrawOverlays(this))
     }
+
+    private fun onCall() = getSystemService(android.media.AudioManager::class.java).mode != android.media.AudioManager.MODE_NORMAL
 
     private fun screenIntent() = Intent(this, AlarmActivity::class.java)
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
@@ -240,6 +294,7 @@ class AlarmService : Service() {
             ring = Ring.of(a, Prefs(this).usualRing())
             sound = AlarmSound(this, if (first) ring else ring.copy(fade = 0)).also { it.start() }
             buzzAgain.run()
+            watchPower(true)
             // A snoozed alarm ringing again goes straight to the full scene.
             if (ring.scene.isNotEmpty()) LightService.start(this, ring.scene, if (a.snoozeCount == 0) ring.lightFade else 0)
         }
@@ -267,6 +322,7 @@ class AlarmService : Service() {
         live = null
         playing = ""
         screen.removeCallbacksAndMessages(null)
+        watchPower(false)
         hushOutput()
     }
 

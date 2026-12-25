@@ -6417,6 +6417,28 @@
             android:directBootAware="true"
             android:exported="false" />
 
+        <receiver
+            android:name=".CheckReceiver"
+            android:directBootAware="true"
+            android:exported="false" />
+
+        <activity
+            android:name=".UpActivity"
+            android:directBootAware="true"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:showWhenLocked="true"
+            android:turnScreenOn="true"
+            android:taskAffinity="com.fatherman.calendaralarm.up"
+            android:excludeFromRecents="true"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|uiMode|fontScale|density" />
+
+        <service
+            android:name=".PluggedJob"
+            android:directBootAware="true"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+
         <service
             android:name=".CalendarJobService"
             android:exported="false"

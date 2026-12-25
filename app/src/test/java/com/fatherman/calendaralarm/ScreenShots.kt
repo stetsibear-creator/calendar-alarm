@@ -289,6 +289,33 @@ class ScreenShots {
         }
     }
 
+    /** The settings of the checks and the question itself, as high as his phone. */
+    @Test
+    @Config(sdk = [34], qualifiers = "w384dp-h832dp-xhdpi")
+    fun ringChecks() {
+        val app = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        app.show(MainActivity.SETTINGS)
+        app.open.clear()
+        app.open.add(SettingsScreen.RINGING)
+        app.render()
+        ShadowLooper.idleMainLooper()
+        save(app.window.decorView, "u_settings", 4200)
+        Ui(app, android.widget.LinearLayout(app)).askNumber("Time until it asks (minutes)", 5, 1, 60, listOf(3, 5, 10, 15, 30)) {}
+        dialog("u_minutes", 1000)
+        val now = System.currentTimeMillis()
+        AlarmStore(app).save(listOf(Alarm(
+            "plan:x:w", Alarm.SOURCE_PLAN, "WAKE UP NOW", "Get up", now + UpCheck.ANSWER, now - 60_000L, group = "plan:x",
+            role = Planner.WAKE_FINAL, snoozeCount = 1, upAt = UpCheck.ASKED
+        )))
+        val a = Robolectric.buildActivity(UpActivity::class.java).setup().get()
+        ShadowLooper.idleMainLooper()
+        save(a.window.decorView, "u_question", 1660)
+        val button = find(a.window.decorView) { it.text.toString() == "I'm up" }!!
+        button.performClick()
+        org.junit.Assert.assertTrue(a.isFinishing)
+        org.junit.Assert.assertTrue(AlarmStore(app).load().none { it.enabled })
+    }
+
     /** Every control in every shape, from thin and sharp to wide and round. */
     @Test
     fun controls() {
