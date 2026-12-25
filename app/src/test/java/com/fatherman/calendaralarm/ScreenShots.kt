@@ -584,6 +584,9 @@ class ScreenShots {
         // The test's own Android finishes every movement at once unless told otherwise.
         val speed = android.animation.ValueAnimator::class.java.getMethod("setDurationScale", Float::class.java)
         speed.invoke(null, 1f)
+        var above: android.view.ViewParent = whole().parent
+        while (above !is android.widget.ScrollView) above = above.parent
+        (above as android.widget.ScrollView).scrollTo(0, whole().top - 300)
         for (word in listOf("open", "close")) {
             (whole() as ViewGroup).getChildAt(0).performClick()
             val heights = mutableListOf<Int>()
@@ -592,7 +595,7 @@ class ScreenShots {
                 heights.add(whole().height)
                 if (i <= 6) save(app.window.decorView, "g_${word}_$i", 1664)
             }
-            println("$word $closed $heights")
+            File("build/shots/g_$word.txt").writeText("$closed $heights")
             wait(500)
         }
         speed.invoke(null, 0f)
