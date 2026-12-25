@@ -314,30 +314,37 @@ object Shapes {
         return Tiling(listOf(side(0), side(60), side(120), gap), R3, 0f, R3 / 2, 1.5f, FloatArray(4))
     }
 
-    /** How many shapes lie along one edge of a cube made of whole shapes (see [shades]). */
+    /** How many shapes lie along one edge of a cube made of whole shapes (see [sides]). */
     private const val EDGE = 2
 
-    /**
-     * How much lighter or darker each whole shape is, so that the ones meeting at a corner look like they stand out or go in. Nothing
-     * is drawn inside a shape. The first index is the shape's place in [Tiling.cells], the second its place in the pattern, which
-     * repeats every [span] shapes both ways: i * span + j.
-     *
-     * Hexagons, diamonds, pentagons and petals do it by the direction they point in. Long hexagons can't, all being alike: there
-     * [EDGE] by [EDGE] of them make one side of a cube, a little darker the further from its front corner.
-     */
-    fun shades(kind: String): Array<FloatArray> = plain(kind).also { all -> for (one in all) for (i in one.indices) one[i] *= DEEP }
+    /** One shape as a side of something solid: which way it faces, in degrees clockwise from the right, how much the light does to it, and a shade it always has. */
+    class Side(private val facing: Double, private val deep: Double, private val always: Double = 0.0) {
+        /** Lighter (above 0) or darker than its color once the pattern is turned by [turn] degrees. The light stays at the top of the screen. */
+        fun shade(turn: Double) = (DEEP * (always + deep * cos(Math.toRadians(facing + turn - LIGHT)))).toFloat()
+    }
 
     /** How strong the 3D look of every shape is; 1 is what the cubes of diamonds had at first. */
-    private const val DEEP = 1.17f
+    private const val DEEP = 1.17
+    /** Where the light comes from: the top, a little to the left. With light from below the same cubes would look hollow. */
+    private const val LIGHT = -115.0
 
-    private fun plain(kind: String): Array<FloatArray> = when (kind) {
-        DIAMOND -> tiling(kind).shade.map { floatArrayOf(it) }.toTypedArray()
-        CAIRO -> arrayOf(floatArrayOf(0.2f), floatArrayOf(-0.2f), floatArrayOf(0.07f), floatArrayOf(-0.07f))
-        FLORET -> Array(6) { floatArrayOf(0.2f * cos(PI * (0.5 + it / 3.0) + 2.0).toFloat()) }
-        HEX -> arrayOf(floatArrayOf(0.3f), floatArrayOf(-0.26f), floatArrayOf(0.02f), floatArrayOf(-0.13f))
+    /**
+     * The whole shapes as sides, so that the ones meeting at a corner stand out towards him. Nothing is drawn inside a shape. The first
+     * index is the shape's place in [Tiling.cells], the second its place in the pattern, which repeats every [span] shapes both ways:
+     * i * span + j.
+     *
+     * Hexagons, diamonds, pentagons and petals face the way they point. Long hexagons can't, all being alike: there
+     * [EDGE] by [EDGE] of them make one side of a cube, a little darker the further from its front corner.
+     */
+    fun sides(kind: String): Array<Array<Side>> = when (kind) {
+        // The last one is the small hexagon between the cubes: it faces him, a bit in the shade.
+        HEX -> arrayOf(arrayOf(Side(-90.0, 0.32)), arrayOf(Side(150.0, 0.32)), arrayOf(Side(30.0, 0.32)), arrayOf(Side(0.0, 0.0, -0.13)))
+        DIAMOND -> arrayOf(arrayOf(Side(-30.0, 0.18)), arrayOf(Side(90.0, 0.18)), arrayOf(Side(210.0, 0.18)))
+        CAIRO -> arrayOf(arrayOf(Side(90.0, 0.21)), arrayOf(Side(270.0, 0.21)), arrayOf(Side(180.0, 0.21)), arrayOf(Side(0.0, 0.21)))
+        FLORET -> Array(6) { arrayOf(Side(90.0 + 60 * it, 0.2)) }
         else -> {
             val n = span(kind)
-            arrayOf(FloatArray(n * n) { cube(it / n, it % n) })
+            arrayOf(Array(n * n) { cube(kind, it / n, it % n) })
         }
     }
 
@@ -346,8 +353,8 @@ object Shapes {
 
     fun span(kind: String) = if (kind == HEX || kind == DIAMOND || kind == CAIRO || kind == FLORET) 1 else 3 * EDGE
 
-    /** The shade of shape [i], [j] in the cubes. Worked out on hexagons; every pattern of like shapes has the same neighbors. */
-    private fun cube(i: Int, j: Int): Float {
+    /** Shape [i], [j] in the cubes. Worked out on hexagons; every pattern of like shapes has the same neighbors. */
+    private fun cube(kind: String, i: Int, j: Int): Side {
         // A little off, so that no shape lies on an edge between two sides.
         val x = i * R3 + j * R3 / 2 + 0.07f
         val y = j * 1.5f + 0.11f
@@ -368,7 +375,12 @@ object Shapes {
         val side = (turn / 120).toInt()
         val mid = Math.toRadians(side * 120.0 + 60)
         val far = ((dx * cos(mid) + dy * sin(mid)) / (R3 * EDGE)).toFloat().coerceIn(0f, 1f)
-        return floatArrayOf(-0.15f, 0.01f, 0.2f)[side] + 0.06f - 0.12f * far
+        // The same direction in the pattern itself, which is a leaning version of the hexagons.
+        val t = tiling(kind)
+        val b = sin(mid) / 1.5
+        val a = (cos(mid) - b * R3 / 2) / R3
+        val facing = Math.toDegrees(kotlin.math.atan2(a * t.uy + b * t.vy, a * t.ux + b * t.vx))
+        return Side(facing, 0.19, 0.06 - 0.12 * far)
     }
 
     fun area(p: FloatArray): Float {

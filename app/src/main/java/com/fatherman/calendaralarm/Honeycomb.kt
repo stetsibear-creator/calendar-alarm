@@ -27,7 +27,7 @@ import kotlin.random.Random
  * The page background. Below, a gradient through [colors] that slides, turns, bends and twists; above, a
  * pattern of [kind] shapes that drifts, turns, leans and breathes. Both wander at random and neither follows
  * the other. With [own] every shape takes the one color behind its middle, with a slight fade inside.
- * With [depth] each shape gets the shade its pattern has for it, which makes it look solid (see Shapes.shades).
+ * With [depth] each shape gets the shade its pattern has for it, which makes it look solid (see Shapes.sides).
  * [speed] and [cellSpeed] are 0 (still) to 10.
  */
 class Honeycomb(
@@ -37,7 +37,8 @@ class Honeycomb(
     private val size: Float = 1f, private val spread: Float = 1f
 ) : Drawable(), Runnable {
     private val tiling = Shapes.ground(kind, depth)
-    private val shades = Shapes.shades(kind)
+    private val sides = Shapes.sides(kind)
+    private val shades = Array(sides.size) { FloatArray(sides[it].size) }
     private val span = Shapes.span(kind)
     /** Pixels for one unit of the pattern, so that every kind of shape covers about the same area. */
     private val unit = sqrt((if (kind == Shapes.FLORET || kind == Shapes.DIAMOND) 1900f else 2340f) / (abs(tiling.ux * tiling.vy - tiling.uy * tiling.vx) / tiling.cells.size)) * density * size
@@ -121,6 +122,8 @@ class Honeycomb(
         place.postScale(zoom, zoom)
         place.postRotate(Math.toDegrees(Drift.cellTurn).toFloat())
         place.postTranslate(b.exactCenterX(), b.exactCenterY())
+        // They turn under a light that stays where it is.
+        if (depth) Math.toDegrees(Drift.cellTurn).let { turn -> for (k in sides.indices) for (n in sides[k].indices) shades[k][n] = sides[k][n].shade(turn) }
         val clear = reachOfCell * zoom * (1f + tilt) + edge.strokeWidth
         val rows = (reach * hypot(ux, uy) / whole).toInt() + 2
         val cols = (reach * hypot(vx, vy) / whole).toInt() + 2

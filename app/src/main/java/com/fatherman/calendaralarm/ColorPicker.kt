@@ -162,7 +162,7 @@ fun Ui.appearance(app: MainActivity, icons: Ui.() -> Unit) {
             app.reskin()
         }
     }
-    if (own) part("background", "Moving background", "Colors, movement, how shapes are filled") { gradientControls(app) }
+    if (own) part("background", "Background", "Colors, movement, how shapes are filled") { gradientControls(app) }
     if (own) part("shapes", "Shapes", if (Shapes.solid(Theme.shape)) "Which shape, corner softness, 3D" else "Which shape, corner softness") { shapeControls(app) }
     if (own) part("borders", "Borders", "Width and color of each kind") { borderControls(app) }
     if (own) part("glass", "See-through cards", "How solid they are") { glassControls(app) }

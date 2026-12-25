@@ -1069,8 +1069,10 @@ class ScreenShots {
             p.ownFill = kind != Shapes.LONG
             org.junit.Assert.assertEquals(kind != Shapes.SQUARE && kind != Shapes.WAVY, p.depth)
             // Gentle: no side is nearly black or white, but the sides can be told apart.
-            val all = Shapes.shades(kind).flatMap { it.toList() }
-            org.junit.Assert.assertTrue(kind, all.all { it in -0.35f..0.4f } && all.max() - all.min() > 0.25f)
+            for (turn in 0 until 360 step 15) {
+                val all = Shapes.sides(kind).flatMap { side -> side.map { it.shade(turn.toDouble()) } }
+                org.junit.Assert.assertTrue("$kind $turn", all.all { it in -0.4f..0.4f } && all.max() - all.min() > 0.25f)
+            }
             Theme.load(app)
             val v = View(app)
             v.background = Theme.background(2f)
@@ -1097,6 +1099,14 @@ class ScreenShots {
             val v = View(app)
             v.background = Theme.background(2f)
             save(v, "3e_$kind", 1200)
+            // However far they turned, the light comes from the top.
+            val turned = Drift::class.java.getDeclaredField("cellTurn").also { it.isAccessible = true }
+            val was = turned.get(Drift)
+            for (turn in listOf(0, 60, 120, 180, 270)) {
+                turned.set(Drift, Math.toRadians(turn.toDouble()))
+                save(v, "3t_${kind}_$turn", 700)
+            }
+            turned.set(Drift, was)
         }
     }
 

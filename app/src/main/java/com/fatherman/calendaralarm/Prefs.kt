@@ -434,7 +434,7 @@ class Prefs(context: Context) {
         get() = if (!customLook) 100 else sp.getInt("gradientSize", 100).coerceIn(25, 300)
         set(v) = sp.edit().putInt("gradientSize", v).apply()
 
-    /** The shapes of the background look like the sides of something solid (see Shapes.shades). */
+    /** The shapes of the background look like the sides of something solid (see Shapes.sides). */
     var depth: Boolean
         get() = customLook && Shapes.solid(shape) && sp.getBoolean(depthOf(shape), true)
         set(v) = sp.edit().putBoolean(depthOf(shape), v).apply()
