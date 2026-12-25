@@ -1152,6 +1152,33 @@ class ScreenShots {
         wait(1500)
         org.junit.Assert.assertEquals("#123456", hex(Theme.bg))
         save(app.window.decorView, "k_after", 3600)
+        // Saving over one: only after it is picked and confirmed.
+        fun words(s: String) = find(app.window.decorView) { it.text.toString() == s }
+        p.setColorOverride("inside", "#3A203F")
+        Theme.load(app)
+        app.render()
+        wait(50)
+        words("Save over a saved color")!!.performClick()
+        val seven = SavedColors.all(app)[7]
+        button(7)[0].key.performClick()
+        org.junit.Assert.assertEquals(seven, SavedColors.all(app)[7])
+        org.junit.Assert.assertEquals("#3A203F", p.colorOverride("inside"))
+        val part = button(7)[0].key.parent.parent as View
+        val pic = android.graphics.Bitmap.createBitmap(part.width, part.height, android.graphics.Bitmap.Config.ARGB_8888)
+        part.draw(android.graphics.Canvas(pic))
+        File("build/shots/k_saving.jpg").outputStream().use { pic.compress(android.graphics.Bitmap.CompressFormat.JPEG, 90, it) }
+        words("Confirm")!!.performClick()
+        org.junit.Assert.assertEquals("#3A203F", hex(SavedColors.all(app)[7]))
+        org.junit.Assert.assertNotNull(words("Save over a saved color"))
+        // A typed code counts as soon as it is whole.
+        val typed = words("#3A203F") as android.widget.EditText
+        typed.setText("#3A20")
+        wait(50)
+        org.junit.Assert.assertEquals("#3A203F", p.colorOverride("inside"))
+        typed.setText("204060")
+        wait(50)
+        org.junit.Assert.assertEquals("#204060", p.colorOverride("inside"))
+        org.junit.Assert.assertEquals("#204060", hex(Theme.bg))
         Ui(app, android.widget.LinearLayout(app)).pickColor("Bulb color", 0xFF8800, darkness = false) {}
         save(org.robolectric.shadows.ShadowDialog.getLatestDialog().window!!.decorView, "k_bulb", 1700)
     }

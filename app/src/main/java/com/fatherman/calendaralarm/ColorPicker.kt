@@ -190,13 +190,9 @@ fun Ui.appearance(app: MainActivity, icons: Ui.() -> Unit) {
 private fun Ui.picker(key: String, hsv: FloatArray, redraw: () -> Unit, shown: (Int) -> Unit) {
     val wheel = HueWheel(act, hsv)
     val bar = ValueBar(act, hsv)
-    val hex = TextView(act)
-    hex.text = hexOf(Theme.colorOf(act, key))
-    hex.gravity = Gravity.CENTER
-    hex.textSize = 15f
-    hex.setTextColor(Theme.fit(Theme.text, back))
+    var code: (Int) -> Unit = {}
     fun show(c: Int) {
-        hex.text = hexOf(c)
+        code(c)
         shown(c)
         wheel.invalidate()
         bar.invalidate()
@@ -208,7 +204,7 @@ private fun Ui.picker(key: String, hsv: FloatArray, redraw: () -> Unit, shown: (
         Theme.load(act)
         redraw()
     }
-    savedColors({ load(hexOf(it)) }) { load(before) }
+    savedColors({ Theme.colorOf(act, key) }, { load(hexOf(it)) }) { load(before) }
     fun changed(done: Boolean) {
         val c = Color.HSVToColor(hsv)
         Prefs(act).setColorOverride(key, hexOf(c))
@@ -230,7 +226,7 @@ private fun Ui.picker(key: String, hsv: FloatArray, redraw: () -> Unit, shown: (
         it.gravity = Gravity.CENTER_HORIZONTAL
         it.topMargin = dp(10)
     })
-    box.addView(hex, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = dp(6) })
+    code = colorCode(Theme.colorOf(act, key)) { box.post { load(hexOf(it)) } }
 
     twice(button("Reset this color") {}, "Reset this color?") {
         Prefs(act).resetColor("color_$key")

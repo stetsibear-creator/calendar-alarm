@@ -153,36 +153,24 @@ fun Ui.pickColor(title: String, current: Int, darkness: Boolean = true, saved: B
             })
         }
 
-        label("COLOR CODE")
-        val input = field(code(picked), "#FF8800")
-        input.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS or
-            InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
-
-        // True while the wheel writes the code, so that is not read back as typing.
-        var writing = false
-        input.addTextChangedListener(afterText {
-            val typed = it.trim().removePrefix("#")
-            if (!writing && typed.matches(Regex("[0-9a-fA-F]{6}"))) {
-                picked = typed.toInt(16)
-                Color.colorToHSV(picked or 0xFF000000.toInt(), hsv)
-                if (!darkness) hsv[2] = 1f
-                wheel.invalidate()
-                bar?.invalidate()
-                show()
-            }
-        })
+        val write = colorCode(picked) {
+            picked = it
+            Color.colorToHSV(picked or 0xFF000000.toInt(), hsv)
+            if (!darkness) hsv[2] = 1f
+            wheel.invalidate()
+            bar?.invalidate()
+            show()
+        }
         fun dragged() {
             picked = Color.HSVToColor(hsv) and 0xFFFFFF
-            writing = true
-            input.setText(code(picked))
-            writing = false
+            write(picked)
             wheel.invalidate()
             bar?.invalidate()
             show()
         }
         if (saved) {
             var before = hsv.copyOf()
-            Ui(act, ready, back).savedColors({
+            Ui(act, ready, back).savedColors({ picked }, {
                 before = hsv.copyOf()
                 Color.colorToHSV(it, hsv)
                 if (!darkness) hsv[2] = 1f
