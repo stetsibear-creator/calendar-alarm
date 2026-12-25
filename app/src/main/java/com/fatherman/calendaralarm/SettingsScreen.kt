@@ -50,6 +50,8 @@ class SettingsScreen(private val app: MainActivity) {
             if (problems.isEmpty()) "" else "${problems.size} to fix", app.open, app::render,
             good = if (problems.isEmpty()) "All Good" else "") {
             for (item in Health.Item.entries) {
+                // Not a permission: only there while it is off.
+                if (item == Health.Item.BLUETOOTH && item !in problems) continue
                 if (item !in problems) {
                     text("", Theme.good).text = pictured(R.drawable.ic_check, item.label, Theme.fit(Theme.good, back), 18)
                 } else {
