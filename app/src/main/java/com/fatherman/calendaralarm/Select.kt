@@ -241,10 +241,15 @@ object Picking {
                 d.dismiss()
                 delete(app, picked, true)
             }
-            wideButton(R.drawable.ic_trash, "Delete $its too", "Delete $what and $its") {
+            // Red: this one takes alarms away.
+            val ink = Theme.ink(Theme.bad)
+            val all = button(pictured(R.drawable.ic_trash, "Delete $its too", ink, 20)) {
                 d.dismiss()
                 delete(app, picked, false)
             }
+            all.contentDescription = "Delete $what and $its"
+            all.background = pressable(outlined(Theme.bad, 16, style = Hex.POINTED), ink)
+            all.setTextColor(ink)
             closeButton(d)
         }
     }
