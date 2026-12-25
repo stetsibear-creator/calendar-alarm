@@ -31,7 +31,7 @@ import kotlin.random.Random
  * [speed] and [cellSpeed] are 0 (still) to 10.
  */
 class Honeycomb(
-    private val colors: IntArray, private val speed: Int, private val cellSpeed: Int, private val border: Int,
+    private var colors: IntArray, private val speed: Int, private val cellSpeed: Int, private val border: Int,
     private val kind: String, private val soft: Float, private val own: Boolean, private val depth: Boolean, lineScale: Float, density: Float
 ) : Drawable(), Runnable {
     private val tiling = Shapes.tiling(kind)
@@ -253,6 +253,12 @@ class Honeycomb(
             const val WIDE2 = 8f
             const val TURN = 2 * Math.PI
         }
+    }
+
+    /** Other colors from now on; the movement goes on as it was. */
+    fun recolor(new: IntArray) {
+        colors = new
+        invalidateSelf()
     }
 
     override fun run() = invalidateSelf()

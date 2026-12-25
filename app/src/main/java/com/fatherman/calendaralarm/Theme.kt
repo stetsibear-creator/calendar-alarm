@@ -112,8 +112,8 @@ object Theme {
         raised = colorOf(ctx, "raised")
         field = colorOf(ctx, "field")
         accent = colorOf(ctx, "accent")
-        gradient = gradientOf(ctx).toIntArray()
         val prefs = Prefs(ctx)
+        gradient = lit(gradientOf(ctx), prefs.gradientLight)
         Hours.zero = prefs.zeroHour
         speed = prefs.gradientSpeed
         hexSpeed = prefs.hexSpeed
@@ -176,6 +176,12 @@ object Theme {
     fun gradientOf(ctx: Context): List<Int> {
         val own = Prefs(ctx).gradient.split(',').mapNotNull { it.toIntOrNull() }
         return if (own.isNotEmpty()) own else listOf(colorOf(ctx, "alarmTop"), colorOf(ctx, "alarmBottom"))
+    }
+
+    /** [colors] all lighter or darker by the same share: 0 is white, 100 as he picked them, 200 black. */
+    fun lit(colors: List<Int>, light: Int): IntArray {
+        val share = kotlin.math.abs(light - 100) / 100f
+        return IntArray(colors.size) { if (share == 0f) colors[it] else mix(if (light < 100) Color.WHITE else Color.BLACK, colors[it], share) }
     }
 
     /** His color for buttons, only made lighter or darker where it could not be told from [back]. */

@@ -306,6 +306,11 @@ class Prefs(context: Context) {
         get() = sp.getString("gradient", "") ?: ""
         set(v) = sp.edit().putString("gradient", v).apply()
 
+    /** All of the background's colors together, 0 (white) to 200 (black); 100 leaves them as picked. */
+    var gradientLight: Int
+        get() = sp.getInt("gradientLight", 100).coerceIn(0, 200)
+        set(v) = sp.edit().putInt("gradientLight", v).apply()
+
     /** How fast the background moves, 0 (still) to 10. */
     var gradientSpeed: Int
         get() = sp.getInt("gradientSpeed", 3)
@@ -375,7 +380,7 @@ class Prefs(context: Context) {
 
     /** Everything set under "Appearance", but not the app icon. */
     private val look = listOf("surface", "raised", "field", "line", "line2", "line3", "accent", "bg", "cell", "alarmTop", "alarmBottom").map { "color_$it" } +
-        listOf("scheme", "gradient", "gradientSpeed", "hexSpeed", "ownFill", "font", "boldness", "fontSize")
+        listOf("scheme", "gradient", "gradientLight", "gradientSpeed", "hexSpeed", "ownFill", "font", "boldness", "fontSize")
     private val forms = listOf("shape", "softness", "borderWidth", "fineBorder", "thickBorder", "cellBorder", "folderSolid", "depth", "zeroHour") + Shapes.all.map { "depth_" + it.first }
 
     val hasDefaultLook get() = sp.contains("defaultLook")

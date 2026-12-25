@@ -391,6 +391,11 @@ class MainActivity : Activity() {
         super.onPause()
     }
 
+    /** Only the background's colors, at once, while a finger is still on the slider. */
+    fun light(value: Int) {
+        (page.background as? Honeycomb)?.recolor(Theme.lit(Theme.gradientOf(this), value))
+    }
+
     /** New colors or a new pace: the background is made again and the screen redrawn. */
     fun reskin() {
         Theme.load(this)
