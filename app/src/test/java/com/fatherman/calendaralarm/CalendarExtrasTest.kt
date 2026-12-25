@@ -13,10 +13,10 @@ import org.robolectric.annotation.Config
 @Config(sdk = [34])
 class CalendarExtrasTest {
     private val prefs = Prefs(RuntimeEnvironment.getApplication())
-    private val soon = System.currentTimeMillis() / 60_000L * 60_000L + AlarmLogic.DAY
+    private val soon = System.currentTimeMillis() / 60_000L * 60_000L + 24 * AlarmLogic.HOUR
 
     private fun alarm(event: Int, week: Int, before: Int): Alarm {
-        val start = soon + week * 7 * AlarmLogic.DAY
+        val start = soon + week * 168 * AlarmLogic.HOUR
         val at = start - before * AlarmLogic.MINUTE
         return Alarm("${event}_${start}_$at", Alarm.SOURCE_CALENDAR, "Event", "", at, start)
     }

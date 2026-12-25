@@ -69,7 +69,7 @@ object CalendarExtras {
         val mark = if (reminder) before(a) else ""
         fun keys() = o.keys().asSequence().toList()
         // Dates long gone need nothing any more.
-        for (k in keys()) if ((k.substringAfter('@', "").substringBefore('|').toLongOrNull() ?: Long.MAX_VALUE) < System.currentTimeMillis() - 7 * AlarmLogic.DAY) o.remove(k)
+        for (k in keys()) if ((k.substringAfter('@', "").substringBefore('|').toLongOrNull() ?: Long.MAX_VALUE) < System.currentTimeMillis() - 168 * AlarmLogic.HOUR) o.remove(k)
         if (event(a) in series && !all) {
             val key = date(a)
             if (!reminder) for (k in keys()) if (k.startsWith("$key|")) o.remove(k)
