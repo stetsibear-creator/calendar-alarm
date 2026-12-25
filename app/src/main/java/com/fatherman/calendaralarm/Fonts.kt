@@ -212,6 +212,13 @@ object Fonts {
         medium = of(ctx, face, base + 100)
         clock = of(ctx, face, ((base - 100) * 14 / 10).coerceIn(face.from, face.to) * 85 / 100)
         bold = of(ctx, face, base + 300)
+        if (!prefs.customLook) {
+            // The app's own look: halfway between regular and heavy.
+            regular = of(ctx, face, 500)
+            medium = of(ctx, face, 550)
+            clock = of(ctx, face, 500)
+            bold = of(ctx, face, 600)
+        }
     }
 
     fun of(ctx: Context, face: Face, weight: Int): Typeface {

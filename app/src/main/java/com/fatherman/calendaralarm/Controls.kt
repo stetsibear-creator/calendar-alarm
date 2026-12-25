@@ -468,14 +468,14 @@ fun Ui.heroCard(onClick: (() -> Unit)? = null, fixed: Boolean = false, calm: Boo
     val inner = LinearLayout(act)
     inner.orientation = LinearLayout.VERTICAL
     val glow = Hex(Theme.surface, dp(if (fixed) 26 else 34).toFloat(), if (fixed) Hex.PLATE else Hex.CUT)
-        .gradient(Theme.blend(Theme.accent, Theme.surface, if (calm) 0.3f else 0.55f), Theme.surface)
+        .gradient(Theme.blend(Theme.accent, Theme.surface, if (!Theme.custom) 0.14f else if (calm) 0.3f else 0.55f), Theme.surface)
     if (fixed) glow.setStroke(dp(4), Theme.thickLine) else glow.setStroke(dp(3), Theme.blend(Theme.accent, Theme.surface, 0.8f))
     inner.background = if (onClick == null) glow else pressable(glow, Color.WHITE)
     if (calm) inner.setPadding(dp(20), dp(14), dp(16), dp(14)) else inner.setPadding(dp(20), dp(18), dp(20), dp(20))
     if (onClick != null) inner.setOnClickListener { onClick() }
     box.addView(inner, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = dp(12) })
     // Words on it are chosen against its middle color.
-    Ui(act, inner, Theme.blend(Theme.accent, Theme.surface, if (calm) 0.17f else 0.3f)).build()
+    Ui(act, inner, Theme.blend(Theme.accent, Theme.surface, if (!Theme.custom) 0.07f else if (calm) 0.17f else 0.3f)).build()
 }
 
 /** A panel inside a panel. */

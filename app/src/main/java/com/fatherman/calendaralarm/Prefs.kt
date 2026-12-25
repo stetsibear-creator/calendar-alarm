@@ -302,68 +302,76 @@ class Prefs(context: Context) {
         get() = sp.getString("scheme", "") ?: ""
         set(v) { sp.edit().putString("scheme", v).apply() }
 
-    fun colorOverride(part: String): String = sp.getString("color_$part", "") ?: ""
+    /**
+     * "Custom appearance". While off, everything below about looks reads as [Plain]; what he stored is not touched.
+     * The app icon and the hour 12 as 00 are not looks in this sense and always count.
+     */
+    var customLook: Boolean
+        get() = sp.getBoolean("customLook", false)
+        set(v) = sp.edit().putBoolean("customLook", v).apply()
+
+    fun colorOverride(part: String): String = if (!customLook) "" else sp.getString("color_$part", "") ?: ""
 
     fun setColorOverride(part: String, hex: String) = sp.edit().putString("color_$part", hex).apply()
 
     /** The background's colors as numbers, or "" for the two that follow the app's colors. */
     var gradient: String
-        get() = sp.getString("gradient", "") ?: ""
+        get() = if (!customLook) Plain.gradient else sp.getString("gradient", "") ?: ""
         set(v) = sp.edit().putString("gradient", v).apply()
 
     /** All of the background's colors together, 0 (white) to 200 (black); 100 leaves them as picked. */
     var gradientLight: Int
-        get() = sp.getInt("gradientLight", 100).coerceIn(0, 200)
+        get() = if (!customLook) 100 else sp.getInt("gradientLight", 100).coerceIn(0, 200)
         set(v) = sp.edit().putInt("gradientLight", v).apply()
 
     /** How fast the background moves, 0 (still) to 10. */
     var gradientSpeed: Int
-        get() = sp.getInt("gradientSpeed", 3)
+        get() = if (!customLook) Plain.SPEED else sp.getInt("gradientSpeed", 3)
         set(v) = sp.edit().putInt("gradientSpeed", v).apply()
 
     /** Until he sets it, the hexagons keep the gradient's speed, as they did when there was one slider. */
     var hexSpeed: Int
-        get() = sp.getInt("hexSpeed", gradientSpeed)
+        get() = if (!customLook) Plain.SPEED else sp.getInt("hexSpeed", gradientSpeed)
         set(v) = sp.edit().putInt("hexSpeed", v).apply()
 
     /** Which of [Shapes.all] everything is drawn with. */
     var shape: String
-        get() = sp.getString("shape", Shapes.HEX) ?: Shapes.HEX
+        get() = if (!customLook) Plain.SHAPE else sp.getString("shape", Shapes.HEX) ?: Shapes.HEX
         set(v) = sp.edit().putString("shape", v).apply()
 
     /** 0 is sharp corners, 10 as round as they go. */
     var softness: Int
-        get() = sp.getInt("softness", 5)
+        get() = if (!customLook) Plain.SOFTNESS else sp.getInt("softness", 5)
         set(v) = sp.edit().putInt("softness", v).apply()
 
     /** 4 is the normal width. */
     var borderWidth: Int
-        get() = sp.getInt("borderWidth", 4)
+        get() = if (!customLook) Plain.BORDER else sp.getInt("borderWidth", 4)
         set(v) = sp.edit().putInt("borderWidth", v).apply()
 
     /** The borders of rows, switches and text boxes inside cards. */
     var fineBorder: Int
-        get() = sp.getInt("fineBorder", minOf(borderWidth, 3))
+        get() = if (!customLook) Plain.BORDER else sp.getInt("fineBorder", minOf(borderWidth, 3))
         set(v) = sp.edit().putInt("fineBorder", v).apply()
 
     /** The same for the thicker borders of pinned cards, tabs, pop-ups and what is selected. */
     var thickBorder: Int
-        get() = sp.getInt("thickBorder", borderWidth)
+        get() = if (!customLook) Plain.BORDER else sp.getInt("thickBorder", borderWidth)
         set(v) = sp.edit().putInt("thickBorder", v).apply()
 
     /** The lines between the shapes of the background; as wide as the other borders until he sets it. */
     var cellBorder: Int
-        get() = sp.getInt("cellBorder", minOf(borderWidth, 10))
+        get() = if (!customLook) Plain.CELL_BORDER else sp.getInt("cellBorder", minOf(borderWidth, 10))
         set(v) = sp.edit().putInt("cellBorder", v).apply()
 
     /** How large the background's shapes are, in percent of normal. */
     var cellSize: Int
-        get() = sp.getInt("cellSize", 100).coerceIn(50, 250)
+        get() = if (!customLook) 100 else sp.getInt("cellSize", 100).coerceIn(50, 250)
         set(v) = sp.edit().putInt("cellSize", v).apply()
 
     /** The diamonds of the background look like cubes: each of their three sides has its own darkness. */
     var depth: Boolean
-        get() = sp.getBoolean(depthOf(shape), shape == Shapes.DIAMOND)
+        get() = customLook && sp.getBoolean(depthOf(shape), shape == Shapes.DIAMOND)
         set(v) = sp.edit().putBoolean(depthOf(shape), v).apply()
 
     /** Each shape remembers its own; the diamond was the first to have it. */
@@ -371,21 +379,21 @@ class Prefs(context: Context) {
 
     /** Every background shape has a color of its own instead of showing the gradient through it. */
     var ownFill: Boolean
-        get() = sp.getBoolean("ownFill", true)
+        get() = customLook && sp.getBoolean("ownFill", true)
         set(v) = sp.edit().putBoolean("ownFill", v).apply()
 
     /** How solid see-through cards are, in percent: open folders, the tabs, titles. */
     var folderSolid: Int
-        get() = sp.getInt("folderSolid", 80)
+        get() = if (!customLook) Plain.SOLID else sp.getInt("folderSolid", 80)
         set(v) = sp.edit().putInt("folderSolid", v).apply()
 
     var font: String
-        get() = sp.getString("font", "") ?: ""
+        get() = if (!customLook) "" else sp.getString("font", "") ?: ""
         set(v) = sp.edit().putString("font", v).apply()
 
     /** Percent of the normal size of all words. */
     var fontSize: Int
-        get() = sp.getInt("fontSize", 100).coerceIn(70, 130)
+        get() = if (!customLook) 100 else sp.getInt("fontSize", 100).coerceIn(70, 130)
         set(v) = sp.edit().putInt("fontSize", v).apply()
 
     /** Everything set under "Appearance", but not the app icon. */
@@ -423,7 +431,7 @@ class Prefs(context: Context) {
 
     /** 1 to 9; 4 is the normal weight. */
     var boldness: Int
-        get() = sp.getInt("boldness", 4)
+        get() = if (!customLook) 4 else sp.getInt("boldness", 4)
         set(v) = sp.edit().putInt("boldness", v).apply()
 
     /** The keys of alarms and folders in the order he dragged them into. */

@@ -40,6 +40,7 @@ class HexSwitch(context: Context, private val ui: Ui, private val big: Boolean) 
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
+        if (!Theme.custom) return pill(canvas)
         // A calm green when on, a calm red when off.
         val color = Theme.blend(android.graphics.Color.parseColor(if (isChecked) "#28B854" else "#D63E3A"), Theme.surface, 0.6f)
         val left = width - endPad - wide
@@ -58,5 +59,25 @@ class HexSwitch(context: Context, private val ui: Ui, private val big: Boolean) 
         val knob = ui.rounded(Theme.blend(Theme.ink(Theme.surface), Theme.surface, 0.88f), 40, Hex.KNOB)
         knob.setBounds(x, top + inset, x + across, top + inset + tall)
         knob.draw(canvas)
+    }
+
+    /** The app's own look: a plain rounded switch with a round knob. */
+    private fun pill(canvas: Canvas) {
+        val left = (width - endPad - wide).toFloat()
+        val top = (height - high) / 2f
+        val line = ui.dp(1).toFloat()
+        val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+        fun track(color: String, style: android.graphics.Paint.Style) {
+            paint.color = android.graphics.Color.parseColor(color)
+            paint.style = style
+            canvas.drawRoundRect(left + line / 2, top + line / 2, left + wide - line / 2, top + high - line / 2, high / 2f, high / 2f, paint)
+        }
+        paint.strokeWidth = line
+        track(if (isChecked) "#3F7F62" else "#7F4B54", android.graphics.Paint.Style.FILL)
+        track(if (isChecked) "#5C957C" else "#9C6A72", android.graphics.Paint.Style.STROKE)
+        val round = high / 2f - gap - line
+        paint.style = android.graphics.Paint.Style.FILL
+        paint.color = android.graphics.Color.parseColor("#DAD8E4")
+        canvas.drawCircle(if (isChecked) left + wide - high / 2f else left + high / 2f, top + high / 2f, round, paint)
     }
 }
