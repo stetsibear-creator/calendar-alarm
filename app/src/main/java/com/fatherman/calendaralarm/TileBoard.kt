@@ -12,19 +12,25 @@ import kotlin.math.min
 import kotlin.math.sqrt
 
 /** Shapes that fit together without gaps into one big shape of the same kind. Each is its own button. */
-class TileBoard(context: Context, private val cells: List<Shapes.Cell>, private val wave: Float, private val most: Int) : ViewGroup(context) {
+class TileBoard(
+    context: Context, private val kind: String, private val cells: List<Shapes.Cell>, private val wave: Float,
+    /** The height it may have. */
+    private val most: (View) -> Int
+) : ViewGroup(context) {
     private val density = resources.displayMetrics.density
     private val line = 3f * density * Theme.border
-    private val minX = cells.minOf { c -> (0 until c.corners.size step 2).minOf { c.corners[it] } }
-    private val minY = cells.minOf { c -> (1 until c.corners.size step 2).minOf { c.corners[it] } }
-    private val wide = cells.maxOf { c -> (0 until c.corners.size step 2).maxOf { c.corners[it] } } - minX
-    private val high = cells.maxOf { c -> (1 until c.corners.size step 2).maxOf { c.corners[it] } } - minY
+    /** The corners of every cell, in the position that makes them largest here. */
+    private var spots = cells.map { it.corners }
+    private var minX = 0f
+    private var minY = 0f
+    private var wide = 1f
+    private var high = 1f
     private var unit = 1f
 
     /** The ones that can be tapped, from the top down. */
     val tiles: List<Tile>
 
-    inner class Tile(private val cell: Shapes.Cell) : View(context) {
+    inner class Tile(private val at: Int) : View(context) {
         private val path = Path()
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         private var corners = FloatArray(0)
@@ -41,7 +47,7 @@ class TileBoard(context: Context, private val cells: List<Shapes.Cell>, private 
 
         fun fit() {
             val pad = line / 2 + wave * unit
-            val c = cell.corners
+            val c = spots[at]
             val x0 = (0 until c.size step 2).minOf { c[it] }
             val y0 = (1 until c.size step 2).minOf { c[it] }
             val x1 = (0 until c.size step 2).maxOf { c[it] }
@@ -103,7 +109,7 @@ class TileBoard(context: Context, private val cells: List<Shapes.Cell>, private 
     }
 
     init {
-        val list = cells.map { Tile(it) }
+        val list = cells.indices.map { Tile(it) }
         for ((i, t) in list.withIndex()) {
             // A filler is part of the frame, so it does not pass for a button.
             t.fill = Theme.line
@@ -122,8 +128,7 @@ class TileBoard(context: Context, private val cells: List<Shapes.Cell>, private 
     override fun dispatchDraw(canvas: Canvas) {
         val left = (width - ((wide + 2 * wave) * unit + line)) / 2 + line / 2 + wave * unit
         val top = line / 2 + wave * unit
-        for (cell in cells) {
-            val c = cell.corners
+        for (c in spots) {
             val at = FloatArray(c.size) { if (it % 2 == 0) (c[it] - minX) * unit + left else (c[it] - minY) * unit + top }
             Shapes.close(outline, at, 0f, 0f, amp = wave * unit)
             underPaint.style = Paint.Style.FILL_AND_STROKE
@@ -137,6 +142,12 @@ class TileBoard(context: Context, private val cells: List<Shapes.Cell>, private 
 
     override fun onMeasure(widthSpec: Int, heightSpec: Int) {
         val room = MeasureSpec.getSize(widthSpec)
+        val most = most(this)
+        spots = Shapes.fitted(kind, cells.map { it.corners }, room - line, most - line)
+        minX = spots.minOf { c -> (0 until c.size step 2).minOf { c[it] } }
+        minY = spots.minOf { c -> (1 until c.size step 2).minOf { c[it] } }
+        wide = spots.maxOf { c -> (0 until c.size step 2).maxOf { c[it] } } - minX
+        high = spots.maxOf { c -> (1 until c.size step 2).maxOf { c[it] } } - minY
         unit = min((room - line) / (wide + 2 * wave), (most - line) / (high + 2 * wave)).coerceAtLeast(1f)
         val w = ceil((wide + 2 * wave) * unit + line).toInt()
         setMeasuredDimension(if (MeasureSpec.getMode(widthSpec) == MeasureSpec.EXACTLY) room else w, ceil((high + 2 * wave) * unit + line).toInt())

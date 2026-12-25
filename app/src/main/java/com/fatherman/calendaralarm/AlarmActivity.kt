@@ -47,6 +47,8 @@ class AlarmActivity : Activity() {
     private val handler = android.os.Handler(android.os.Looper.getMainLooper())
     private lateinit var top: LinearLayout
     private lateinit var middle: LinearLayout
+    /** The height there is between the header and the buttons. */
+    private var left = 0
     private lateinit var bottom: LinearLayout
     private var quietBox: CheckBox? = null
     private var shownPuzzle: String? = null
@@ -94,7 +96,13 @@ class AlarmActivity : Activity() {
         val scroll = ScrollView(this)
         scroll.isFillViewport = true
         // Only this part scrolls, so a long title or large phone text can never push Dismiss off the screen.
-        val upper = LinearLayout(this)
+        val upper = object : LinearLayout(this) {
+            override fun onMeasure(widthSpec: Int, heightSpec: Int) {
+                measureChildWithMargins(top, widthSpec, 0, MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED), 0)
+                this@AlarmActivity.left = MeasureSpec.getSize(heightSpec) - top.measuredHeight
+                super.onMeasure(widthSpec, heightSpec)
+            }
+        }
         upper.orientation = LinearLayout.VERTICAL
         upper.addView(top)
         upper.addView(middle, LinearLayout.LayoutParams(-1, -2, 1f))
@@ -512,6 +520,7 @@ class AlarmActivity : Activity() {
             try {
                 stopPuzzle()
                 puzzleViews = PuzzleViews(this, middle, middleBack) { then() }
+                puzzleViews?.room = { left }
                 puzzleViews?.lastLabel = if (more) "Next" else "Dismiss"
                 puzzleViews?.gate = { label, ready, onTap ->
                     finishState = Triple(label, ready, onTap)

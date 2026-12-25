@@ -47,6 +47,10 @@ data class Ring(
     val scene: String = "",
     /** Seconds the lights take to fade in; -1 means the length once saved with the scene (builds up to 24). */
     val lightFade: Int = 0,
+    /** When the lights change: "" starts with the alarm, or one of [lightTimes]. */
+    val lightWhen: String = "",
+    /** For [LIGHTS_LATER]: minutes after the alarm at which the lights are done. */
+    val lightEnd: Int = 10,
     /** A touch on the puzzle screen keeps it quiet for a while. */
     val quiet: Boolean = true,
     /** Brightness of the flashlight in percent, on phones that can dim it. */
@@ -57,6 +61,13 @@ data class Ring(
 ) {
     companion object {
         const val PULSE = "pulse"
+        const val LIGHTS_END = "end"
+        const val LIGHTS_LATER = "later"
+        const val LIGHTS_DISMISS = "dismiss"
+        val lightTimes = listOf(
+            "" to "Starts at alarm", LIGHTS_END to "Ends at alarm", LIGHTS_LATER to "Ends after alarm", LIGHTS_DISMISS to "Starts when dismissed"
+        )
+
         val vibrations = listOf(
             "" to "Off", PULSE to "Pulse", "heartbeat" to "Heartbeat", "rapid" to "Rapid buzz",
             "long" to "Long buzz", "nonstop" to "Nonstop"
@@ -112,6 +123,6 @@ data class Ring(
     /** Everything that is heard, felt or seen from [o]; snoozing stays as it is here. */
     fun withOutputOf(o: Ring) = copy(
         sound = o.sound, loudness = o.loudness, fade = o.fade, vibrate = o.vibrate, power = o.power,
-        strobe = o.strobe, flash = o.flash, scene = o.scene, lightFade = o.lightFade
+        strobe = o.strobe, flash = o.flash, scene = o.scene, lightFade = o.lightFade, lightWhen = o.lightWhen, lightEnd = o.lightEnd
     )
 }

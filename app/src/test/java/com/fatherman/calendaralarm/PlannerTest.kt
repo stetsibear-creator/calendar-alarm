@@ -119,11 +119,30 @@ class PlannerTest {
 
     @Test fun lightFadeEndsAtTheTargetAndStaysWithinLimits() {
         val steps = Fade.steps(1, 80, 600)
-        assertEquals(60, steps.size)
+        assertTrue(steps.size in 40..60)
         assertEquals(80, steps.last().brightness)
         assertEquals(600_000L, steps.last().atMs)
         assertTrue(steps.zipWithNext().all { (a, b) -> b.atMs - a.atMs >= 8_000L && b.brightness >= a.brightness })
         assertEquals(1, Fade.steps(1, 80, 0).size)
+        // Two thirds through, the bulb is only near half, so the end does not come early to the eye.
+        val six = Fade.steps(1, 100, 360)
+        assertTrue(six.last { it.atMs <= 240_000 }.brightness in 35..55)
+        assertEquals(360_000L, six.last().atMs)
+        assertTrue(six.count { it.atMs < 60_000 } <= 6)
+        assertEquals(1, Fade.steps(100, 1, 360).last().brightness)
+        assertTrue(Fade.steps(50, 50, 360).isEmpty())
+    }
+
+    @Test fun lightsChangeWhenChosen() {
+        val a = Alarm("x", Alarm.SOURCE_REMINDER, "", "", 1_000_000L, 1_000_000L)
+        val r = Ring(scene = "s")
+        assertEquals(null, LightTimes.change(a, r, 360))
+        assertEquals(null, LightTimes.change(a, r.copy(lightWhen = Ring.LIGHTS_DISMISS), 360))
+        val end = LightTimes.change(a, r.copy(lightWhen = Ring.LIGHTS_END), 360)!!
+        assertEquals(640_000L to 1_000_000L, end.start to end.end)
+        val later = LightTimes.change(a, r.copy(lightWhen = Ring.LIGHTS_LATER, lightEnd = 10), 360)!!
+        assertEquals(1_240_000L to 1_600_000L, later.start to later.end)
+        assertEquals(null, LightTimes.change(a, Ring(lightWhen = Ring.LIGHTS_END), 360))
     }
 
     @Test fun easyMathStaysSmall() {

@@ -152,10 +152,14 @@ class CheckReceiver : BroadcastReceiver() {
     companion object {
         const val UP = "com.fatherman.calendaralarm.UP"
         const val ASK = "com.fatherman.calendaralarm.ASK"
+        const val LIGHTS = "com.fatherman.calendaralarm.LIGHTS"
         const val BATTERY = "com.fatherman.calendaralarm.BATTERY"
     }
 
     override fun onReceive(context: Context, intent: Intent?) {
+        // Keeps the phone awake until the light service holds its own wake lock.
+        if (intent?.action == LIGHTS) context.getSystemService(android.os.PowerManager::class.java)
+            ?.newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "calendaralarm:lightsahead")?.acquire(20_000L)
         if (intent?.action == UP) AlarmEngine.imUp(context) else AlarmEngine.syncSafely(context)
     }
 }

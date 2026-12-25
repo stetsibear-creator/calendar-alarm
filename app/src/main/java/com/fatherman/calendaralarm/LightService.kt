@@ -38,8 +38,15 @@ class LightService : Service() {
                 AlarmLog.add(ctx, "Lights not started: " + t.javaClass.simpleName)
             }
         }
+
+        /** Leaves the lights as they are now. */
+        fun stop(ctx: Context) {
+            ctx.stopService(Intent(ctx, LightService::class.java))
+        }
     }
 
+    @Volatile
+    private var failed = 0
     @Volatile
     private var worker: Thread? = null
     private var scene = ""
@@ -66,6 +73,9 @@ class LightService : Service() {
 
     private fun run(id: String, fade: Int) {
         val me = Thread.currentThread()
+        // From here, so asking and preparing the bulbs does not make it end late.
+        val begin = SystemClock.elapsedRealtime()
+        failed = 0
         val lock = (getSystemService(Context.POWER_SERVICE) as PowerManager)
             .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "calendaralarm:lights")
         try {
@@ -80,6 +90,7 @@ class LightService : Service() {
             val seconds = if (fade < 0) s.fadeMinutes * 60 else fade
             lock.acquire(seconds * 1000L + 120_000L)
 
+            if (seconds > 0) AlarmLog.add(this, "LIGHTS start: " + s.name + ", over " + Counting.countdown(seconds * 1000L))
             val plan = ArrayList<Move>()
             for (b in s.bulbs) {
                 if (b.mode.isEmpty()) continue
@@ -106,6 +117,8 @@ class LightService : Service() {
                     attempt(b) { Govee.brightness(key, b, from) }
                     attempt(b) { Govee.tint(key, b) }
                     attempt(b) { Govee.power(key, b, true) }
+                    // A bulb may forget a brightness it was given while off.
+                    if (seconds > 0) attempt(b, 2) { Govee.brightness(key, b, from) }
                 } else if (old == null) {
                     attempt(b) { Govee.tint(key, b) }
                 }
@@ -113,22 +126,32 @@ class LightService : Service() {
             }
             if (plan.isNotEmpty()) {
                 plan.sortBy { it.step.atMs }
-                val begin = SystemClock.elapsedRealtime()
-                for ((b, step, old) in plan) {
+                for ((i, move) in plan.withIndex()) {
+                    val (b, step, old) = move
+                    val final = step.part >= 1f
+                    // Running behind, only the newest step of a bulb counts.
+                    val now = SystemClock.elapsedRealtime() - begin
+                    if (!final && (i + 1 until plan.size).any { plan[it].bulb == b && plan[it].step.atMs <= now }) continue
                     val wait = begin + step.atMs - SystemClock.elapsedRealtime()
                     if (wait > 0) Thread.sleep(wait)
                     if (me.isInterrupted) return
-                    if (old != null) attempt(b, 1) {
-                        if (step.part >= 1f) Govee.tint(key, b)
+                    if (old != null) attempt(b, if (final) 6 else 1) {
+                        if (final) Govee.tint(key, b)
                         else Govee.color(key, b, Fade.mix(old, if (b.mode == "white") Fade.white(b.kelvin) else b.color, step.part))
                     }
-                    attempt(b, 1) { Govee.brightness(key, b, step.brightness) }
-                    if (b.mode == "off" && step.part >= 1f) attempt(b) { Govee.power(key, b, false) }
+                    // The last one must arrive, or the bulb stays short of its goal.
+                    attempt(b, if (final) 6 else 1) { Govee.brightness(key, b, step.brightness) }
+                    if (b.mode == "off" && final) attempt(b) { Govee.power(key, b, false) }
                 }
             }
             prefs.lightsLast = "$id|" + System.currentTimeMillis()
-            AlarmLog.add(this, "LIGHTS set: " + s.name)
+            val took = ((SystemClock.elapsedRealtime() - begin) / 1000).toInt()
+            AlarmLog.add(
+                this, "LIGHTS set: " + s.name + (if (seconds > 0) ", took " + Counting.countdown(took * 1000L) else "") +
+                    if (failed > 0) ", $failed commands failed" else ""
+            )
         } catch (_: InterruptedException) {
+            AlarmLog.add(this, "LIGHTS stopped before the end")
         } catch (t: Throwable) {
             AlarmLog.add(this, "Lights failed: " + (t.message ?: t.javaClass.simpleName))
         } finally {
@@ -155,8 +178,9 @@ class LightService : Service() {
             } catch (e: InterruptedException) {
                 throw e
             } catch (t: Throwable) {
+                if (i == tries) failed++
                 if (i == tries) AlarmLog.add(this, "Light " + b.name + ": " + (t.message ?: t.javaClass.simpleName))
-                else Thread.sleep(2_000)
+                else Thread.sleep(if (i < 3) 2_000 else 12_000)
             }
         }
     }
