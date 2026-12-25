@@ -51,7 +51,8 @@ fun TextView.shrinkToLine(base: Float, widthSpec: Int, least: Float = 0.75f) {
     val room = View.MeasureSpec.getSize(widthSpec) - compoundPaddingLeft - compoundPaddingRight
     val p = android.text.TextPaint(paint)
     p.textSize = base
-    val need = p.measureText(text.toString())
+    // Lines of their own are measured each by itself.
+    val need = text.toString().split('\n').maxOf { p.measureText(it) }
     val size = if (need <= room || need * least > room) base else base * room / need * 0.98f
     if (textSize != size) setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, size)
 }
