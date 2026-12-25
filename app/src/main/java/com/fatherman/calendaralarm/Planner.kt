@@ -170,7 +170,14 @@ object Planner {
     fun wakeAt(l: Loadout, readyAt: Long, somewhere: Boolean): Long =
         readyAt - (l.early + morning(l, somewhere)) * AlarmLogic.MINUTE
 
-    /** One name per wake day, so setting the same morning again replaces it. */
+    /** True for every set of alarms of that day: a second one is called "plan:2027-1-12#2". */
+    fun sameDay(group: String, day: String) = group.substringBefore('#') == day.substringBefore('#')
+
+    /** The first name of that day that no set of alarms has yet. */
+    fun freeGroup(day: String, taken: Set<String>): String =
+        if (day !in taken) day else generateSequence(2) { it + 1 }.map { "$day#$it" }.first { it !in taken }
+
+    /** The name of a wake day. */
     fun group(wakeAt: Long, zone: TimeZone = TimeZone.getDefault()): String {
         val c = Calendar.getInstance(zone)
         c.timeInMillis = wakeAt
@@ -226,9 +233,9 @@ object Planner {
     }
 
     /** The saved-alarm form of a plan, leaving out times already past. */
-    fun toAlarms(l: Loadout, plan: List<Planned>, now: Long, zone: TimeZone = TimeZone.getDefault()): List<Alarm> {
+    fun toAlarms(l: Loadout, plan: List<Planned>, now: Long, zone: TimeZone = TimeZone.getDefault(), taken: Set<String> = emptySet()): List<Alarm> {
         val wake = plan.firstOrNull { it.role == WAKE_FINAL } ?: return emptyList()
-        val group = group(wake.at, zone)
+        val group = freeGroup(group(wake.at, zone), taken)
         return plan.filter { it.at > now }.mapIndexed { i, p ->
             Alarm(
                 "$group:${p.role}:$i:${p.at}", Alarm.SOURCE_PLAN, p.title, p.label, p.at, p.at,

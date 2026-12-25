@@ -47,8 +47,28 @@ object Picking {
 
     private fun series(a: Alarm) = a.id.substringBefore('@')
 
+    // One night's wake-up alarms from Tonight behave like a folder that is always pinned. Its id is their group.
+    fun isPlan(a: Alarm) = a.source == Alarm.SOURCE_PLAN
+    fun isPlan(f: Folder) = f.id.startsWith("plan:")
+
+    /** Everything that can be picked: his own alarms and Tonight's, which lie in the folder of their night. */
+    fun items(all: List<Alarm>) = mine(all) + all.filter { isPlan(it) && !it.ringing }.map { it.copy(folder = it.group) }
+
+    /** One night as a folder: his name for it, or the day of the wake-up. */
+    fun night(app: MainActivity, group: String, list: List<Alarm>): Folder {
+        val wake = list.firstOrNull { it.role == Planner.WAKE_FINAL } ?: list.maxByOrNull { it.fireAt }
+        val day = java.text.SimpleDateFormat("EEE MMM d", java.util.Locale.getDefault()).format(java.util.Date(wake?.fireAt ?: 0L))
+        return Folder(group, app.prefs.planName(group).ifEmpty {
+            "Wake-up $day" + if ('#' in group) " (" + group.substringAfter('#') + ")" else ""
+        }, true)
+    }
+
+    /** The nights first, as in the list, then his own folders. */
+    fun folders(app: MainActivity) = AlarmEngine.all(app).filter { isPlan(it) && !it.ringing }.groupBy { it.group }
+        .map { (group, list) -> night(app, group, list) } + Folders.all(app)
+
     private fun chosen(app: MainActivity) =
-        chosen(mine(AlarmEngine.all(app)), Folders.all(app), app.picked, app.pickedFolders)
+        chosen(items(AlarmEngine.all(app)), folders(app), app.picked, app.pickedFolders)
 
     /** Leaves selecting. */
     fun stop(app: MainActivity) {
@@ -67,7 +87,7 @@ object Picking {
         app.picking = true
         if (!app.pickedFolders.remove(id)) {
             app.pickedFolders.add(id)
-            app.picked.removeAll(mine(AlarmEngine.all(app)).filter { it.folder == id }.map { it.id }.toSet())
+            app.picked.removeAll(items(AlarmEngine.all(app)).filter { it.folder == id }.map { it.id }.toSet())
         }
         app.render()
     }
@@ -76,7 +96,7 @@ object Picking {
     fun toggleAlarm(app: MainActivity, a: Alarm) {
         app.picking = true
         if (app.pickedFolders.remove(a.folder)) {
-            app.picked.addAll(mine(AlarmEngine.all(app)).filter { it.folder == a.folder && it.id != a.id }.map { it.id })
+            app.picked.addAll(items(AlarmEngine.all(app)).filter { it.folder == a.folder && it.id != a.id }.map { it.id })
         } else if (!app.picked.remove(a.id)) app.picked.add(a.id)
         app.render()
     }
@@ -143,8 +163,8 @@ object Picking {
             Fonts.dress(panel)
             return
         }
-        val mine = mine(AlarmEngine.all(app))
-        val folders = Folders.all(app)
+        val mine = items(AlarmEngine.all(app))
+        val folders = folders(app)
         val picked = chosen(app)
         val all = everything(mine, folders, app.picked, app.pickedFolders)
         val head = ui.hrow()
@@ -164,21 +184,30 @@ object Picking {
             app.render()
         }
         val some = app.picked.isNotEmpty() || app.pickedFolders.isNotEmpty()
-        val pinned = some && picked.folders.all { it.pinned } && picked.loose.all { it.pinned }
+        // A night of wake-ups is always pinned.
+        val pinFolders = picked.folders.filter { !isPlan(it) }
+        val pinAlarms = picked.loose.filter { !isPlan(it) }
+        val canPin = pinFolders.isNotEmpty() || pinAlarms.isNotEmpty()
+        val pinned = canPin && pinFolders.all { it.pinned } && pinAlarms.all { it.pinned }
         val first = ui.hrow(8)
         tile(first, R.drawable.ic_on, "Turn on", on = some) { switch(app, true) }
         tile(first, R.drawable.ic_off, "Turn off", on = some) { switch(app, false) }
-        tile(first, if (pinned) R.drawable.ic_pin else R.drawable.ic_pin_on, if (pinned) "Unpin" else "Pin", on = some) {
-            for (folder in picked.folders) Folders.save(app, folder.copy(pinned = !pinned))
-            for (a in picked.loose) AlarmEngine.setPinned(app, a.id, !pinned)
+        tile(first, if (pinned) R.drawable.ic_pin else R.drawable.ic_pin_on, if (pinned) "Unpin" else "Pin", on = canPin) {
+            for (folder in pinFolders) Folders.save(app, folder.copy(pinned = !pinned))
+            for (a in pinAlarms) AlarmEngine.setPinned(app, a.id, !pinned)
             done(app)
         }
         val second = ui.hrow(6)
         tile(second, R.drawable.ic_copy, "Copy", on = some) { copy(app, picked) }
         // A folder cannot go into a folder.
-        tile(second, R.drawable.ic_folder, "Folder", "Move to folder", on = some && app.pickedFolders.isEmpty()) { move(app, ui) }
+        tile(second, R.drawable.ic_folder, "Folder", "Move to folder", on = some && app.pickedFolders.isEmpty() && picked.loose.none { isPlan(it) }) { move(app, ui) }
         tile(second, R.drawable.ic_trash, "", "Delete", on = some) {
-            if (picked.inside.isEmpty()) delete(app, picked, false) else askDelete(app, ui, picked)
+            val nights = picked.inside.count { isPlan(it) }
+            when {
+                picked.inside.isEmpty() -> delete(app, picked, false)
+                nights == picked.inside.size -> ui.confirm("Delete ${count(nights, "wake-up alarm")}? Your saved loadout stays.", "Delete") { delete(app, picked, false) }
+                else -> askDelete(app, ui, picked)
+            }
         }
         Fonts.dress(panel)
     }
@@ -186,16 +215,17 @@ object Picking {
     private fun count(n: Int, word: String) = "$n $word" + if (n == 1) "" else "s"
 
     private fun copy(app: MainActivity, picked: Chosen) {
-        fun twin(a: Alarm, folder: String) = a.copy(
+        // A copy of a wake-up alarm is an ordinary alarm.
+        fun twin(a: Alarm, folder: String) = (if (isPlan(a)) a.copy(source = Alarm.SOURCE_REMINDER, role = "", group = "", label = "Reminder") else a).copy(
             id = "copy" + UUID.randomUUID().toString().take(8) + "@" + a.fireAt, folder = folder, snoozeCount = 0, ringingSince = 0L
         )
         for (f in picked.folders) {
-            val new = f.copy(id = UUID.randomUUID().toString().take(8), name = f.name + " copy")
+            val new = f.copy(id = UUID.randomUUID().toString().take(8), name = f.name + " copy", pinned = f.pinned && !isPlan(f))
             Folders.save(app, new)
             for (a in picked.inside.filter { it.folder == f.id }) AlarmEngine.put(app, twin(a, new.id))
         }
         // Only the rows he ticked, not every snoozed copy of them.
-        for (a in picked.loose.filter { it.id in app.picked }) AlarmEngine.put(app, twin(a, a.folder))
+        for (a in picked.loose.filter { it.id in app.picked }) AlarmEngine.put(app, twin(a, if (isPlan(a)) "" else a.folder))
         done(app)
     }
 
@@ -205,7 +235,7 @@ object Picking {
         val what = if (one) "the folder" else "the folders"
         val title = if (one) "Delete the folder \"${picked.folders[0].name}\"?" else "Delete ${picked.folders.size} folders?"
         ui.sheet(title) { d, _ ->
-            val inside = picked.inside.map { series(it) }.toSet().size
+            val inside = picked.inside.filter { !isPlan(it) }.map { series(it) }.toSet().size
             val its = if (inside == 1) "the alarm" else "the $inside alarms"
             button("Keep $its", true) {
                 d.dismiss()
@@ -219,13 +249,14 @@ object Picking {
         }
     }
 
-    /** Deletes what is picked; with [keep] the alarms of the picked folders stay, outside any folder. Undo stays for ten seconds. */
+    /** Deletes what is picked, wake-up alarms always with their night; with [keep] the alarms of the picked folders stay, outside any folder. Undo stays for ten seconds. */
     fun delete(app: MainActivity, picked: Chosen, keep: Boolean) {
-        val gone = if (keep) picked.loose else picked.alarms
+        val own = picked.inside.filter { !isPlan(it) }
+        val gone = (if (keep) picked.loose + (picked.inside - own.toSet()) else picked.alarms).map { if (isPlan(it)) it.copy(folder = "") else it }
         val ids = picked.folders.map { it.id }.toSet()
-        val moved = if (keep) picked.inside.groupBy { it.folder }.mapValues { (_, l) -> l.map { it.id }.toSet() } else emptyMap()
+        val moved = if (keep) own.groupBy { it.folder }.mapValues { (_, l) -> l.map { it.id }.toSet() } else emptyMap()
         val last = Undo(gone, Folders.all(app), ids, moved)
-        if (keep) AlarmEngine.setFolder(app, picked.inside.map { it.id }.toSet(), "")
+        if (keep) AlarmEngine.setFolder(app, own.map { it.id }.toSet(), "")
         AlarmEngine.remove(app, gone.map { it.id }.toSet())
         for (id in ids) Folders.delete(app, id)
         app.undo = last
@@ -249,7 +280,7 @@ object Picking {
 
     private fun switch(app: MainActivity, on: Boolean) {
         val picked = chosen(app)
-        for (f in picked.folders) AlarmEngine.switchFolder(app, f, on)
+        for (f in picked.folders) if (isPlan(f)) AlarmEngine.switchPlan(app, f.id, on) else AlarmEngine.switchFolder(app, f, on)
         for (a in picked.loose.filter { it.id in app.picked }) AlarmEngine.setEnabled(app, a.id, on)
         done(app)
     }

@@ -73,13 +73,20 @@ object AlarmEngine {
         sync(ctx)
     }
 
-    /** Swaps one night's plan for a new one. A ringing alarm is left alone. */
-    fun replaceGroup(ctx: Context, group: String, alarms: List<Alarm>) {
-        synchronized(lock) {
+    /**
+     * Adds one night's alarms as a group of their own and gives its name. [old] are groups to take away for it;
+     * a ringing alarm of theirs is left alone.
+     */
+    fun addGroup(ctx: Context, old: Set<String>, build: (taken: Set<String>) -> List<Alarm>): List<Alarm> {
+        val new = synchronized(lock) {
             val s = AlarmStore(ctx)
-            s.save(s.load().filter { it.group != group || it.ringing } + alarms)
+            val keep = s.load().filter { it.source != Alarm.SOURCE_PLAN || it.group !in old || it.ringing }
+            val new = build(keep.map { it.group }.toSet())
+            s.save(keep + new)
+            new
         }
         sync(ctx)
+        return new
     }
 
     /** Deletes waiting alarms. A ringing one can only be turned off from the alarm screen. */
@@ -239,7 +246,7 @@ object AlarmEngine {
     /** True once the coming morning has its alarms, or he said it gets none. */
     fun covered(ctx: Context, list: List<Alarm>, now: Long): Boolean {
         val morning = Planner.comingMorning(now)
-        return Prefs(ctx).skipMorning == morning || list.any { it.role == Planner.WAKE_FINAL && it.group == morning && it.enabled }
+        return Prefs(ctx).skipMorning == morning || list.any { it.role == Planner.WAKE_FINAL && Planner.sameDay(it.group, morning) && it.enabled }
     }
 
     fun answeredTomorrow(ctx: Context) {

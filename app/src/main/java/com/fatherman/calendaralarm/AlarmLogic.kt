@@ -170,8 +170,16 @@ object AlarmLogic {
     /** The switch of one night's wake-up alarms. Times that passed while it was off are gone, never moved to another day. */
     fun switchPlan(list: List<Alarm>, group: String, on: Boolean, now: Long): List<Alarm> {
         fun mine(a: Alarm) = a.source == Alarm.SOURCE_PLAN && a.group == group && !a.ringing
-        return list.filter { !(on && mine(it) && !it.enabled && it.fireAt <= now) }
-            .map { if (mine(it)) it.copy(enabled = on) else it }
+        val left = list.filter { !(on && mine(it) && !it.enabled && it.fireAt <= now) }
+        // Like a folder: on brings back just the ones that were on, or all of them if none is remembered.
+        val some = left.any { mine(it) && it.held }
+        return left.map {
+            when {
+                !mine(it) -> it
+                on -> it.copy(enabled = it.enabled || it.held || !some, held = false)
+                else -> it.copy(enabled = false, held = it.held || it.enabled)
+            }
+        }
     }
 
     /** Switched-off wake-up alarms whose time is over; nothing else would ever clear them. */

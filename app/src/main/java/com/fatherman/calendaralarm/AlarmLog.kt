@@ -27,7 +27,7 @@ object AlarmLog {
     }
 
     private fun planDay(a: Alarm): Long = try {
-        SimpleDateFormat("yyyy-M-d", Locale.US).parse(a.group.removePrefix("plan:"))!!.time
+        SimpleDateFormat("yyyy-M-d", Locale.US).parse(a.group.removePrefix("plan:").substringBefore('#'))!!.time
     } catch (_: Throwable) {
         a.fireAt
     }

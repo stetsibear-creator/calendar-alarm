@@ -115,6 +115,23 @@ class Prefs(context: Context) {
         sp.edit().putString("soundNames", all.toString()).apply()
     }
 
+    /** The name he gave one night's wake-up alarms, or "". Only that night's own, so old ones never pile up. */
+    fun planName(group: String): String = plans().optString(group)
+
+    private fun plans() = try {
+        org.json.JSONObject(sp.getString("planNames", "{}") ?: "{}")
+    } catch (_: Throwable) {
+        org.json.JSONObject()
+    }
+
+    /** [alive] are the nights that still have alarms. */
+    fun namePlan(group: String, name: String, alive: Set<String>) {
+        val all = plans()
+        for (k in all.keys().asSequence().toList()) if (k !in alive) all.remove(k)
+        if (name.isEmpty()) all.remove(group) else all.put(group, name)
+        sp.edit().putString("planNames", all.toString()).apply()
+    }
+
     /** The order he dragged the sounds into. */
     var soundOrder: List<String>
         get() = ids("soundOrder")
@@ -247,9 +264,15 @@ class Prefs(context: Context) {
         set(v) { sp.edit().putString("folders", v).apply() }
 
     /** The night last set: its group, its sleep time and its loadout. */
-    var countNight: String
-        get() = sp.getString("countNight", "") ?: ""
-        set(v) { sp.edit().putString("countNight", v).apply() }
+    fun nightLoadout(group: String): String? = nights().firstOrNull { it[0] == group }?.get(2)
+
+    private fun nights() = (sp.getString("countNight", "") ?: "").split(';').map { it.split('|') }.filter { it.size == 3 }
+
+    /** [alive] are the nights that still have alarms. */
+    fun noteNight(group: String, bedtime: Long, loadout: String, alive: Set<String>) {
+        val all = nights().filter { it[0] in alive && it[0] != group } + listOf(listOf(group, bedtime.toString(), loadout))
+        sp.edit().putString("countNight", all.joinToString(";") { it.joinToString("|") }).apply()
+    }
 
     var skipMorning: String
         get() = sp.getString("skipMorning", "") ?: ""

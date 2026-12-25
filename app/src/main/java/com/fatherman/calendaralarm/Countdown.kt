@@ -43,8 +43,8 @@ object Countdown {
             val alarms = AlarmStore(ctx).load()
             val next = next(alarms, now) { group ->
                 // The loadout noted when the night was set; an older night goes by the current one.
-                val noted = Prefs(ctx).countNight.split('|').takeIf { it.size == 3 && it[0] == group }
-                (Loadouts.all(ctx).firstOrNull { it.id == noted?.get(2) } ?: Loadouts.current(ctx)).countTo
+                val noted = Prefs(ctx).nightLoadout(group)
+                (Loadouts.all(ctx).firstOrNull { it.id == noted } ?: Loadouts.current(ctx)).countTo
             }
             if (next == null) {
                 am.cancel(again)

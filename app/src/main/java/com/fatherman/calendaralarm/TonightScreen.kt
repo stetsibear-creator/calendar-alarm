@@ -54,8 +54,10 @@ class TonightScreen(private val app: MainActivity) {
 
         val wake = Planner.wakeAt(l, ready, somewhere)
         val group = Planner.group(wake)
-        val waiting = saved.filter { it.group == group && !it.ringing }
-        val already = waiting.size
+        // The groups this day already has, by name.
+        val there = saved.filter { Picking.isPlan(it) && Planner.sameDay(it.group, group) && !it.ringing }.groupBy { it.group }
+        val names = there.map { (g, list) -> "\"" + Picking.night(app, g, list).name + "\"" }.joinToString(" and ")
+        val clash = if (there.size == 1) "There's already a $names alarm group for this day" else "There are already $names alarm groups for this day"
         val future = plan.filter { it.at > now }
         val past = plan.filter { it.at <= now }
 
@@ -73,10 +75,8 @@ class TonightScreen(private val app: MainActivity) {
                 app.render()
             }
             innerCard {
-                text(
-                    (if (already > 0) "What replacing would set" else "What will be set") + " (" + future.size + " alarms)",
-                    Theme.text, 16f, true
-                )
+                if (there.isNotEmpty()) text(clash, Theme.bad, 12f, true)
+                text("What will be set (" + future.size + " alarms)", Theme.text, 16f, true)
                 // Past ones stay in the list, with a red X over their time.
                 for (p in plan) {
                     val gone = p.at <= now
@@ -101,23 +101,40 @@ class TonightScreen(private val app: MainActivity) {
                     if (extras.isNotEmpty()) col.addView(row.label2(extras.joinToString(", "), 13f, Theme.dim))
                 }
             }
-            button(if (already > 0) "Replace the alarms for ${day.format(Date(wake))}" else "Set these ${future.size} alarms", true) {
-                val alarms = Planner.toAlarms(l, plan, System.currentTimeMillis())
-                prefs.countNight = "$group|${Planner.times(l, ready, somewhere).getValue(Planner.BEDTIME)}|${l.id}"
-                AlarmEngine.replaceGroup(app, group, alarms)
+            fun set(old: Set<String>) {
+                app.askedNight = ""
+                val new = AlarmEngine.addGroup(app, old) { taken ->
+                    val free = Planner.freeGroup(group, taken)
+                    val alive = taken + free
+                    // A deleted group of this day may have left its name behind.
+                    prefs.namePlan(free, "", alive)
+                    prefs.noteNight(free, Planner.times(l, ready, somewhere).getValue(Planner.BEDTIME), l.id, alive)
+                    Planner.toAlarms(l, plan, System.currentTimeMillis(), taken = taken)
+                }
                 // Tomorrow is now set, so it stops asking.
                 AlarmEngine.answeredTomorrow(app)
                 if (prefs.skipMorning.isNotEmpty()) prefs.skipMorning = ""
                 AlarmEngine.ensureTomorrow(app)
                 prefs.lastLoadout = l.id
-                app.toast("${alarms.size} alarms set")
+                app.toast("${new.size} alarms set")
                 app.render()
             }
-            if (already > 0) {
-                val same = waiting.filter { it.snoozeCount == 0 }.map { it.fireAt }.toSet() == future.map { it.at }.toSet()
-                if (waiting.none { it.enabled }) text("These alarms are switched off in the alarm list", Theme.warn, 16f, true)
-                else if (same) text("Saved", Theme.good)
-                else text("Not saved yet", Theme.warn, 16f, true)
+            // Asked about exactly this; anything changed since then asks anew.
+            val night = "$l|$ready|$somewhere|${there.keys}"
+            if (there.isEmpty() || app.askedNight != night) button("Set these ${future.size} alarms", true) {
+                if (there.isEmpty()) set(emptySet()) else {
+                    app.askedNight = night
+                    app.render()
+                }
+            } else {
+                val sure = button("$clash, are you sure?", true) { set(emptySet()) }
+                sure.background = pressable(outlined(Theme.bad, 16, style = Hex.POINTED), Theme.ink(Theme.bad))
+                sure.setTextColor(Theme.ink(Theme.bad))
+                button(if (there.size == 1) "Add it and remove $names" else "Add it and remove the other ${there.size}") { set(there.keys) }
+                wideButton(R.drawable.ic_close, "Cancel") {
+                    app.askedNight = ""
+                    app.render()
+                }
             }
         }
 
@@ -134,11 +151,11 @@ class TonightScreen(private val app: MainActivity) {
         if (c.get(java.util.Calendar.HOUR_OF_DAY) >= 12) c.add(java.util.Calendar.DAY_OF_MONTH, 1)
         val morningDay = day.format(c.time)
         val morning = Planner.comingMorning(System.currentTimeMillis())
-        val hasSet = saved.any { it.group == morning }
+        val hasSet = saved.any { Planner.sameDay(it.group, morning) }
         ui.wideButton(if (hasSet) R.drawable.ic_trash else R.drawable.ic_off,
             if (hasSet) "$morningDay wake-up alarms" else "No wake-up alarm $morningDay",
             if (hasSet) "Delete $morningDay's wake-up alarms" else "No wake-up alarm $morningDay, stop reminding me") {
-            val set = AlarmEngine.all(app).filter { it.group == morning }.map { it.id }.toSet()
+            val set = AlarmEngine.all(app).filter { Planner.sameDay(it.group, morning) }.map { it.id }.toSet()
             ui.confirm(
                 if (set.isEmpty()) "No wake-up alarm on $morningDay? \"${prefs.reminderName}\" stops asking."
                 else "Delete the ${set.size} alarms set for $morningDay morning? \"${prefs.reminderName}\" stops asking.",

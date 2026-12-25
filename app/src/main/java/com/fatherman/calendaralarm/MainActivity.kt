@@ -72,6 +72,9 @@ class MainActivity : Activity() {
     /** The loadout whose settings are showing on the Tonight screen. */
     var editingLoadout: String? = null
 
+    /** The night he was told already has alarms, waiting for his second tap. */
+    var askedNight = ""
+
     /** True while alarms are being selected, even with none ticked. */
     var picking = false
     /** Alarms and whole folders picked by tap and hold, and what was just deleted, for Undo. */

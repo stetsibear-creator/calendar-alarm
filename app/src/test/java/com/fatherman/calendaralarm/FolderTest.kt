@@ -64,6 +64,21 @@ class FolderTest {
         assertEquals(now + AlarmLogic.HOUR, on.first { it.id == "late" }.fireAt)
     }
 
+    @Test fun wakeUpsComeBackAsTheyWere() {
+        val list = listOf(plan("x", now + 1000), plan("y", now + 2000, on = false))
+        val off = AlarmLogic.switchPlan(list, "plan:x", false, now)
+        assertEquals(setOf("x"), AlarmLogic.switchPlan(off, "plan:x", true, now).on())
+        val none = list.map { it.copy(enabled = false) }
+        assertEquals(setOf("x", "y"), AlarmLogic.switchPlan(none, "plan:x", true, now).on())
+    }
+
+    @Test fun oneDayCanHaveSeveralGroups() {
+        assertEquals("plan:2027-1-1", Planner.freeGroup("plan:2027-1-1", setOf("", "plan:2027-1-12")))
+        assertEquals("plan:2027-1-1#3", Planner.freeGroup("plan:2027-1-1", setOf("plan:2027-1-1", "plan:2027-1-1#2")))
+        assertTrue(Planner.sameDay("plan:2027-1-1#2", "plan:2027-1-1"))
+        assertFalse(Planner.sameDay("plan:2027-1-12", "plan:2027-1-1"))
+    }
+
     @Test fun onlySwitchedOffPastWakeUpsAreCleared() {
         assertTrue(AlarmLogic.stalePlan(plan("a", now - 1, on = false), now))
         assertFalse(AlarmLogic.stalePlan(plan("a", now - 1), now))

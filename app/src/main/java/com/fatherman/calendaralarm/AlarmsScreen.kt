@@ -24,10 +24,10 @@ class AlarmsScreen(private val app: MainActivity) {
 
         val mine = Picking.mine(waiting)
             .sortedWith(compareBy({ !it.pinned }, { AlarmLogic.clockMinutes(it) }, { it.fireAt }))
-        app.picked.retainAll(mine.map { it.id }.toSet())
+        app.picked.retainAll(Picking.items(waiting).map { it.id }.toSet())
         val folders = Folders.all(app)
         val known = folders.map { it.id }.toSet()
-        app.pickedFolders.retainAll(known)
+        app.pickedFolders.retainAll(known + waiting.filter { Picking.isPlan(it) }.map { it.group })
         if (mine.isEmpty() && folders.isEmpty()) ui.empty(R.drawable.ic_tab_alarm, "No alarms yet")
         for (pinned in listOf(true, false)) {
             for (f in folders) if (f.pinned == pinned) folder(ui, f, mine.filter { it.folder == f.id })
@@ -66,8 +66,9 @@ class AlarmsScreen(private val app: MainActivity) {
         onHold: (() -> Unit)?, ticked: Boolean, end: Ui.(LinearLayout) -> Unit, tools: (Ui.() -> Unit)?, inside: (Ui.() -> Unit)?
     ) {
         val isOpen = key in app.open
+        // Tonight's own has the color of the other pinned ones, and a border just a little wider than a folder's.
         val line = if (auto) Theme.thickLine else Theme.line
-        val wide = ui.dp(if (auto) 4 else 2)
+        val wide = Math.round(ui.act.resources.displayMetrics.density * if (auto) 2.3f else 2f)
         fun face(style: Int = Hex.CUT) = ui.rounded(Theme.surface, 24, style).apply { setStroke(wide, line) }
         fun front() = face().apply { if (ticked) setStroke(ui.dp(4), Theme.accent) }
         val whole = LinearLayout(ui.act)
@@ -134,43 +135,46 @@ class AlarmsScreen(private val app: MainActivity) {
             LinearLayout.LayoutParams(dp(52), dp(42)).also { it.marginEnd = dp(8) })
     }
 
-    /** One night's alarms from Tonight, always right under Tonight and the reminder. */
+    /** One night's alarms from Tonight: a folder like any other, but always pinned right under Tonight and the reminder. */
     private fun wakeUps(ui: Ui, key: String, list: List<Alarm>) {
+        val f = Picking.night(app, key, list)
+        val inside = list.map { it.copy(folder = key) }
         val wake = list.firstOrNull { it.role == Planner.WAKE_FINAL } ?: list.last()
         val on = list.any { it.enabled }
-        val date = day.format(Date(wake.fireAt))
-        val title = "Wake-up $date"
-        val under = if (!on) "Off" else if (wake.role == Planner.WAKE_FINAL) "Up at " + time.format(Date(wake.fireAt)) else "On"
-        group(ui, true, key, "Wake-up $date", under, list.size, if (on) wake.fireAt else null, null, false, { r ->
-            r.addView(bareSwitch(on, "$title on or off") {
+        val picked = list.count { it.id in app.picked }
+        val under = when {
+            picked > 0 -> "$picked of ${list.size} selected"
+            !on -> "Off"
+            wake.role == Planner.WAKE_FINAL -> "Up at " + time.format(Date(wake.fireAt))
+            else -> "On"
+        }
+        val ticked = app.picking && key in app.pickedFolders
+        group(ui, true, key, f.name, under, list.size, if (on) wake.fireAt else null, { Picking.toggleFolder(app, key) }, ticked, { r ->
+            if (app.picking) {
+                tick(r, ticked)
+                r.contentDescription = f.name + if (ticked) ", selected" else ", not selected"
+                return@group
+            }
+            r.addView(bareSwitch(on, f.name + " on or off") {
                 AlarmEngine.switchPlan(app, key, it)
                 app.render()
             })
         }, {
-            small(hrow(6), R.drawable.ic_trash, "Delete folder") {
-                confirm("Delete the ${list.size} alarms of this wake-up? Your saved loadout stays.", "Delete") {
-                    AlarmEngine.remove(app, list.map { it.id }.toSet())
-                    app.render()
+            if (!app.picking) {
+                val r = hrow(6)
+                small(r, R.drawable.ic_edit, "Rename folder") {
+                    askText("Folder name", f.name) { new ->
+                        prefs.namePlan(key, new, AlarmEngine.all(app).map { it.group }.toSet())
+                        app.render()
+                    }
+                }
+                small(r, R.drawable.ic_trash, "Delete folder") {
+                    confirm("Delete the ${list.size} alarms of this wake-up? Your saved loadout stays.", "Delete") {
+                        Picking.delete(app, Picking.Chosen(listOf(f), inside, emptyList()), false)
+                    }
                 }
             }
-        }, { for (a in list) planRow(this, a, "Wake-up $date") })
-    }
-
-    /** One of a night's alarms: its own switch, and a tap asks to delete it. */
-    private fun planRow(ui: Ui, a: Alarm, tag: String) = ui.card(7) {
-        tag(this, tag, a)
-        val r = hrow()
-        val col = vcolumn(r)
-        clockLine(this, col, a, false)
-        col.addView(label2(a.title, 13f, Theme.dim).also {
-            it.maxLines = 1
-            it.ellipsize = android.text.TextUtils.TruncateAt.END
-        })
-        r.addView(bareSwitch(a.enabled, a.title + " on or off") {
-            AlarmEngine.setEnabled(app, a.id, it)
-            app.render()
-        })
-        box.setOnClickListener { askDelete(this, a) }
+        }, { for (a in inside) row(this, a, f.name) })
     }
 
     /** The folder's name in tiny words at the top of each alarm in it. */
@@ -306,7 +310,8 @@ class AlarmsScreen(private val app: MainActivity) {
             if (on) box.background = rounded(Theme.surface, 24).apply { setStroke(dp(4), Theme.accent) }
             r.contentDescription = a.title + if (on) ", selected" else ", not selected"
         } else {
-            r.addView(iconButton(
+            // A pin would mean nothing inside a night of wake-ups.
+            if (!Picking.isPlan(a)) r.addView(iconButton(
                 if (a.pinned) R.drawable.ic_pin_on else R.drawable.ic_pin,
                 (if (a.pinned) "Unpin " else "Pin ") + a.title, if (a.pinned) Theme.accent else Theme.dim
             ) {
@@ -460,8 +465,10 @@ class AlarmsScreen(private val app: MainActivity) {
             }
             timeWheels(minutes) { minutes = it; told() }
             field(name, "Alarm title...").addTextChangedListener(afterText { name = it })
-            label("REPEAT")
-            chips(listOf("once" to "Once", "daily" to "Every day", "days" to "Chosen days", "weekly" to "Weekly"), repeat) {
+            val plan = old != null && Picking.isPlan(old)
+            // A wake-up alarm belongs to its one night.
+            if (!plan) label("REPEAT")
+            if (!plan) chips(listOf("once" to "Once", "daily" to "Every day", "days" to "Chosen days", "weekly" to "Weekly"), repeat) {
                 repeat = it
                 redraw()
             }
@@ -469,7 +476,7 @@ class AlarmsScreen(private val app: MainActivity) {
                 days = days xor bit
                 redraw()
             }
-            if (repeat == "once" || repeat == "weekly") {
+            if (!plan && (repeat == "once" || repeat == "weekly")) {
                 dateShown = setting("Date", "Today") {
                     askDate(AlarmLogic.ringsAt(System.currentTimeMillis(), minutes, date)) {
                         date = it
@@ -484,6 +491,18 @@ class AlarmsScreen(private val app: MainActivity) {
                 read = r
             }
             fun save() {
+                if (plan) {
+                    val at = AlarmLogic.ringsAt(System.currentTimeMillis(), minutes, date)
+                    d.dismiss()
+                    // The same alarm of the same night, only changed.
+                    AlarmEngine.put(app, old!!.copy(
+                        title = name.ifBlank { old.title }, fireAt = at, eventStart = at, puzzle = puzzle, read = read, ring = ring,
+                        folder = "", enabled = true, snoozeCount = 0
+                    ))
+                    app.toast("Alarm set for " + dayText(at) + " " + time.format(Date(at)))
+                    app.render()
+                    return
+                }
                 val alarm = make(name.ifBlank { "Alarm" }, minutes, date, repeat, days and 127, puzzle, read)
                     ?.copy(ring = ring, pinned = old?.pinned ?: false, folder = old?.folder ?: "")
                 if (alarm == null) app.toast(if (repeat == "days") "Pick at least one day" else "That time is already past")

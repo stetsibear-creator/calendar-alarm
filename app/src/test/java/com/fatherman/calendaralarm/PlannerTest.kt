@@ -268,7 +268,7 @@ class FadeTest {
         fun a(role: String, at: Long, ringing: Boolean = false, snoozed: Int = 0) =
             Alarm("p:$role$at", Alarm.SOURCE_PLAN, role, "", at, at, group = "plan:1", role = role, ringing = ringing, snoozeCount = snoozed)
         val all = listOf(a(Planner.BED_WARN, 5_000), a(Planner.BED_WIND, 10_000), a(Planner.BEDTIME, 20_000), a("wake", 30_000), a(Planner.WAKE_FINAL, 40_000))
-        val picks = load.countTo
+        val picks = Loadout("x", "X").countTo
         fun next(list: List<Alarm>, now: Long, p: Set<String> = picks) = Countdown.next(list, now) { p }?.role
         assertEquals(Planner.BED_WIND, next(all, 0))
         assertEquals(Planner.BEDTIME, next(all, 10_000))
