@@ -235,7 +235,7 @@ fun Ui.badge(at: Long, calendar: Boolean = false, color: Int? = null): TextView 
             t.text = "\u23F1 $count $unit"
             t.contentDescription = "Rings in $count $word"
             if (color != null) {
-                t.setTextColor(color)
+                t.setTextColor(if (at - now < 24 * AlarmLogic.HOUR) color else Theme.bad)
                 if (at <= now) t.visibility = android.view.View.GONE
             } else if (!calendar) t.setTextColor(if (at - now < 24 * AlarmLogic.HOUR) Theme.good else Theme.bad)
             t.removeCallbacks(this)
