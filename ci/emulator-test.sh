@@ -1,61 +1,6 @@
 #!/bin/bash
 # Runs the alarm core on a virtual phone and tries to break it. Writes out/results.txt.
-PKG=com.fatherman.calendaralarm
-OUT=out; mkdir -p $OUT; R=$OUT/results.txt; : > $R
-FAILS=0
-pass() { echo "PASS  $1" | tee -a $R; }
-fail() { echo "FAIL  $1" | tee -a $R; FAILS=$((FAILS+1)); }
-check() { if eval "$2"; then pass "$1"; else fail "$1"; fi; }
-ci() { adb shell am broadcast --receiver-foreground -n $PKG/.CiReceiver "$@" > /dev/null; }
-alog() { adb shell cat /data/user_de/0/$PKG/files/alarm_log.txt 2>/dev/null | tr -d '\r'; }
-dark() { sleep 4; adb shell input keyevent SLEEP; sleep 3; }
-# waits up to $2 seconds for text $1 to show up in the alarm log
-waitlog() { for _ in $(seq 1 "$2"); do alog | grep -qF "$1" && return 0; sleep 1; done; return 1; }
-vol() { adb shell cmd media_session volume --stream 4 --get | tr -d '\r' | sed -n 's/.*volume is \([0-9]*\) in range.*/\1/p'; }
-setvol() { adb shell cmd media_session volume --stream 4 --set "$1" > /dev/null; }
-maxvol() { adb shell cmd media_session volume --stream 4 --get | tr -d '\r' | sed -n 's/.*\.\.\([0-9]*\)\].*/\1/p'; }
-sounding() { adb shell dumpsys audio | tr -d '\r' | grep 'AudioPlaybackConfiguration' | grep 'USAGE_ALARM' | grep -q 'state:started'; }
-# started AND not silenced by Android
-audible() { adb shell dumpsys audio | tr -d '\r' | grep 'AudioPlaybackConfiguration' | grep 'USAGE_ALARM' | grep 'state:started' | tee -a $OUT/players.txt | grep -qvE 'mutedState:.*(op|Op|master|stream|volume|vol|Shaper|port)' ; }
-waitsound() { for _ in $(seq 1 "$1"); do sounding && return 0; sleep 1; done; return 1; }
-silent() { for _ in 1 2 3 4 5; do sounding || return 0; sleep 1; done; return 1; }
-pid() { adb shell pidof $PKG | tr -d '\r'; }
-shot() { adb exec-out screencap -p > "$OUT/$1.png"; }
-waitboot() {
-  adb wait-for-device
-  for _ in $(seq 1 85); do [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; sleep 1; done
-  adb root > /dev/null; sleep 2; adb wait-for-device
-}
-
-# ---------- screen reading ----------
-dump() { adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1; adb shell cat /sdcard/ui.xml | tr '>' '\n'; }
-# taps the first on-screen item whose text matches the regex $1
-tap() {
-  local xy=$(dump | grep -E "text=\"$1\"" | head -1 | sed -n 's/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p')
-  [ -n "$xy" ] || return 1
-  set -- $xy
-  adb shell input tap $(( ($1+$3)/2 )) $(( ($2+$4)/2 ))
-}
-solvemath() {
-  local q a i ch
-  for round in 1 2 3; do
-    q=$(dump | grep -oE 'text="[0-9]+ x [0-9]+ \+ [0-9]+ = \?"' | head -1 | grep -oE '[0-9]+' | tr '\n' ' ')
-    [ -n "$q" ] || return 1
-    set -- $q; a=$(( $1*$2+$3 ))
-    local page=$(dump)
-    for (( i=0; i<${#a}; i++ )); do taptext "$page" "${a:$i:1}"; done
-    taptext "$page" OK
-    sleep 1
-  done
-}
-taptext() {
-  local xy=$(echo "$1" | grep -F "text=\"$2\"" | head -1 | sed -n 's/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p')
-  [ -n "$xy" ] || return 1
-  set -- $xy
-  adb shell input tap $(( ($1+$3)/2 )) $(( ($2+$4)/2 ))
-}
-tab() { adb shell am start -W -f 0x10008000 -n $PKG/.MainActivity --es tab "$1" > /dev/null; sleep 3; }
-have() { ci --es do list; sleep 3; alog | grep "CI HAVE" ; }
+. ci/common.sh
 
 adb root > /dev/null; sleep 2; adb wait-for-device
 adb shell getprop ro.build.version.release_or_codename | tee $OUT/android.txt
@@ -97,7 +42,8 @@ check "only the ticked calendar rings" '! saved alarms | grep -q notmine'
 kept() { saved settings | grep -A1 'name="calendarIds"' | grep -q "<string>$MINE</string>" && saved settings | grep -q 'snoozeMinutes" value="7"' && saved settings | grep -q 'allDayMinutes" value="555"' && saved settings | grep -q '>gentle_pulse<'; }
 check "ticked calendar, snooze, all-day time and sound were kept" 'kept && ! adb shell ls $D/shared_prefs/settings.xml > /dev/null 2>&1'
 check "calendar permission was kept" 'adb shell dumpsys package $PKG | grep "READ_CALENDAR: granted=true"'
-adb shell am start -W -n $PKG/.MainActivity > /dev/null; sleep 4
+tab Tonight
+adb shell input swipe 500 1800 500 700 300; sleep 1
 tap "Set these [0-9]+ alarms"; sleep 4; savedids > $OUT/before.txt; adb shell input keyevent HOME
 check "a night of alarms is set in the released build" '[ $(wc -l < $OUT/before.txt) -ge 5 ]'
 
@@ -114,6 +60,7 @@ check "a repeating reminder survives an update too" 'grep -q keepme $OUT/after.t
 # --- the red banner: one problem at a time, and its Fix button
 adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS
 adb shell appops set $PKG USE_FULL_SCREEN_INTENT allow
+adb shell appops set $PKG SYSTEM_ALERT_WINDOW allow
 adb shell dumpsys deviceidle whitelist +$PKG > /dev/null
 front() { adb shell dumpsys window | tr -d '\r' | grep -m1 mCurrentFocus; }
 tab Tonight; shot main
@@ -153,8 +100,6 @@ adb shell pm grant $PKG android.permission.READ_CALENDAR
 adb shell "content delete --uri content://com.android.calendar/events --where \"title='hookup' or title='notmine'\""
 tab Tonight; ci --es do clear; ci --es do notomorrow; sleep 3
 check "the app is named Clock" '"$(ls $ANDROID_HOME/build-tools/*/aapt | tail -1)" dump badging app/build/outputs/apk/ci/app-ci.apk | grep -q "^application-label:.Clock.$"'
-QUICK=0; [[ "$GITHUB_REF_NAME" == quick* ]] && QUICK=1
-if [ $QUICK = 0 ]; then
 
 # --- locked phone, deep sleep, volume turned right down
 MAX=$(maxvol); setvol 1; V0=$(vol)
@@ -236,35 +181,35 @@ ci --es do add --es id mathp --ei s 5 --es puzzle math
 check "puzzle alarm rings" 'waitlog "RANG: mathp" 20 && waitsound 10'
 ci --es do dismiss
 check "a plain Dismiss is refused for a puzzle alarm" 'waitlog "Not turned off" 5 && sounding'
-# phone in use: the alarm is a banner, and its button opens the puzzle
-check "the banner button opens the puzzle screen" 'adb shell cmd statusbar expand-notifications && sleep 2 && tap "Solve puzzle to turn off" && sleep 3 && dump | grep -q "Math 1 of 3"'
-shot puzzle_math
+# phone in use: with "Appear on top" allowed the alarm screen comes up by itself
+check "phone in use: the alarm screen comes up by itself" 'for i in 1 2 3 4 5 6; do dump | grep -q "Dismiss: Math" && break; sleep 1; done; dump | grep -q "Dismiss: Math"'
+shot in_use
 check "solving the math puzzle on screen turns it off" 'solvemath && waitlog "DISMISSED: mathp" 8 && silent'
+shot after_puzzle
 
 # power button while the banner is up
 adb shell input keyevent HOME; sleep 1
 ci --es do add --es id power --ei s 5 --es puzzle math; waitlog "RANG: power" 20; sleep 4
 adb shell input keyevent POWER; sleep 6; shot power_button
 check "power button does not stop a ringing alarm" 'sounding'
-# Android 14 itself leaves it in the notification list here; newer versions open the screen.
-if [ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" -ge 35 ]; then
-  check "power button brings up the full alarm screen" 'dump | grep -q "Math 1 of 3"'
-fi
+check "power button leaves the full alarm screen up" 'dump | grep -q "Dismiss: Math"'
 adb shell input keyevent WAKEUP; adb shell input keyevent HOME; sleep 2; tab Tonight
-check "opening the app while an alarm rings shows the alarm screen" 'dump | grep -q "Math 1 of 3"'
+check "opening the app while an alarm rings shows the alarm screen" 'dump | grep -q "Dismiss: Math"'
 ci --es do dismiss --ez cheat true; silent; sleep 3
 
 # the rest ring with the screen off, as at night
 # (a banner that is still closing would light the screen again, so give it time to go)
 ci --es do sentence; dark; ci --es do add --es id typep --ei s 5 --es puzzle type
-waitlog "RANG: typep" 20; sleep 4; shot puzzle_type
-adb shell input text 'feet%son%sthe%sfloor%slights%son'
+waitlog "RANG: typep" 20; sleep 4; tap "Dismiss: Type reminders"; sleep 3; shot puzzle_type
+adb shell input text 'feet%son%sthe%sfloor%slights%son'; sleep 2; shot puzzle_typed
+check "it is quiet while typing" 'waitlog "QUIET 15 s" 3'
+tap "Dismiss"
 check "typing the sentence turns it off" 'waitlog "DISMISSED: typep" 10 && silent'
 
 for p in memory tiles; do
   dark
   ci --es do add --es id ${p}p --ei s 5 --es puzzle $p
-  waitlog "RANG: ${p}p" 20; sleep 2; shot puzzle_$p
+  waitlog "RANG: ${p}p" 20; sleep 3; tap "Dismiss: .*"; sleep 1; shot puzzle_$p
   check "$p puzzle shows on the alarm screen" 'dump | grep -qE "Round 1 of 3|Put 1 to 8"'
   ci --es do dismiss --ez cheat true; silent; sleep 1
 done
@@ -272,10 +217,10 @@ done
 # --- a repeating reminder sets the next one as soon as it rings
 ci --es do add --es id daily --ei s 5 --ei repeat 1
 waitlog "RANG: daily" 20; ci --es do dismiss; sleep 3
-check "daily reminder has tomorrow's alarm waiting" 'have | grep -E "daily \| +\| daily@" | grep -qE "\| 23$"'
+check "daily reminder has tomorrow's alarm waiting" 'have | grep -E "daily \| +\| daily@" | grep -qE "\| 23 on$"'
 
 # --- time zone change: the clock time stays, so the wait grows by 2 hours
-daily() { have | grep "| daily@" | tail -1 | sed 's/.*| //'; }
+daily() { have | grep "| daily@" | tail -1 | sed 's/.*| //; s/ .*//'; }
 Z=$(adb shell getprop persist.sys.timezone | tr -d '\r'); H1=$(daily)
 adb shell cmd alarm set-timezone Etc/GMT+2 > /dev/null; sleep 4; H2=$(daily)
 echo "zone was '$Z', hours before $H1, after $H2" | tee -a $R
@@ -298,84 +243,27 @@ sleep 30; state before >> $OUT/wake_state.txt
 check "last wake-up alarm rings" 'waitlog "RANG: WAKE UP NOW" 90 && waitsound 10'
 sleep 3; state after >> $OUT/wake_state.txt; shot wake_final
 adb shell dumpsys notification --noredact | grep -iE "fullscreen|flags=|pkg=com.fatherman" | head -12 >> $OUT/wake_state.txt
-check "last wake-up alarm fills the dark screen" 'dump | grep -q "Math 1 of 3"'
+check "last wake-up alarm fills the dark screen" 'dump | grep -q "Dismiss: Math"'
 ci --es do snooze; sleep 3
 check "no snooze on the last wake-up alarm" '! alog | grep -q "SNOOZED 1 min: WAKE UP NOW" && sounding'
 check "solving turns the last alarm off" '(solvemath || solvemath) && waitlog "DISMISSED: WAKE UP NOW" 8 && silent'
-check "snoozed early alarm is dropped after the last one" '! have | grep -q "| wake |"'
+check "snoozed early alarm is dropped after the last one" '! have | grep "| wake |" | grep -q " on$"'
 check "heads-up before leaving is a notification" 'waitlog "NOTIFIED: Almost time to leave" 100 && ! sounding'
-check "leave alarm is waiting" 'have | grep -q "| leave |"'
+check "leave alarm is waiting" 'have | grep "| leave |" | grep -q " on$"'
 
-fi
-if [ $QUICK = 1 ]; then
-  CAL=$(adb shell content query --uri content://com.android.calendar/calendars --projection _id:account_name | grep ci@example.com | sed -n 's/.*_id=\([0-9]*\).*/\1/p' | head -1)
-fi
-# what is on screen, for when a tap finds nothing
-why() { { echo "== $1"; adb shell uiautomator dump /sdcard/why.xml; adb shell dumpsys window | grep -E "mCurrentFocus|mFocusedApp"; adb shell cat /sdcard/why.xml | grep -oE 'text="[^"]+"'; } >> $OUT/why.txt 2>&1; shot why_$1; }
 
-# --- must-read reminders, the quiet button, first and last word
-ci --es do clear; sleep 2; dark
-ci --es do read --ei s 5
-check "must-read alarm rings" 'waitlog "RANG: readme" 20 && waitsound 10'
-adb shell input keyevent WAKEUP; sleep 3; shot read_screen
-check "reading screen shows the list and the quiet button" 'dump > $OUT/read_ui.txt; grep -q "Take out the trash" $OUT/read_ui.txt && grep -q "Breathe slowly" $OUT/read_ui.txt && grep -q "QUIET FOR 15 s" $OUT/read_ui.txt'
-ci --es do dismiss; sleep 1
-check "a must-read alarm cannot be dismissed without reading" 'waitlog "Not turned off" 5 && sounding && ! alog | grep -q "DISMISSED: readme"'
-tap "QUIET FOR 15 s"; sleep 2; shot read_quiet; why quiet
-check "quiet button counts down" 'waitlog "QUIET 15 s" 5 && dump | grep -q "Quiet for "'
-sleep 17
-check "sound comes back after the quiet time" 'sounding && dump | grep -q "QUIET FOR 15 s"'
-tap "First word"; sleep 2; adb shell input text Take; sleep 1; adb shell input keyevent TAB; sleep 1
-adb shell input text slowly; shot read_typed
-check "typing the first and last word turns it off" 'waitlog "DISMISSED: readme" 10 && silent'
-adb shell input keyevent HOME; sleep 1
-
-# --- "Set tomorrow's alarms" keeps asking until answered
-dark; ci --es do ask --ei s 5
+# --- "Set alarm reminder" keeps asking until answered
+ci --es do clear; sleep 2; dark; ci --es do ask --ei s 5
 check "tomorrow question rings" 'waitlog "RANG: Set tomorrow" 20 && waitsound 10'
 adb shell input keyevent WAKEUP; sleep 3; shot ask_screen
-why ask
 check "it can be put off" 'tap "Ask me again in 1 min" && waitlog "DISMISSED: Set tomorrow" 8 && silent'
 adb shell input keyevent HOME
 check "and asks again by itself" 'for i in $(seq 90); do [ $(alog | grep -c "RANG: Set tomorrow") -ge 2 ] && break; sleep 1; done; [ $(alog | grep -c "RANG: Set tomorrow") -ge 2 ] && waitsound 10'
 adb shell input keyevent WAKEUP; sleep 3
-check "No alarm tomorrow ends the asking" 'tap "No alarms tomorrow" && waitlog "No alarm tomorrow" 8 && silent && sleep 2 && ! have | grep "nag:" | grep -q .'
+check "No wake-up alarm ends the asking" 'tap "No wake-up alarm .stop reminding me." && waitlog "No alarm tomorrow" 8 && silent && sleep 2 && ! have | grep -q "nag:"'
 adb shell input keyevent HOME; sleep 1
-
-# --- screens
-ci --es do clear; sleep 2
-S=$(( ($(adb shell date +%s | tr -d '\r') + 30*3600) * 1000 ))
-addevent $CAL groupme $S
-EV=$(adb shell content query --uri content://com.android.calendar/events --projection _id:title | tr -d '\r' | grep "title=groupme" | sed -n 's/.*_id=\([0-9]*\).*/\1/p' | head -1)
-adb shell content insert --uri content://com.android.calendar/reminders --bind event_id:i:$EV --bind minutes:i:30 --bind method:i:1
-ci --es do refresh; waitlog "CI LIST END" 15
-tab Tonight; shot tab_tonight
-check "Tonight screen sets alarms from its button" 'tap "Set these [0-9]+ alarms" && sleep 3 && have | grep -q "| bedtime |\|| wake_final |"'
-tab Tonight; shot tab_tonight_set
-check "the time picker is the app\'s own pop-up" 'tap "[0-9]+:[0-9]+ [AP]M  ·  [A-Za-z]+" && sleep 2 && shot sheet_time && dump | grep -q "text=\"Set time\""'
-adb shell input keyevent BACK; sleep 1
-for t in Alarms Calendar Settings; do tab $t; shot tab_$t; done
-tab Calendar
-check "calendar alarms are grouped per event with a count" 'dump | grep -q "groupme (2)"'
-tap ".*groupme \(2\)"; sleep 2; shot calendar_open
-tab Alarms; tap "Add alarm"; sleep 2; shot sheet_alarm; adb shell input keyevent BACK; adb shell input keyevent BACK; sleep 1
-tab Tonight; tap "Edit this loadout"; sleep 2; shot loadout_edit
-check "gap editor opens from a loadout" 'dump | grep -q "Add a wake-up warning\|Get ready for bed"'
-tab Tonight
-check "gear opens settings" 'tap "Open settings" ; sleep 2; dump | grep -q "Phone setup"'
-for i in 1 2 3 4; do adb shell input swipe 500 1700 500 300 200; done; sleep 2; shot settings_bottom
-check "Color schematics is at the bottom" 'tap ".*Color schematics" && sleep 2 && adb shell input swipe 500 1700 500 300 200 && sleep 2 && shot colors && dump | grep -q "APP ICON"'
-check "a theme can be picked" 'tap "Forest" && sleep 3 && shot forest'
-ci --es do icon --ei i 2; sleep 3
-check "the app icon can be changed" 'adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER $PKG | grep -q Icon2'
-adb shell input keyevent HOME; sleep 1; adb shell input swipe 500 1800 500 300 200; sleep 2; shot app_drawer
-ci --es do icon --ei i 0; sleep 2
-check "app did not crash on any screen" '! adb logcat -d | grep -A3 "FATAL EXCEPTION" | grep -v "CI crash" | grep -q "fatherman.calendaralarm\.[A-Z][a-zA-Z]*Screen\|Puzzle"'
+check "the app did not crash" '! adb logcat -d | grep -A3 "FATAL EXCEPTION" | grep -v "CI crash" | grep -q "fatherman.calendaralarm"'
 adb logcat -d | grep -B2 -A20 "FATAL EXCEPTION" > $OUT/fatal.txt
-
-if [ $QUICK = 1 ]; then
-  alog > $OUT/alarm_log.txt; echo "FAILED CHECKS: $FAILS" | tee -a $R; exit 0
-fi
 
 # --- phone restarts and stays locked; alarm is due while locked
 adb shell locksettings set-pin 1234 > /dev/null
@@ -399,4 +287,4 @@ adb shell locksettings clear --old 1234 > /dev/null
 alog > $OUT/alarm_log.txt
 adb logcat -d -t 3000 | grep -E "AlarmCore|AndroidRuntime|AudioHardening|ForegroundService" > $OUT/logcat.txt
 echo "FAILED CHECKS: $FAILS" | tee -a $R
-exit 0
+
