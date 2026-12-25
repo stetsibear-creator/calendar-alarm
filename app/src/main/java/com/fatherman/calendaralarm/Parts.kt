@@ -234,8 +234,12 @@ fun Ui.badge(at: Long, calendar: Boolean = false, color: Int? = null): TextView 
                 seconds > 86_400L -> Triple(String.format(java.util.Locale.getDefault(), "%.1f", seconds / 86_400.0), "days", "days")
                 else -> Triple(AlarmLogic.hoursUntil(now, at).toString(), "h", "hours")
             }
-            t.text = "\u23F1 $count $unit"
-            t.contentDescription = "Rings in $count $word"
+            val words = "\u23F1 $count $unit"
+            // The same words again would still make Android measure the whole list anew.
+            if (t.text.toString() != words) {
+                t.text = words
+                t.contentDescription = "Rings in $count $word"
+            }
             if (color != null) {
                 t.setTextColor(if (at - now < 24 * AlarmLogic.HOUR) color else Theme.bad)
                 if (at <= now) t.visibility = android.view.View.GONE

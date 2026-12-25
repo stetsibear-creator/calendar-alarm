@@ -43,6 +43,7 @@ class PlaysAsSetTest {
         val c = ShadowCameraCharacteristics.newCameraCharacteristics()
         shadowOf(c).set(CameraCharacteristics.FLASH_INFO_AVAILABLE, true)
         shadowOf(camera).addCamera("0", c)
+        camera.setTorchMode("0", false)
         audio.setStreamVolume(AudioManager.STREAM_ALARM, 2, 0)
         Alexa.save(app, Music("song", "Song", "https://a.b/1"))
         Prefs(app).nagMinutes = 30
