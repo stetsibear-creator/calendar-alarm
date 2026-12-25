@@ -216,9 +216,9 @@ class AlarmsScreen(private val app: MainActivity) {
         val under = when {
             picked > 0 -> "$picked of ${list.size} selected"
             !on -> "Off"
-            wake.enabled -> (if (bed == null) "" else "Bedtime " + time.format(Date(bed)) + " \u00B7 ") + "Up at " + time.format(Date(wake.fireAt))
-            // The wake-up itself is over or off: what still comes is named instead.
-            else -> list.filter { it.enabled }.minByOrNull { it.fireAt }!!.let { it.title + " at " + time.format(Date(it.fireAt)) }
+            // The last one that will ring, by its own name.
+            else -> (if (bed == null) "" else "Bedtime " + time.format(Date(bed)) + " \u00B7 ") +
+                list.filter { it.enabled }.maxByOrNull { it.fireAt }!!.let { it.title + " at " + time.format(Date(it.fireAt)) }
         }
         val ahead = if (wake.enabled) wake.fireAt else list.filter { it.enabled }.minOfOrNull { it.fireAt }
         val ticked = app.picking && key in app.pickedFolders
