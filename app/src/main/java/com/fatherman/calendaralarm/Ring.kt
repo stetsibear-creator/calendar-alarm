@@ -93,7 +93,10 @@ data class Ring(
                 "slow" -> blink(500, 500)
                 "fast" -> blink(170, 170)
                 "double" -> blink(170, 170) + blink(170, 900)
-                "beacon" -> blink(200, 1800)
+                // Swells up and dies down in 0.2 s each instead of jumping. Squared, because an eye sees the first bit of light most.
+                "beacon" -> (1..4).map { it / 5f * it / 5f }.let { up ->
+                    up.map { Beat(it, 50) } + Beat(1f, 200) + up.reversed().map { Beat(it, 50) } + Beat(0f, 1400)
+                }
                 // Three short, three long, three short.
                 "sos" -> List(3) { blink(170, 200) }.flatten() + Beat(0f, 250) + List(3) { blink(520, 200) }.flatten() +
                     Beat(0f, 250) + List(3) { blink(170, 200) }.flatten() + Beat(0f, 1300)
