@@ -30,6 +30,7 @@ class ScreenShots {
             View.MeasureSpec.makeMeasureSpec(high, View.MeasureSpec.EXACTLY)
         )
         v.layout(0, 0, 768, high)
+        if (v.isAttachedToWindow) v.viewTreeObserver.dispatchOnPreDraw()
         val b = Bitmap.createBitmap(768, high, Bitmap.Config.ARGB_8888)
         v.draw(Canvas(b))
         val half = Bitmap.createScaledBitmap(b, 512, high * 2 / 3, true)
@@ -144,7 +145,7 @@ class ScreenShots {
         val close = picture(app.window.decorView, "Close " + SettingsScreen.COLORS)!!
         org.junit.Assert.assertEquals(View.VISIBLE, close.visibility)
         close.performClick()
-        ShadowLooper.idleMainLooper(500, java.util.concurrent.TimeUnit.MILLISECONDS)
+        ShadowLooper.idleMainLooper(800, java.util.concurrent.TimeUnit.MILLISECONDS)
         save(app.window.decorView, "a_page", 1660)
         // Drawn on a phone long before this; here it has to be asked for.
         app.window.decorView.let { it.requestLayout(); save(it, "a_page", 1660) }
@@ -415,7 +416,7 @@ class ScreenShots {
         Notices.missed(app, listOf(late))
         val sent = org.robolectric.Shadows.shadowOf(app.getSystemService(android.app.NotificationManager::class.java))
             .allNotifications.single { it.extras.getCharSequence(android.app.Notification.EXTRA_TITLE).toString() == "Missed alarm" }
-        org.junit.Assert.assertEquals(IconList.stats[0], sent.smallIcon.resId)
+        org.junit.Assert.assertEquals(R.drawable.ic_stat1, sent.smallIcon.resId)
         org.junit.Assert.assertNotNull(sent.getLargeIcon())
         org.junit.Assert.assertTrue(sent.extras.getCharSequence(android.app.Notification.EXTRA_TEXT).toString().startsWith("00:30 AM"))
         val big = android.widget.ImageView(app)
@@ -427,6 +428,18 @@ class ScreenShots {
         AlarmStore(app).save(emptyList())
         app.show(MainActivity.CALENDAR)
         shot("b_calendar")
+        val weekly = Alarm("7_${half}_$half", Alarm.SOURCE_CALENDAR, "Gym", "Starting now", half, half)
+        CalendarExtras.keepSeries(app.prefs, mapOf("7" to "7"))
+        CalendarScreen(app).edit(blank, "This reminder", weekly, true, CalendarExtras.Extra(puzzle = "math"))
+        ShadowLooper.idleMainLooper()
+        org.robolectric.shadows.ShadowDialog.getLatestDialog().dismiss()
+        ShadowLooper.idleMainLooper()
+        org.robolectric.shadows.ShadowDialog.getLatestDialog().window!!.decorView.let { v ->
+            save(v, "b_calendar_which", 700)
+            find(v) { it.text.toString() == "All upcoming ones" }!!.performClick()
+        }
+        ShadowLooper.idleMainLooper()
+        org.junit.Assert.assertEquals("math", CalendarExtras.own(app.prefs, weekly, true)!!.puzzle)
         app.show(MainActivity.STOPWATCH)
         find(app.window.decorView) { it.contentDescription == "Start" }?.performClick()
         ShadowLooper.idleMainLooper(3, java.util.concurrent.TimeUnit.SECONDS)
@@ -574,6 +587,34 @@ class ScreenShots {
         org.junit.Assert.assertTrue(y < most)
         val end = close(SettingsScreen.COLORS, SettingsScreen.COLORS)
         org.junit.Assert.assertEquals(end.second, end.first)
+        // Opened and closed by its title: grows and folds up step by step, and ends as it should be.
+        app.open.clear()
+        app.show(MainActivity.SETTINGS)
+        wait(400)
+        fun whole() = app.window.decorView.findViewWithTag<View>("fold:" + SettingsScreen.CALENDAR)
+        val closed = whole().height
+        // The test's own Android finishes every movement at once unless told otherwise.
+        org.robolectric.shadows.ShadowChoreographer.setFrameDelay(java.time.Duration.ofMillis(16))
+        org.robolectric.shadows.ShadowChoreographer.setPaused(true)
+        val speed = android.animation.ValueAnimator::class.java.getMethod("setDurationScale", Float::class.java)
+        speed.invoke(null, 1f)
+        var above: android.view.ViewParent = whole().parent
+        while (above !is android.widget.ScrollView) above = above.parent
+        (above as android.widget.ScrollView).scrollTo(0, whole().top - 300)
+        for (word in listOf("open", "close")) {
+            (whole() as ViewGroup).getChildAt(0).performClick()
+            val heights = mutableListOf<Int>()
+            for (i in 1..8) {
+                wait(100)
+                heights.add(whole().height)
+                if (i <= 6) save(app.window.decorView, "g_${word}_$i", 1664)
+            }
+            File("build/shots/g_$word.txt").writeText("$closed $heights")
+            wait(500)
+        }
+        speed.invoke(null, 0f)
+        org.robolectric.shadows.ShadowChoreographer.setPaused(false)
+        org.junit.Assert.assertEquals(closed, whole().height)
     }
 
     /** Every shape as something solid. */

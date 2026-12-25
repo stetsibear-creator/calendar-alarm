@@ -41,7 +41,7 @@ class AlarmsScreen(private val app: MainActivity) {
     }
 
     private val NEAR = 8
-    private val FAR = 24
+    private val FAR = 16
 
     /** Cards that belong together: [near] each other, and [far] from what is above them. */
     private fun cluster(ui: Ui, far: Int, near: Int, build: Ui.() -> Unit): LinearLayout {
@@ -73,26 +73,23 @@ class AlarmsScreen(private val app: MainActivity) {
     )
 
     /** The small line under a title, with the time left after it. */
-    private fun Ui.status(col: LinearLayout, under: String, next: Long?, count: Int = -1, bed: Long? = null, middle: Boolean = false) {
+    private fun Ui.status(col: LinearLayout, under: String, next: Long?, count: Int = -1, bed: Long? = null, middle: Boolean = false, on: Int = 0) {
         val r = LinearLayout(act)
         r.clipChildren = !middle
         r.gravity = if (middle) android.view.Gravity.CENTER else android.view.Gravity.CENTER_VERTICAL
         if (count >= 0) {
             // Tonight's groups carry its moon.
             if (middle) r.addView(ImageView(act).also { it.setImageResource(R.drawable.ic_moon_full) },
-                LinearLayout.LayoutParams(dp(32), dp(32)).also {
-                    it.marginEnd = dp(7)
-                    // Larger than the line it stands in, without pushing the lines apart.
-                    it.topMargin = -dp(3)
-                    it.bottomMargin = -dp(3)
-                })
+                LinearLayout.LayoutParams(dp(26), dp(26)).also { it.marginEnd = dp(7) })
             val icon = ImageView(act)
             icon.setImageResource(R.drawable.ic_folder)
             icon.setColorFilter(Theme.fit(Theme.accent, back))
             r.addView(icon, LinearLayout.LayoutParams(dp(20), dp(20)).also { it.marginEnd = dp(4) })
-            r.addView(label2(count.toString(), 15f, Theme.accent).also {
+            // How many are on, out of all in it.
+            r.addView(label2(if (count == 0) "0" else "$on/$count", 15f, Theme.accent).also {
                 it.typeface = Fonts.bold
-                it.contentDescription = "$count alarms inside"
+                it.contentDescription = "$on of $count alarms on"
+                it.maxLines = 1
             }, LinearLayout.LayoutParams(-2, -2).also { it.marginEnd = dp(10) })
         }
         // A folder's row is narrow, so its words go under the count rather than squeezing the time left.
@@ -102,7 +99,7 @@ class AlarmsScreen(private val app: MainActivity) {
         if (next != null) r.addView(badge(next).also { it.maxLines = 1 },
             LinearLayout.LayoutParams(-2, -2).also { if (count < 0) it.marginStart = dp(8) })
         col.addView(r)
-        if (count >= 0) col.addView((if (middle) fitted(under, 13f, Theme.dim) else label2(under, 13f, Theme.dim)).also {
+        if (count >= 0 && under.isNotEmpty()) col.addView((if (middle) fitted(under, 13f, Theme.dim) else label2(under, 13f, Theme.dim)).also {
             if (middle) it.gravity = android.view.Gravity.CENTER
         })
     }
@@ -112,14 +109,14 @@ class AlarmsScreen(private val app: MainActivity) {
      * a backing that starts under the title card, starts further right and is as solid as he sets it.
      */
     private fun group(
-        ui: Ui, auto: Boolean, key: String, title: String, under: String, count: Int, next: Long?,
+        ui: Ui, auto: Boolean, key: String, title: String, under: String, count: Int, active: Int, next: Long?,
         onHold: (() -> Unit)?, ticked: Boolean, end: Ui.(LinearLayout) -> Unit, tools: (Ui.() -> Unit)?, inside: (Ui.() -> Unit)?,
         bed: Long? = null, start: (Ui.(LinearLayout) -> Unit)? = null
     ) {
         val isOpen = key in app.open
-        // Tonight's own has the color of the other pinned ones, and a border just a little wider than a folder's.
-        val line = if (auto) Theme.thickLine else Theme.line
-        val wide = Math.round(ui.act.resources.displayMetrics.density * if (auto) 2.53f else 2f)
+        // The same border for every folder, Tonight's own too.
+        val line = Theme.line
+        val wide = ui.dp(2)
         fun face(style: Int = Hex.CUT) = ui.rounded(Theme.surface, 24, style).apply {
             // The same slight gradient as the reminder above it.
             if (auto) gradient(Theme.blend(Theme.accent, Theme.surface, 0.3f), Theme.surface)
@@ -141,10 +138,11 @@ class AlarmsScreen(private val app: MainActivity) {
         top.background = pressable(if (isOpen) front() else Stacked(front(), face(), step), Theme.ink(Theme.surface), face())
         top.setPadding(ui.dp(12), ui.dp(12), ui.dp(14), ui.dp(12) + if (isOpen) 0 else step)
         top.contentDescription = "$title, folder with $count alarms, " + if (isOpen) "open" else "closed"
-        fun openOrClose() {
+        fun change() {
             if (!app.open.remove(key)) app.open.add(key)
             app.render()
         }
+        fun openOrClose() = Folding.turn(top, isOpen) { change() }
         // While selecting, a tap on a folder ticks it; its arrow still opens it.
         top.setOnClickListener { if (app.picking && onHold != null) onHold() else openOrClose() }
         if (onHold != null) top.setOnLongClickListener {
@@ -179,7 +177,7 @@ class AlarmsScreen(private val app: MainActivity) {
             words.maxLines = 2
             words.ellipsize = android.text.TextUtils.TruncateAt.END
             col.addView(words)
-            status(col, under, next, count, bed, auto)
+            status(col, under, next, count, bed, auto, active)
             end(r)
         }
         whole.tag = "fold:$key"
@@ -193,7 +191,7 @@ class AlarmsScreen(private val app: MainActivity) {
         with(Ui(ui.act, below, Theme.surface)) {
             tools?.invoke(this)
             inside?.invoke(this)
-            closeTab(whole, key, title, true) { openOrClose() }
+            closeTab(whole, key, title, true) { change() }
         }
     }
 
@@ -221,7 +219,7 @@ class AlarmsScreen(private val app: MainActivity) {
         }
         val ahead = if (wake.enabled) wake.fireAt else list.filter { it.enabled }.minOfOrNull { it.fireAt }
         val ticked = app.picking && key in app.pickedFolders
-        group(ui, true, key, f.name, under, list.size, ahead, { Picking.toggleFolder(app, key) }, ticked, { r ->
+        group(ui, true, key, f.name, under, list.size, list.count { it.enabled }, ahead, { Picking.toggleFolder(app, key) }, ticked, { r ->
             if (app.picking) {
                 tick(r, ticked)
                 r.contentDescription = f.name + if (ticked) ", selected" else ", not selected"
@@ -257,7 +255,7 @@ class AlarmsScreen(private val app: MainActivity) {
     /** The folder's name in tiny, faint words, centered at the top of each alarm in it; the time left is at the end of that line. */
     private fun tag(ui: Ui, name: String, a: Alarm) {
         val r = ui.hrow()
-        val t = ui.label2(name, 9f, Theme.blend(Theme.dim, Theme.surface, 0.7f))
+        val t = ui.label2(name, 10.8f, Theme.blend(Theme.dim, Theme.surface, 0.7f))
         t.maxLines = 1
         t.ellipsize = android.text.TextUtils.TruncateAt.END
         t.gravity = android.view.Gravity.CENTER
@@ -275,7 +273,9 @@ class AlarmsScreen(private val app: MainActivity) {
     /** The time, the main thing on the card: as large as there is room for. */
     private fun clockLine(ui: Ui, col: LinearLayout, a: Alarm) {
         val t = ClockText(ui.act)
-        t.textSize = 50f
+        t.textSize = 46f
+        // A little toward the middle, the same in every card so the times stay in line.
+        t.setPadding(ui.dp(16), 0, 0, 0)
         t.show(clockText(AlarmLogic.clockMinutes(a)), Theme.fit(if (a.enabled) Theme.text else Theme.dim, ui.back), ui.back)
         col.addView(t, LinearLayout.LayoutParams(-1, -2))
     }
@@ -289,10 +289,11 @@ class AlarmsScreen(private val app: MainActivity) {
             inside.isEmpty() -> "Empty"
             picked > 0 -> "$picked of ${inside.size} selected"
             on == 0 -> "Off"
-            else -> "$on of ${inside.size} on"
+            // The fraction beside the folder says how many are on.
+            else -> ""
         }
         val ticked = app.picking && f.id in app.pickedFolders
-        group(ui, false, key, f.name, under, inside.size, inside.filter { it.enabled }.minOfOrNull { it.fireAt },
+        group(ui, false, key, f.name, under, inside.size, on, inside.filter { it.enabled }.minOfOrNull { it.fireAt },
             { Picking.toggleFolder(app, f.id) }, ticked, { r ->
             if (app.picking) {
                 tick(r, ticked)
@@ -384,12 +385,19 @@ class AlarmsScreen(private val app: MainActivity) {
         val day = if (AlarmLogic.again(a)) "Again at " + time.format(Date(a.fireAt)) else if (a.repeatDays > 0 || !a.enabled && !Picking.isPlan(a)) AlarmLogic.shortRepeat(a) else dayText(a.fireAt)
         if (folder.isEmpty()) words(a.title, 1)
         clockLine(this, col, a)
-        if (folder.isNotEmpty()) words(a.title + " \u00B7 " + day, 2)
+        // The day is quieter than the name.
+        val quiet = Theme.fit(Theme.dim, back)
+        if (folder.isNotEmpty()) {
+            val both = android.text.SpannableString(a.title + " \u00B7 " + day)
+            both.setSpan(android.text.style.ForegroundColorSpan(quiet), a.title.length, both.length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            words(a.title, 2)
+            (col.getChildAt(col.childCount - 1) as android.widget.TextView).text = both
+        }
         else {
             // The time left stands beside the day, so the clock has the whole line.
             val low = LinearLayout(act)
             low.gravity = android.view.Gravity.CENTER_VERTICAL
-            low.addView(label2(day, 14.3f, ink).also { it.maxLines = 1 })
+            low.addView(label2(day, 14.3f, quiet).also { it.maxLines = 1 })
             if (a.enabled) low.addView(badge(a.fireAt), LinearLayout.LayoutParams(-2, -2).also { it.marginStart = dp(10) })
             col.addView(low)
         }

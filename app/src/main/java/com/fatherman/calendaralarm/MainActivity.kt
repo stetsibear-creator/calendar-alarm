@@ -372,6 +372,7 @@ class MainActivity : Activity() {
             @Suppress("UnspecifiedRegisterReceiverFlag")
             registerReceiver(changed, rang)
         }
+        Countdown.retry(this)
     }
 
     override fun onStop() {
@@ -571,7 +572,7 @@ class MainActivity : Activity() {
     /** Draws again because something changed by itself: never under a finger, or while something is moving. */
     private fun freshen() {
         if (isDestroyed) return
-        if (finger || sorting || dragging || gliding != null) {
+        if (finger || sorting || dragging || gliding != null || Folding.moving) {
             page.removeCallbacks(later)
             page.postDelayed(later, 300L)
             return

@@ -34,11 +34,13 @@ class ClockFormat(private val pattern: String) {
 
 private var iconMade: Pair<Int, Bitmap>? = null
 
-/** The app icon he picked: its picture alone, in its color, and the whole icon beside it. */
+/** An alarm clock beside the phone's time, and the app icon he picked in the notification itself. */
 fun Notification.Builder.appIcon(ctx: Context): Notification.Builder {
     val index = Prefs(ctx).iconIndex.coerceIn(0, IconList.images.size - 1)
-    setSmallIcon(IconList.stats[IconList.picture(index)])
+    setSmallIcon(R.drawable.ic_stat1)
     setColor(IconList.tints[IconList.color(index)])
+    // The phone already shows this one on the left.
+    if (IconList.images[index] == ctx.applicationInfo.icon) return this
     // A notification must never fail over its picture.
     try {
         val made = iconMade?.takeIf { it.first == index } ?: run {

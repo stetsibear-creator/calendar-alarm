@@ -101,52 +101,7 @@ fun Ui.closeTab(whole: LinearLayout, key: String, title: String, isOpen: Boolean
     whole.addOnLayoutChangeListener { _, _, top, _, bottom, _, _, _, _ ->
         if (bottom - top > much && t.visibility != android.view.View.VISIBLE) t.post { t.visibility = android.view.View.VISIBLE }
     }
-    t.setOnClickListener {
-        t.isClickable = false
-        // The page itself stays when everything on it is drawn again.
-        var page: android.view.ViewParent? = t.parent
-        while (page != null && page !is android.widget.ScrollView) page = page.parent
-        val scroll = page as? android.widget.ScrollView
-        if (scroll == null) {
-            close()
-            return@setOnClickListener
-        }
-        fun top(v: android.view.View): Int {
-            val at = android.graphics.Rect(0, 0, v.width, v.height)
-            scroll.offsetDescendantRectToMyCoords(v, at)
-            return at.top
-        }
-        // Never further than the page goes, so nothing empty shows below its end.
-        fun reach(y: Int) = y.coerceIn(0, maxOf(0, scroll.getChildAt(0).height - scroll.height))
-        fun shut() {
-            // Drawn again during the glide, for example by a new calendar reading.
-            if (!whole.isAttachedToWindow) return close()
-            val was = top(whole) - scroll.scrollY
-            close()
-            scroll.beforeDraw {
-                val v = scroll.findViewWithTag<android.view.View>(mark) ?: return@beforeDraw
-                val y = top(v)
-                scroll.scrollTo(0, reach(y - dp(8)))
-                // The end of the page holds the title lower than it was, so it slides there.
-                val list = scroll.getChildAt(0)
-                list.translationY = (was - (y - scroll.scrollY)).toFloat()
-                list.animate().translationY(0f).setDuration(250).start()
-                lightUp(v)
-            }
-        }
-        // Where the page will stand once this is closed: with less on it, its end can keep the title from going all the way up.
-        val head = whole.getChildAt(0)
-        val less = (whole.height - (head?.bottom ?: 0) - whole.paddingBottom).coerceAtLeast(0)
-        val end = minOf(top(whole) - dp(8), scroll.getChildAt(0).height - less - scroll.height).coerceAtLeast(0)
-        // First a glide up to there, then what is under the title goes, and nothing has to move again.
-        val a = android.animation.ValueAnimator.ofInt(scroll.scrollY, reach(end))
-        a.duration = 350
-        a.addUpdateListener { scroll.scrollTo(0, it.animatedValue as Int) }
-        a.addListener(object : android.animation.AnimatorListenerAdapter() {
-            override fun onAnimationEnd(animation: android.animation.Animator) = shut()
-        })
-        a.start()
-    }
+    t.setOnClickListener { Folding.turn(t, true, { lightUp(it) }) { close() } }
 }
 
 /** Runs [act] once, after the next layout and before it is seen. */
@@ -167,14 +122,18 @@ fun android.view.View.beforeDraw(act: () -> Unit) {
     postDelayed({ once.onPreDraw() }, 120)
 }
 
-/** The color of selected things comes and goes once over [v]. */
+/** The color of selected things softly comes and goes once over [v]. */
 private fun Ui.lightUp(v: android.view.View) {
     val glow = rounded(Theme.accent, 20)
     glow.alpha = 0
     v.foreground = glow
-    val a = android.animation.ValueAnimator.ofInt(0, 130, 0)
+    val a = android.animation.ValueAnimator.ofFloat(0f, 1f)
     a.duration = 2_500
-    a.addUpdateListener { glow.alpha = it.animatedValue as Int }
+    a.interpolator = android.view.animation.LinearInterpolator()
+    a.addUpdateListener {
+        val wave = Math.sin(Math.PI * (it.animatedValue as Float))
+        glow.alpha = (130 * wave * wave).toInt()
+    }
     a.addListener(object : android.animation.AnimatorListenerAdapter() {
         override fun onAnimationEnd(animation: android.animation.Animator) {
             v.foreground = null
@@ -205,12 +164,18 @@ fun Ui.foldHead(
     if (tag != null) r.addView(tag, LinearLayout.LayoutParams(-2, -2).also { it.marginEnd = dp(10) })
     r.addView(arrow(isOpen))
     r.contentDescription = title + (if (under.isEmpty()) "" else ", $under") + if (isOpen) ", open" else ", closed"
-    r.setOnClickListener { toggle() }
+    if (isOpen) r.tag = Folding.HEAD
+    r.setOnClickListener { Folding.turn(r, isOpen) { toggle() } }
     return shown
 }
 
 /** The sign of everything that opens in place: to the side while closed, down while open. */
-fun Ui.arrow(isOpen: Boolean) = label2(if (isOpen) " \u25BE" else " \u25B8", 24f, Theme.text)
+fun Ui.arrow(isOpen: Boolean) = label2("\u25B8", 24f, Theme.text).also {
+    it.tag = Folding.ARROW
+    // The same room on both sides, so it turns around its own middle.
+    it.setPadding(dp(5), 0, dp(5), 0)
+    it.rotation = if (isOpen) 90f else 0f
+}
 
 fun afterText(change: (String) -> Unit) = object : android.text.TextWatcher {
     override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}

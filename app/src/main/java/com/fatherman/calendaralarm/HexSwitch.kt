@@ -40,8 +40,8 @@ class HexSwitch(context: Context, private val ui: Ui, private val big: Boolean) 
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
-        // Dull green when on, dull red when off.
-        val color = Theme.blend(android.graphics.Color.parseColor(if (isChecked) "#35A862" else "#C24A45"), Theme.surface, 0.45f)
+        // A calm green when on, a calm red when off.
+        val color = Theme.blend(android.graphics.Color.parseColor(if (isChecked) "#28B854" else "#D63E3A"), Theme.surface, 0.6f)
         val left = width - endPad - wide
         val top = (height - high) / 2
         val track = ui.rounded(color, 40, Hex.POINTED)
