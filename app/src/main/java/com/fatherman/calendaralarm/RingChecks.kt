@@ -11,7 +11,7 @@ fun Ui.ringChecks(app: MainActivity) {
             app.render()
         }
         if (prefs.upCheck) setting("Time until it asks", hoursText(prefs.upMinutes)) {
-            askNumber("Ask after (minutes)", prefs.upMinutes, 1, 60, listOf(3, 5, 10, 15, 30)) {
+            askNumber("Time until it asks (minutes)", prefs.upMinutes, 1, 60, listOf(3, 5, 10, 15, 30)) {
                 prefs.upMinutes = it
                 app.render()
             }

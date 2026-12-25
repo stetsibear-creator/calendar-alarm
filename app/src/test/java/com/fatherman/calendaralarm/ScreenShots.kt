@@ -249,8 +249,8 @@ class ScreenShots {
         app.open.add(SettingsScreen.RINGING)
         app.render()
         ShadowLooper.idleMainLooper()
-        save(app.window.decorView, "u_settings", 2400)
-        Ui(app, android.widget.LinearLayout(app)).askNumber("Ask after (minutes)", 5, 1, 60, listOf(3, 5, 10, 15, 30)) {}
+        save(app.window.decorView, "u_settings", 4200)
+        Ui(app, android.widget.LinearLayout(app)).askNumber("Time until it asks (minutes)", 5, 1, 60, listOf(3, 5, 10, 15, 30)) {}
         dialog("u_minutes", 1000)
         val now = System.currentTimeMillis()
         AlarmStore(app).save(listOf(Alarm(
