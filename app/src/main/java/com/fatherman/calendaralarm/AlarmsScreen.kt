@@ -253,7 +253,7 @@ class AlarmsScreen(private val app: MainActivity) {
     /** The folder's name in tiny, faint words, centered at the top of each alarm in it; the time left is at the end of that line. */
     private fun tag(ui: Ui, name: String, a: Alarm) {
         val r = ui.hrow()
-        val t = ui.label2(name, 9f, Theme.blend(Theme.dim, Theme.surface, 0.7f))
+        val t = ui.label2(name, 10.8f, Theme.blend(Theme.dim, Theme.surface, 0.7f))
         t.maxLines = 1
         t.ellipsize = android.text.TextUtils.TruncateAt.END
         t.gravity = android.view.Gravity.CENTER
@@ -271,7 +271,9 @@ class AlarmsScreen(private val app: MainActivity) {
     /** The time, the main thing on the card: as large as there is room for. */
     private fun clockLine(ui: Ui, col: LinearLayout, a: Alarm) {
         val t = ClockText(ui.act)
-        t.textSize = 50f
+        t.textSize = 46f
+        // A little toward the middle, the same in every card so the times stay in line.
+        t.setPadding(ui.dp(16), 0, 0, 0)
         t.show(clockText(AlarmLogic.clockMinutes(a)), Theme.fit(if (a.enabled) Theme.text else Theme.dim, ui.back), ui.back)
         col.addView(t, LinearLayout.LayoutParams(-1, -2))
     }
@@ -380,12 +382,19 @@ class AlarmsScreen(private val app: MainActivity) {
         val day = if (a.repeatDays > 0 || !a.enabled && !Picking.isPlan(a)) AlarmLogic.shortRepeat(a) else dayText(a.fireAt)
         if (folder.isEmpty()) words(a.title, 1)
         clockLine(this, col, a)
-        if (folder.isNotEmpty()) words(a.title + " \u00B7 " + day, 2)
+        // The day is quieter than the name.
+        val quiet = Theme.fit(Theme.dim, back)
+        if (folder.isNotEmpty()) {
+            val both = android.text.SpannableString(a.title + " \u00B7 " + day)
+            both.setSpan(android.text.style.ForegroundColorSpan(quiet), a.title.length, both.length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            words(a.title, 2)
+            (col.getChildAt(col.childCount - 1) as android.widget.TextView).text = both
+        }
         else {
             // The time left stands beside the day, so the clock has the whole line.
             val low = LinearLayout(act)
             low.gravity = android.view.Gravity.CENTER_VERTICAL
-            low.addView(label2(day, 14.3f, ink).also { it.maxLines = 1 })
+            low.addView(label2(day, 14.3f, quiet).also { it.maxLines = 1 })
             if (a.enabled) low.addView(badge(a.fireAt), LinearLayout.LayoutParams(-2, -2).also { it.marginStart = dp(10) })
             col.addView(low)
         }

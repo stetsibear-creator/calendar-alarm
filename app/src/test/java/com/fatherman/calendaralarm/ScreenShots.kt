@@ -582,6 +582,8 @@ class ScreenShots {
         fun whole() = app.window.decorView.findViewWithTag<View>("fold:" + SettingsScreen.CALENDAR)
         val closed = whole().height
         // The test's own Android finishes every movement at once unless told otherwise.
+        org.robolectric.shadows.ShadowChoreographer.setFrameDelay(java.time.Duration.ofMillis(16))
+        org.robolectric.shadows.ShadowChoreographer.setPaused(true)
         val speed = android.animation.ValueAnimator::class.java.getMethod("setDurationScale", Float::class.java)
         speed.invoke(null, 1f)
         var above: android.view.ViewParent = whole().parent
@@ -599,6 +601,7 @@ class ScreenShots {
             wait(500)
         }
         speed.invoke(null, 0f)
+        org.robolectric.shadows.ShadowChoreographer.setPaused(false)
         org.junit.Assert.assertEquals(closed, whole().height)
     }
 
