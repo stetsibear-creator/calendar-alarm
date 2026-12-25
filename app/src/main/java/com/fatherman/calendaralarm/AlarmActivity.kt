@@ -98,8 +98,8 @@ class AlarmActivity : Activity() {
         // Only this part scrolls, so a long title or large phone text can never push Dismiss off the screen.
         val upper = object : LinearLayout(this) {
             override fun onMeasure(widthSpec: Int, heightSpec: Int) {
-                measureChildWithMargins(top, widthSpec, 0, MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED), 0)
-                this@AlarmActivity.left = MeasureSpec.getSize(heightSpec) - top.measuredHeight
+                measureChildWithMargins(this@AlarmActivity.top, widthSpec, 0, MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED), 0)
+                this@AlarmActivity.left = MeasureSpec.getSize(heightSpec) - this@AlarmActivity.top.measuredHeight
                 super.onMeasure(widthSpec, heightSpec)
             }
         }
