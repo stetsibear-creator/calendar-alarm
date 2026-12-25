@@ -1139,7 +1139,10 @@ class ScreenShots {
         p.softness = 5
         app.render()
         wait()
-        save(page, "l_looks", 4200)
+        val card = words(page, "Purple\nStatus: not in use")!!.parent.parent as View
+        val pic = Bitmap.createBitmap(card.width, card.height, Bitmap.Config.ARGB_8888)
+        card.draw(Canvas(pic))
+        File("build/shots/l_looks.jpg").outputStream().use { pic.compress(Bitmap.CompressFormat.JPEG, 90, it) }
         words(page, "Purple\nStatus: not in use")!!.performClick()
         words(page, "Load \"Purple\"?")!!.performClick()
         org.junit.Assert.assertEquals(9, p.softness)
