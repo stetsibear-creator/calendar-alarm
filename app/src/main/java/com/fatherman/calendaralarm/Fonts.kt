@@ -193,7 +193,7 @@ object Fonts {
         private set
     var medium: Typeface = Typeface.DEFAULT
         private set
-    /** The time of an alarm in the list: about 120% of the light one. */
+    /** The time of an alarm in the list: bold, but 85% of the boldest it would be. */
     var clock: Typeface = Typeface.DEFAULT
         private set
     var bold: Typeface = Typeface.DEFAULT_BOLD
@@ -210,7 +210,7 @@ object Fonts {
         regular = of(ctx, face, base)
         light = of(ctx, face, base - 100)
         medium = of(ctx, face, base + 100)
-        clock = of(ctx, face, (base - 100) * 119 / 100)
+        clock = of(ctx, face, ((base - 100) * 14 / 10).coerceIn(face.from, face.to) * 85 / 100)
         bold = of(ctx, face, base + 300)
     }
 
