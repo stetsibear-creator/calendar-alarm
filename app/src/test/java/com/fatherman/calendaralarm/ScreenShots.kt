@@ -574,6 +574,24 @@ class ScreenShots {
         org.junit.Assert.assertTrue(y < most)
         val end = close(SettingsScreen.COLORS, SettingsScreen.COLORS)
         org.junit.Assert.assertEquals(end.second, end.first)
+        // Opened and closed by its title: grows and folds up step by step, and ends as it should be.
+        app.open.clear()
+        app.show(MainActivity.SETTINGS)
+        wait(400)
+        fun whole() = app.window.decorView.findViewWithTag<View>("fold:" + SettingsScreen.QUIET)
+        val closed = whole().height
+        for (word in listOf("open", "close")) {
+            (whole() as ViewGroup).getChildAt(0).performClick()
+            val heights = mutableListOf<Int>()
+            for (i in 1..8) {
+                wait(100)
+                heights.add(whole().height)
+                if (i <= 6) save(app.window.decorView, "g_${word}_$i", 1664)
+            }
+            println("$word $closed $heights")
+            wait(500)
+        }
+        org.junit.Assert.assertEquals(closed, whole().height)
     }
 
     /** Every shape as something solid. */

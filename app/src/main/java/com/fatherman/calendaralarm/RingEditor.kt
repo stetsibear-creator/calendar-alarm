@@ -43,8 +43,10 @@ fun Ui.expander(
     r.addView(arrow(isOpen))
     r.contentDescription = "$title, $value" + if (warn.isEmpty()) "" else ", $warn"
     r.setOnClickListener {
-        if (!open.remove(key)) open.add(key)
-        redraw()
+        Folding.turn(r, isOpen) {
+            if (!open.remove(key)) open.add(key)
+            redraw()
+        }
     }
     inner.tag = "fold:$key"
     if (!isOpen) return

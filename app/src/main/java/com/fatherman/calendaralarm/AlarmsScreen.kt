@@ -141,10 +141,11 @@ class AlarmsScreen(private val app: MainActivity) {
         top.background = pressable(if (isOpen) front() else Stacked(front(), face(), step), Theme.ink(Theme.surface), face())
         top.setPadding(ui.dp(12), ui.dp(12), ui.dp(14), ui.dp(12) + if (isOpen) 0 else step)
         top.contentDescription = "$title, folder with $count alarms, " + if (isOpen) "open" else "closed"
-        fun openOrClose() {
+        fun change() {
             if (!app.open.remove(key)) app.open.add(key)
             app.render()
         }
+        fun openOrClose() = Folding.turn(top, isOpen) { change() }
         // While selecting, a tap on a folder ticks it; its arrow still opens it.
         top.setOnClickListener { if (app.picking && onHold != null) onHold() else openOrClose() }
         if (onHold != null) top.setOnLongClickListener {
@@ -193,7 +194,7 @@ class AlarmsScreen(private val app: MainActivity) {
         with(Ui(ui.act, below, Theme.surface)) {
             tools?.invoke(this)
             inside?.invoke(this)
-            closeTab(whole, key, title, true) { openOrClose() }
+            closeTab(whole, key, title, true) { change() }
         }
     }
 
