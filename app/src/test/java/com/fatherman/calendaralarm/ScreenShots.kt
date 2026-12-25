@@ -703,7 +703,7 @@ class ScreenShots {
         app.prefs.customLook = false
     }
 
-    /** The presets in every shape; one tap starts, two change. */
+    /** The presets in every shape; one tap puts it on the wheels, two change it. */
     @Test
     fun presets() {
         val app = Robolectric.buildActivity(MainActivity::class.java).setup().get()
@@ -722,10 +722,12 @@ class ScreenShots {
         key("20:00").performClick()
         dialog("t_change", 1500)
         ShadowLooper.idleMainLooper(1, java.util.concurrent.TimeUnit.SECONDS)
-        org.junit.Assert.assertEquals("two taps start nothing", 0, timers())
+        org.junit.Assert.assertEquals("two taps only change it", 0, app.timerSeconds)
         key("2:00").performClick()
         ShadowLooper.idleMainLooper(1, java.util.concurrent.TimeUnit.SECONDS)
-        org.junit.Assert.assertEquals(1, timers())
+        org.junit.Assert.assertEquals(120, app.timerSeconds)
+        org.junit.Assert.assertEquals("a tap starts nothing", 0, timers())
+        save(app.window.decorView, "t_set", 2600)
     }
 
     /** Every puzzle in every shape on the ringing screen of his phone. */

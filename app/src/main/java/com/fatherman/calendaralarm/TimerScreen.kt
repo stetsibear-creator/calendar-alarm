@@ -124,11 +124,14 @@ class TimerScreen(private val app: MainActivity) {
             for (t in all - live.toSet()) Notices.clearTimer(app, t.id)
             saveTimers(live)
         }
+        val first = ui.box.childCount
         picker(ui)
         for (t in live) card(ui, t, alarms[t.id])
         loadouts(ui)
         presetList(ui)
         recents(ui)
+        // The cards here stand closer than on other screens.
+        for (i in first + 1 until ui.box.childCount) (ui.box.getChildAt(i).layoutParams as LinearLayout.LayoutParams).let { it.topMargin = it.topMargin * 3 / 4 }
     }
 
     private fun title(t: Saved) = if (t.name.isEmpty()) lengthName(t.seconds) else t.name + "  \u00B7  " + lengthName(t.seconds)
@@ -185,7 +188,18 @@ class TimerScreen(private val app: MainActivity) {
         }
     }
 
-    private fun loadouts(ui: Ui) = ui.section("Loadouts", app.open, app::render, LOADOUTS) {
+    /** Its title is half as high as that of other cards that open. */
+    private fun loadouts(ui: Ui) {
+        loadoutCard(ui)
+        val whole = ui.box.getChildAt(ui.box.childCount - 1) as LinearLayout
+        if (LOADOUTS !in app.open) whole.setPadding(whole.paddingLeft, 0, whole.paddingRight, 0)
+        whole.getChildAt(0).let {
+            it.minimumHeight = ui.dp(36)
+            it.setPadding(it.paddingLeft, 0, it.paddingRight, 0)
+        }
+    }
+
+    private fun loadoutCard(ui: Ui) = ui.section("Loadouts", app.open, app::render, LOADOUTS) {
         val all = savedOnes("loadouts")
         if (all.isEmpty()) note("None yet")
         fun change(new: List<Saved>) {
@@ -355,7 +369,7 @@ class TimerScreen(private val app: MainActivity) {
         }
     }
 
-    /** A tap starts one, a double tap changes it. The same room on both sides, below, and between the title and the first row. */
+    /** A tap puts one on the wheels, a double tap changes it. The same room on both sides, below, and between the title and the first row. */
     private fun presetList(ui: Ui) = ui.card {
         val room = dp(13)
         val side = room + (dp(2) * Theme.border).toInt()
@@ -379,7 +393,10 @@ class TimerScreen(private val app: MainActivity) {
                 val first = waiting
                 if (first == null) waiting = Runnable {
                     waiting = null
-                    begin(app.timerName.trim().ifEmpty { p.name }, p.seconds)
+                    app.timerSeconds = p.seconds
+                    if (p.name.isNotEmpty()) app.timerName = p.name
+                    app.toast("Timer set to " + lengthName(p.seconds))
+                    app.render()
                 }.also { b.postDelayed(it, android.view.ViewConfiguration.getDoubleTapTimeout().toLong()) }
                 else {
                     b.removeCallbacks(first)
