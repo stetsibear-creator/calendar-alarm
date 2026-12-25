@@ -378,6 +378,7 @@ class TimerScreen(private val app: MainActivity) {
         head.includeFontPadding = false
         box.addView(head)
         val grid = ShapeGrid(act, 4, dp(8))
+        box.clipChildren = false
         // From the bottom of the letters, not of their line.
         box.addView(grid, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = (room - head.paint.fontMetricsInt.descent).coerceAtLeast(0) })
         presets().forEachIndexed { i, p ->

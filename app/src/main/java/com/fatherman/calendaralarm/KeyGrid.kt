@@ -46,7 +46,8 @@ class ShapeGrid(context: Context, private val columns: Int, private val gap: Int
     private val y: List<Float>
 
     init {
-        val p = Shapes.regular(Theme.shape, 0f, 0f, 1f, 1f).toList()
+        // A wave swings past its corners, up to the whole box.
+        val p = if (Theme.shape == Shapes.WAVY) listOf(0f, 0f, 1f, 1f) else Shapes.regular(Theme.shape, 0f, 0f, 1f, 1f).toList()
         x = p.filterIndexed { i, _ -> i % 2 == 0 }
         y = p.filterIndexed { i, _ -> i % 2 == 1 }
         clipChildren = false
