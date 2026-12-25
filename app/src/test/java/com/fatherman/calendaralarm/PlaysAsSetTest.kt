@@ -202,6 +202,26 @@ class PlaysAsSetTest {
         assertEquals(wrong.joinToString("\n"), 0, wrong.size)
     }
 
+    /** The song of a timer repeats until it is dismissed, and only its very first start is quiet. */
+    @Test fun aTimerRepeatsWithoutFadingInAgain() {
+        val t = kinds(Ring(fade = 300, snoozes = 0)).getValue("timer")
+        for ((since, percent) in listOf(0L to 10, 60_000L to 100)) {
+            players.clear()
+            AlarmStore(app).save(listOf(t.copy(ringing = true, ringingSince = System.currentTimeMillis() - since)))
+            // Android closed the app while it rang, and it goes on.
+            val s = Robolectric.buildService(AlarmService::class.java, Intent(app, AlarmService::class.java)).create()
+            send(s, AlarmService.ACTION_SHOW, t)
+            check("start after $since ms", percent, Math.round(shadowOf(players.last()).leftVolume * 100))
+            check("repeats", true, players.last().isLooping)
+            ShadowLooper.idleMainLooper(30, java.util.concurrent.TimeUnit.MINUTES)
+            check("still plays after half an hour", listOf(true, 1f), listOf(shadowOf(players.last()).isReallyPlaying, shadowOf(players.last()).leftVolume))
+            send(s, AlarmService.ACTION_DISMISS, t)
+            check("off", false, shadowOf(players.last()).isReallyPlaying)
+            s.destroy()
+        }
+        assertEquals(wrong.joinToString("\n"), 0, wrong.size)
+    }
+
     @Test fun aNewerAlarmTakesOverWithItsOwnSettings() {
         val one = kinds(Ring(loudness = 30, vibrate = "", strobe = "on")).getValue("own")
         val two = kinds(Ring(loudness = 90, vibrate = "rapid", strobe = "")).getValue("calendar")

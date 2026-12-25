@@ -292,7 +292,9 @@ class AlarmService : Service() {
             screen.removeCallbacksAndMessages(null)
             screen.postDelayed(watchScreen, 1_500L)
             ring = Ring.of(a, Prefs(this).usualRing())
-            sound = AlarmSound(this, if (first) ring else ring.copy(fade = 0)).also { it.start() }
+            // Only the very first start fades in, not one that goes on after Android had closed the app.
+            val fresh = first && System.currentTimeMillis() - a.ringingSince < 10_000L
+            sound = AlarmSound(this, if (fresh) ring else ring.copy(fade = 0)).also { it.start() }
             buzzAgain.run()
             watchPower(true)
             LightsAhead.rang(this, a, ring)
