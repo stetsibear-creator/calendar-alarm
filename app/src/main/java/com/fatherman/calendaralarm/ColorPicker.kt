@@ -261,6 +261,11 @@ private fun Ui.shapeControls(app: MainActivity) {
     space(8)
     var soft = prefs.softness
     slider("Corner softness", soft, 0, 10, { prefs.softness = soft; app.reskin() }, "") { soft = it }
+    var size = prefs.cellSize
+    slider("Background shape size", size, 50, 250, { prefs.cellSize = size; app.reskin() }) {
+        size = it
+        app.shapeSize(it)
+    }
 }
 
 /** Each kind of border with its own width and color. */

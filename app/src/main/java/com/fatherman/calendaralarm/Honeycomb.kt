@@ -32,11 +32,13 @@ import kotlin.random.Random
  */
 class Honeycomb(
     private var colors: IntArray, private val speed: Int, private val cellSpeed: Int, private val border: Int,
-    private val kind: String, private val soft: Float, private val own: Boolean, private val depth: Boolean, lineScale: Float, density: Float
+    private val kind: String, private val soft: Float, private val own: Boolean, private val depth: Boolean, lineScale: Float, density: Float,
+    /** How large the shapes are; 1 is normal. */
+    size: Float = 1f
 ) : Drawable(), Runnable {
     private val tiling = Shapes.tiling(kind)
     /** Pixels for one unit of the pattern, so that every kind of shape covers about the same area. */
-    private val unit = sqrt((if (kind == Shapes.FLORET || kind == Shapes.DIAMOND) 1900f else 2340f) / Shapes.area(tiling.cells[0])) * density
+    private val unit = sqrt((if (kind == Shapes.FLORET || kind == Shapes.DIAMOND) 1900f else 2340f) / Shapes.area(tiling.cells[0])) * density * size
     private val paths = tiling.cells.map { p ->
         val big = FloatArray(p.size) { p[it] * unit }
         val side = (0 until p.size / 2).minOf { i ->

@@ -154,6 +154,14 @@ class ScreenShots {
         app.show(MainActivity.SETTINGS)
         app.light(150)
         app.light(100)
+        for (size in listOf(50, 250)) {
+            app.prefs.cellSize = size
+            app.reskin()
+            shot("a_size_$size", 1660)
+        }
+        app.shapeSize(170)
+        app.prefs.cellSize = 100
+        app.reskin()
         // Closing the long dropdown from its bottom brings its title to the top.
         save(app.window.decorView, "a_page", 1660)
         ShadowLooper.idleMainLooper()

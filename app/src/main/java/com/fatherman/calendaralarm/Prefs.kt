@@ -351,6 +351,11 @@ class Prefs(context: Context) {
         get() = sp.getInt("cellBorder", minOf(borderWidth, 10))
         set(v) = sp.edit().putInt("cellBorder", v).apply()
 
+    /** How large the background's shapes are, in percent of normal. */
+    var cellSize: Int
+        get() = sp.getInt("cellSize", 100).coerceIn(50, 250)
+        set(v) = sp.edit().putInt("cellSize", v).apply()
+
     /** The diamonds of the background look like cubes: each of their three sides has its own darkness. */
     var depth: Boolean
         get() = sp.getBoolean(depthOf(shape), shape == Shapes.DIAMOND)
@@ -381,7 +386,7 @@ class Prefs(context: Context) {
     /** Everything set under "Appearance", but not the app icon. */
     private val look = listOf("surface", "raised", "field", "line", "line2", "line3", "accent", "bg", "cell", "alarmTop", "alarmBottom").map { "color_$it" } +
         listOf("scheme", "gradient", "gradientLight", "gradientSpeed", "hexSpeed", "ownFill", "font", "boldness", "fontSize")
-    private val forms = listOf("shape", "softness", "borderWidth", "fineBorder", "thickBorder", "cellBorder", "folderSolid", "depth", "zeroHour") + Shapes.all.map { "depth_" + it.first }
+    private val forms = listOf("shape", "softness", "borderWidth", "fineBorder", "thickBorder", "cellBorder", "cellSize", "folderSolid", "depth", "zeroHour") + Shapes.all.map { "depth_" + it.first }
 
     val hasDefaultLook get() = sp.contains("defaultLook")
 

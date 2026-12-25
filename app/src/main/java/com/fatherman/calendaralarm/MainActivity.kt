@@ -396,6 +396,11 @@ class MainActivity : Activity() {
         (page.background as? Honeycomb)?.recolor(Theme.lit(Theme.gradientOf(this), value))
     }
 
+    /** The background with shapes of [size] percent, while a finger is still on the slider. Its movement goes on. */
+    fun shapeSize(size: Int) {
+        page.background = Theme.background(resources.displayMetrics.density, size)
+    }
+
     /** New colors or a new pace: the background is made again and the screen redrawn. */
     fun reskin() {
         Theme.load(this)
