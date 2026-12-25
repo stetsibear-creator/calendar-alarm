@@ -372,8 +372,9 @@ class ScreenShots {
         tap("Set these")
         org.junit.Assert.assertEquals(1, nights().size)
         skip().isChecked = true
-        find(org.robolectric.shadows.ShadowDialog.getLatestDialog().window!!.decorView) { it.text.toString() == "Turn off" }!!.performClick()
+        // Late in the morning the alarms just set are for the day after, and there is nothing to ask about.
         val coming = Planner.sameDay(nights().single(), Planner.comingMorning(System.currentTimeMillis()))
+        if (coming) find(org.robolectric.shadows.ShadowDialog.getLatestDialog().window!!.decorView) { it.text.toString() == "Turn off" }!!.performClick()
         org.junit.Assert.assertEquals(!coming, AlarmEngine.all(app).any { Picking.isPlan(it) && it.enabled })
         skip().isChecked = false
         org.junit.Assert.assertTrue(AlarmEngine.all(app).filter { Picking.isPlan(it) }.all { it.enabled })
