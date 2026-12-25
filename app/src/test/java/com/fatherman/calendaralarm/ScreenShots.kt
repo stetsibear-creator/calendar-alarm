@@ -335,8 +335,24 @@ class ScreenShots {
         fun tap(words: String) = find(app.window.decorView) { it.text.toString().contains(words) && it.hasOnClickListeners() }!!.performClick()
         fun nights() = AlarmEngine.all(app).filter { Picking.isPlan(it) }.map { it.group }.toSet()
         app.show(MainActivity.TONIGHT)
+        fun skip() = find(app.window.decorView) { it.text.toString().startsWith("No wake-up alarm") } as android.widget.CompoundButton
+        // Only for the coming morning, and taken back by the same switch.
+        skip().isChecked = true
+        org.junit.Assert.assertEquals(Planner.comingMorning(System.currentTimeMillis()), app.prefs.skipMorning)
+        org.junit.Assert.assertTrue(skip().isChecked)
+        shot("b_night_none", 2000)
+        skip().isChecked = false
+        org.junit.Assert.assertEquals("", app.prefs.skipMorning)
+        org.junit.Assert.assertFalse(skip().isChecked)
+        AlarmStore(app).save(AlarmStore(app).load().filter { Picking.isPlan(it) })
         tap("Set these")
         org.junit.Assert.assertEquals(1, nights().size)
+        skip().isChecked = true
+        find(org.robolectric.shadows.ShadowDialog.getLatestDialog().window!!.decorView) { it.text.toString() == "Turn off" }!!.performClick()
+        val coming = Planner.sameDay(nights().single(), Planner.comingMorning(System.currentTimeMillis()))
+        org.junit.Assert.assertEquals(!coming, AlarmEngine.all(app).any { Picking.isPlan(it) && it.enabled })
+        skip().isChecked = false
+        org.junit.Assert.assertTrue(AlarmEngine.all(app).filter { Picking.isPlan(it) }.all { it.enabled })
         shot("b_night_twice", 3500)
         tap("Set these")
         org.junit.Assert.assertEquals(1, nights().size)

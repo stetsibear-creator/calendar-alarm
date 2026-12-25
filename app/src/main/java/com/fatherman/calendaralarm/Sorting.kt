@@ -51,7 +51,9 @@ fun Ui.sortable(app: MainActivity, list: LinearLayout, keys: List<String>, onMov
         var startScroll = 0
         var target = from
         var page: ScrollView? = null
-        fun step() = card.height + (card.layoutParams as LinearLayout.LayoutParams).topMargin
+        // The first card has no gap above it, so the second one tells how wide it is.
+        val gap = (list.getChildAt(1).layoutParams as LinearLayout.LayoutParams).topMargin
+        fun step() = card.height + gap
 
         fun follow() {
             val dy = fingerY - startY + ((page?.scrollY ?: 0) - startScroll)
@@ -119,8 +121,7 @@ fun Ui.sortable(app: MainActivity, list: LinearLayout, keys: List<String>, onMov
                     // It slides into its place, and only then the list is drawn again.
                     var rest = 0
                     for (i in minOf(from, to)..maxOf(from, to)) if (i != from) {
-                        val other = list.getChildAt(i)
-                        rest += other.height + (other.layoutParams as LinearLayout.LayoutParams).topMargin
+                        rest += list.getChildAt(i).height + gap
                     }
                     if (to < from) rest = -rest
                     if (to == from) for (i in 0 until list.childCount) if (i != from) list.getChildAt(i).animate().translationY(0f).setDuration(120).start()

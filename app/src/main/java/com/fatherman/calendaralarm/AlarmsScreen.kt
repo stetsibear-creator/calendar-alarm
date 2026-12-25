@@ -17,10 +17,12 @@ class AlarmsScreen(private val app: MainActivity) {
     fun render(ui: Ui) {
         val saved = AlarmEngine.all(app)
         val waiting = saved.filter { !it.ringing }.sortedBy { it.fireAt }
-        if (prefs.showTonight) tonight(ui, saved)
-        if (prefs.showReminder) tomorrow(ui, waiting)
-
-        for ((group, list) in waiting.filter { it.source == Alarm.SOURCE_PLAN }.groupBy { it.group }) wakeUps(ui, group, list)
+        // Three clusters: what is always on top, what he pinned, and the rest.
+        cluster(ui, 12, NEAR) {
+            if (prefs.showTonight) tonight(this, saved)
+            if (prefs.showReminder) tomorrow(this, waiting)
+            for ((group, list) in waiting.filter { it.source == Alarm.SOURCE_PLAN }.groupBy { it.group }) wakeUps(this, group, list)
+        }
 
         val mine = Picking.mine(waiting)
             .sortedWith(compareBy({ !it.pinned }, { AlarmLogic.clockMinutes(it) }, { it.fireAt }))
@@ -31,23 +33,32 @@ class AlarmsScreen(private val app: MainActivity) {
         if (mine.isEmpty() && folders.isEmpty()) ui.empty(R.drawable.ic_tab_alarm, "No alarms yet")
         // Alarms and folders may stand between each other, but pinned ones stay above the others.
         for (pinned in listOf(true, false)) section(
-            ui, folders.filter { it.pinned == pinned } + mine.filter { it.pinned == pinned && it.folder !in known }
+            ui, FAR, folders.filter { it.pinned == pinned } + mine.filter { it.pinned == pinned && it.folder !in known }
         ) { into, item ->
             if (item is Folder) folder(into, item, mine.filter { it.folder == item.id }) else row(into, item as Alarm)
         }
     }
 
-    /** Alarms and folders that can be dragged into any order among each other. */
-    private fun section(ui: Ui, items: List<Any>, draw: (Ui, Any) -> Unit) {
-        if (items.isEmpty()) return
-        fun key(x: Any) = if (x is Folder) ListOrder.key(x) else ListOrder.key(x as Alarm)
+    private val NEAR = 8
+    private val FAR = 24
+
+    /** Cards that belong together: [near] each other, and [far] from what is above them. */
+    private fun cluster(ui: Ui, far: Int, near: Int, build: Ui.() -> Unit): LinearLayout {
         val list = LinearLayout(ui.act)
         list.orientation = LinearLayout.VERTICAL
-        ui.box.addView(list, LinearLayout.LayoutParams(-1, -2))
-        val into = Ui(ui.act, list, ui.back)
+        Ui(ui.act, list, ui.back).build()
+        for (i in 0 until list.childCount) (list.getChildAt(i).layoutParams as LinearLayout.LayoutParams).topMargin = if (i == 0) 0 else ui.dp(near)
+        if (list.childCount > 0) ui.box.addView(list, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = ui.dp(far) })
+        return list
+    }
+
+    /** Alarms and folders that can be dragged into any order among each other. */
+    private fun section(ui: Ui, far: Int, items: List<Any>, draw: (Ui, Any) -> Unit) {
+        if (items.isEmpty()) return
+        fun key(x: Any) = if (x is Folder) ListOrder.key(x) else ListOrder.key(x as Alarm)
         val sorted = ListOrder.sorted(items, prefs.listOrder, ::key)
-        for (x in sorted) draw(into, x)
-        if (!app.picking) into.sortable(app, list, sorted.map(::key)) { new ->
+        val list = cluster(ui, far, NEAR) { for (x in sorted) draw(this, x) }
+        if (!app.picking) ui.sortable(app, list, sorted.map(::key)) { new ->
             val alive = AlarmEngine.all(app).map { ListOrder.key(it) } + Folders.all(app).map { ListOrder.key(it) }
             prefs.listOrder = ListOrder.moved(prefs.listOrder, new, alive.toSet())
             app.render()
@@ -96,7 +107,11 @@ class AlarmsScreen(private val app: MainActivity) {
         // Tonight's own has the color of the other pinned ones, and a border just a little wider than a folder's.
         val line = if (auto) Theme.thickLine else Theme.line
         val wide = Math.round(ui.act.resources.displayMetrics.density * if (auto) 2.53f else 2f)
-        fun face(style: Int = Hex.CUT) = ui.rounded(Theme.surface, 24, style).apply { setStroke(wide, line) }
+        fun face(style: Int = Hex.CUT) = ui.rounded(Theme.surface, 24, style).apply {
+            // The same slight gradient as the reminder above it.
+            if (auto) gradient(Theme.blend(Theme.accent, Theme.surface, 0.3f), Theme.surface)
+            setStroke(wide, line)
+        }
         fun front() = face().apply { if (ticked) setStroke(ui.dp(4), Theme.accent) }
         val whole = LinearLayout(ui.act)
         whole.orientation = LinearLayout.VERTICAL
@@ -124,7 +139,7 @@ class AlarmsScreen(private val app: MainActivity) {
             true
         }
         whole.addView(top, LinearLayout.LayoutParams(-1, -2))
-        with(Ui(ui.act, top, Theme.surface)) {
+        with(Ui(ui.act, top, if (auto) Theme.blend(Theme.accent, Theme.surface, 0.17f) else Theme.surface)) {
             val r = hrow()
             // Tonight's own stay where they are, so they have no handle.
             if (!auto && !app.picking) {
@@ -288,7 +303,7 @@ class AlarmsScreen(private val app: MainActivity) {
                 small(r, R.drawable.ic_trash, "Delete folder") { deleteFolder(this, f, inside) }
             }
         }, {
-            for (pinned in listOf(true, false)) section(this, inside.filter { it.pinned == pinned }) { into, a -> row(into, a as Alarm, f.name) }
+            for (pinned in listOf(true, false)) section(this, if (pinned) NEAR else 2 * NEAR, inside.filter { it.pinned == pinned }) { into, a -> row(into, a as Alarm, f.name) }
         }, start = if (app.picking) null else ({ r ->
             pin(r, f.pinned, f.name) {
                 Folders.save(app, f.copy(pinned = !f.pinned))
