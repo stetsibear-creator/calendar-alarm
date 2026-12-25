@@ -247,6 +247,12 @@ class ScreenShots {
         return null
     }
 
+    private fun picture(v: View, what: String): View? {
+        if (v.contentDescription?.startsWith(what) == true) return v
+        if (v is ViewGroup) for (i in 0 until v.childCount) picture(v.getChildAt(i), what)?.let { return it }
+        return null
+    }
+
     /** The height of his phone, so anything that does not fit shows. */
     @Test
     @Config(sdk = [34], qualifiers = "w384dp-h832dp-xhdpi")
@@ -305,7 +311,6 @@ class ScreenShots {
         find(app.window.decorView) { it.text.toString().endsWith("Add to loadouts") }!!.performClick()
         app.timerName = "Tea"
         find(app.window.decorView) { it.text.toString().endsWith("Add to loadouts") }!!.performClick()
-        find(app.window.decorView) { it.contentDescription?.startsWith("Pin Tea") == true }?.performClick()
         app.timerName = "Pasta"
         find(app.window.decorView) { it.text.toString().endsWith("Make default for new timers") }!!.performClick()
         ShadowLooper.idleMainLooper()
@@ -321,7 +326,7 @@ class ScreenShots {
         org.junit.Assert.assertEquals(60, TimerScreen(app).usual.loudness)
         app.open.add(TimerScreen.LOADOUTS)
         app.render()
-        find(app.window.decorView) { it.contentDescription?.startsWith("Pin Tea") == true }!!.performClick()
+        picture(app.window.decorView, "Pin Tea")!!.performClick()
         shot("b_timer_loadouts", 3600)
         // Leaving and coming back closes the sound row again.
         app.open.add("timerSound")
@@ -380,7 +385,7 @@ class ScreenShots {
         }
     }
 
-    /** Echo music, its settings and the flashlight. */
+    /** Play after dismiss, its settings and the flashlight. */
     @Test
     fun echo() {
         val app = Robolectric.buildActivity(MainActivity::class.java).setup().get()

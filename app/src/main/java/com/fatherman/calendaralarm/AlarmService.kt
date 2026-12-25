@@ -73,7 +73,7 @@ class AlarmService : Service() {
     /** The alarm whose settings are playing, and those settings. */
     private var playing = ""
     private var ring = Ring()
-    /** The Echo music of an alarm that just began to ring. */
+    /** What an alarm that just began to ring starts with it. */
     private var music: Echo? = null
     private val buzzAgain = Runnable {
         if (running) {
