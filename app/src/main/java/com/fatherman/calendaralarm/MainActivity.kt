@@ -35,7 +35,6 @@ class MainActivity : Activity() {
         const val REQ_CAL = 1
         const val REQ_NOTIF = 2
         private const val REQ_PICK = 3
-        private const val REQ_RECORD = 4
         private const val REQ_CLIP = 5
         /** The bottom tabs, in the order they are shown and swiped through. */
         private val SWIPED = listOf(ALARMS, CALENDAR, TIMER, STOPWATCH)
@@ -66,6 +65,8 @@ class MainActivity : Activity() {
     /** The name and sound of the timer being set; without a sound of its own it takes the default for timers. */
     var timerName = ""
     var timerRing: Ring? = null
+    /** The saved or recent timer that shows "Play timer?", or "". */
+    var timerAsk = ""
     /** The loadout whose settings are showing on the Tonight screen. */
     var editingLoadout: String? = null
 
@@ -315,9 +316,14 @@ class MainActivity : Activity() {
     fun show(name: String) {
         if (name == SETTINGS && tab != SETTINGS) before = tab
         tab = name
+        // The timer screen always starts closed, with the default sound.
+        open.remove(TimerScreen.SOUND)
+        timerRing = null
+        timerAsk = ""
         Picking.stop(this)
-        render()
+        // Before drawing, which keeps the place it finds.
         scroll.scrollTo(0, 0)
+        render()
     }
 
     /** Settings, opened at one panel. */
@@ -508,70 +514,55 @@ class MainActivity : Activity() {
             importSound(uri)
         }
         if (requestCode == REQ_CLIP && resultCode == RESULT_OK) importClip(data?.data ?: return)
-        // Some camera apps save the video in their own place instead and say where.
-        if (requestCode == REQ_RECORD && resultCode == RESULT_OK) importClip(if (VideoOut.file(this).length() > 0) null else data?.data)
     }
 
-    /** What to do with the next recording once he has saved it. */
+    /** What to do with the next file for "Play after dismiss". */
     private var onClip: ((Music) -> Unit)? = null
 
-    /** Opens the phone's own camera to film a short video; only its sound is kept. */
-    fun recordClip(then: (Music) -> Unit) {
-        onClip = then
-        val out = VideoOut.uri(this)
-        VideoOut.file(this).delete()
-        val i = Intent(android.provider.MediaStore.ACTION_VIDEO_CAPTURE)
-            .putExtra(android.provider.MediaStore.EXTRA_OUTPUT, out)
-            .putExtra(android.provider.MediaStore.EXTRA_DURATION_LIMIT, Clips.MAX_SECONDS)
-            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
-        i.clipData = android.content.ClipData.newRawUri("", out)
-        try {
-            @Suppress("DEPRECATION")
-            startActivityForResult(i, REQ_RECORD)
-        } catch (_: Exception) {
-            openedOther = false
-            toast("The camera could not be opened")
-        }
-    }
-
-    /** A video or sound file already on the phone. */
+    /** A sound or video file from the phone; only its sound is kept. */
     fun pickClip(then: (Music) -> Unit) {
         onClip = then
         val i = Intent(Intent.ACTION_OPEN_DOCUMENT)
         i.addCategory(Intent.CATEGORY_OPENABLE)
         i.type = "*/*"
-        i.putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("video/*", "audio/*"))
+        i.putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("audio/*", "video/*"))
         @Suppress("DEPRECATION")
         startActivityForResult(i, REQ_CLIP)
     }
 
-    /** Takes the sound out of the video at [uri], or out of the one just filmed, and opens its editor. */
-    private fun importClip(uri: Uri?) {
-        toast("Getting the sound...")
+    /** Adds the sound of the file at [uri] to the list, whole and under its own name. */
+    private fun importClip(uri: Uri) {
+        toast("Adding...")
         val then = onClip
         onClip = null
         Thread {
-            val video = VideoOut.file(this)
+            val copy = File(cacheDir, "import.tmp")
             var made: Music? = null
             try {
-                if (uri != null) contentResolver.openInputStream(uri)?.use { i -> video.outputStream().use { o -> i.copyTo(o) } }
-                val s = Clips.decode(video.absolutePath)
+                var name = "My file"
+                contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
+                    if (it.moveToFirst()) name = it.getString(0) ?: name
+                }
+                contentResolver.openInputStream(uri)?.use { i -> copy.outputStream().use { o -> i.copyTo(o) } }
+                val s = Clips.decode(copy.absolutePath)
                 if (s != null) {
-                    val id = java.util.UUID.randomUUID().toString().take(8)
-                    Clips.write(Clips.original(this, id), s)
-                    made = Music(id, "", "", Clip(0, s.ms))
+                    val m = Music(java.util.UUID.randomUUID().toString().take(8), Sounds.plain(name), "", Clip(0, s.ms))
+                    Clips.write(Clips.original(this, m.id), s)
+                    Clips.save(this, m.id, s, m.clip!!)
+                    Alexa.save(this, m)
+                    made = m
                 }
             } catch (t: Throwable) {
-                AlarmLog.add(this, "Recording not read: " + t.javaClass.simpleName)
+                AlarmLog.add(this, "File not read: " + t.javaClass.simpleName)
             }
-            video.delete()
+            copy.delete()
             val m = made
             runOnUiThread {
                 if (isDestroyed) return@runOnUiThread
-                if (m == null) toast("No sound found in that video")
+                if (m == null) toast("That file has no sound that can be played")
                 else {
-                    closeNote()
-                    Ui(this, content).editClip(this, m, true) { if (then != null) then(it) else render() }
+                    toast(if (m.clip!!.to >= Clips.MAX_SECONDS * 1000) "Added the first 5 minutes of " + m.name else "Added " + m.name)
+                    if (then != null) then(m) else render()
                 }
             }
         }.start()

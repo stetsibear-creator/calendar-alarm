@@ -1,14 +1,18 @@
 package com.fatherman.calendaralarm
 
-/** Music on the Echo for one alarm. */
+/** What one alarm plays after it is dismissed. */
 data class Echo(
     val on: Boolean = false,
-    /** Ids of the ticked music (see Alexa); one of them is picked at random each time. */
+    /** Ids of the files ticked for "Random" (see Alexa); one of them is picked each time. */
     val lists: List<String> = emptyList(),
     /** Waits until the alarm is dismissed. */
-    val after: Boolean = true
+    val after: Boolean = true,
+    /** The one file it always plays, or "" for "Random". */
+    val pick: String = ""
 ) {
-    val ready get() = on && lists.isNotEmpty()
+    /** Every file it may play. */
+    val ids get() = if (pick.isEmpty()) lists else listOf(pick)
+    val ready get() = on && ids.isNotEmpty()
 
     companion object {
         /** The music that starts together with [a]. Snoozed or put off, it was already started the first time. */

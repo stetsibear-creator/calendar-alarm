@@ -43,9 +43,14 @@ object Sounds {
 
     fun builtinFor(key: String): Builtin = builtins.firstOrNull { it.key == key } ?: builtins[0]
 
+    /** A file's name without its ending, like ".mp3". */
+    fun plain(file: String): String =
+        file.replace(Regex("\\.(mp3|mp4|m4a|m4v|wav|ogg|oga|opus|aac|flac|amr|3gp|webm|mkv|mov)$", RegexOption.IGNORE_CASE), "").ifBlank { file }
+
     fun label(context: Context, prefs: Prefs, key: String): String = when {
-        key == "custom" -> prefs.customSoundName ?: "my sound"
-        key.startsWith("file:") -> key.substringAfter('~')
+        prefs.soundName(key).isNotEmpty() -> prefs.soundName(key)
+        key == "custom" -> plain(prefs.customSoundName ?: "my sound")
+        key.startsWith("file:") -> plain(key.substringAfter('~'))
         else -> builtinFor(key).label
     }
 }

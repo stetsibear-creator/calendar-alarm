@@ -19,11 +19,14 @@ object RingJson {
         .put("lightFade", r.lightFade).put("quiet", r.quiet).put("flash", r.flash)
         .also { if (r.echo != Echo()) it.put("echo", write(r.echo)) }
 
-    fun write(e: Echo): JSONObject = JSONObject().put("on", e.on).put("lists", org.json.JSONArray(e.lists)).put("after", e.after)
+    fun write(e: Echo): JSONObject = JSONObject().put("on", e.on).put("lists", org.json.JSONArray(e.lists)).put("after", e.after).put("pick", e.pick)
 
     private fun echo(o: JSONObject?): Echo {
         val a = o?.optJSONArray("lists") ?: return Echo()
-        return Echo(o.optBoolean("on"), (0 until a.length()).map { a.optString(it) }.filter { it.isNotEmpty() }, o.optBoolean("after", true))
+        val lists = (0 until a.length()).map { a.optString(it) }.filter { it.isNotEmpty() }
+        // Saved before build 55, one ticked file simply was the one it played.
+        val pick = if (o.has("pick")) o.optString("pick") else lists.singleOrNull() ?: ""
+        return Echo(o.optBoolean("on"), lists, o.optBoolean("after", true), pick)
     }
 
     fun echo(s: String): Echo? = try {

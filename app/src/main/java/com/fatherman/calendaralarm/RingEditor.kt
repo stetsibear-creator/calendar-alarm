@@ -59,6 +59,9 @@ fun soundName(ui: Ui, key: String): String {
     return Sounds.label(ui.act, prefs, key.ifEmpty { prefs.soundKey })
 }
 
+/** Fade, volume, and as much of the song's name as fits. */
+fun Ui.soundWords(r: Ring) = "fade ${fadeText(r.fade)} \u00B7 ${r.loudness}% \u00B7 " + soundName(this, r.sound)
+
 private fun fadeText(seconds: Int) = Counting.countdown(seconds * 1000L)
 
 /**
@@ -92,7 +95,7 @@ fun Ui.ringRows(current: Ring, open: MutableSet<String>, redraw: () -> Unit, can
     fun Ui.testButton(part: String, name: String) = wideButton(if (RingTest.what == part) R.drawable.ic_stop else R.drawable.ic_play, if (RingTest.what == part) "Stop" else name) {
         if (RingTest.what == part) RingTest.stop() else test(part)
     }
-    fun soundText() = soundName(this, r.sound) + " \u00B7 ${r.loudness}%" + if (r.fade > 0) " \u00B7 fade ${fadeText(r.fade)}" else ""
+    fun soundText() = soundWords(r)
 
     expander("sound", "Sound", soundText(), open, redraw) { shown ->
         slider("Volume", r.loudness, 10, 100, { save(r) }) {
@@ -100,8 +103,8 @@ fun Ui.ringRows(current: Ring, open: MutableSet<String>, redraw: () -> Unit, can
             shown.text = soundText()
             RingTest.volume(it)
         }
-        setting("Fade in time", fadeText(r.fade)) {
-            askLength("Fade in time", r.fade, 30) { set(r.copy(fade = it)) }
+        setting("Sound fade in", fadeText(r.fade)) {
+            askLength("Sound fade in", r.fade, 30) { set(r.copy(fade = it)) }
         }
         testButton(RingTest.SOUND, "Test sound")
         if (RingTest.what == RingTest.SOUND) seekBar()
@@ -240,7 +243,35 @@ fun Ui.seekBar() {
 }
 
 /**
- * Every sound, starred first: tap to pick, star, drag into order, play, delete, import.
+ * The parts of one sound in a list: star, name, gear, play. The buttons are small and close together,
+ * so the name gets the room; a long one goes onto a second line. Play is last, so it makes one straight edge.
+ */
+fun Ui.soundCells(
+    r: LinearLayout, name: String, on: Boolean, starred: Boolean?, onStar: () -> Unit, onPick: () -> Unit,
+    onGear: (() -> Unit)?, playing: Boolean, onPlay: (() -> Unit)?
+) {
+    fun cell() = LinearLayout.LayoutParams(dp(31), dp(46)).also { it.marginStart = dp(2) }
+    if (starred != null) r.addView(iconButton(if (starred) R.drawable.ic_star else R.drawable.ic_star_off,
+        (if (starred) "Unstar " else "Star ") + name, if (starred) Theme.accent else Theme.text, 34, onStar), cell())
+    val words = label2("", 14f)
+    // Plain words: "AM" in a song's name is not a time.
+    words.text = name
+    words.maxLines = 2
+    words.ellipsize = android.text.TextUtils.TruncateAt.END
+    words.gravity = Gravity.CENTER
+    words.includeFontPadding = false
+    words.setPadding(dp(11), 0, dp(11), 0)
+    val color = if (on) Theme.accent else Theme.buttonFill(back)
+    words.setTextColor(if (on) Theme.onAccent else Theme.ink(color))
+    words.background = pressable(outlined(color, 14, on, Hex.POINTED), Theme.ink(color))
+    words.setOnClickListener { onPick() }
+    r.addView(words, LinearLayout.LayoutParams(0, dp(46), 1f).also { it.marginStart = dp(2) })
+    if (onGear != null) r.addView(iconButton(R.drawable.ic_gear, "Settings of $name", size = 34, onClick = onGear), cell())
+    if (onPlay != null) r.addView(iconButton(if (playing) R.drawable.ic_stop else R.drawable.ic_play, (if (playing) "Stop " else "Play ") + name, size = 34, onClick = onPlay), cell())
+}
+
+/**
+ * Every sound, starred first: tap to pick, star, drag into order, play, gear to rename or delete, import.
  * [usual] adds "Usual sound", which follows the one picked in settings.
  */
 fun Ui.soundList(selected: String, usual: Boolean, ringOf: (String) -> Ring, redraw: () -> Unit, onPick: (String) -> Unit) {
@@ -249,59 +280,52 @@ fun Ui.soundList(selected: String, usual: Boolean, ringOf: (String) -> Ring, red
     val stars = prefs.favoriteSounds
     val (starred, others) = Sounds.ordered(app).partition { it in stars }
 
-    fun Ui.fill(key: String, r: LinearLayout) {
-        val name = if (key.isEmpty()) "Usual sound (" + Sounds.label(app, prefs, prefs.soundKey) + ")" else Sounds.label(app, prefs, key)
-        val on = key == selected
-        fun cell() = LinearLayout.LayoutParams(dp(42), dp(44)).also { it.marginStart = dp(3) }
-        if (key.isNotEmpty()) {
-            val starred = key in stars
-            r.addView(iconButton(if (starred) R.drawable.ic_star else R.drawable.ic_star_off,
-                (if (starred) "Unstar " else "Star ") + name, if (starred) Theme.accent else Theme.text, 40) {
-                prefs.favoriteSounds = if (starred) stars - key else stars + key
+    /** Name and trash of an imported sound. */
+    fun gear(key: String, name: String) = sheet("Sound settings") { d, _ ->
+        var typed = name
+        field(name, "Name").addTextChangedListener(afterText { typed = it })
+        pictureRow(
+            Choice(R.drawable.ic_close, "", "Cancel") { d.dismiss() },
+            Choice(R.drawable.ic_trash, "", "Delete $name") {
+                confirm("Delete the sound \"$name\"?", "Delete") {
+                    d.dismiss()
+                    RingTest.stop()
+                    Sounds.fileFor(app, key)?.delete()
+                    prefs.nameSound(key, "")
+                    if (prefs.soundKey == key) prefs.soundKey = Sounds.builtins[0].key
+                    if (key == selected) onPick(if (usual) "" else Sounds.builtins[0].key) else redraw()
+                }
+            },
+            Choice(0, "Save", main = true) {
+                prefs.nameSound(key, typed.trim())
+                d.dismiss()
                 redraw()
-            }, cell())
-        } else r.addView(android.view.View(act), cell())
-        val words = label2(name, 15f)
-        words.maxLines = 1
-        words.ellipsize = android.text.TextUtils.TruncateAt.MIDDLE
-        words.gravity = Gravity.CENTER
-        words.setPadding(dp(14), 0, dp(14), 0)
-        val color = if (on) Theme.accent else Theme.buttonFill(back)
-        words.setTextColor(if (on) Theme.onAccent else Theme.ink(color))
-        words.background = pressable(outlined(color, 14, on, Hex.POINTED), Theme.ink(color))
-        words.setOnClickListener { onPick(key) }
-        r.addView(words, LinearLayout.LayoutParams(0, dp(44), 1f).also { it.marginStart = dp(3) })
-        val file = Sounds.fileFor(app, key)
-        if (file != null) r.addView(iconButton(R.drawable.ic_trash, "Delete $name", Theme.dim, 40) {
-            confirm("Delete the imported sound \"$name\"?", "Delete") {
-                RingTest.stop()
-                file.delete()
-                if (prefs.soundKey == key) prefs.soundKey = Sounds.builtins[0].key
-                if (key == selected) onPick(if (usual) "" else Sounds.builtins[0].key) else redraw()
-            }
-        }, cell())
-        // Play is always last, so the play buttons make one straight right edge.
+            }, high = 56
+        )
+    }
+
+    fun Ui.fill(key: String, r: LinearLayout) {
+        val name = if (key.isEmpty()) "Usual: " + Sounds.label(app, prefs, prefs.soundKey) else Sounds.label(app, prefs, key)
         val playing = RingTest.what == RingTest.SOUND && RingTest.key == key
-        r.addView(iconButton(if (playing) R.drawable.ic_stop else R.drawable.ic_play, (if (playing) "Stop " else "Play ") + name, size = 40) {
+        soundCells(r, name, key == selected, if (key.isEmpty()) null else key in stars, {
+            prefs.favoriteSounds = if (key in stars) stars - key else stars + key
+            redraw()
+        }, { onPick(key) }, if (Sounds.fileFor(app, key) != null) ({ gear(key, name) }) else null, playing) {
             if (playing) RingTest.stop() else {
                 RingTest.start(act, ringOf(key), RingTest.SOUND, redraw)
                 redraw()
             }
-        }, cell())
+        }
     }
 
     fun part(list: List<String>, all: (List<String>) -> List<String>) = dragList(list, {
         prefs.soundOrder = all(it)
         redraw()
-    }, 44) { key, r -> fill(key, r) }
+    }, 46, grip = 29) { key, r -> fill(key, r) }
 
     // In settings there is no test button above the list, so the slider comes with it.
     if (!usual && RingTest.what == RingTest.SOUND) seekBar()
-    if (usual) {
-        val r = hrow(6)
-        r.addView(android.view.View(act), LinearLayout.LayoutParams(dp(36), dp(1)))
-        fill("", r)
-    }
+    if (usual) fill("", hrow(6))
     if (starred.isNotEmpty()) part(starred) { it + others }
     if (others.isNotEmpty()) part(others) { starred + it }
     button("Import a sound") {

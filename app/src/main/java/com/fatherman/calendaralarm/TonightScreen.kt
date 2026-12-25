@@ -321,7 +321,7 @@ class TonightScreen(private val app: MainActivity) {
                 val from = ringFor(now, key)
                 val keys = now.steps()
                 Loadouts.save(app, now.copy(rings = now.rings + keys.associateWith { ringFor(now, it).withOutputOf(from) }))
-                app.toast("Copied to all ${keys.size} alarms. Snooze and Echo music were not copied.")
+                app.toast("Copied to all ${keys.size} alarms. Snooze and Play after dismiss were not copied.")
             }
             val buttons = ArrayList<Choice>()
             if (key != Planner.WAKE_FINAL) buttons.add(Choice(R.drawable.ic_trash, "", "Delete this alarm") {

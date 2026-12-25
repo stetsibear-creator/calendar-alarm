@@ -11,7 +11,7 @@ import java.net.URL
  * One way to start music on the Echo. With a [clip] it is his recording, played out loud for the Echo to hear.
  * Otherwise it is an Alexa routine: opening [url] starts it; the address works like a key, so it is never logged.
  */
-data class Music(val id: String, val name: String, val url: String, val clip: Clip? = null)
+data class Music(val id: String, val name: String, val url: String, val clip: Clip? = null, val star: Boolean = false)
 
 /** Starts Alexa routines through the web address that a trigger service made for each. Alexa itself plays the music. */
 object Alexa {
@@ -27,7 +27,7 @@ object Alexa {
         val a = JSONArray(sp(ctx).getString("music", "[]"))
         (0 until a.length()).map { a.getJSONObject(it).let { o -> 
             Music(o.getString("id"), o.getString("name"), o.getString("url"),
-                if (o.has("to")) Clip(o.getInt("from"), o.getInt("to"), o.getInt("volume")) else null)
+                if (o.has("to")) Clip(o.getInt("from"), o.getInt("to"), o.getInt("volume")) else null, o.optBoolean("star"))
         } }
     } catch (_: Throwable) {
         emptyList()
@@ -36,10 +36,16 @@ object Alexa {
     private fun store(ctx: Context, list: List<Music>) {
         val a = JSONArray()
         for (m in list) a.put(JSONObject().put("id", m.id).put("name", m.name).put("url", m.url).also {
-            if (m.clip != null) it.put("from", m.clip.from).put("to", m.clip.to).put("volume", m.clip.volume)
+            if (m.clip != null) it.put("from", m.clip.from).put("to", m.clip.to).put("volume", m.clip.volume).put("star", m.star)
         })
         sp(ctx).edit().putString("music", a.toString()).apply()
     }
+
+    /** His files, starred ones first, each part in the order he dragged it to. */
+    fun files(ctx: Context) = all(ctx).filter { it.clip != null }.sortedBy { !it.star }
+
+    /** Keeps a new order of all files. */
+    fun arrange(ctx: Context, files: List<Music>) = store(ctx, files + all(ctx).filter { m -> files.none { it.id == m.id } })
 
     /** Adds it, or replaces the one with the same id. */
     fun save(ctx: Context, m: Music) {

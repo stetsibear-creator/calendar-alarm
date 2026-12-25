@@ -171,7 +171,7 @@ class EchoTest {
     }
 
     private fun failed() = shadowOf(app.getSystemService(android.app.NotificationManager::class.java)).allNotifications
-        .any { it.extras.getString("android.text")?.startsWith("Music did not start") == true }
+        .any { it.extras.getString("android.text")?.startsWith("It did not play") == true }
 
     @Test fun triesAgainUntilTheServiceAnswersAndThenOnlyOnce() {
         Alexa.save(app, Music("m1", "Morning", "https://a.b/1"))
@@ -280,5 +280,31 @@ class EchoTest {
         } finally {
             ClipPlayer.begin = begin
         }
+    }
+
+    @Test fun oneFileOrADrawFromTheTickedOnes() {
+        // Before build 55 one ticked file was simply the one it played.
+        val old = RingJson.echo("""{"on":true,"lists":["a"],"after":true}""")!!
+        assertEquals("a", old.pick)
+        assertEquals("", RingJson.echo("""{"on":true,"lists":["a","b"],"after":true}""")!!.pick)
+        val e = Echo(true, listOf("a", "b"), true, "c")
+        assertEquals(e, RingJson.echo(RingJson.write(e).toString()))
+        assertEquals(listOf("c"), e.ids)
+        assertEquals(listOf("a", "b"), e.copy(pick = "").ids)
+        assertFalse(Echo(true).ready)
+    }
+
+    @Test fun filesKeepTheirOrderAndSoundsTheirNames() {
+        for (id in listOf("c1", "c2", "c3")) recording(id)
+        Alexa.arrange(app, Alexa.files(app).reversed())
+        Alexa.save(app, Alexa.all(app).first { it.id == "c1" }.copy(star = true))
+        assertEquals(listOf("c1", "c3", "c2"), Alexa.files(app).map { it.id })
+        val p = Prefs(app)
+        val key = "file:123~My Own Summer.mp3"
+        assertEquals("My Own Summer", Sounds.label(app, p, key))
+        p.nameSound(key, "Loud one")
+        assertEquals("Loud one", Sounds.label(app, p, key))
+        p.nameSound(key, "")
+        assertEquals("My Own Summer", Sounds.label(app, p, key))
     }
 }

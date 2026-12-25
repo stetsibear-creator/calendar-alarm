@@ -22,7 +22,7 @@ class SettingsScreen(private val app: MainActivity) {
     companion object {
         const val SETUP = "Permissions"
         const val CALENDAR = "Google Calendar alarms"
-        const val ECHO = "Echo music"
+        const val ECHO = "Play after dismiss"
         const val LOG = "Alarm log"
         const val COLORS = "Color schematics"
         const val SHAPES = "Shapes, corners, borders"

@@ -1,10 +1,6 @@
 package com.fatherman.calendaralarm
 
-import android.content.ContentProvider
-import android.content.ContentValues
 import android.content.Context
-import android.database.Cursor
-import android.database.MatrixCursor
 import android.media.AudioAttributes
 import android.media.AudioDeviceInfo
 import android.media.AudioFocusRequest
@@ -14,10 +10,7 @@ import android.media.MediaCodec
 import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.media.MediaPlayer
-import android.net.Uri
 import android.os.Build
-import android.os.ParcelFileDescriptor
-import android.provider.OpenableColumns
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -27,11 +20,11 @@ import kotlin.math.abs
 data class Clip(val from: Int, val to: Int, val volume: Int = 100)
 
 /**
- * His recordings, like "Alexa, shuffle my morning playlist", played by the phone for the Echo to hear.
- * The whole recording is kept beside the finished file, so the cut can be changed again later.
+ * His own files for "Play after dismiss", like a recording of "Alexa, shuffle my morning playlist" for the Echo to hear.
+ * The whole sound is kept beside the finished file, so the cut can be changed again later.
  */
 object Clips {
-    const val MAX_SECONDS = 60
+    const val MAX_SECONDS = 300
     /** The shortest piece that can be cut. */
     const val LEAST = 300
 
@@ -289,38 +282,4 @@ object ClipPlayer {
         }
         store.savedVolume = -1
     }
-}
-
-/** The one file the phone's camera app may write its video to. Nothing else can be reached through it. */
-class VideoOut : ContentProvider() {
-    companion object {
-        private const val NAME = "recording.mp4"
-        fun file(ctx: Context) = File(ctx.cacheDir, NAME)
-        fun uri(ctx: Context): Uri = Uri.parse("content://${ctx.packageName}.recording/$NAME")
-    }
-
-    override fun onCreate() = true
-    override fun getType(uri: Uri) = "video/mp4"
-
-    override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor {
-        if (uri.path != "/$NAME") throw java.io.FileNotFoundException()
-        return ParcelFileDescriptor.open(file(context!!), ParcelFileDescriptor.parseMode(mode))
-    }
-
-    override fun query(uri: Uri, projection: Array<out String>?, selection: String?, selectionArgs: Array<out String>?, sortOrder: String?): Cursor {
-        val names = projection ?: arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE)
-        val c = MatrixCursor(names)
-        c.addRow(names.map {
-            when (it) {
-                OpenableColumns.DISPLAY_NAME -> NAME
-                OpenableColumns.SIZE -> file(context!!).length()
-                else -> null
-            }
-        })
-        return c
-    }
-
-    override fun insert(uri: Uri, values: ContentValues?): Uri? = null
-    override fun update(uri: Uri, values: ContentValues?, selection: String?, selectionArgs: Array<out String>?) = 0
-    override fun delete(uri: Uri, selection: String?, selectionArgs: Array<out String>?) = 0
 }

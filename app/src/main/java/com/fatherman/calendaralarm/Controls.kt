@@ -273,29 +273,39 @@ fun Ui.bareSwitch(on: Boolean, what: String, onChange: (Boolean) -> Unit): HexSw
 
 /**
  * Rows that can be put in another order by dragging the handle on their left.
- * [fill] fills the space to the right of the handle.
+ * [fill] fills the space to the right of the handle. A row can show what [instead] gives and nothing else.
  */
-fun <T> Ui.dragList(items: List<T>, onMove: (List<T>) -> Unit, height: Int = 52, edge: ((T) -> Drawable)? = null, fill: Ui.(T, LinearLayout) -> Unit) {
+fun <T> Ui.dragList(items: List<T>, onMove: (List<T>) -> Unit, height: Int = 52, edge: ((T) -> Drawable)? = null, grip: Int = 36,
+    instead: (Ui.(T) -> View?)? = null, fill: Ui.(T, LinearLayout) -> Unit) {
     val list = LinearLayout(act)
     list.orientation = LinearLayout.VERTICAL
     box.addView(list, LinearLayout.LayoutParams(-1, -2))
     items.forEachIndexed { from, item ->
+        val other = instead?.invoke(this, item)
+        if (other != null) {
+            list.addView(other, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = dp(6) })
+            return@forEachIndexed
+        }
         val r = LinearLayout(act)
         r.orientation = LinearLayout.HORIZONTAL
         r.gravity = Gravity.CENTER_VERTICAL
         val handle = ImageView(act)
         handle.setImageResource(R.drawable.ic_drag)
         handle.setColorFilter(Theme.ink(Theme.buttonFill(back)))
-        handle.setPadding(dp(8), dp(8), dp(8), dp(8))
+        val inset = dp(if (grip < 36) 4 else 8)
+        handle.setPadding(inset, dp(8), inset, dp(8))
         handle.contentDescription = "Drag to move"
         handle.background = frame(10, Hex.REGULAR)
-        r.addView(handle, LinearLayout.LayoutParams(dp(36), dp(height)))
+        r.addView(handle, LinearLayout.LayoutParams(dp(grip), dp(height)))
         val content = LinearLayout(act)
         content.orientation = LinearLayout.HORIZONTAL
         content.gravity = Gravity.CENTER_VERTICAL
         r.addView(content, LinearLayout.LayoutParams(0, -2, 1f))
         Ui(act, content, back).fill(item, content)
-        if (edge != null) r.background = edge(item)
+        if (edge != null) {
+            r.background = edge(item)
+            r.setPadding(dp(10), dp(6), dp(10), dp(6))
+        }
         list.addView(r, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = dp(6) })
 
         var startY = 0f

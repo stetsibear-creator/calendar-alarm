@@ -301,8 +301,16 @@ class ScreenShots {
         app.open.add("timerSound")
         app.timerRing = Ring(sound = "calm_kalimba", loudness = 60, fade = 20, snoozes = 0)
         app.render()
-        shot("b_timer_sound", 3600)
+        shot("b_timer_sound", 3900)
+        find(app.window.decorView) { it.text.toString().endsWith("Add to loadouts") }!!.performClick()
+        app.timerName = "Tea"
+        find(app.window.decorView) { it.text.toString().endsWith("Add to loadouts") }!!.performClick()
+        find(app.window.decorView) { it.contentDescription?.startsWith("Pin Tea") == true }?.performClick()
+        app.timerName = "Pasta"
         find(app.window.decorView) { it.text.toString().endsWith("Make default for new timers") }!!.performClick()
+        ShadowLooper.idleMainLooper()
+        org.junit.Assert.assertNotEquals("calm_kalimba", TimerScreen(app).usual.sound)
+        find(org.robolectric.shadows.ShadowDialog.getLatestDialog().window!!.decorView) { it.text.toString() == "Make default" }!!.performClick()
         find(app.window.decorView) { it.contentDescription == "Start" }!!.performClick()
         shot("b_timer", 2800)
         // The alarm carries the name and sound, and the next timer starts from the new default.
@@ -311,6 +319,15 @@ class ScreenShots {
         org.junit.Assert.assertEquals("calm_kalimba", timer.ring!!.sound)
         org.junit.Assert.assertEquals(0, timer.ring!!.snoozes)
         org.junit.Assert.assertEquals(60, TimerScreen(app).usual.loudness)
+        app.open.add(TimerScreen.LOADOUTS)
+        app.render()
+        find(app.window.decorView) { it.contentDescription?.startsWith("Pin Tea") == true }!!.performClick()
+        shot("b_timer_loadouts", 3600)
+        // Leaving and coming back closes the sound row again.
+        app.open.add("timerSound")
+        app.show(MainActivity.STOPWATCH)
+        app.show(MainActivity.TIMER)
+        org.junit.Assert.assertFalse("timerSound" in app.open)
         fill(app)
         app.show(MainActivity.ALARMS)
         AlarmsScreen(app).edit(blank, null)
@@ -383,32 +400,30 @@ class ScreenShots {
         }
         rows("e_row_new", "echo", Ring())
         settings("e_settings_new")
-        for ((i, n) in listOf("Morning coffee", "Chill, shuffled", "Songs to wake up to when it is still dark outside in winter", "Piano").withIndex())
-            Alexa.save(app, Music("m$i", n, "https://a.b/$i"))
-        settings("e_settings_ready")
-        rows("e_row_off", "echo", Ring())
-        rows("e_row_one", "echo", Ring(echo = Echo(true, listOf("m0"))), 2000)
-        rows("e_row_many", "echo", Ring(echo = Echo(true, listOf("m0", "m1", "m3"))), 2000)
-        ui.sheet("Change alarm") { _, redraw -> ringRows(Ring(echo = Echo(true, listOf("m0"))), hashSetOf("echo"), redraw) {} }
-        ShadowLooper.idleMainLooper()
-        org.robolectric.shadows.ShadowDialog.getLatestDialog().window?.let { find(it.decorView) { v -> v.contentDescription == "Test on Echo" } }
-        org.robolectric.shadows.ShadowDialog.reset()
-        // Recordings.
         val tone = Clips.Sound(16_000, ShortArray(16_000 * 5) { i ->
             val word = kotlin.math.abs(kotlin.math.sin(i / 5200.0)) * (if (i < 9_000 || i > 66_000) 0.03 else 1.0)
             (kotlin.math.sin(i / 6.0) * 9_000 * word).toInt().toShort()
         })
-        for (id in listOf("c1", "c2")) {
-            Clips.write(Clips.original(app, id), tone)
-            Clips.save(app, id, tone, Clip(500, 4200))
+        for ((i, n) in listOf("Morning coffee", "Alexa, shuffle my morning playlist on Spotify, recorded in the car", "20261224_201530", "Piano").withIndex()) {
+            Clips.write(Clips.original(app, "m$i"), tone)
+            Clips.save(app, "m$i", tone, Clip(500, 4200))
+            Alexa.save(app, Music("m$i", n, "", Clip(500, 4200, 140), star = i == 3))
         }
-        Alexa.save(app, Music("c1", "Morning playlist", "", Clip(500, 4200, 140)))
-        settings("e_settings_clips")
-        rows("e_row_clip", "echo", Ring(echo = Echo(true, listOf("c1"))), 2000)
-        ui.editClip(app, Alexa.all(app).first { it.id == "c1" }, false) {}
-        dialog("e_clip", 1300)
-        ui.editClip(app, Music("c2", "", "", Clip(0, 5000)), true) {}
-        dialog("e_clip_new", 1300)
+        settings("e_settings_ready")
+        rows("e_row_off", "echo", Ring(), 2000)
+        rows("e_row_one", "echo", Ring(echo = Echo(true, pick = "m1")), 2000)
+        ui.sheet("Change alarm") { _, redraw -> ringRows(Ring(echo = Echo(true, listOf("m0", "m1", "m3"))), hashSetOf("echo", "echoRandom"), redraw) {} }
+        dialog("e_row_random", 2400)
+        ui.editClip(app, Alexa.all(app).first { it.id == "m1" }) {}
+        dialog("e_clip", 1500)
+        // An imported sound with a long name, in his shape and font.
+        val file = java.io.File(Sounds.dir(app), "123~My Own Summer (Shove It) - Deftones, sped up reverb nightcore version.mp3")
+        file.writeBytes(byteArrayOf(1))
+        app.prefs.shape = Shapes.DIAMOND
+        app.prefs.font = "outfit"
+        app.reskin()
+        rows("e_sounds", "sound", Ring(sound = "file:" + file.name), 2400)
+        rows("e_row_diamond", "echo", Ring(echo = Echo(true, pick = "m1")), 2000)
         org.robolectric.shadows.ShadowDialog.reset()
         rows("e_flash", "flash", Ring(strobe = "sos", flash = 60))
     }

@@ -41,7 +41,7 @@ class EchoService : Service() {
                     ctx.startForegroundService(i)
                 }
             } catch (t: Throwable) {
-                AlarmLog.add(ctx, "Echo music not started: " + t.javaClass.simpleName)
+                AlarmLog.add(ctx, "Play after dismiss not started: " + t.javaClass.simpleName)
             }
         }
 
@@ -56,7 +56,7 @@ class EchoService : Service() {
         private fun tell(ctx: Context, words: String) {
             try {
                 val nm = ctx.getSystemService(NotificationManager::class.java)
-                nm.createNotificationChannel(NotificationChannel("echo_problem", "Echo music problems", NotificationManager.IMPORTANCE_DEFAULT))
+                nm.createNotificationChannel(NotificationChannel("echo_problem", "Play after dismiss problems", NotificationManager.IMPORTANCE_DEFAULT))
                 val open = PendingIntent.getActivity(
                     ctx, 13, Intent(ctx, MainActivity::class.java).putExtra(MainActivity.EXTRA_TAB, MainActivity.SETTINGS)
                         .putExtra(MainActivity.EXTRA_PANEL, SettingsScreen.ECHO)
@@ -64,7 +64,7 @@ class EchoService : Service() {
                     PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
                 )
                 nm.notify(NOTIF_FAILED, Notification.Builder(ctx, "echo_problem").setSmallIcon(R.drawable.ic_stat)
-                    .setContentTitle("Echo music").setContentText(words).setStyle(Notification.BigTextStyle().bigText(words))
+                    .setContentTitle("Play after dismiss").setContentText(words).setStyle(Notification.BigTextStyle().bigText(words))
                     .setContentIntent(open).setAutoCancel(true).build())
             } catch (_: Throwable) {
             }
@@ -92,14 +92,14 @@ class EchoService : Service() {
         // Held from here on, so the phone cannot fall asleep before the thread runs.
         val lock = (getSystemService(Context.POWER_SERVICE) as PowerManager).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "calendaralarm:echo")
         lock.setReferenceCounted(false)
-        lock.acquire(KEEP_WAITING + 120_000L)
+        lock.acquire(KEEP_WAITING + (Clips.MAX_SECONDS + 60) * 1000L)
         busy++
         Thread {
             try {
                 ask(e)
             } catch (t: Throwable) {
-                val words = "Music did not start. " + Alexa.why(t)
-                AlarmLog.add(this, "ECHO: $words")
+                val words = "It did not play. " + Alexa.why(t)
+                AlarmLog.add(this, "PLAY AFTER DISMISS: $words")
                 tell(this, words)
             } finally {
                 lock.release()
@@ -112,8 +112,8 @@ class EchoService : Service() {
     }
 
     private fun ask(e: Echo) {
-        val there = Alexa.all(this).filter { it.id in e.lists }
-        val m = there.randomOrNull() ?: throw Alexa.Refused(0, "Its music was deleted")
+        val there = Alexa.all(this).filter { it.id in e.ids }
+        val m = there.randomOrNull() ?: throw Alexa.Refused(0, "Its file was deleted")
         if (m.clip != null) {
             speak(m)
             return
@@ -133,14 +133,14 @@ class EchoService : Service() {
             Thread.sleep(wait)
             wait = minOf(wait * 2, 15_000L)
         }
-        AlarmLog.add(this, "ECHO music asked for: " + m.name)
+        AlarmLog.add(this, "ROUTINE asked for: " + m.name)
         getSystemService(NotificationManager::class.java).cancel(NOTIF_FAILED)
     }
 
     /** Plays his recording once nothing rings any more. */
     private fun speak(m: Music) {
         val f = Clips.file(this, m.id)
-        if (!f.exists()) throw Alexa.Refused(0, "The recording \"${m.name}\" is missing")
+        if (!f.exists()) throw Alexa.Refused(0, "The file \"${m.name}\" is missing")
         val until = SystemClock.elapsedRealtime() + KEEP_WAITING
         do {
             Thread.sleep(pause)
@@ -156,16 +156,16 @@ class EchoService : Service() {
         }
         val ended = over.await(Clips.MAX_SECONDS + 15L, java.util.concurrent.TimeUnit.SECONDS)
         if (!ended) main.post { ClipPlayer.stop() }
-        if (!whole) throw Alexa.Refused(0, "The recording \"${m.name}\" did not play to its end")
-        AlarmLog.add(this, "ECHO recording played: " + m.name)
+        if (!whole) throw Alexa.Refused(0, "\"${m.name}\" did not play to its end")
+        AlarmLog.add(this, "PLAYED after dismiss: " + m.name)
         getSystemService(NotificationManager::class.java).cancel(NOTIF_FAILED)
     }
 
     private fun goForeground() {
         try {
             getSystemService(NotificationManager::class.java)
-                .createNotificationChannel(NotificationChannel(CHANNEL, "Echo music", NotificationManager.IMPORTANCE_LOW))
-            val n = Notification.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_stat).setContentTitle("Starting the Echo music").build()
+                .createNotificationChannel(NotificationChannel(CHANNEL, "Play after dismiss", NotificationManager.IMPORTANCE_LOW))
+            val n = Notification.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_stat).setContentTitle("Playing after dismiss").build()
             if (Build.VERSION.SDK_INT < 34) {
                 startForeground(NOTIF_ID, n)
                 return

@@ -99,6 +99,22 @@ class Prefs(context: Context) {
         get() = sp.getStringSet("favoriteSounds", emptySet())?.toSet() ?: emptySet()
         set(v) { sp.edit().putStringSet("favoriteSounds", HashSet(v)).apply() }
 
+    private fun soundNames() = try {
+        org.json.JSONObject(sp.getString("soundNames", "{}") ?: "{}")
+    } catch (_: Throwable) {
+        org.json.JSONObject()
+    }
+
+    /** The name he gave an imported sound, or "" while it has its file's name. */
+    fun soundName(key: String): String = soundNames().optString(key)
+
+    /** An empty [name] brings the file's name back. */
+    fun nameSound(key: String, name: String) {
+        val all = soundNames()
+        if (name.isEmpty()) all.remove(key) else all.put(key, name)
+        sp.edit().putString("soundNames", all.toString()).apply()
+    }
+
     /** The order he dragged the sounds into. */
     var soundOrder: List<String>
         get() = ids("soundOrder")
