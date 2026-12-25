@@ -359,6 +359,10 @@ class TonightScreen(private val app: MainActivity) {
         setting("Name", l.name) {
             askText("Loadout name", l.name) { n -> if (n.isNotEmpty()) changed { it.copy(name = n) } }
         }
+        label("COUNTDOWN NOTIFICATIONS")
+        innerCard {
+            for (s in l.steps) check(l.nameOf(s), s.count) { on -> changed { it.change(s.id) { x -> x.copy(count = on) } } }
+        }
         label("THE ALARMS IN ORDER")
         val times = Planner.times(l, ready)
         innerCard {
@@ -415,7 +419,6 @@ class TonightScreen(private val app: MainActivity) {
         val extras = ArrayList<String>()
         if (s.notify) extras.add("notification")
         if (!s.notify && s.puzzle.isNotEmpty()) extras.add("puzzle: " + Puzzles.name(s.puzzle))
-        if (s.count) extras.add("countdown")
         val r = hrow(8)
         r.background = pressable(frame(14), Theme.ink(back))
         r.minimumHeight = dp(56)
@@ -479,7 +482,7 @@ class TonightScreen(private val app: MainActivity) {
         }
     }
 
-    /** One alarm of the loadout: its name, whether it rings or only notifies, its countdown and its settings. */
+    /** One alarm of the loadout: its name, whether it rings or only notifies, and its settings. */
     private fun stepSheet(ui: Ui, id: String) {
         val openRows = HashSet<String>()
         fun name() = shown().let { l -> l.step(id)?.let { l.nameOf(it) } ?: "" }
@@ -500,7 +503,6 @@ class TonightScreen(private val app: MainActivity) {
                 change { it.copy(notify = n, on = true) }
                 redraw()
             }
-            check("Countdown notification", s.count) { on -> change { it.copy(count = on) } }
             // Read again each time: a volume change saves without drawing this anew.
             fun now() = shown().step(id) ?: s
             ringRows(ringOf(s), openRows, redraw, chime = s.notify) { r -> change { it.copy(ring = r) } }
