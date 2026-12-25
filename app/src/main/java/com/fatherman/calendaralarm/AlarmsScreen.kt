@@ -102,7 +102,7 @@ class AlarmsScreen(private val app: MainActivity) {
     }
 
     /** The time the last alarm rings stands out, larger and white; its name and the AM or PM stay as they are. */
-    private fun Ui.lastTime(t: TextView) {
+    private fun Ui.lastTime(t: android.widget.TextView) {
         val m = Regex("(?<= at )\\d{1,2}:\\d{2}(?=(\\s[AP]M)?$)").find(t.text) ?: return
         val s = android.text.SpannableString(t.text)
         for (span in listOf(android.text.style.RelativeSizeSpan(1.35f), android.text.style.ForegroundColorSpan(Theme.ink(back))))
