@@ -325,7 +325,7 @@ object Shapes {
      * Hexagons, diamonds, pentagons and petals do it by the direction they point in. Long hexagons can't, all being alike: there
      * [EDGE] by [EDGE] of them make one side of a cube, a little darker the further from its front corner.
      */
-    fun shades(kind: String): Array<FloatArray> = plain(kind).onEach { for (i in it.indices) it[i] *= DEEP }
+    fun shades(kind: String): Array<FloatArray> = plain(kind).also { all -> for (one in all) for (i in one.indices) one[i] *= DEEP }
 
     /** How strong the 3D look of every shape is; 1 is what the cubes of diamonds had at first. */
     private const val DEEP = 1.17f
