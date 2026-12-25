@@ -582,11 +582,8 @@ class ScreenShots {
         val sent = org.robolectric.Shadows.shadowOf(app.getSystemService(android.app.NotificationManager::class.java))
             .allNotifications.single { it.extras.getCharSequence(android.app.Notification.EXTRA_TITLE).toString() == "Missed alarm" }
         org.junit.Assert.assertEquals(R.drawable.ic_stat1, sent.smallIcon.resId)
-        org.junit.Assert.assertNotNull(sent.getLargeIcon())
+        org.junit.Assert.assertNull("Only one icon", sent.getLargeIcon())
         org.junit.Assert.assertTrue(sent.extras.getCharSequence(android.app.Notification.EXTRA_TEXT).toString().startsWith("00:30 AM"))
-        val big = android.widget.ImageView(app)
-        big.setImageIcon(sent.getLargeIcon())
-        save(big, "b_zero_icon", 768)
         app.prefs.zeroHour = false
         app.prefs.iconIndex = IconList.DEFAULT
         Theme.load(app)

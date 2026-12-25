@@ -2,8 +2,6 @@ package com.fatherman.calendaralarm
 
 import android.app.Notification
 import android.content.Context
-import android.graphics.Bitmap
-import android.graphics.Canvas
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -32,27 +30,8 @@ class ClockFormat(private val pattern: String) {
     }
 }
 
-private var iconMade: Pair<Int, Bitmap>? = null
-
-/** An alarm clock beside the phone's time, and the app icon he picked in the notification itself. */
+/** An alarm clock beside the phone's time. The one icon in the notification is the app's own (android:icon in the manifest). */
 fun Notification.Builder.appIcon(ctx: Context): Notification.Builder {
     val index = Prefs(ctx).iconIndex.coerceIn(0, IconList.images.size - 1)
-    setSmallIcon(R.drawable.ic_stat1)
-    setColor(IconList.tints[IconList.color(index)])
-    // The phone already shows this one on the left.
-    if (IconList.images[index] == ctx.applicationInfo.icon) return this
-    // A notification must never fail over its picture.
-    try {
-        val made = iconMade?.takeIf { it.first == index } ?: run {
-            val size = (48 * ctx.resources.displayMetrics.density).toInt()
-            val b = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-            val d = ctx.getDrawable(IconList.images[index])!!
-            d.setBounds(0, 0, size, size)
-            d.draw(Canvas(b))
-            (index to b).also { iconMade = it }
-        }
-        setLargeIcon(made.second)
-    } catch (_: Throwable) {
-    }
-    return this
+    return setSmallIcon(R.drawable.ic_stat1).setColor(IconList.tints[IconList.color(index)])
 }
