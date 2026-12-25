@@ -27,11 +27,12 @@ import kotlin.random.Random
  * The page background. Below, a gradient through [colors] that slides, turns, bends and twists; above, a
  * pattern of [kind] shapes that drifts, turns, leans and breathes. Both wander at random and neither follows
  * the other. With [own] every shape takes the one color behind its middle, with a slight fade inside.
+ * With [depth] the sides of a pattern that looks like cubes get a light, a middle and a dark side.
  * [speed] and [cellSpeed] are 0 (still) to 10.
  */
 class Honeycomb(
     private val colors: IntArray, private val speed: Int, private val cellSpeed: Int, private val border: Int,
-    private val kind: String, private val soft: Float, private val own: Boolean, lineScale: Float, density: Float
+    private val kind: String, private val soft: Float, private val own: Boolean, private val depth: Boolean, lineScale: Float, density: Float
 ) : Drawable(), Runnable {
     private val tiling = Shapes.tiling(kind)
     /** Pixels for one unit of the pattern, so that every kind of shape covers about the same area. */
@@ -128,10 +129,15 @@ class Honeycomb(
                 if (at[0] < b.left - clear || at[0] > b.right + clear || at[1] < b.top - clear || at[1] > b.bottom + clear) continue
                 canvas.save()
                 canvas.translate(x, y)
+                val side = if (depth) tiling.shade[k] else 0f
                 if (own) {
-                    fill.color = shade(palette(field.at((at[0] - b.exactCenterX()) / h, (at[1] - b.exactCenterY()) / h)), tiling.shade[k])
+                    fill.color = shade(palette(field.at((at[0] - b.exactCenterX()) / h, (at[1] - b.exactCenterY()) / h)), side)
                     canvas.drawPath(paths[k], fill)
                     canvas.drawPath(paths[k], fades[k])
+                } else if (side != 0f) {
+                    // The gradient shows through, only lighter or darker.
+                    fill.color = (if (side > 0) 0x00FFFFFF else 0) or ((abs(side) * 255).toInt() shl 24)
+                    canvas.drawPath(paths[k], fill)
                 }
                 canvas.drawPath(paths[k], edge)
                 canvas.restore()

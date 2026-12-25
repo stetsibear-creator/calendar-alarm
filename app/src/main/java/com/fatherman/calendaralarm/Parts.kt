@@ -99,7 +99,14 @@ fun Ui.closeTab(whole: LinearLayout, key: String, title: String, isOpen: Boolean
             val v = scroll.findViewWithTag<android.view.View>(mark) ?: return@postDelayed
             val at = android.graphics.Rect(0, 0, v.width, v.height)
             scroll.offsetDescendantRectToMyCoords(v, at)
-            scroll.scrollTo(0, maxOf(0, at.top - dp(8)))
+            val to = maxOf(0, at.top - dp(8))
+            // Near the end of a screen there has to be enough below it to reach the top.
+            val list = scroll.getChildAt(0)
+            val short = to + scroll.height - list.height
+            if (short > 0 && list.tag == MainActivity.PAGE) {
+                list.setPadding(list.paddingLeft, list.paddingTop, list.paddingRight, list.paddingBottom + short)
+                scroll.post { scroll.scrollTo(0, to) }
+            } else scroll.scrollTo(0, to)
             lightUp(v)
         }, 60)
     }
@@ -156,6 +163,7 @@ fun afterText(change: (String) -> Unit) = object : android.text.TextWatcher {
  */
 fun Ui.badge(at: Long, calendar: Boolean = false): TextView {
     val t = label2("", 13f, Theme.text)
+    t.maxLines = 1
     // Keeps itself current while it is on screen, so the minutes count down.
     val tick = object : Runnable {
         override fun run() {

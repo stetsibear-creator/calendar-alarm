@@ -32,6 +32,8 @@ class MainActivity : Activity() {
         const val SETTINGS = "Settings"
         const val TIMER = "Timer"
         const val STOPWATCH = "Stopwatch"
+        /** Marks the part of a screen that scrolls. */
+        const val PAGE = "page"
         const val REQ_CAL = 1
         const val REQ_NOTIF = 2
         private const val REQ_PICK = 3
@@ -150,6 +152,7 @@ class MainActivity : Activity() {
         val pad = (16 * resources.displayMetrics.density).toInt()
         // Room at the end so the round add button never covers the last row.
         c.setPadding(pad, pad, pad, pad * 7)
+        c.tag = PAGE
         s.addView(c)
         return s
     }
@@ -308,7 +311,7 @@ class MainActivity : Activity() {
         val at = IntArray(2)
         v.getLocationOnScreen(at)
         if (x < at[0] || x >= at[0] + v.width || y < at[1] || y >= at[1] + v.height) return false
-        if (v is android.widget.SeekBar || v is HexSwitch || v is HorizontalScrollView) return true
+        if (v is android.widget.SeekBar || v is HorizontalScrollView) return true
         return v is android.view.ViewGroup && (0 until v.childCount).any { slidesSideways(v.getChildAt(it), x, y) }
     }
 
@@ -530,6 +533,8 @@ class MainActivity : Activity() {
         val y = if (startAt > 0) startAt else scroll.scrollY
         startAt = 0
         content.removeAllViews()
+        // Closing a dropdown from its bottom may have added room below.
+        content.setPadding(content.paddingLeft, content.paddingTop, content.paddingRight, content.paddingLeft * 7)
         renderBanner()
         draw(tab, content)
         add.visibility = if (tab == ALARMS && !picking) View.VISIBLE else View.GONE

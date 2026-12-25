@@ -308,6 +308,11 @@ class Prefs(context: Context) {
         get() = sp.getInt("cellBorder", minOf(borderWidth, 10))
         set(v) = sp.edit().putInt("cellBorder", v).apply()
 
+    /** The diamonds of the background look like cubes: each of their three sides has its own darkness. */
+    var depth: Boolean
+        get() = sp.getBoolean("depth", true)
+        set(v) = sp.edit().putBoolean("depth", v).apply()
+
     /** Every background shape has a color of its own instead of showing the gradient through it. */
     var ownFill: Boolean
         get() = sp.getBoolean("ownFill", true)

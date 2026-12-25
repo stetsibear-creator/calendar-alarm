@@ -245,6 +245,11 @@ fun Ui.shapeControls(app: MainActivity) {
         }
     }
     space(8)
+    // The only pattern that can look like something solid.
+    if (Shapes.tiling(Theme.shape).shade.any { it != 0f }) switch("3D cubes in the background", prefs.depth) {
+        prefs.depth = it
+        app.reskin()
+    }
     var soft = prefs.softness
     slider("Corner softness", soft, 0, 10, { prefs.softness = soft; app.reskin() }, "") { soft = it }
     var wide = prefs.borderWidth

@@ -112,6 +112,7 @@ object Theme {
         thickBorder = prefs.thickBorder.coerceIn(1, 15) / 4f
         cellBorder = prefs.cellBorder.coerceIn(1, 10) / 4f
         ownFill = prefs.ownFill
+        depth = prefs.depth
         folderSolid = prefs.folderSolid.coerceIn(0, 100)
         Fonts.load(ctx, prefs)
         alarmTop = gradient.first()
@@ -141,6 +142,7 @@ object Theme {
     private var speed = 3
     private var hexSpeed = 3
     private var ownFill = true
+    private var depth = true
 
     /** The shape everything is drawn with, how round its corners are (0 to 1) and how wide borders are (1 is normal). */
     var shape = Shapes.HEX
@@ -158,7 +160,7 @@ object Theme {
     /** [color] as see-through as he set it. */
     fun glass(color: Int, solid: Int = folderSolid) = (color and 0x00FFFFFF) or ((solid * 255 / 100) shl 24)
 
-    fun background(density: Float) = Honeycomb(gradient, speed, hexSpeed, cell, shape, soft, ownFill, cellBorder, density)
+    fun background(density: Float) = Honeycomb(gradient, speed, hexSpeed, cell, shape, soft, ownFill, depth, cellBorder, density)
 
     fun gradientOf(ctx: Context): List<Int> {
         val own = Prefs(ctx).gradient.split(',').mapNotNull { it.toIntOrNull() }
