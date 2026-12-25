@@ -161,7 +161,7 @@ class AlarmsScreen(private val app: MainActivity) {
                 if (isOpen) R.drawable.ic_down else R.drawable.ic_right, (if (isOpen) "Close " else "Open ") + title,
                 size = 44
             ) { openOrClose() }
-            arrow.setPadding(dp(6), dp(6), dp(6), dp(6))
+            arrow.setPadding(dp(11), dp(11), dp(11), dp(11))
             r.addView(arrow, LinearLayout.LayoutParams(dp(40), dp(44)).also {
                 it.marginEnd = dp(if (start == null) 8 else 4)
             })

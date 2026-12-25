@@ -90,7 +90,7 @@ fun Ui.closeTab(whole: LinearLayout, key: String, title: String, isOpen: Boolean
     t.contentDescription = "Close $title"
     t.background = pressable(outlined(Theme.buttonFill(back), 12, style = Hex.POINTED, fine = true), Theme.ink(back))
     // The arrow pointing up: back to the title.
-    t.foreground = Triangle(Theme.ink(Theme.buttonFill(back)), dp(13).toFloat(), dp(18).toFloat(), -90f)
+    t.foreground = Triangle(Theme.ink(Theme.buttonFill(back)), dp(10).toFloat(), dp(12).toFloat(), -90f)
     t.visibility = android.view.View.GONE
     box.addView(t, LinearLayout.LayoutParams(dp(200), dp(48)).also {
         it.gravity = Gravity.CENTER_HORIZONTAL
@@ -172,8 +172,8 @@ fun Ui.foldHead(
 fun Ui.arrow(isOpen: Boolean) = android.view.View(act).also {
     it.tag = Folding.ARROW
     // A square with the triangle in its middle, so it turns around its own middle.
-    it.background = Triangle(Theme.fit(Theme.text, back), dp(17).toFloat(), dp(20).toFloat())
-    it.layoutParams = LinearLayout.LayoutParams(dp(30), dp(30))
+    it.background = Triangle(Theme.fit(Theme.text, back), dp(10).toFloat(), dp(12).toFloat())
+    it.layoutParams = LinearLayout.LayoutParams(dp(22), dp(22))
     it.rotation = if (isOpen) 90f else 0f
 }
 
