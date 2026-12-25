@@ -90,7 +90,7 @@ fun Ui.closeTab(whole: LinearLayout, key: String, title: String, isOpen: Boolean
     t.gravity = Gravity.CENTER
     t.includeFontPadding = false
     t.contentDescription = "Close $title"
-    t.background = pressable(outlined(Theme.buttonFill(back), 12, style = Hex.POINTED), Theme.ink(back))
+    t.background = pressable(outlined(Theme.buttonFill(back), 12, style = Hex.POINTED, fine = true), Theme.ink(back))
     t.setTextColor(Theme.ink(Theme.buttonFill(back)))
     t.visibility = android.view.View.GONE
     box.addView(t, LinearLayout.LayoutParams(dp(96), dp(22)).also {

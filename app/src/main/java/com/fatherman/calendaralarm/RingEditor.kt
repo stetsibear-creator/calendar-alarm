@@ -19,7 +19,7 @@ fun Ui.expander(
     inner.orientation = LinearLayout.VERTICAL
     // A border round the whole thing only while it is open: closed, the row's own is enough.
     if (isOpen) {
-        inner.background = rounded(android.graphics.Color.TRANSPARENT, 20).apply { setStroke(dp(2), edge()) }
+        inner.background = rounded(android.graphics.Color.TRANSPARENT, 20).apply { setStroke(dp(2), Theme.line) }
         inner.setPadding(dp(7), dp(7), dp(7), dp(4))
     }
     box.addView(inner, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = dp(8) })
@@ -284,7 +284,7 @@ fun Ui.soundCells(
     words.setPadding(dp(10), 0, dp(10), 0)
     val color = if (on) Theme.accent else Theme.buttonFill(back)
     words.setTextColor(if (on) Theme.onAccent else Theme.ink(color))
-    words.background = pressable(outlined(color, 14, on, Hex.POINTED), Theme.ink(color))
+    words.background = pressable(outlined(color, 14, on, Hex.POINTED, fine = true), Theme.ink(color))
     words.setOnClickListener { onPick() }
     put(words, 0, 1f)
     if (onGear != null) button(R.drawable.ic_gear, "Settings of $name", run = onGear)
@@ -362,8 +362,8 @@ fun Ui.seekLook(s: SeekBar, color: Int, empty: Int, line: Int) {
     s.thumbTintList = null
     s.progressBackgroundTintList = null
     val bar = android.graphics.drawable.LayerDrawable(arrayOf(
-        rounded(empty, 10, Hex.POINTED).apply { setStroke(dp(2), line) },
-        android.graphics.drawable.ClipDrawable(rounded(color, 10, Hex.POINTED).apply { setStroke(dp(2), line) }, Gravity.START, android.graphics.drawable.ClipDrawable.HORIZONTAL)
+        rounded(empty, 10, Hex.POINTED).apply { setStroke(dp(2), line, Hex.FINE) },
+        android.graphics.drawable.ClipDrawable(rounded(color, 10, Hex.POINTED).apply { setStroke(dp(2), line, Hex.FINE) }, Gravity.START, android.graphics.drawable.ClipDrawable.HORIZONTAL)
     ))
     bar.setId(0, android.R.id.background)
     bar.setId(1, android.R.id.progress)
@@ -373,7 +373,7 @@ fun Ui.seekLook(s: SeekBar, color: Int, empty: Int, line: Int) {
     }
     s.progressDrawable = bar
     val knob = rounded(color, 10, Hex.REGULAR).apply {
-        setStroke(dp(3), Theme.ink(color), false)
+        setStroke(dp(3), Theme.ink(color), Hex.FINE)
         setSize(dp(30), dp(32))
     }
     s.thumb = knob

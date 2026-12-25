@@ -45,10 +45,10 @@ class HexSwitch(context: Context, private val ui: Ui, big: Boolean) : CompoundBu
         val left = width - endPad - wide
         val top = (height - high) / 2
         val track = ui.rounded(color, 40, Hex.POINTED)
-        track.setStroke(rim, Theme.line, false)
+        track.setStroke(rim, Theme.fineLine, Hex.FINE)
         track.setBounds(left, top, left + wide, top + high)
         track.draw(canvas)
-        val inset = (rim * Theme.border).toInt() + gap
+        val inset = (rim * Theme.fineBorder).toInt() + gap
         val tall = high - 2 * inset
         val across = (tall * 1.15f).toInt()
         // The space beside a slanted end is as wide as the space above and below.

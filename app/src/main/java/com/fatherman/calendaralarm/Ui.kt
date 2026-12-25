@@ -28,16 +28,17 @@ class Ui(val act: Activity, val box: LinearLayout, val back: Int = Theme.bg) {
     fun rounded(color: Int, radius: Int = 14, style: Int = Hex.CUT) = Hex(color, dp(radius).toFloat(), style)
 
     /** A filled shape with a visible edge, for everything that can be tapped or typed in. */
-    fun outlined(color: Int, radius: Int = 14, on: Boolean = false, style: Int = Hex.CUT) = rounded(color, radius, style).apply {
-        setStroke(dp(if (on) 3 else 2), if (on) Theme.fit(Theme.accent, back) else Theme.line)
+    fun outlined(color: Int, radius: Int = 14, on: Boolean = false, style: Int = Hex.CUT, fine: Boolean = false) = rounded(color, radius, style).apply {
+        val edge = if (on) Theme.fit(Theme.accent, back) else if (fine) Theme.fineLine else Theme.line
+        if (fine) setStroke(dp(if (on) 3 else 2), edge, Hex.FINE) else setStroke(dp(if (on) 3 else 2), edge)
     }
 
-    /** The color of a border on this background. */
-    fun edge() = Theme.line
+    /** The color of the finest borders. */
+    fun edge() = Theme.fineLine
 
-    /** A border with nothing inside, for things that can be tapped but are not filled buttons. */
+    /** For rows, switches and the like inside a card: the finest border. */
     fun frame(radius: Int = 12, style: Int = Hex.CUT, on: Boolean = false) =
-        rounded(Theme.buttonFill(back), radius, style).apply { setStroke(dp(if (on) 3 else 2), if (on) Theme.fit(Theme.accent, back) else edge()) }
+        rounded(Theme.buttonFill(back), radius, style).apply { setStroke(dp(if (on) 3 else 2), if (on) Theme.fit(Theme.accent, back) else edge(), Hex.FINE) }
 
     private fun full(top: Int = 0) = LinearLayout.LayoutParams(
         LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
@@ -178,7 +179,7 @@ class Ui(val act: Activity, val box: LinearLayout, val back: Int = Theme.bg) {
         // The box keeps its distance from the border round the line.
         fun away(t: Tick) = android.graphics.drawable.InsetDrawable(t, dp(12), 0, 0, 0)
         states.addState(intArrayOf(android.R.attr.state_checked), away(Tick(true, Theme.accent, Theme.onAccent, Theme.onAccent, size)))
-        states.addState(intArrayOf(), away(Tick(false, Theme.bg, Theme.line, Theme.onAccent, size)))
+        states.addState(intArrayOf(), away(Tick(false, Theme.bg, Theme.fineLine, Theme.onAccent, size)))
         w.buttonTintList = null
         // Clear of the border.
         w.buttonDrawable = android.graphics.drawable.InsetDrawable(states, dp(10), 0, 0, 0)
@@ -243,7 +244,7 @@ class Ui(val act: Activity, val box: LinearLayout, val back: Int = Theme.bg) {
         input.setHintTextColor(Theme.fit(Theme.dim, Theme.raised))
         input.highlightColor = Theme.accent and 0x66FFFFFF
         if (Build.VERSION.SDK_INT >= 29) input.textCursorDrawable?.setTint(Theme.ink(Theme.raised))
-        input.background = outlined(Theme.raised, 12)
+        input.background = outlined(Theme.raised, 12, fine = true)
         input.setPadding(dp(14), dp(12), dp(14), dp(12))
         box.addView(input, full(10))
         return input

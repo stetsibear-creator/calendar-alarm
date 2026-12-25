@@ -257,7 +257,7 @@ class AlarmsScreen(private val app: MainActivity) {
     /** The mark of a row or folder while selecting. */
     private fun Ui.tick(into: LinearLayout, on: Boolean) {
         val mark = ImageView(act)
-        mark.setImageDrawable(Tick(on, if (on) Theme.accent else Theme.bg, Theme.line, Theme.onAccent, dp(34)))
+        mark.setImageDrawable(Tick(on, if (on) Theme.accent else Theme.bg, Theme.fineLine, Theme.onAccent, dp(34)))
         into.addView(mark, LinearLayout.LayoutParams(dp(34), dp(34)).also { it.marginEnd = dp(4) })
     }
 

@@ -27,12 +27,15 @@ object Theme {
         Part("surface", "Primary", "Boxes and pop-ups"),
         Part("raised", "Secondary", "Buttons, rows and text boxes"),
         Part("line", "Tertiary", "Thin borders: buttons, rows and cards"),
+        Part("line3", "Thinner borders", "Rows, switches, text boxes"),
         Part("line2", "Thick borders", "Pinned cards, tabs and pop-ups"),
         Part("accent", "Accent", "Selected things, sliders, times")
     )
 
     /** The borders round boxes and buttons. */
     var line = 0
+    /** The finest ones, round rows and switches inside a card. */
+    var fineLine = 0
     /** The thicker borders, round what matters more. */
     var thickLine = 0
     var bg = 0
@@ -72,6 +75,7 @@ object Theme {
             )
         }
         if (key == "line2") return Color.BLACK
+        if (key == "line3") return colorOf(ctx, "line")
         if (key == "line") {
             val panel = colorOf(ctx, "surface")
             return mix(ink(panel), panel, 0.4f)
@@ -100,6 +104,7 @@ object Theme {
         bg = mix(if (ink(surface) == Color.WHITE) Color.BLACK else Color.WHITE, surface, 0.35f)
         line = colorOf(ctx, "line")
         thickLine = colorOf(ctx, "line2")
+        fineLine = colorOf(ctx, "line3")
         raised = colorOf(ctx, "raised")
         accent = colorOf(ctx, "accent")
         gradient = gradientOf(ctx).toIntArray()
@@ -109,6 +114,7 @@ object Theme {
         shape = prefs.shape
         soft = prefs.softness.coerceIn(0, 10) / 10f
         border = prefs.borderWidth.coerceIn(1, 15) / 4f
+        fineBorder = prefs.fineBorder.coerceIn(1, 15) / 4f
         thickBorder = prefs.thickBorder.coerceIn(1, 15) / 4f
         cellBorder = prefs.cellBorder.coerceIn(1, 10) / 4f
         ownFill = prefs.ownFill
@@ -150,9 +156,8 @@ object Theme {
     var soft = 0.5f
         private set
     var border = 1f
-        private set
+    var fineBorder = 1f
     var thickBorder = 1f
-        private set
     private var cellBorder = 1f
     var folderSolid = 80
         private set

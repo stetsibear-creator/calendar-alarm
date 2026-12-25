@@ -84,7 +84,7 @@ class TonightScreen(private val app: MainActivity) {
                     if (p.quiet) extras.add("notification with sound")
                     if (!p.quiet && l.puzzleAt(p.key).isNotEmpty()) extras.add("puzzle: " + Puzzles.name(l.puzzleAt(p.key)))
                     val r = hrow(6)
-                    r.background = rounded(Theme.surface, 12).apply { setStroke(dp(2), android.graphics.Color.BLACK) }
+                    r.background = rounded(Theme.surface, 12).apply { setStroke(dp(2), android.graphics.Color.BLACK, Hex.FINE) }
                     r.setPadding(dp(12), dp(8), dp(10), dp(8))
                     val row = Ui(act, r, Theme.surface)
                     val at = row.label2(time.format(Date(p.at)), 16f, Theme.accent)

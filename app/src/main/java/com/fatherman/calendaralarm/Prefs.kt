@@ -321,6 +321,11 @@ class Prefs(context: Context) {
         get() = sp.getInt("borderWidth", 4)
         set(v) = sp.edit().putInt("borderWidth", v).apply()
 
+    /** The borders of rows, switches and text boxes inside cards. */
+    var fineBorder: Int
+        get() = sp.getInt("fineBorder", minOf(borderWidth, 3))
+        set(v) = sp.edit().putInt("fineBorder", v).apply()
+
     /** The same for the thicker borders of pinned cards, tabs, pop-ups and what is selected. */
     var thickBorder: Int
         get() = sp.getInt("thickBorder", borderWidth)
@@ -356,9 +361,9 @@ class Prefs(context: Context) {
         set(v) = sp.edit().putInt("fontSize", v).apply()
 
     /** Everything set under "Appearance", but not the app icon. */
-    private val look = listOf("surface", "raised", "line", "line2", "accent", "bg", "cell", "alarmTop", "alarmBottom").map { "color_$it" } +
+    private val look = listOf("surface", "raised", "line", "line2", "line3", "accent", "bg", "cell", "alarmTop", "alarmBottom").map { "color_$it" } +
         listOf("scheme", "gradient", "gradientSpeed", "hexSpeed", "ownFill", "font", "boldness", "fontSize")
-    private val forms = listOf("shape", "softness", "borderWidth", "thickBorder", "cellBorder", "folderSolid", "depth")
+    private val forms = listOf("shape", "softness", "borderWidth", "fineBorder", "thickBorder", "cellBorder", "folderSolid", "depth")
 
     val hasDefaultLook get() = sp.contains("defaultLook")
 

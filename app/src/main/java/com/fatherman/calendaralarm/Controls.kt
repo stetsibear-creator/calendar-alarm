@@ -173,7 +173,7 @@ fun Ui.empty(res: Int, words: String) = card {
 fun Ui.usable(b: Button, on: Boolean) {
     b.isEnabled = on
     val fill = if (on) Theme.go else Theme.blend(Theme.go, Theme.surface, 0.3f)
-    b.background = pressable(rounded(fill, 28, Hex.POINTED).also { it.setStroke(dp(3), Theme.line, false) }, Theme.ink(fill))
+    b.background = pressable(rounded(fill, 28, Hex.POINTED).also { it.setStroke(dp(3), Theme.line, Hex.THIN) }, Theme.ink(fill))
     b.setTextColor(if (on) Theme.onGo else Theme.fit(Theme.dim, fill))
 }
 
@@ -243,7 +243,7 @@ class SmallCell(kind: String = Theme.shape) {
 
     fun shape(ui: Ui, v: ImageView) {
         if (tall) {
-            val look = ui.rounded(Theme.buttonFill(ui.back), 10, Hex.KNOB).apply { setStroke(ui.dp(2), ui.edge()) }
+            val look = ui.rounded(Theme.buttonFill(ui.back), 10, Hex.KNOB).apply { setStroke(ui.dp(2), ui.edge(), Hex.FINE) }
             v.background = if (v.hasOnClickListeners()) pressable(look, Theme.ink(ui.back)) else look
         }
         val side = ui.dp((wide - 21) / 2)
@@ -455,7 +455,7 @@ fun Ui.innerCard(build: Ui.() -> Unit) {
     inner.orientation = LinearLayout.VERTICAL
     // One inside another takes turns between two shades, so each level can be told apart.
     val fill = if (back == Theme.bg) Theme.surface else Theme.bg
-    inner.background = rounded(fill, 18).apply { setStroke(dp(2), edge()) }
+    inner.background = rounded(fill, 18).apply { setStroke(dp(2), Theme.line) }
     inner.setPadding(dp(12), dp(10), dp(12), dp(10))
     box.addView(inner, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = dp(12) })
     Ui(act, inner, fill).build()

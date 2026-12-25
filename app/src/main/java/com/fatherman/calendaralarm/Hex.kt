@@ -37,6 +37,11 @@ class Hex(
         /** Like [POINTED] but short: what slides in a switch. */
         const val KNOB = 5
 
+        // The kinds of border.
+        const val THIN = 0
+        const val THICK = 1
+        const val FINE = 2
+
         /** Moves the picture or word of [v] to the roomiest spot of its shape, if it lies on a true one. */
         fun settle(v: View) {
             val back = v.background
@@ -65,9 +70,13 @@ class Hex(
     private var high = -1
     private var opacity = 255
 
-    /** There are two kinds of border, each with its own width: [thick] is for what matters more. */
-    fun setStroke(width: Int, color: Int, thick: Boolean = width >= 2.75f * DP) {
-        edgeWidth = if (width <= 0) 0f else (if (thick) 3 * DP * Theme.thickBorder else width * Theme.border).coerceAtLeast(1f)
+    /** There are three kinds of border, each with its own width: [FINE] inside cards, [THIN], and [THICK] for what matters more. */
+    fun setStroke(width: Int, color: Int, kind: Int = if (width >= 2.75f * DP) THICK else THIN) {
+        edgeWidth = if (width <= 0) 0f else when (kind) {
+            THICK -> 3 * DP * Theme.thickBorder
+            FINE -> width * Theme.fineBorder
+            else -> width * Theme.border
+        }.coerceAtLeast(1f)
         edgeColor = color
         invalidateSelf()
     }
@@ -157,7 +166,7 @@ class Stacked(private val front: Hex, private val behind: Hex, private val step:
 /** The box of a check mark, in the same shape as everything else. */
 class Tick(private val on: Boolean, private val fill: Int, line: Int, private val mark: Int, private val size: Int) : Drawable() {
     private val DP = android.content.res.Resources.getSystem().displayMetrics.density
-    private val shape = Hex(fill, size / 4f, Hex.REGULAR).apply { setStroke(size / 13, line, false) }
+    private val shape = Hex(fill, size / 4f, Hex.REGULAR).apply { setStroke(size / 13, line, Hex.FINE) }
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
 
     override fun onBoundsChange(b: Rect) {
@@ -169,7 +178,7 @@ class Tick(private val on: Boolean, private val fill: Int, line: Int, private va
         if (!on) return
         val b = bounds
         // Smaller where the shape leaves less room.
-        val s = size * ((Shapes.inside(Theme.shape, b.width().toFloat(), b.height().toFloat()) - 2.2f * Theme.border * DP) / (size * 0.36f)).coerceIn(0.7f, 1f)
+        val s = size * ((Shapes.inside(Theme.shape, b.width().toFloat(), b.height().toFloat()) - 2.2f * Theme.fineBorder * DP) / (size * 0.36f)).coerceIn(0.7f, 1f)
         val x = b.exactCenterX()
         val y = b.exactCenterY() + Shapes.low(Theme.shape, b.width().toFloat(), b.height().toFloat())
         paint.style = Paint.Style.STROKE

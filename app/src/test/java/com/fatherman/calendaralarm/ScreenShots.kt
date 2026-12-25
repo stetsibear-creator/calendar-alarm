@@ -117,9 +117,14 @@ class ScreenShots {
         shot("a_settings_colors", 5600)
         app.open.removeAll(setOf("look:colors", "look:background", "look:shapes"))
         app.open.addAll(listOf("look:borders", "look:glass"))
-        app.colorKey = "line2"
-        app.render()
+        app.colorKey = "line"
+        val fine = p.fineBorder
+        p.borderWidth = 11
+        p.fineBorder = fine
+        app.reskin()
         shot("a_settings_borders", 5600)
+        p.borderWidth = 4
+        app.reskin()
         app.open.removeAll(setOf("look:borders", "look:glass"))
         app.open.addAll(listOf("look:font", "font:Future", "font:Fun"))
         app.render()

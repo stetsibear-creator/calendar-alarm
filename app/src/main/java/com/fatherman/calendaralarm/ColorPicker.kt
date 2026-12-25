@@ -18,15 +18,16 @@ import kotlin.math.hypot
 import kotlin.math.min
 import kotlin.math.sin
 
-/** The widths of the thin, the thick and the background's borders while they are being moved. */
+/** The widths of the thinner, the thin, the thick and the background's borders while they are being moved. */
 private class Widths(val prefs: Prefs) {
-    val now = intArrayOf(prefs.borderWidth, prefs.thickBorder, prefs.cellBorder)
+    val now = intArrayOf(prefs.fineBorder, prefs.borderWidth, prefs.thickBorder, prefs.cellBorder)
 
-    /** All three, so none of them moves another. */
+    /** All of them, so none moves another. */
     fun save() {
-        prefs.borderWidth = now[0]
-        prefs.thickBorder = now[1]
-        prefs.cellBorder = now[2]
+        prefs.fineBorder = now[0]
+        prefs.borderWidth = now[1]
+        prefs.thickBorder = now[2]
+        prefs.cellBorder = now[3]
     }
 }
 
@@ -46,7 +47,7 @@ private fun Ui.colorCard(app: MainActivity, key: String, title: String, under: S
         var paint: () -> Unit = {}
         val hsv = FloatArray(3)
         Color.colorToHSV(Theme.colorOf(act, key), hsv)
-        if (widths != null) slider("Width", widths.now[slot], 1, if (slot == 2) 10 else 15, {
+        if (widths != null) slider("Width", widths.now[slot], 1, if (slot == 3) 10 else 15, {
             widths.save()
             app.reskin()
         }, "") {
@@ -63,28 +64,31 @@ private fun Ui.colorCard(app: MainActivity, key: String, title: String, under: S
     closeTab(box, "color:$key", title, isOpen) { toggle() }
 }
 
-/** A thin and a thick border side by side, as they will look. Gives back what paints them again. */
+/** One of each kind of border side by side, as they will look. Gives back what paints them again. */
 private fun Ui.borderSample(key: String, hsv: FloatArray, widths: Widths): () -> Unit {
     val r = hrow(10)
-    fun half(words: String) = label2(words, 16f).also {
-        it.gravity = Gravity.CENTER
-        r.addView(it, LinearLayout.LayoutParams(0, dp(88), 1f).also { p -> if (r.childCount > 0) p.marginStart = dp(12) })
+    val boxes = listOf("Thinner", "Thin", "Thick").map { words ->
+        label2(words, 14f).also {
+            it.gravity = Gravity.CENTER
+            it.maxLines = 1
+            it.setTextColor(Theme.ink(Theme.raised))
+            r.addView(it, LinearLayout.LayoutParams(0, dp(80), 1f).also { p -> if (r.childCount > 0) p.marginStart = dp(8) })
+        }
     }
-    val thin = half("Thin")
-    val thick = half("Thick")
     fun paint() {
-        fun color(k: String) = if (k == key) Color.HSVToColor(hsv) else Theme.colorOf(act, k)
-        // The widths being moved are only borrowed for these two.
-        val before = Theme.border to Theme.thickBorder
-        Theme.border = widths.now[0] / 4f
-        Theme.thickBorder = widths.now[1] / 4f
-        thin.background = rounded(Theme.raised, 18).apply { setStroke(dp(2), color("line"), false) }
-        thick.background = rounded(Theme.raised, 18).apply { setStroke(dp(3), color("line2"), true) }
-        Theme.border = before.first
-        Theme.thickBorder = before.second
+        // The widths being moved are only borrowed for these.
+        val before = listOf(Theme.fineBorder, Theme.border, Theme.thickBorder)
+        Theme.fineBorder = widths.now[0] / 4f
+        Theme.border = widths.now[1] / 4f
+        Theme.thickBorder = widths.now[2] / 4f
+        val kinds = listOf("line3" to Hex.FINE, "line" to Hex.THIN, "line2" to Hex.THICK)
+        for ((box, kind) in boxes.zip(kinds)) box.background = rounded(Theme.raised, 18).apply {
+            setStroke(dp(2), if (kind.first == key) Color.HSVToColor(hsv) else Theme.colorOf(act, kind.first), kind.second)
+        }
+        Theme.fineBorder = before[0]
+        Theme.border = before[1]
+        Theme.thickBorder = before[2]
     }
-    thin.setTextColor(Theme.ink(Theme.raised))
-    thick.setTextColor(Theme.ink(Theme.raised))
     paint()
     return ::paint
 }
@@ -255,9 +259,10 @@ private fun Ui.shapeControls(app: MainActivity) {
 /** Each kind of border with its own width and color. */
 private fun Ui.borderControls(app: MainActivity) {
     val widths = Widths(Prefs(act))
-    colorCard(app, "line", "Thin borders", "Buttons, rows and cards", widths, 0)
-    colorCard(app, "line2", "Thick borders", "Pinned cards, tabs and pop-ups", widths, 1)
-    colorCard(app, "cell", "Background shape borders", "Lines between the moving shapes", widths, 2)
+    colorCard(app, "line3", "Thinner borders", "Rows, switches, text boxes", widths, 0)
+    colorCard(app, "line", "Thin borders", "Cards and buttons", widths, 1)
+    colorCard(app, "line2", "Thick borders", "Pinned cards, tabs and pop-ups", widths, 2)
+    colorCard(app, "cell", "Background shape borders", "Lines between the moving shapes", widths, 3)
 }
 
 /** How much of the background shows through the cards that let it through. */
