@@ -236,7 +236,7 @@ fun Ui.badge(at: Long, calendar: Boolean = false, color: Int? = null): TextView 
                 val slash = words.indexOf('/')
                 if (slash > 0) span(Fraction(), slash - 1, slash + 2)
                 // Number, fraction and unit stand close together; only the clock keeps its distance.
-                for (i in 2 until words.length) if (words[i] == ' ') span(android.text.style.RelativeSizeSpan(0.5f), i, i + 1)
+                for (i in 2 until words.length) if (words[i] == ' ') span(android.text.style.RelativeSizeSpan(0.65f), i, i + 1)
                 t.text = s
                 t.contentDescription = "Rings in $count $word"
             }
