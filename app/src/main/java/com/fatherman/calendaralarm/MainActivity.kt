@@ -430,6 +430,11 @@ class MainActivity : Activity() {
         page.background = Theme.background(resources.displayMetrics.density, size)
     }
 
+    /** The same with a gradient of [size] percent. */
+    fun gradientSize(size: Int) {
+        page.background = Theme.background(resources.displayMetrics.density, spread = size)
+    }
+
     /** New colors or a new pace: the background is made again and the screen redrawn. */
     fun reskin() {
         Theme.load(this)

@@ -104,6 +104,7 @@ class LookTest {
         p.thickBorder = 13
         p.cellBorder = 8
         p.cellSize = 170
+        p.gradientSize = 60
         p.folderSolid = 33
         p.depth = true
         p.ownFill = true
@@ -140,6 +141,7 @@ class LookTest {
         assertEquals(13, p.thickBorder)
         assertEquals(8, p.cellBorder)
         assertEquals(170, p.cellSize)
+        assertEquals(60, p.gradientSize)
         assertEquals(33, p.folderSolid)
         assertEquals(120, p.fontSize)
         assertEquals("orbitron", p.font)

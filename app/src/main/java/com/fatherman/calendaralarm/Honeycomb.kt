@@ -33,14 +33,14 @@ import kotlin.random.Random
 class Honeycomb(
     private var colors: IntArray, private val speed: Int, private val cellSpeed: Int, private val border: Int,
     private val kind: String, private val soft: Float, private val own: Boolean, private val depth: Boolean, lineScale: Float, density: Float,
-    /** How large the shapes are; 1 is normal. */
-    size: Float = 1f
+    /** How large the shapes and the gradient are; 1 is normal. Both grow around the middle of the screen. */
+    private val size: Float = 1f, private val spread: Float = 1f
 ) : Drawable(), Runnable {
-    private val tiling = Shapes.tiling(kind)
+    private val tiling = Shapes.ground(kind, depth)
     private val shades = Shapes.shades(kind)
     private val span = Shapes.span(kind)
     /** Pixels for one unit of the pattern, so that every kind of shape covers about the same area. */
-    private val unit = sqrt((if (kind == Shapes.FLORET || kind == Shapes.DIAMOND) 1900f else 2340f) / Shapes.area(tiling.cells[0])) * density * size
+    private val unit = sqrt((if (kind == Shapes.FLORET || kind == Shapes.DIAMOND) 1900f else 2340f) / (abs(tiling.ux * tiling.vy - tiling.uy * tiling.vx) / tiling.cells.size)) * density * size
     private val paths = tiling.cells.map { p ->
         val big = FloatArray(p.size) { p[it] * unit }
         val side = (0 until p.size / 2).minOf { i ->
@@ -86,8 +86,8 @@ class Honeycomb(
         val w = b.width()
         val h = b.height()
         if (w <= 0 || h <= 0 || colors.isEmpty()) return
-        Drift.step(speed, cellSpeed)
-        field.freeze()
+        Drift.step(speed, cellSpeed, size, spread)
+        field.freeze(spread)
 
         if (own) {
             // Only the tiny spots where rounded corners meet are left to see.
@@ -103,11 +103,11 @@ class Honeycomb(
         val uy = tiling.uy * unit
         val vx = tiling.vx * unit
         val vy = tiling.vy * unit
-        val size = abs(ux * vy - uy * vx)
+        val whole = abs(ux * vy - uy * vx)
         place.reset()
         // The pattern repeats, so only the part of the drift within one repeat matters.
-        val dx = Drift.cellX * dense
-        val dy = Drift.cellY * dense
+        val dx = Drift.cellX * size * dense
+        val dy = Drift.cellY * size * dense
         val turned = (ux * vy - uy * vx).toDouble()
         val farU = (dx * vy - dy * vx) / turned
         val farV = (dy * ux - dx * uy) / turned
@@ -122,8 +122,8 @@ class Honeycomb(
         place.postRotate(Math.toDegrees(Drift.cellTurn).toFloat())
         place.postTranslate(b.exactCenterX(), b.exactCenterY())
         val clear = reachOfCell * zoom * (1f + tilt) + edge.strokeWidth
-        val rows = (reach * hypot(ux, uy) / size).toInt() + 2
-        val cols = (reach * hypot(vx, vy) / size).toInt() + 2
+        val rows = (reach * hypot(ux, uy) / whole).toInt() + 2
+        val cols = (reach * hypot(vx, vy) / whole).toInt() + 2
         canvas.save()
         canvas.clipRect(b)
         canvas.concat(place)
@@ -210,8 +210,10 @@ class Honeycomb(
         private var phase1 = 0f
         private var phase2 = 0f
         private var bulge = 0f
+        private var fine = 1f
 
-        fun freeze() {
+        fun freeze(spread: Float) {
+            fine = 1 / spread
             c0 = (Drift.fieldZoom * cos(Drift.turn)).toFloat()
             s0 = (Drift.fieldZoom * sin(Drift.turn)).toFloat()
             // Its colors run there and back over 2, and its waves over a full circle, so only the rest matters.
@@ -227,8 +229,8 @@ class Honeycomb(
         }
 
         fun at(x: Float, y: Float): Float {
-            val dx = x - cx
-            val dy = y - cy
+            val dx = x * fine - cx
+            val dy = y * fine - cy
             val near = exp(-(dx * dx + dy * dy) * 3.2f)
             val s = sin(twist * near)
             val c = cos(twist * near)
@@ -292,7 +294,7 @@ internal object Drift {
         private set
     private var heading = 0.0
 
-    /** The shapes: the same, with their place in the pattern in dp. */
+    /** The shapes: the same, with their place in the pattern in dp at normal size, so that another size keeps the middle of the screen where it is. */
     var cellTurn = 0.0
         private set
     var cellX = 0.0
@@ -333,18 +335,18 @@ internal object Drift {
 
     fun part(v: Double) = (v - floor(v)).toFloat()
 
-    fun step(speed: Int, cellSpeed: Int) {
+    fun step(speed: Int, cellSpeed: Int, size: Float = 1f, spread: Float = 1f) {
         val now = SystemClock.uptimeMillis()
         // After a pause it goes on from where it was.
         val dt = if (last == 0L) 0.0 else (now - last).coerceIn(0L, 100L) / 1000.0
         last = now
         // His choice: 10 is as fast as 6 was at first for the gradient, and as 6.5 was for the shapes.
-        moveField(dt * speed * 0.6 / 3.0)
-        moveCells(dt * cellSpeed * 0.65 / 3.0)
+        moveField(dt * speed * 0.6 / 3.0, spread)
+        moveCells(dt * cellSpeed * 0.65 / 3.0, size)
     }
 
     /** [a] is how much time passes for the gradient. */
-    private fun moveField(a: Double) {
+    private fun moveField(a: Double, spread: Float = 1f) {
         time += a
         val z0 = fieldZoom
         val t0 = turn
@@ -356,13 +358,13 @@ internal object Drift {
         val py = 1.0 * curve(22, time * 0.05)
         fieldX += z0 * (cos(t0) * px - sin(t0) * py) - fieldZoom * (cos(turn) * px - sin(turn) * py)
         fieldY += z0 * (sin(t0) * px + cos(t0) * py) - fieldZoom * (sin(turn) * px + cos(turn) * py)
-        val far = a * (0.04 + 0.03 * curve(23, time * 0.1))
+        val far = a * (0.04 + 0.03 * curve(23, time * 0.1)) / spread
         fieldX += far * cos(heading)
         fieldY += far * sin(heading)
     }
 
     /** [c] is how much time passes for the shapes. */
-    private fun moveCells(c: Double) {
+    private fun moveCells(c: Double, size: Float = 1f) {
         val before = back()
         cellTime += c
         cellTurn += c * 0.09 * curve(3, cellTime * 0.05)
@@ -377,8 +379,8 @@ internal object Drift {
         val far = c * (6 + 5 * curve(24, cellTime * 0.1))
         val gx = far * cos(cellHeading)
         val gy = far * sin(cellHeading)
-        cellX += after[0] * (px + gx) + after[1] * (py + gy) - before[0] * px - before[1] * py
-        cellY += after[2] * (px + gx) + after[3] * (py + gy) - before[2] * px - before[3] * py
+        cellX += (after[0] * (px + gx) + after[1] * (py + gy) - before[0] * px - before[1] * py) / size
+        cellY += (after[2] * (px + gx) + after[3] * (py + gy) - before[2] * px - before[3] * py) / size
     }
 
     /** From a place on the screen back to the pattern: undoes the turn, the zoom and the lean, in that order. */

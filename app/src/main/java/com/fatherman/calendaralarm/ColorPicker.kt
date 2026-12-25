@@ -408,6 +408,13 @@ private fun Ui.gradientControls(app: MainActivity) {
             app.reskin()
         }
     }
+    panel("Gradient size") {
+        var size = prefs.gradientSize
+        slider("Size", size, 25, 300, { prefs.gradientSize = size; app.reskin() }) {
+            size = it
+            app.gradientSize(it)
+        }
+    }
     panel("Movement") {
         var pace = prefs.gradientSpeed
         var cells = prefs.hexSpeed

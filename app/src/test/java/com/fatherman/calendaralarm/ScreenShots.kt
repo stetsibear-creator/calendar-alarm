@@ -1100,6 +1100,33 @@ class ScreenShots {
         }
     }
 
+    /** Another size of the shapes or the gradient keeps the middle of the screen where it is, however far they drifted. */
+    @Test
+    fun growsFromTheMiddle() {
+        val app = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        val p = app.prefs
+        p.gradient = listOf("#2A0A6E", "#7A0C12", "#8A4A10", "#3A0730").joinToString(",") { android.graphics.Color.parseColor(it).toString() }
+        repeat(400) {
+            Drift.step(10, 10)
+            ShadowLooper.idleMainLooper(100, java.util.concurrent.TimeUnit.MILLISECONDS)
+        }
+        org.junit.Assert.assertTrue(Math.abs(Drift.cellX) + Math.abs(Drift.cellY) > 5)
+        p.gradientSpeed = 0
+        p.hexSpeed = 0
+        for (kind in listOf(Shapes.HEX, Shapes.CAIRO)) for (size in listOf(60, 100, 160, 250)) {
+            p.shape = kind
+            Theme.load(app)
+            val v = View(app)
+            v.background = Theme.background(2f, size)
+            save(v, "mid_${kind}_$size", 900)
+        }
+        for (size in listOf(25, 50, 100, 200, 300)) {
+            val v = View(app)
+            v.background = Theme.background(2f, 100, size)
+            save(v, "mid_gradient_$size", 900)
+        }
+    }
+
     /** Default settings only count once saved, and say so. */
     @Test
     fun defaultsAreSavedOnPurpose() {
