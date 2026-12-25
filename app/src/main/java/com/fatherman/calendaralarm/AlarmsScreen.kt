@@ -73,7 +73,7 @@ class AlarmsScreen(private val app: MainActivity) {
     )
 
     /** The small line under a title, with the time left after it. */
-    private fun Ui.status(col: LinearLayout, under: String, next: Long?, count: Int = -1, bed: Long? = null, middle: Boolean = false) {
+    private fun Ui.status(col: LinearLayout, under: String, next: Long?, count: Int = -1, bed: Long? = null, middle: Boolean = false, on: Int = 0) {
         val r = LinearLayout(act)
         r.clipChildren = !middle
         r.gravity = if (middle) android.view.Gravity.CENTER else android.view.Gravity.CENTER_VERTICAL
@@ -85,9 +85,11 @@ class AlarmsScreen(private val app: MainActivity) {
             icon.setImageResource(R.drawable.ic_folder)
             icon.setColorFilter(Theme.fit(Theme.accent, back))
             r.addView(icon, LinearLayout.LayoutParams(dp(20), dp(20)).also { it.marginEnd = dp(4) })
-            r.addView(label2(count.toString(), 15f, Theme.accent).also {
+            // How many are on, out of all in it.
+            r.addView(label2(if (count == 0) "0" else "$on/$count", 15f, Theme.accent).also {
                 it.typeface = Fonts.bold
-                it.contentDescription = "$count alarms inside"
+                it.contentDescription = "$on of $count alarms on"
+                it.maxLines = 1
             }, LinearLayout.LayoutParams(-2, -2).also { it.marginEnd = dp(10) })
         }
         // A folder's row is narrow, so its words go under the count rather than squeezing the time left.
@@ -97,7 +99,7 @@ class AlarmsScreen(private val app: MainActivity) {
         if (next != null) r.addView(badge(next).also { it.maxLines = 1 },
             LinearLayout.LayoutParams(-2, -2).also { if (count < 0) it.marginStart = dp(8) })
         col.addView(r)
-        if (count >= 0) col.addView((if (middle) fitted(under, 13f, Theme.dim) else label2(under, 13f, Theme.dim)).also {
+        if (count >= 0 && under.isNotEmpty()) col.addView((if (middle) fitted(under, 13f, Theme.dim) else label2(under, 13f, Theme.dim)).also {
             if (middle) it.gravity = android.view.Gravity.CENTER
         })
     }
@@ -107,7 +109,7 @@ class AlarmsScreen(private val app: MainActivity) {
      * a backing that starts under the title card, starts further right and is as solid as he sets it.
      */
     private fun group(
-        ui: Ui, auto: Boolean, key: String, title: String, under: String, count: Int, next: Long?,
+        ui: Ui, auto: Boolean, key: String, title: String, under: String, count: Int, active: Int, next: Long?,
         onHold: (() -> Unit)?, ticked: Boolean, end: Ui.(LinearLayout) -> Unit, tools: (Ui.() -> Unit)?, inside: (Ui.() -> Unit)?,
         bed: Long? = null, start: (Ui.(LinearLayout) -> Unit)? = null
     ) {
@@ -175,7 +177,7 @@ class AlarmsScreen(private val app: MainActivity) {
             words.maxLines = 2
             words.ellipsize = android.text.TextUtils.TruncateAt.END
             col.addView(words)
-            status(col, under, next, count, bed, auto)
+            status(col, under, next, count, bed, auto, active)
             end(r)
         }
         whole.tag = "fold:$key"
@@ -217,7 +219,7 @@ class AlarmsScreen(private val app: MainActivity) {
         }
         val ahead = if (wake.enabled) wake.fireAt else list.filter { it.enabled }.minOfOrNull { it.fireAt }
         val ticked = app.picking && key in app.pickedFolders
-        group(ui, true, key, f.name, under, list.size, ahead, { Picking.toggleFolder(app, key) }, ticked, { r ->
+        group(ui, true, key, f.name, under, list.size, list.count { it.enabled }, ahead, { Picking.toggleFolder(app, key) }, ticked, { r ->
             if (app.picking) {
                 tick(r, ticked)
                 r.contentDescription = f.name + if (ticked) ", selected" else ", not selected"
@@ -287,10 +289,11 @@ class AlarmsScreen(private val app: MainActivity) {
             inside.isEmpty() -> "Empty"
             picked > 0 -> "$picked of ${inside.size} selected"
             on == 0 -> "Off"
-            else -> "$on of ${inside.size} on"
+            // The fraction beside the folder says how many are on.
+            else -> ""
         }
         val ticked = app.picking && f.id in app.pickedFolders
-        group(ui, false, key, f.name, under, inside.size, inside.filter { it.enabled }.minOfOrNull { it.fireAt },
+        group(ui, false, key, f.name, under, inside.size, on, inside.filter { it.enabled }.minOfOrNull { it.fireAt },
             { Picking.toggleFolder(app, f.id) }, ticked, { r ->
             if (app.picking) {
                 tick(r, ticked)
