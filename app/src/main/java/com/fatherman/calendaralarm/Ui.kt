@@ -350,10 +350,14 @@ class Ui(val act: Activity, val box: LinearLayout, val back: Int = Theme.bg) {
                 })
                 b
             }
-            fun paint() = buttons.forEachIndexed { i, b ->
-                val on = times[i] == v
-                b.background = outlined(if (on) Theme.accent else Theme.raised, 16, style = Hex.POINTED)
-                b.setTextColor(if (on) Theme.onAccent else Theme.ink(Theme.raised))
+            val taps = ArrayList<TwoTaps>()
+            fun paint() {
+                buttons.forEachIndexed { i, b ->
+                    val on = times[i] == v
+                    b.background = outlined(if (on) Theme.accent else Theme.raised, 16, style = Hex.POINTED)
+                    b.setTextColor(if (on) Theme.onAccent else Theme.ink(Theme.raised))
+                }
+                for (t in taps) t.show()
             }
             val wheel = wheel(columns(), max - min + 1, v - min, false, title, { hoursText(it + min) }, {
                 typeNumber("$title (minutes)", v) {
@@ -364,28 +368,20 @@ class Ui(val act: Activity, val box: LinearLayout, val back: Int = Theme.bg) {
                 v = it + min
                 paint()
             }
-            var last = -1
-            var lastAt = 0L
-            buttons.forEachIndexed { i, b ->
-                b.setOnClickListener {
-                    val now = android.os.SystemClock.uptimeMillis()
-                    if (last == i && now - lastAt < 400L) {
-                        last = -1
-                        askNumber("Change this button (minutes)", times[i], min, max, show = { hoursText(it) }) { n ->
-                            prefs.quickTimes = times.mapIndexed { j, x -> if (i == j) n else x }
-                            v = n
-                            redraw()
-                        }
-                    } else {
-                        last = i
-                        lastAt = now
-                        v = times[i].coerceIn(min, max)
-                        wheel.value = v - min
-                        paint()
-                    }
-                }
-            }
             paint()
+            buttons.forEachIndexed { i, b ->
+                taps.add(TwoTaps(b, {
+                    v = times[i].coerceIn(min, max)
+                    wheel.value = v - min
+                    paint()
+                }) {
+                    askNumber("Change this button (minutes)", times[i], min, max, show = { hoursText(it) }) { n ->
+                        prefs.quickTimes = times.mapIndexed { j, x -> if (i == j) n else x }
+                        v = n
+                        redraw()
+                    }
+                })
+            }
             buttonsUnder(d, "Save") { onOk(v) }
         }
     }

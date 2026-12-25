@@ -292,6 +292,8 @@ class TonightScreen(private val app: MainActivity) {
         val r = if (from == null) pictureRow(start, high = 56)
         else pictureRow(start, Choice(R.drawable.ic_edit, "", "Change the alarm it starts from") { change() }, high = 56)
         (r.getChildAt(0) as android.widget.Button).let {
+            // Two quick taps pick another alarm; while it says "Confirm" one more tap means just that.
+            it.twice(from != null && !asking)
             // Beside the pencil a long name goes onto a second line, a little smaller.
             it.maxLines = 2
             it.setPadding(dp(14), 0, dp(14), 0)

@@ -68,6 +68,13 @@ class Hex(
     private var edge = 0f
     private var edgeColor = 0
     private var gradient: IntArray? = null
+
+    /** A second, thinner border inside the first: something that also takes a double tap (see TwoTaps). */
+    var twice = false
+        set(v) {
+            field = v
+            invalidateSelf()
+        }
     private var wide = -1
     private var high = -1
     private var opacity = 255
@@ -111,6 +118,26 @@ class Hex(
         }
         if (opacity < 255) paint.alpha = opacity
         canvas.drawPath(path, paint)
+        if (edge > 0 && twice) {
+            // A quarter as wide as the border, and three quarters of that away from it. Drawn from the outside in, so it runs exactly along it.
+            val thin = maxOf(edge * 0.25f, 1f)
+            val gap = maxOf(thin * 0.75f, 1f)
+            canvas.save()
+            canvas.clipPath(path)
+            paint.style = Paint.Style.STROKE
+            val shine = paint.shader
+            paint.shader = null
+            paint.color = edgeColor
+            if (opacity < 255) paint.alpha = opacity
+            paint.strokeWidth = edge + 2 * (gap + thin)
+            canvas.drawPath(path, paint)
+            paint.shader = shine
+            paint.color = fill
+            if (opacity < 255) paint.alpha = opacity
+            paint.strokeWidth = edge + 2 * gap
+            canvas.drawPath(path, paint)
+            canvas.restore()
+        }
         paint.shader = null
         if (edge > 0) {
             paint.style = Paint.Style.STROKE

@@ -94,8 +94,8 @@ fun Ui.puzzleRow(
             (act as? MainActivity)?.toast("Deleted")
             redraw()
         }) {
-            draft = it.text
-            redraw()
+            input.setText(it.text)
+            input.setSelection(input.text.length)
         }
     }
     stepper("Times to solve it", times, 1, Puzzles.MOST_REPEATS) { set(Puzzles.with(spec, repeats = it)) }
@@ -147,22 +147,7 @@ fun Ui.savedReminders(redraw: () -> Unit, onDoubleTap: ((Reminder) -> Unit)? = n
             words.setPadding(dp(16), dp(10), dp(12), dp(10))
             words.background = pressable(frame(14, Hex.POINTED), Theme.ink(back))
             if (onDoubleTap == null) words.setOnClickListener { onTap(item) }
-            else {
-                // A tap waits a moment, in case a second one follows.
-                var waiting: Runnable? = null
-                words.setOnClickListener {
-                    val first = waiting
-                    if (first == null) {
-                        waiting = Runnable { waiting = null; onTap(item) }.also {
-                            words.postDelayed(it, android.view.ViewConfiguration.getDoubleTapTimeout().toLong())
-                        }
-                    } else {
-                        words.removeCallbacks(first)
-                        waiting = null
-                        onDoubleTap(item)
-                    }
-                }
-            }
+            else TwoTaps(words, { onTap(item) }) { onDoubleTap(item) }
             r.addView(words, LinearLayout.LayoutParams(0, -2, 1f).also { it.marginStart = dp(3) })
         }
     if (starred.isNotEmpty()) part(starred) { it + others }
