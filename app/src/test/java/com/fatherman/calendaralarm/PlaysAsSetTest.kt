@@ -233,6 +233,20 @@ class PlaysAsSetTest {
         assertEquals("the end of the ringing is dark", 0, Strobe.step(0f, 100, 5, false))
     }
 
+    @Test fun testingAllTogetherFadesInAsWell() {
+        val r = Ring(fade = 30)
+        fun loud() = Math.round(shadowOf(players.last()).leftVolume * 100)
+        RingTest.start(app, r, RingTest.SOUND) {}
+        assertEquals("the sound alone starts at once", 100, loud())
+        RingTest.start(app, r, RingTest.ALL) {}
+        assertEquals(10, loud())
+        ShadowLooper.idleMainLooper(31, java.util.concurrent.TimeUnit.SECONDS)
+        assertEquals(100, loud())
+        assertEquals("goes on until the fade is over", RingTest.ALL, RingTest.what)
+        ShadowLooper.idleMainLooper(10, java.util.concurrent.TimeUnit.SECONDS)
+        assertEquals(null, RingTest.what)
+    }
+
     @Test fun vibrationFollowsItsSpeed() {
         assertEquals(listOf(0L, 500L, 900L, 500L, 2500L), Buzz.timed("pulse", 100)!!.toList())
         assertEquals(listOf(0L, 250L, 450L, 250L, 1250L), Buzz.timed("pulse", 200)!!.toList())

@@ -201,7 +201,7 @@ object Strobe {
     }
 }
 
-/** The Test buttons: one part of an alarm, or all of it, right now and without the fade. One at a time. */
+/** The Test buttons: one part of an alarm at once without the fade, or all of it just as it will ring. One at a time. */
 object RingTest {
     const val ALL = "all"
     const val SOUND = "sound"
@@ -228,11 +228,15 @@ object RingTest {
         ended = onEnd
         what = part
         key = r.sound
-        if (part == ALL || part == SOUND) sound = AlarmSound(c, r.copy(fade = 0)).also { it.start() }
+        if (part == ALL || part == SOUND) sound = AlarmSound(c, if (part == ALL) r else r.copy(fade = 0)).also { it.start() }
         if (part == ALL || part == VIBRATION) Buzz.start(c, r.vibrate, r.power, r.pace)
         if (part == ALL || part == FLASH) Strobe.start(c, r.strobe, r.flash)
-        // Long enough to listen through a song.
-        handler.postDelayed({ stop() }, if (part == SOUND) 600_000L else 20_000L)
+        // Long enough to listen through a song, and all together at least until it is as loud as it gets.
+        handler.postDelayed({ stop() }, when (part) {
+            SOUND -> 600_000L
+            ALL -> maxOf(20_000L, r.fade * 1000L + 10_000L)
+            else -> 20_000L
+        })
     }
 
     fun stop() {
