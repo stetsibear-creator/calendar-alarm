@@ -297,8 +297,16 @@ class AlarmActivity : Activity() {
 
     private fun clock(format: String, size: Float, light: Boolean): TextClock {
         val t = TextClock(this)
-        t.format12Hour = format
-        t.format24Hour = format
+        fun set() {
+            val now = java.util.Calendar.getInstance()
+            val f = Hours.pattern(format, now.get(java.util.Calendar.HOUR_OF_DAY))
+            t.format12Hour = f
+            t.format24Hour = f
+            // Written anew when the next hour starts.
+            val left = 3_600_000L - (now.get(java.util.Calendar.MINUTE) * 60_000L + now.get(java.util.Calendar.SECOND) * 1_000L)
+            if (Hours.zero && 'h' in format) t.postDelayed(::set, left)
+        }
+        set()
         t.textSize = size
         t.gravity = Gravity.CENTER
         t.includeFontPadding = false
@@ -360,7 +368,7 @@ class AlarmActivity : Activity() {
             val at = Date(a.eventStart)
             ui.text(
                 "Event: " + if (a.allDay) SimpleDateFormat("EEEE, MMMM d", Locale.getDefault()).format(at) + ", all day"
-                else SimpleDateFormat("EEE h:mm a", Locale.getDefault()).format(at), Theme.text, 22f
+                else ClockFormat("EEE h:mm a").format(at), Theme.text, 22f
             ).gravity = Gravity.CENTER
         }
         if (a.label.isNotEmpty() && a.label != "Reminder" && a.label != "Timer") {

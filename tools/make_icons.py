@@ -217,7 +217,37 @@ def write(path, text):
     with open(path, "w") as f:
         f.write(text)
 
+def stat(shapes, out):
+    """The picture in white alone, as Android wants it for the status bar: dark parts become holes, the second accent half see-through."""
+    import io, cairosvg
+    from PIL import Image
+    col = {"M": "#fff", "A": "#fff", "B": "#8c8c8c", "D": "#000"}
+    paths = "".join(f'<path d="{d}" fill="{col[f] if f else "none"}" stroke="{col[st] if st else "none"}" stroke-width="{w}" stroke-linecap="round" stroke-linejoin="round"/>' for d, f, st, w in shapes)
+    svg = f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108"><rect width="108" height="108" fill="#000"/>{paths}</svg>'
+    a = Image.open(io.BytesIO(cairosvg.svg2png(bytestring=svg.encode(), output_width=864))).convert("L")
+    a = a.crop(a.getbbox())
+    side = max(a.size) + max(a.size) // 12
+    full = Image.new("L", (side, side))
+    full.paste(a, ((side - a.width) // 2, (side - a.height) // 2))
+    full = full.resize((96, 96), Image.LANCZOS)
+    white = Image.new("L", (96, 96), 255)
+    Image.merge("RGBA", (white, white, white, full)).save(out)
+
+def tint(s):
+    """The icon's background, or its main color where white would not show on that."""
+    def rgb(h):
+        return [int(h[i:i + 2], 16) for i in (1, 3, 5)]
+    def luma(c):
+        return (c[0] * 299 + c[1] * 587 + c[2] * 114) / 1000
+    middle = [(a + b) // 2 for a, b in zip(rgb(s[1]), rgb(s[2]))]
+    options = [middle, rgb(s[2]), rgb(s[3]), rgb(s[4])]
+    c = next(o for o in options if luma(o) < 150)
+    return "0xFF%02X%02X%02X.toInt()" % tuple(c)
+
 def main():
+    os.makedirs(f"{RES}/drawable-xxxhdpi", exist_ok=True)
+    for i, (_, shapes) in enumerate(PICTURES):
+        stat(shapes(), f"{RES}/drawable-xxxhdpi/ic_stat{i}.png")
     for f in os.listdir(f"{RES}/drawable"):
         if re.fullmatch(r"ic_(fg|bg)[\d_]*\.xml", f):
             os.remove(f"{RES}/drawable/{f}")
@@ -261,6 +291,9 @@ object IconList {{
     val images = intArrayOf(
 {rows}
     )
+    /** For notifications: each picture in one color, and the color that goes with each set. */
+    val stats = intArrayOf({", ".join(f"R.drawable.ic_stat{i}" for i in range(len(PICTURES)))})
+    val tints = intArrayOf({", ".join(tint(s) for s in SCHEMES)})
     private const val FIRST = {FIRST}
     private val old = pictures.size * FIRST
     private val added = colors.size - FIRST

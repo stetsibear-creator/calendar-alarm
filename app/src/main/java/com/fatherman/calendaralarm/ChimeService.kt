@@ -94,7 +94,7 @@ class ChimeService : Service() {
             this, 8, Intent(this, ChimeService::class.java).setAction(ACTION_STOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
-        return Notification.Builder(this, Notices.CHANNEL_CHIME).setSmallIcon(R.drawable.ic_stat)
+        return Notification.Builder(this, Notices.CHANNEL_CHIME).appIcon(this)
             .setContentTitle(title).setContentText(text).setContentIntent(open).setDeleteIntent(stop)
             .setAutoCancel(true).setVisibility(Notification.VISIBILITY_PUBLIC).build()
     }

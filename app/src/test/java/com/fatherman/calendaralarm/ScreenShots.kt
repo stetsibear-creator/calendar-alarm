@@ -375,6 +375,30 @@ class ScreenShots {
         shot("b_loadout_edit", 5600)
         app.editingLoadout = null
         app.show(MainActivity.ALARMS)
+        // The hour 12 as 00, in the list, the wheels and a notification, which also has his icon.
+        app.prefs.zeroHour = true
+        app.prefs.iconIndex = IconList.number(0, 3)
+        Theme.load(app)
+        val half = Planner.nextClock(System.currentTimeMillis(), 30)
+        val late = Alarm("rem:z@$half", Alarm.SOURCE_REMINDER, "Late snack", "Reminder", half, half)
+        AlarmStore(app).save(listOf(late))
+        app.render()
+        shot("b_zero", 1660)
+        org.junit.Assert.assertNotNull(find(app.window.decorView) { it.text.toString() == "00:30" })
+        AlarmsScreen(app).edit(blank, late)
+        dialog("b_zero_edit", 1700)
+        Notices.missed(app, listOf(late))
+        val sent = org.robolectric.Shadows.shadowOf(app.getSystemService(android.app.NotificationManager::class.java)).allNotifications.last()
+        org.junit.Assert.assertEquals(IconList.stats[0], sent.smallIcon.resId)
+        org.junit.Assert.assertNotNull(sent.getLargeIcon())
+        org.junit.Assert.assertTrue(sent.extras.getCharSequence(android.app.Notification.EXTRA_TEXT).toString().startsWith("00:30 AM"))
+        val big = android.widget.ImageView(app)
+        big.setImageIcon(sent.getLargeIcon())
+        save(big, "b_zero_icon", 768)
+        app.prefs.zeroHour = false
+        app.prefs.iconIndex = IconList.DEFAULT
+        Theme.load(app)
+        AlarmStore(app).save(emptyList())
         app.show(MainActivity.CALENDAR)
         shot("b_calendar")
         app.show(MainActivity.STOPWATCH)

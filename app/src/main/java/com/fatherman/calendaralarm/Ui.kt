@@ -387,8 +387,8 @@ class Ui(val act: Activity, val box: LinearLayout, val back: Int = Theme.bg) {
         lateinit var hour: WheelView
         lateinit var minute: WheelView
         fun told() = onChange(h * 60 + m)
-        hour = wheel(r, 12, h % 12, true, "Hour", { (if (it == 0) 12 else it).toString() }, {
-            typeNumber("Hour (1 to 12)", if (h % 12 == 0) 12 else h % 12) {
+        hour = wheel(r, 12, h % 12, true, "Hour", { Hours.word(it) }, {
+            typeNumber(if (Hours.zero) "Hour (0 to 11)" else "Hour (1 to 12)", Hours.word(h).toInt()) {
                 h = (it % 12) + (if (h >= 12) 12 else 0)
                 hour.value = h % 12
                 told()
@@ -479,6 +479,5 @@ class Ui(val act: Activity, val box: LinearLayout, val back: Int = Theme.bg) {
 fun clockText(minutes: Int): String {
     val h24 = minutes / 60
     val m = minutes % 60
-    val h12 = if (h24 % 12 == 0) 12 else h24 % 12
-    return h12.toString() + ":" + (if (m < 10) "0" else "") + m + " " + (if (h24 >= 12) "PM" else "AM")
+    return Hours.word(h24) + ":" + (if (m < 10) "0" else "") + m + " " + (if (h24 >= 12) "PM" else "AM")
 }

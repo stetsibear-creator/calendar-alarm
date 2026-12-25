@@ -169,7 +169,7 @@ class LightService : Service() {
                 this, 7, Intent(this, LightService::class.java).setAction(ACTION_STOP),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
             )
-            val n = Notification.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_stat)
+            val n = Notification.Builder(this, CHANNEL).appIcon(this)
                 .setContentTitle("Setting the lights")
                 .addAction(Notification.Action.Builder(null, "Stop", stop).build())
                 .build()

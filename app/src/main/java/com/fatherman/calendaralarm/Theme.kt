@@ -109,6 +109,7 @@ object Theme {
         accent = colorOf(ctx, "accent")
         gradient = gradientOf(ctx).toIntArray()
         val prefs = Prefs(ctx)
+        Hours.zero = prefs.zeroHour
         speed = prefs.gradientSpeed
         hexSpeed = prefs.hexSpeed
         shape = prefs.shape

@@ -16,5 +16,9 @@ class App : Application() {
             previous?.uncaughtException(thread, error)
         }
         Storage.migrate(this)
+        try {
+            Hours.zero = Prefs(this).zeroHour
+        } catch (_: Throwable) {
+        }
     }
 }

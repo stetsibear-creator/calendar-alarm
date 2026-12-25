@@ -154,7 +154,7 @@ class SettingsScreen(private val app: MainActivity) {
             subfold("log:$day", "$day (${ofDay.size})", app.open, app::render) {
                 for ((group, list) in ofDay.groupBy { it.group.ifEmpty { "Other" } }) {
                     subfold("log:$day:$group", "$group (${list.size})", app.open, app::render) {
-                        for (l in list) line(l.time.substringBeforeLast(':') + " " + l.time.substringAfter(' ', ""), l.text)
+                        for (l in list) line(Hours.shown(l.time).substringBeforeLast(':') + " " + l.time.substringAfter(' ', ""), l.text)
                     }
                 }
             }
@@ -168,6 +168,7 @@ class SettingsScreen(private val app: MainActivity) {
         fun choose(p: Int, c: Int) {
             prefs.iconIndex = IconList.number(p, c)
             app.toast("Icon will change after you leave the app.")
+            Countdown.update(app)
             app.render()
         }
         iconGrid(listOf(prefs.iconIndex), 1, 96, { IconList.pictures[picture] + ", " + IconList.colors[color] }, { false }) {}

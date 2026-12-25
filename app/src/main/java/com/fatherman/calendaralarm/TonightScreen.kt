@@ -10,8 +10,8 @@ import java.util.UUID
 class TonightScreen(private val app: MainActivity) {
     private val prefs = app.prefs
     private val day = SimpleDateFormat("EEE", Locale.getDefault())
-    private val time = SimpleDateFormat("h:mm a", Locale.getDefault())
-    private val dayTime = SimpleDateFormat("EEE h:mm a", Locale.getDefault())
+    private val time = ClockFormat("h:mm a")
+    private val dayTime = ClockFormat("EEE h:mm a")
 
     /** As wide as the widest time in the chosen font, with a gap before the name. */
     private fun timeColumn(ui: Ui) =

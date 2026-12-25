@@ -156,6 +156,12 @@ fun Ui.appearance(app: MainActivity, icons: Ui.() -> Unit) {
     part("glass", "See-through cards", "How solid they are") { glassControls(app) }
     part("font", "Font", "Boldness, size, every font") { fontControls(app) }
     part("icon", "App icon", "Picture and colors") { icons() }
+    switch("Show the 12 in clock times as 00", Hours.zero) {
+        Prefs(act).zeroHour = it
+        Hours.zero = it
+        Countdown.update(app)
+        app.render()
+    }
     panel("Everything in Appearance") {
         val r = hrow(8)
         fun half(words: String, run: () -> Unit) {

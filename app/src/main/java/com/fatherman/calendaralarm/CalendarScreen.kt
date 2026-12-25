@@ -8,7 +8,7 @@ import java.util.Locale
 class CalendarScreen(private val app: MainActivity) {
     fun render(ui: Ui) {
         val prefs = app.prefs
-        val fmt = SimpleDateFormat("EEE MMM d, h:mm a", Locale.getDefault())
+        val fmt = ClockFormat("EEE MMM d, h:mm a")
         ui.pictureRow(
             Choice(R.drawable.ic_refresh, "Check now") {
                 app.refreshAsync()
@@ -25,7 +25,7 @@ class CalendarScreen(private val app: MainActivity) {
         for ((key, list) in events.take(60)) {
             val first = list[0]
             ui.fold("cal:$key", first.title + " (" + list.size + ")", fmt.format(Date(first.eventStart)), app.open, app::render, tag = ui.badge(first.fireAt, true)) {
-                for (a in list) line(SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(a.fireAt)), a.label,
+                for (a in list) line(ClockFormat("h:mm a").format(Date(a.fireAt)), a.label,
                     SimpleDateFormat("EEE MMM d", Locale.getDefault()).format(Date(a.fireAt)) +
                         if (a.ring != null || a.puzzle.isNotEmpty() || a.read.isNotEmpty()) " · own settings" else "") {
                     edit(this, "This reminder", CalendarExtras.reminderKey(a), CalendarExtras.eventKey(a))

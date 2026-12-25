@@ -63,7 +63,7 @@ class EchoService : Service() {
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
                     PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
                 )
-                nm.notify(NOTIF_FAILED, Notification.Builder(ctx, "echo_problem").setSmallIcon(R.drawable.ic_stat)
+                nm.notify(NOTIF_FAILED, Notification.Builder(ctx, "echo_problem").appIcon(ctx)
                     .setContentTitle("Play after dismiss").setContentText(words).setStyle(Notification.BigTextStyle().bigText(words))
                     .setContentIntent(open).setAutoCancel(true).build())
             } catch (_: Throwable) {
@@ -165,7 +165,7 @@ class EchoService : Service() {
         try {
             getSystemService(NotificationManager::class.java)
                 .createNotificationChannel(NotificationChannel(CHANNEL, "Play after dismiss", NotificationManager.IMPORTANCE_LOW))
-            val n = Notification.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_stat).setContentTitle("Playing after dismiss").build()
+            val n = Notification.Builder(this, CHANNEL).appIcon(this).setContentTitle("Playing after dismiss").build()
             if (Build.VERSION.SDK_INT < 34) {
                 startForeground(NOTIF_ID, n)
                 return

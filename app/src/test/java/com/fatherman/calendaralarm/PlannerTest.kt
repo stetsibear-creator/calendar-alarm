@@ -264,6 +264,23 @@ class FadeTest {
         org.junit.Assert.assertEquals(4, Fade.steps(50, 50, 60, true).size)
     }
 
+    @Test fun twelveCanBeWrittenAsZero() {
+        fun all() = listOf(30, 750, 780, 1439).map { clockText(it) }
+        assertEquals(listOf("12:30 AM", "12:30 PM", "1:00 PM", "11:59 PM"), all())
+        Hours.zero = true
+        try {
+            assertEquals(listOf("00:30 AM", "00:30 PM", "1:00 PM", "11:59 PM"), all())
+            val c = java.util.Calendar.getInstance()
+            c.set(2027, 0, 12, 0, 5, 0)
+            assertEquals("Tue 00:05 AM", ClockFormat("EEE h:mm a").format(c.time))
+            c.set(2027, 0, 12, 10, 5, 0)
+            assertEquals("Tue 10:05 AM", ClockFormat("EEE h:mm a").format(c.time))
+            assertEquals("00:07:01 AM", Hours.shown("12:07:01 AM"))
+        } finally {
+            Hours.zero = false
+        }
+    }
+
     @Test fun theCountdownGoesFromStepToStep() {
         fun a(role: String, at: Long, ringing: Boolean = false, snoozed: Int = 0) =
             Alarm("p:$role$at", Alarm.SOURCE_PLAN, role, "", at, at, group = "plan:1", role = role, ringing = ringing, snoozeCount = snoozed)

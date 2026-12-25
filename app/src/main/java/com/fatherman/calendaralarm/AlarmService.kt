@@ -299,7 +299,7 @@ class AlarmService : Service() {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
         val b = Notification.Builder(this, if (still) Notices.CHANNEL_SHOWN else Notices.CHANNEL_ALARM)
-            .setSmallIcon(R.drawable.ic_stat)
+            .appIcon(this)
             .setContentTitle(
                 when (list.size) {
                     0 -> "Alarm"

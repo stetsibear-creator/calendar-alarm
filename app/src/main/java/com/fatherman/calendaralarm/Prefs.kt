@@ -363,7 +363,7 @@ class Prefs(context: Context) {
     /** Everything set under "Appearance", but not the app icon. */
     private val look = listOf("surface", "raised", "line", "line2", "line3", "accent", "bg", "cell", "alarmTop", "alarmBottom").map { "color_$it" } +
         listOf("scheme", "gradient", "gradientSpeed", "hexSpeed", "ownFill", "font", "boldness", "fontSize")
-    private val forms = listOf("shape", "softness", "borderWidth", "fineBorder", "thickBorder", "cellBorder", "folderSolid", "depth")
+    private val forms = listOf("shape", "softness", "borderWidth", "fineBorder", "thickBorder", "cellBorder", "folderSolid", "depth", "zeroHour")
 
     val hasDefaultLook get() = sp.contains("defaultLook")
 
@@ -397,6 +397,11 @@ class Prefs(context: Context) {
     var boldness: Int
         get() = sp.getInt("boldness", 4)
         set(v) = sp.edit().putInt("boldness", v).apply()
+
+    /** "00:30 AM" instead of "12:30 AM". */
+    var zeroHour: Boolean
+        get() = sp.getBoolean("zeroHour", false)
+        set(v) { sp.edit().putBoolean("zeroHour", v).apply() }
 
     var iconIndex: Int
         get() = sp.getInt("iconIndex", IconList.DEFAULT)

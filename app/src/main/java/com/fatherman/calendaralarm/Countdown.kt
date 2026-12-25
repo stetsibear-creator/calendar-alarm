@@ -66,10 +66,10 @@ object Countdown {
             view.setTextViewText(R.id.count_title, "Time left until " + next.title)
             view.setChronometerCountDown(R.id.count_time, true)
             view.setChronometer(R.id.count_time, SystemClock.elapsedRealtime() + (next.fireAt - now), null, true)
-            view.setTextViewText(R.id.count_at, "(rings at " + SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(next.fireAt)) + ")")
+            view.setTextViewText(R.id.count_at, "(rings at " + ClockFormat("h:mm a").format(Date(next.fireAt)) + ")")
             nm.notify(
                 ID, Notification.Builder(ctx, CHANNEL)
-                    .setSmallIcon(R.drawable.ic_stat)
+                    .appIcon(ctx)
                     .setContentTitle("Time left until " + next.title)
                     .setStyle(Notification.DecoratedCustomViewStyle())
                     .setCustomContentView(view)

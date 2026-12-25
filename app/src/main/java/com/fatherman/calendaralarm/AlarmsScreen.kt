@@ -12,7 +12,7 @@ import java.util.UUID
 class AlarmsScreen(private val app: MainActivity) {
     private val prefs = app.prefs
     private val day = SimpleDateFormat("EEE MMM d", Locale.getDefault())
-    private val time = SimpleDateFormat("h:mm a", Locale.getDefault())
+    private val time = ClockFormat("h:mm a")
 
     fun render(ui: Ui) {
         val saved = AlarmEngine.all(app)
@@ -285,7 +285,7 @@ class AlarmsScreen(private val app: MainActivity) {
             if (next != null) name.addView(badge(next), LinearLayout.LayoutParams(-2, -2).also { it.marginStart = dp(12) })
             col.addView(name)
             val status = when {
-                next != null -> "Next wake-up " + SimpleDateFormat("EEE h:mm a", Locale.getDefault()).format(Date(next))
+                next != null -> "Next wake-up " + ClockFormat("EEE h:mm a").format(Date(next))
                 AlarmEngine.covered(app, saved, System.currentTimeMillis()) -> ""
                 else -> "No wake-up alarm is set"
             }

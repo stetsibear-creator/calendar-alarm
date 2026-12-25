@@ -49,14 +49,14 @@ object Notices {
             )
             nm.notify(
                 id, 0, Notification.Builder(ctx, CHANNEL_TIMER)
-                    .setSmallIcon(R.drawable.ic_stat)
+                    .appIcon(ctx)
                     .setContentTitle(name)
                     .setContentIntent(open)
                     .setWhen(endsAt)
                     .setShowWhen(true)
                     .setUsesChronometer(true)
                     .setChronometerCountDown(true)
-                    .setContentText("Ends at " + SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(endsAt)))
+                    .setContentText("Ends at " + ClockFormat("h:mm a").format(Date(endsAt)))
                     .setOngoing(true)
                     .setOnlyAlertOnce(true)
                     .setVisibility(Notification.VISIBILITY_PUBLIC)
@@ -97,7 +97,7 @@ object Notices {
     }
 
     fun missed(ctx: Context, alarms: List<Alarm>) {
-        val fmt = SimpleDateFormat("h:mm a", Locale.getDefault())
+        val fmt = ClockFormat("h:mm a")
         post(
             ctx, ID_MISSED,
             if (alarms.size == 1) "Missed alarm" else alarms.size.toString() + " missed alarms",
@@ -127,7 +127,7 @@ object Notices {
             )
             ctx.getSystemService(NotificationManager::class.java).notify(
                 id, Notification.Builder(ctx, channel)
-                    .setSmallIcon(R.drawable.ic_stat)
+                    .appIcon(ctx)
                     .setContentTitle(title)
                     .setContentText(text)
                     .setStyle(Notification.BigTextStyle().bigText(text))
