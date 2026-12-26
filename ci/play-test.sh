@@ -17,7 +17,7 @@ buzz > $OUT/vibrator_idle.txt; lamp > $OUT/torch_idle.txt
 MAX=$(maxvol); setvol 3
 step() { echo $(( ($MAX * $1 + 99) / 100 )); }
 N=0
-# kind, loudness, fade, vibration, flashlight, snoozes, not done yet
+# kind, loudness, fade, vibration, flashlight, snoozes, not yet
 one() {
   N=$((N+1)); local id="t$N$1"
   ci --es do set --es id $id --es kind $1 --ei s 5 --ei loud $2 --ei fade $3 --es vib "'$4'" --es strobe "'$5'" --ei snoozes $6 --ei again $7
@@ -30,8 +30,8 @@ one() {
   dump > $OUT/ui_$id.txt; shot ring_$id
   if [ $6 -gt 0 ]; then check "   Snooze button there" 'grep -q "text=\"Snooze 1 min\"" $OUT/ui_'$id'.txt'
   else check "   no Snooze button" '! grep -q "text=\"Snooze" $OUT/ui_'$id'.txt'; fi
-  if [ $7 -gt 0 ]; then check "   Not done yet button there" 'grep -q "Not done yet, ring again" $OUT/ui_'$id'.txt'
-  else check "   no Not done yet button" '! grep -q "Not done yet" $OUT/ui_'$id'.txt'; fi
+  if [ $7 -gt 0 ]; then check "   Not yet button there" 'grep -q "Not yet" $OUT/ui_'$id'.txt'
+  else check "   no Not yet button" '! grep -q "Not yet" $OUT/ui_'$id'.txt'; fi
   tap "(Dismiss|Done|I read it|Ask me again.*)"
   check "   goes off by its button" 'waitlog "DISMISSED: '$id'" 8 && silent'
   sleep 1

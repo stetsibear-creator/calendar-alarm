@@ -67,6 +67,10 @@ class SettingsScreen(private val app: MainActivity) {
                 subfold(QUIET, QUIET, app.open, app::render) { quietTimes(this) }
                 reminders(this)
             }
+            notYetTimes(prefs.notYetMinutes) {
+                prefs.notYetMinutes = it
+                app.render()
+            }
             ringChecks(app)
         }
         calendar(ui)
@@ -323,18 +327,9 @@ class SettingsScreen(private val app: MainActivity) {
                 app.refreshAsync()
             }
         }
-        panel("\"Remind me later\" buttons (tap to change)") {
-            val later = prefs.laterMinutes
-            later.withIndex().chunked(3).forEach { three ->
-                row(*three.map { (i, m) ->
-                    hoursText(m) to {
-                        askNumber("Remind me later in (minutes)", m, 1, 10_080, listOf(5, 15, 30, 60, 300, 1440)) { n ->
-                            prefs.laterMinutes = later.mapIndexed { j, x -> if (i == j) n else x }
-                            app.render()
-                        }
-                    }
-                }.toTypedArray())
-            }
+        notYetTimes(prefs.laterMinutes) {
+            prefs.laterMinutes = it
+            app.render()
         }
     }
 

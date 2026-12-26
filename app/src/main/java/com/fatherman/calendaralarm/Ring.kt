@@ -17,7 +17,7 @@ data class Echo(
     companion object {
         /** The music that starts together with [a]. Snoozed or put off, it was already started the first time. */
         fun atRing(a: Alarm): Echo? = a.ring?.echo?.takeIf {
-            it.ready && !it.after && a.snoozeCount == 0 && a.label != "Not done yet" && !a.id.startsWith("nag:")
+            it.ready && !it.after && a.snoozeCount == 0 && a.label !in AlarmLogic.NOT_YET && !a.id.startsWith("nag:")
         }
 
         /** The music that starts when these are dismissed. Only the last one's: the Echo plays one thing at a time. */

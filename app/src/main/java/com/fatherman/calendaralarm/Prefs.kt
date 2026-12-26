@@ -157,7 +157,12 @@ class Prefs(context: Context) {
         get() = CalendarExtras.decode(sp.getString("calendarDefault", "") ?: "") ?: CalendarExtras.Extra(usualRing().copy(vibrate = "", snoozes = 0, up = 0))
         set(v) { sp.edit().putString("calendarDefault", CalendarExtras.encode(v)).apply() }
 
-    /** The six "Remind me later" choices of calendar alarms, in minutes. */
+    /** The six times under "Not yet" when one of his own alarms rings, in minutes. */
+    var notYetMinutes: List<Int>
+        get() = ids("notYetMinutes").mapNotNull { it.toIntOrNull() }.takeIf { it.size == 6 } ?: listOf(5, 10, 15, 30, 60, 120)
+        set(v) { sp.edit().putString("notYetMinutes", v.joinToString(",")).apply() }
+
+    /** The same for calendar alarms. */
     var laterMinutes: List<Int>
         get() = ids("laterMinutes").mapNotNull { it.toIntOrNull() }.takeIf { it.size == 6 } ?: listOf(5, 15, 30, 60, 300, 1440)
         set(v) { sp.edit().putString("laterMinutes", v.joinToString(",")).apply() }

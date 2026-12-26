@@ -401,7 +401,7 @@ object AlarmEngine {
     fun notDoneYet(ctx: Context, ids: Set<String>, minutes: Int = 0) {
         val usual = Prefs(ctx).usualRing()
         putOff(ctx, { it.id in ids && Ring.of(it, usual).again > 0 }) { a, now ->
-            AlarmLog.add(ctx, "NOT DONE YET: " + a.title, AlarmLog.group(a))
+            AlarmLog.add(ctx, "NOT YET, ${hoursText(minutes)}: " + a.title, AlarmLog.group(a))
             AlarmLogic.notDone(a, now, usual, minutes)
         }
     }

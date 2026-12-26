@@ -300,21 +300,57 @@ class AlarmActivity : Activity() {
             if (stage != Stage.PUZZLE) return
         } else {
             middle.removeAllViews()
-            if (list.any { it.source == Alarm.SOURCE_CALENDAR }) {
-                val panel = LinearLayout(this)
-                panel.orientation = LinearLayout.VERTICAL
-                panel.background = Ui(this, middle).rounded(Theme.surface, 28).apply { setStroke(dp(3), Theme.thickLine) }
-                panel.setPadding(dp(14), dp(6), dp(14), dp(14))
-                middle.addView(panel, LinearLayout.LayoutParams(-1, -2))
-                val ui = Ui(this, panel, Theme.surface)
-                ui.label("REMIND ME LATER, IN").gravity = Gravity.CENTER
-                for (three in Prefs(this).laterMinutes.chunked(3)) {
-                    ui.row(*three.map { m -> hoursText(m) to { send(AlarmService.ACTION_LATER, m) } }.toTypedArray())
-                }
-            }
+            notYet(list)
         }
         footer(list, locked, asksTomorrow)
         Fonts.dress(window.decorView)
+    }
+
+    /** The six times under "Not yet" are shown. */
+    private var later = false
+
+    /** "Not yet" opens six times to ring again in. The same for his own and for calendar alarms; each kind has its own times. */
+    private fun notYet(list: List<Alarm>) {
+        val prefs = Prefs(this)
+        val usual = prefs.usualRing()
+        val calendar = list.any { it.source == Alarm.SOURCE_CALENDAR }
+        val own = stage == Stage.MAIN && list.any { Ring.of(it, usual).again > 0 }
+        if (!calendar && !own) return
+        val ui = Ui(this, middle, Theme.alarmBottom)
+        val b = big(ui, "Not yet", false, 64) {
+            later = !later
+            render()
+        }
+        b.contentDescription = "Not yet, " + if (later) "close" else "open"
+        val at = middle.indexOfChild(b)
+        val place = b.layoutParams
+        middle.removeView(b)
+        val both = android.widget.FrameLayout(this)
+        both.addView(b, android.widget.FrameLayout.LayoutParams(-1, -1))
+        val arrow = Ui(this, middle, Theme.raised).arrow(later)
+        arrow.elevation = dp(8).toFloat()
+        val size = arrow.layoutParams
+        both.addView(arrow, android.widget.FrameLayout.LayoutParams(size?.width ?: -2, size?.height ?: -2, Gravity.CENTER_VERTICAL or Gravity.END).also { it.marginEnd = dp(28) })
+        middle.addView(both, at, place)
+        if (!later) return
+        val panel = LinearLayout(this)
+        panel.orientation = LinearLayout.VERTICAL
+        panel.background = Ui(this, middle).rounded(Theme.surface, 28).apply { setStroke(dp(3), Theme.thickLine) }
+        panel.setPadding(dp(14), dp(6), dp(14), dp(14))
+        middle.addView(panel, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = dp(8) })
+        val inner = Ui(this, panel, Theme.surface)
+        inner.label("RING AGAIN IN").gravity = Gravity.CENTER
+        val ids = shownIds
+        for (three in (if (calendar) prefs.laterMinutes else prefs.notYetMinutes).chunked(3)) {
+            inner.row(*three.map { m ->
+                hoursText(m) to {
+                    shownIds = ids
+                    later = false
+                    if (calendar) send(AlarmService.ACTION_LATER, m)
+                    if (own) send(AlarmService.ACTION_NOT_DONE, m)
+                }
+            }.toTypedArray())
+        }
     }
 
     private fun clock(format: String, size: Float, light: Boolean): TextClock {
@@ -441,15 +477,6 @@ class AlarmActivity : Activity() {
         }
         val choosing = asksTomorrow && !locked
         val again = list.map { Ring.of(it, usual).again }.filter { it > 0 }.minOrNull()
-        if (stage == Stage.MAIN && again != null) {
-            big(ui, "Not done yet, ring again in\u2026", false, 60) {
-                val ids = shownIds
-                ui.askNumber("Ring again in (minutes)", again, 1, 600, listOf(5, 10, 15, 30, 60), ok = "Ring again") { n ->
-                    shownIds = ids
-                    send(AlarmService.ACTION_NOT_DONE, n)
-                }
-            }
-        }
         if (choosing) {
             big(ui, "Set alarm", true) {
                 val open = Intent(this, MainActivity::class.java).putExtra(MainActivity.EXTRA_TAB, MainActivity.TONIGHT)

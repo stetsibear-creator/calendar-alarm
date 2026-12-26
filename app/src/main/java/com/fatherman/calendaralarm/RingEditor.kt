@@ -223,7 +223,7 @@ fun Ui.ringRows(
     }
 
     // How long is picked on the alarm screen, when it rings.
-    if (canAgain) switch("\"Not done yet\" button when it rings", r.again > 0) { set(r.copy(again = if (it) 10 else 0)) }
+    if (canAgain) switch("\"Not yet\" button when it rings", r.again > 0) { set(r.copy(again = if (it) 10 else 0)) }
 
     testButton(RingTest.ALL, "Test sound, vibration, flashlight together")
 }

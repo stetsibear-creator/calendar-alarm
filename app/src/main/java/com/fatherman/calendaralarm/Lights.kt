@@ -28,7 +28,7 @@ object LightTimes {
     }
 
     /** True the first time an alarm rings, not when it was snoozed, put off or asked "Are you up?". */
-    fun fresh(a: Alarm) = a.snoozeCount == 0 && a.upAt == 0L && a.label != "Not done yet" && !a.id.startsWith("nag:")
+    fun fresh(a: Alarm) = a.snoozeCount == 0 && a.upAt == 0L && a.label !in AlarmLogic.NOT_YET && !a.id.startsWith("nag:")
 }
 
 object Fade {

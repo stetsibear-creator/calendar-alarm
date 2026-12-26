@@ -238,9 +238,12 @@ object AlarmLogic {
         ringing = false, ringingSince = 0L
     )
 
-    /** "Not done yet": rings again after its own gap, with its snoozes back. */
+    /** What an alarm put off with "Not yet" says; the second is how it was called before. */
+    val NOT_YET = listOf("Not yet", "Not done yet")
+
+    /** "Not yet": rings again after its own gap, with its snoozes back. */
     fun notDone(a: Alarm, now: Long, usual: Ring, minutes: Int = 0): Alarm = a.copy(
-        fireAt = now + (if (minutes > 0) minutes else Ring.of(a, usual).again) * MINUTE, snoozeCount = 0, label = "Not done yet",
+        fireAt = now + (if (minutes > 0) minutes else Ring.of(a, usual).again) * MINUTE, snoozeCount = 0, label = NOT_YET[0],
         ringing = false, ringingSince = 0L
     )
 
