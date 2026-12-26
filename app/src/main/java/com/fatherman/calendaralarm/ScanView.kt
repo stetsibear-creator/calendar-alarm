@@ -33,6 +33,11 @@ class ScanView(
     init {
         surfaceTextureListener = this
         contentDescription = "Camera"
+        // Clear of the cut corners of its border.
+        outlineProvider = object : android.view.ViewOutlineProvider() {
+            override fun getOutline(v: View, o: android.graphics.Outline) = o.setRoundRect(0, 0, v.width, v.height, 28 * resources.displayMetrics.density)
+        }
+        clipToOutline = true
     }
 
     /** Upright, three wide and four high, as large as fits. */
