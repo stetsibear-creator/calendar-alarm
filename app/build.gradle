@@ -41,7 +41,11 @@ android {
         targetCompatibility JavaVersion.VERSION_17
     }
 
-    testOptions { unitTests.includeAndroidResources = true }
+    testOptions {
+        unitTests.includeAndroidResources = true
+        // The tests' own Android from a copy of the download site, when the site itself refuses (check.yml).
+        unitTests.all { if (System.getenv('MIRROR')) systemProperty 'robolectric.dependency.repo.url', System.getenv('MIRROR') }
+    }
 
     kotlinOptions {
         jvmTarget = '17'

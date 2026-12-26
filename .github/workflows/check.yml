@@ -22,6 +22,7 @@ jobs:
         with: { path: ~/.m2/repository, key: test-android-34 }
       - run: |
           for n in 1 2 3 4; do
+            [ $((n % 2)) = 1 ] && export MIRROR=https://maven-central.storage-download.googleapis.com/maven2 || unset MIRROR
             gradle :app:testDebugUnitTest :app:compileCiKotlin --no-daemon 2>&1 | tee /tmp/log
             [ "${PIPESTATUS[0]}" = 0 ] && exit 0
             grep -qE "MavenArtifactFetcher|Received status code|Could not GET" /tmp/log || exit 1
