@@ -23,7 +23,7 @@ object Notices {
     private const val CHANNEL_TIMER = "timer_line"
 
     /** A countdown that stays at the top of the notifications while a timer runs; swiped away, it comes back. */
-    fun timer(ctx: Context, id: String, name: String, endsAt: Long) {
+    fun timer(ctx: Context, id: String, name: String, endsAt: Long, paused: Long = -1L) {
         try {
             val nm = ctx.getSystemService(NotificationManager::class.java)
             val channel = NotificationChannel(CHANNEL_TIMER, "Running timers", NotificationManager.IMPORTANCE_DEFAULT)
@@ -44,20 +44,34 @@ object Notices {
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
             )
             val title = TimerScreen.titleOf(ctx, id, name)
-            // Its own layout: what was set, and under it, large, the time left. Android's own puts the two side by side.
-            fun view(size: Float) = android.widget.RemoteViews(ctx.packageName, R.layout.timer_notice).also {
-                it.setTextViewText(R.id.timer_title, title)
-                it.setChronometerCountDown(R.id.timer_time, true)
-                it.setChronometer(R.id.timer_time, android.os.SystemClock.elapsedRealtime() + (endsAt - System.currentTimeMillis()), null, true)
-                it.setTextViewTextSize(R.id.timer_time, android.util.TypedValue.COMPLEX_UNIT_SP, size)
-            }
+            // Its own layout: what was set, under it, large, the time left, and the two buttons beside them.
+            fun press(action: String) = PendingIntent.getBroadcast(
+                ctx, 6, Intent(ctx, TimerNoticeReceiver::class.java).setAction(action)
+                    .setData(android.net.Uri.Builder().scheme("calalarm").authority("timer").appendPath(id).build())
+                    .putExtra(TimerNoticeReceiver.EXTRA_ID, id),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+            )
+            val held = paused >= 0
+            val night = ctx.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK ==
+                android.content.res.Configuration.UI_MODE_NIGHT_YES
+            val view = android.widget.RemoteViews(ctx.packageName, R.layout.timer_notice)
+            view.setTextViewText(R.id.timer_title, if (held) title + " \u00B7 paused" else title)
+            view.setChronometerCountDown(R.id.timer_time, true)
+            val ms = if (held) paused else endsAt - System.currentTimeMillis()
+            view.setChronometer(R.id.timer_time, android.os.SystemClock.elapsedRealtime() + ms, null, !held)
+            view.setImageViewResource(R.id.timer_pause, if (held) R.drawable.ic_play else R.drawable.ic_pause)
+            view.setContentDescription(R.id.timer_pause, if (held) "Resume" else "Pause")
+            for (button in intArrayOf(R.id.timer_pause, R.id.timer_cancel))
+                view.setInt(button, "setColorFilter", if (night) -1 else -0x1000000)
+            view.setOnClickPendingIntent(R.id.timer_pause, press(if (held) TimerNoticeReceiver.RESUME else TimerNoticeReceiver.PAUSE))
+            view.setOnClickPendingIntent(R.id.timer_cancel, press(TimerNoticeReceiver.CANCEL))
             nm.notify(
                 id, 0, Notification.Builder(ctx, CHANNEL_TIMER)
                     .appIcon(ctx)
                     .setContentTitle(title)
                     .setStyle(Notification.DecoratedCustomViewStyle())
-                    .setCustomContentView(view(26f))
-                    .setCustomBigContentView(view(34f))
+                    // No opened form, so the phone has nothing to offer an arrow for.
+                    .setCustomContentView(view)
                     .setContentIntent(open)
                     .setWhen(endsAt)
                     .setShowWhen(false)
@@ -65,7 +79,8 @@ object Notices {
                     .setOnlyAlertOnce(true)
                     .setVisibility(Notification.VISIBILITY_PUBLIC)
                     .setDeleteIntent(back)
-                    .setTimeoutAfter(maxOf(endsAt - System.currentTimeMillis(), 1L))
+                    // Paused it stays. A long time, not none, so that the end it had while running is replaced.
+                    .setTimeoutAfter(if (held) 30L * 24 * 3600 * 1000 else maxOf(ms, 1L))
                     .build()
             )
         } catch (_: Throwable) {

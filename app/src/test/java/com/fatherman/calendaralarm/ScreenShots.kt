@@ -920,7 +920,7 @@ class ScreenShots {
         // The notification: what was set, and under it the time left.
         val shown = timers().mapNotNull { t -> notes.getNotification(t.id, 0) }.single()
         @Suppress("DEPRECATION")
-        for ((name, v) in listOf("t_notice" to shown.contentView, "t_notice_big" to shown.bigContentView)) {
+        for ((name, v) in listOf("t_notice" to shown.contentView)) {
             val page = android.widget.LinearLayout(app)
             page.orientation = android.widget.LinearLayout.VERTICAL
             page.setPadding(30, 30, 30, 30)
@@ -929,6 +929,19 @@ class ScreenShots {
             org.junit.Assert.assertNotNull(find(page) { it.text.toString() == "Pasta  00 05 00" })
             save(page, name, 200)
         }
+        // Pause, resume and cancel from the notification.
+        val id = timers().first { notes.getNotification(it.id, 0) != null }.id
+        fun press(action: String) = TimerNoticeReceiver().onReceive(
+            app, android.content.Intent(action).putExtra(TimerNoticeReceiver.EXTRA_ID, id)
+        )
+        press(TimerNoticeReceiver.PAUSE)
+        org.junit.Assert.assertFalse(timers().any { it.id == id })
+        org.junit.Assert.assertNotNull(notes.getNotification(id, 0))
+        press(TimerNoticeReceiver.RESUME)
+        org.junit.Assert.assertTrue(timers().any { it.id == id })
+        press(TimerNoticeReceiver.CANCEL)
+        org.junit.Assert.assertFalse(timers().any { it.id == id })
+        org.junit.Assert.assertNull(notes.getNotification(id, 0))
         app.open.add(TimerScreen.SOUND)
         app.render()
         ShadowLooper.idleMainLooper()

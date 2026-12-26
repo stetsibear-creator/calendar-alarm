@@ -35,6 +35,61 @@ class TimerScreen(private val app: MainActivity) {
             val t = (0 until all.length()).mapNotNull { all.optJSONObject(it) }.firstOrNull { it.optString("id") == id } ?: return name
             return t.optString("name").ifEmpty { "Timer" } + "  " + digits(t.optInt("total"))
         }
+
+        private fun running(ctx: Context): List<JSONObject> = try {
+            val a = JSONArray(Storage.ctx(ctx).getSharedPreferences("timers", Context.MODE_PRIVATE).getString("running", "[]"))
+            (0 until a.length()).map { a.getJSONObject(it) }
+        } catch (_: Throwable) {
+            emptyList()
+        }
+
+        private fun keepRunning(ctx: Context, list: List<JSONObject>) {
+            val a = JSONArray()
+            for (o in list) a.put(o)
+            Storage.ctx(ctx).getSharedPreferences("timers", Context.MODE_PRIVATE).edit().putString("running", a.toString()).apply()
+        }
+
+        /** The time left of each paused timer. */
+        fun paused(ctx: Context): Map<String, Long> =
+            running(ctx).filter { it.optLong("left", -1) >= 0 }.associate { it.optString("id") to it.optLong("left") }
+
+        /** Whether the timer [id] has a countdown notice at all. */
+        fun counts(ctx: Context, id: String): Boolean =
+            running(ctx).firstOrNull { it.optString("id") == id }?.let { RingJson.parse(it.optString("ring"))?.countdown != false } == true
+
+        private fun arm(ctx: Context, id: String, name: String, total: Int, ring: Ring?, ms: Long) {
+            val at = System.currentTimeMillis() + ms
+            val title = name.ifEmpty { "Timer " + digits(total) }
+            AlarmEngine.put(ctx, Alarm(id, Alarm.SOURCE_TIMER, title, "Timer", at, at, snoozeMax = 0, ring = ring))
+            if (ring?.countdown != false) Notices.timer(ctx, id, title, at) else Notices.clearTimer(ctx, id)
+        }
+
+        fun pause(ctx: Context, id: String) {
+            val all = running(ctx)
+            val t = all.firstOrNull { it.optString("id") == id } ?: return
+            val alarm = AlarmEngine.all(ctx).firstOrNull { it.id == id } ?: return
+            if (t.optLong("left", -1) >= 0 || alarm.ringing) return
+            val left = maxOf(alarm.fireAt - System.currentTimeMillis(), 1000L)
+            keepRunning(ctx, all.onEach { if (it === t) it.put("left", left) })
+            AlarmEngine.remove(ctx, setOf(id))
+            Notices.clearTimer(ctx, id)
+            if (counts(ctx, id)) Notices.timer(ctx, id, alarm.title, 0L, left)
+        }
+
+        fun resume(ctx: Context, id: String) {
+            val all = running(ctx)
+            val t = all.firstOrNull { it.optString("id") == id } ?: return
+            val left = t.optLong("left", -1)
+            if (left < 0) return
+            keepRunning(ctx, all.onEach { if (it === t) it.put("left", -1L) })
+            arm(ctx, id, t.optString("name"), t.optInt("total"), RingJson.parse(t.optString("ring")), left)
+        }
+
+        fun cancel(ctx: Context, id: String) {
+            keepRunning(ctx, running(ctx).filter { it.optString("id") != id })
+            AlarmEngine.remove(ctx, setOf(id))
+            Notices.clearTimer(ctx, id)
+        }
     }
 
     /** A timer that can be started again as it was: one of his loadouts, or a recent one. */
@@ -108,19 +163,6 @@ class TimerScreen(private val app: MainActivity) {
 
     private fun lengthName(seconds: Int) = Counting.countdown(seconds * 1000L)
 
-    /** Hands the timer to the alarm engine, to ring [ms] from now. */
-    private fun arm(t: Running, ms: Long) {
-        val at = System.currentTimeMillis() + ms
-        val name = t.name.ifEmpty { "Timer " + digits(t.total) }
-        AlarmEngine.put(app, Alarm(t.id, Alarm.SOURCE_TIMER, name, "Timer", at, at, snoozeMax = 0, ring = t.ring))
-        if (t.ring?.countdown != false) Notices.timer(app, t.id, name, at) else Notices.clearTimer(app, t.id)
-    }
-
-    private fun disarm(id: String) {
-        AlarmEngine.remove(app, setOf(id))
-        Notices.clearTimer(app, id)
-    }
-
     private fun begin(name: String, seconds: Int, ring: Ring = app.timerRing ?: usual) {
         if (seconds <= 0) return
         RingTest.stop()
@@ -130,7 +172,7 @@ class TimerScreen(private val app: MainActivity) {
         app.timerName = ""
         app.open.remove(SOUND)
         saveTimers(timers() + t)
-        arm(t, seconds * 1000L)
+        arm(app, t.id, t.name, t.total, t.ring, seconds * 1000L)
         // The same timer again moves up instead of filling the list.
         val again = savedOnes("recents").filter { it.name != name || it.seconds != seconds || it.ring != ring }
         keep("recents", (listOf(Saved(newId(), name, seconds, ring, false)) + again).take(MOST_RECENTS))
@@ -303,33 +345,28 @@ class TimerScreen(private val app: MainActivity) {
         time.includeFontPadding = false
         time.maxLines = 1
         col.addView(time)
-        if (t.left < 0) {
-            val tick = object : Runnable {
-                override fun run() {
-                    // Coming back to the app draws this anew, which starts it again.
-                    if (!time.isAttachedToWindow || !MainActivity.showing) return
+        val tick = object : Runnable {
+            override fun run() {
+                // Coming back to the app draws this anew, which starts it again.
+                if (!time.isAttachedToWindow || !MainActivity.showing) return
+                // Paused, resumed or cancelled from its notice.
+                if (timers().firstOrNull { it.id == t.id }?.left != t.left) return app.render()
+                if (t.left < 0) {
                     val ms = now()
                     time.text = Counting.countdown(ms)
-                    if (ms > 0) time.postDelayed(this, 200) else Notices.clearTimer(app, t.id)
+                    if (ms <= 0) return Notices.clearTimer(app, t.id)
                 }
+                time.postDelayed(this, 200)
             }
-            time.post(tick)
         }
+        time.post(tick)
         fun put(v: android.view.View) = r.addView(v, LinearLayout.LayoutParams(dp(46), dp(46)).also { it.marginStart = dp(8) })
         put(iconButton(if (t.left < 0) R.drawable.ic_pause else R.drawable.ic_play, if (t.left < 0) "Pause" else "Resume") {
-            if (t.left < 0) {
-                val left = maxOf(now(), 1000L)
-                saveTimers(timers().map { if (it.id == t.id) it.copy(left = left) else it })
-                disarm(t.id)
-            } else {
-                saveTimers(timers().map { if (it.id == t.id) it.copy(left = -1) else it })
-                arm(t, t.left)
-            }
+            if (t.left < 0) pause(app, t.id) else resume(app, t.id)
             app.render()
         })
         put(iconButton(R.drawable.ic_close, "Cancel timer") {
-            saveTimers(timers().filter { it.id != t.id })
-            disarm(t.id)
+            cancel(app, t.id)
             app.render()
         })
     }

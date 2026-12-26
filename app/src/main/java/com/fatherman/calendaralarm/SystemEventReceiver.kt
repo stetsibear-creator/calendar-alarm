@@ -21,6 +21,7 @@ class SystemEventReceiver : BroadcastReceiver() {
                 // A restart or an update takes the running timers' countdowns away.
                 val now = System.currentTimeMillis()
                 for (t in AlarmEngine.all(appContext)) if (t.source == Alarm.SOURCE_TIMER && !t.ringing && t.fireAt > now && t.ring?.countdown != false) Notices.timer(appContext, t.id, t.title, t.fireAt)
+                for ((id, left) in TimerScreen.paused(appContext)) if (TimerScreen.counts(appContext, id)) Notices.timer(appContext, id, "", 0L, left)
                 if (Storage.isUnlocked(appContext)) {
                     Storage.migrate(appContext)
                     CalendarJobService.arm(appContext)
