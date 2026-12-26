@@ -1627,6 +1627,12 @@ class ScreenShots {
         app.render()
         ShadowLooper.idleMainLooper()
         org.junit.Assert.assertNotNull(find(app.window.decorView) { it.text.toString() == "Undo restore" })
+        app.problems = emptyList()
+        app.render()
+        ShadowLooper.idleMainLooper()
+        var up: View? = find(app.window.decorView) { it.text.toString() == "Undo restore" }
+        while (up != null && up !is android.widget.ScrollView) up = up.parent as? View
+        (up as android.widget.ScrollView).scrollTo(0, 100_000)
         save(app.window.decorView, "c_backup", 2200)
         Backup.ask(app, held)
         dialog("c_backup_ask", 900)
