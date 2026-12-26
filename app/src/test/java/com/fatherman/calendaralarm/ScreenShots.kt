@@ -1081,7 +1081,7 @@ class ScreenShots {
         Fonts.dress(page)
         save(page, "p_lights", 1800)
         find(page) { it.contentDescription == "Test lights" }!!.performClick()
-        save(page, "p_lights_testing", 1800)
+        save(page, "p_lights_testing", 2600)
         org.junit.Assert.assertEquals("Stop", find(page) { it.text.toString().contains("calling lights") }!!.contentDescription)
         find(page) { it.text.toString().contains("calling lights") }!!.performClick()
         org.junit.Assert.assertFalse(LightService.testing)
