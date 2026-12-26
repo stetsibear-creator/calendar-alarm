@@ -581,7 +581,7 @@ class MainActivity : Activity() {
             update.setPadding(ui.dp(10), ui.dp(4), ui.dp(10), ui.dp(5))
             update.setOnClickListener {
                 try {
-                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(Update.DOWNLOAD)))
+                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(Update.download(Update.newest(this)))))
                 } catch (_: android.content.ActivityNotFoundException) {
                     android.widget.Toast.makeText(this, "No browser found to download with", android.widget.Toast.LENGTH_LONG).show()
                 }
