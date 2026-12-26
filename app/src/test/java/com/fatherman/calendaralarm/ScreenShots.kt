@@ -762,7 +762,7 @@ class ScreenShots {
             ShadowLooper.idleMainLooper()
         }
         fun still() {
-            var v: View? = find(root) { it.text.toString() == "Quiet\n30 s" }
+            var v: View? = find(root) { it.text.toString() == "Not yet" }
             var outer: android.widget.ScrollView? = null
             while (v != null) {
                 if (v is android.widget.ScrollView) outer = v
