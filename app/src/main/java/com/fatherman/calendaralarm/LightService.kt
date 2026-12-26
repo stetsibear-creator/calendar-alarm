@@ -287,6 +287,8 @@ class LightService : Service() {
                 // A bulb may forget a brightness it was given while off.
                 bright = -1
                 shade = -1
+                // Or its color.
+                if (!fine) tint(opened)
                 show(opened, 0f)
                 note("switched on at " + into() + "; while off it said $kept, now it says " + says(opened))
             } else if (!off && !whites && !fine && !blend) tint(opened)
