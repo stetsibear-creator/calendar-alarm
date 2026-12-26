@@ -62,6 +62,27 @@ object Fade {
         return Math.round(100 * Math.pow(a + (b - a) * maxOf(part, 0f), EYE)).toInt().coerceIn(1, 100)
     }
 
+    /** Like [level] with everything in between, for bulbs that take as many commands as it needs. */
+    fun fine(from: Float, target: Float, part: Float): Float {
+        if (part >= 1f) return target
+        val a = Math.pow(from / 100.0, 1 / EYE)
+        val b = Math.pow(target / 100.0, 1 / EYE)
+        return (100 * Math.pow(a + (b - a) * maxOf(part, 0f), EYE)).toFloat()
+    }
+
+    /** As dark as a colored bulb can be made, in percent. */
+    const val DARKEST = 0.2f
+
+    /**
+     * From 1 to 2 percent is twice the light. So below [HOLD] a colored bulb stays at that brightness and its color gets darker
+     * instead, which has far smaller steps. Gives the brightness and how much of the color is left.
+     */
+    fun split(level: Float): Pair<Int, Float> = if (level >= HOLD) Math.round(level) to 1f else HOLD to level / HOLD
+    const val HOLD = 15
+
+    fun darker(rgb: Int, share: Float) = mix(0, rgb, share.coerceIn(0f, 1f))
+    fun strongest(rgb: Int) = maxOf(rgb shr 16 and 255, rgb shr 8 and 255, rgb and 255)
+
     /** Seconds between steps over the internet, so that a change of a minute or less, [used] commands included, stays under the limit. */
     fun gap(seconds: Int, color: Boolean, used: Int): Int {
         val usual = if (color) COLOR_GAP else GAP

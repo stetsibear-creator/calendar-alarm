@@ -56,16 +56,67 @@ class BulbLink private constructor(private val ctx: Context) : BluetoothGattCall
 
         fun on(ctx: Context) = ctx.getSystemService(BluetoothManager::class.java)?.adapter?.isEnabled == true
 
-        /** [giveUp] is asked again once it is this bulb's turn. */
-        fun open(ctx: Context, b: Bulb, giveUp: () -> Boolean): BulbLink {
+        /**
+         * Looks for all [bulbs] at once. [log] gets what was seen if one is missing. A bulb whose Bluetooth address differs from the
+         * one in Govee's id is known by its name, which ends with the last four digits.
+         */
+        fun seek(ctx: Context, bulbs: List<Bulb>, log: (String) -> Unit): Map<String, BluetoothDevice> {
+            // Before Android 12 looking around needs the location permission, which this app does not ask for.
+            if (Build.VERSION.SDK_INT < 31 || bulbs.isEmpty()) return emptyMap()
+            val out = java.util.concurrent.ConcurrentHashMap<String, BluetoothDevice>()
+            val lights = java.util.concurrent.ConcurrentHashMap<String, Int>()
+            val all = java.util.concurrent.CountDownLatch(1)
+            val failed = java.util.concurrent.atomic.AtomicInteger()
+            val seen = object : ScanCallback() {
+                override fun onScanResult(type: Int, r: ScanResult) {
+                    val name = r.scanRecord?.deviceName ?: r.device.name ?: ""
+                    if (bulbs.any { name.contains(it.sku, true) }) lights[name.takeLast(12)] = r.rssi
+                    for (b in bulbs) {
+                        val address = BulbWire.address(b.device) ?: continue
+                        val same = r.device.address.equals(address, true) ||
+                            name.contains(b.sku, true) && name.endsWith(address.replace(":", "").takeLast(4), true)
+                        if (same) out.putIfAbsent(b.device, r.device)
+                    }
+                    if (out.size == bulbs.size) all.countDown()
+                }
+
+                override fun onScanFailed(code: Int) {
+                    failed.set(code)
+                    all.countDown()
+                }
+            }
+            try {
+                val scanner = ctx.getSystemService(BluetoothManager::class.java)?.adapter?.bluetoothLeScanner ?: return emptyMap()
+                // Without a filter Android stops looking while the screen is off; with one only the exact address is found.
+                val lit = ctx.getSystemService(android.os.PowerManager::class.java).isInteractive
+                val filters = if (lit) null else bulbs.mapNotNull { b -> BulbWire.address(b.device)?.let { ScanFilter.Builder().setDeviceAddress(it).build() } }
+                scanner.startScan(filters, ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build(), seen)
+                try {
+                    all.await(6, TimeUnit.SECONDS)
+                } finally {
+                    scanner.stopScan(seen)
+                }
+            } catch (e: InterruptedException) {
+                throw e
+            } catch (e: Exception) {
+                log("Bluetooth search failed: " + e.javaClass.simpleName)
+            }
+            if (out.size < bulbs.size) log(
+                "Bluetooth search: found ${out.size} of ${bulbs.size}" + (if (failed.get() != 0) ", error ${failed.get()}" else "") +
+                    ", seen: " + lights.entries.joinToString { it.key + " " + it.value }.ifEmpty { "no Govee bulbs" }
+            )
+            return out
+        }
+
+        /** [seen] is the bulb as [seek] found it. [giveUp] is asked once it is this bulb's turn. */
+        fun open(ctx: Context, b: Bulb, seen: BluetoothDevice?, giveUp: () -> Boolean): BulbLink {
             calling.lockInterruptibly()
             try {
                 if (giveUp()) throw IOException("other lights were not reached")
                 val adapter = ctx.getSystemService(BluetoothManager::class.java)?.adapter ?: throw IOException("no Bluetooth")
                 val address = BulbWire.address(b.device) ?: throw IOException("no address")
-                val known = Prefs(ctx).bulbLinks
                 // "address type, encrypted" from the last time.
-                val was = known[b.device].orEmpty()
+                val was = Prefs(ctx).bulbLinks[b.device].orEmpty()
                 fun direct(type: Int): BluetoothDevice =
                     if (Build.VERSION.SDK_INT >= 33) adapter.getRemoteLeDevice(address, type) else adapter.getRemoteDevice(address)
 
@@ -94,42 +145,23 @@ class BulbLink private constructor(private val ctx: Context) : BluetoothGattCall
                     }
                     return null
                 }
-                if (was.isNotEmpty()) attempt(direct(if (was.startsWith("1")) 1 else 0), was.take(1), 6_000)?.let { return it }
-                scan(ctx, address)?.let { d ->
-                    val type = if (Build.VERSION.SDK_INT >= 35 && d.addressType == BluetoothDevice.ADDRESS_TYPE_RANDOM) "1" else "0"
-                    return attempt(d, type, 8_000) ?: attempt(d, type, 8_000) ?: throw why
+                if (seen != null) {
+                    val type = if (Build.VERSION.SDK_INT >= 35 && seen.addressType == BluetoothDevice.ADDRESS_TYPE_RANDOM) "1" else "0"
+                    for (i in 1..3) {
+                        attempt(seen, type, 6_000)?.let { return it }
+                        Thread.sleep(300)
+                    }
+                    throw IOException("found, but " + why.message)
                 }
-                if (was.isEmpty()) attempt(direct(0), "0", 5_000)?.let { return it }
-                throw why
+                val first = if (was.startsWith("1")) 1 else 0
+                attempt(direct(first), first.toString(), 5_000)?.let { return it }
+                throw IOException("not found nearby")
             } catch (e: SecurityException) {
                 throw IOException("Bluetooth is not allowed")
             } catch (e: IllegalStateException) {
                 throw IOException("Bluetooth is off")
             } finally {
                 calling.unlock()
-            }
-        }
-
-        private fun scan(ctx: Context, address: String): BluetoothDevice? {
-            // Before Android 12 looking around needs the location permission, which this app does not ask for.
-            if (Build.VERSION.SDK_INT < 31) return null
-            val scanner = ctx.getSystemService(BluetoothManager::class.java)?.adapter?.bluetoothLeScanner ?: return null
-            val found = LinkedBlockingQueue<BluetoothDevice>()
-            val seen = object : ScanCallback() {
-                override fun onScanResult(type: Int, r: ScanResult) {
-                    if (r.device.address.equals(address, true)) found.offer(r.device)
-                }
-            }
-            // Without a filter Android stops looking while the screen is off.
-            val filter = ScanFilter.Builder().setDeviceAddress(address).build()
-            scanner.startScan(listOf(filter), ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build(), seen)
-            try {
-                return found.poll(5, TimeUnit.SECONDS)
-            } finally {
-                try {
-                    scanner.stopScan(seen)
-                } catch (_: Throwable) {
-                }
             }
         }
     }
@@ -144,8 +176,12 @@ class BulbLink private constructor(private val ctx: Context) : BluetoothGattCall
     @Volatile
     private var gone = false
     private var lastSent = 0L
+    /** Android's number for what went wrong, for the Alarm log. */
+    @Volatile
+    private var code = 0
 
     override fun onConnectionStateChange(g: BluetoothGatt, status: Int, state: Int) {
+        if (status != BluetoothGatt.GATT_SUCCESS) code = status
         if (state == BluetoothProfile.STATE_CONNECTED && status == BluetoothGatt.GATT_SUCCESS) events.offer("up")
         else if (state == BluetoothProfile.STATE_DISCONNECTED) {
             gone = true
@@ -167,14 +203,14 @@ class BulbLink private constructor(private val ctx: Context) : BluetoothGattCall
         while (true) {
             val e = events.poll(maxOf(0L, end - SystemClock.elapsedRealtime()), TimeUnit.MILLISECONDS) ?: return false
             if (e == what) return true
-            if (e == "gone") throw IOException("the light hung up")
+            if (e == "gone") throw IOException("the light hung up" + if (code != 0) " ($code)" else "")
         }
     }
 
     private fun connect(d: BluetoothDevice, ms: Long) {
         val g = d.connectGatt(ctx, false, this, BluetoothDevice.TRANSPORT_LE) ?: throw IOException("no connection")
         gatt = g
-        if (!await("up", ms)) throw IOException("no connection")
+        if (!await("up", ms)) throw IOException("no answer to the call")
         if (!g.discoverServices() || !await("services", 8_000)) throw IOException("the light did not list its controls")
         val all = g.services.flatMap { it.characteristics }
         out = all.firstOrNull { it.uuid == WRITE } ?: throw IOException("unknown Bluetooth controls")
@@ -212,7 +248,7 @@ class BulbLink private constructor(private val ctx: Context) : BluetoothGattCall
     private fun write(bytes: ByteArray) {
         val g = gatt ?: throw IOException("no connection")
         val c = out ?: throw IOException("no connection")
-        if (gone) throw IOException("the light hung up")
+        if (gone) throw IOException("the light hung up" + if (code != 0) " ($code)" else "")
         // Some bulbs hang up on the kind of writing they do not know.
         c.writeType = if (c.properties and BluetoothGattCharacteristic.PROPERTY_WRITE_NO_RESPONSE != 0) BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE
         else BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
@@ -253,6 +289,8 @@ class BulbLink private constructor(private val ctx: Context) : BluetoothGattCall
         val p = ask(BulbWire.POWER) ?: throw IOException("the light did not answer")
         val b = ask(BulbWire.BRIGHTNESS) ?: throw IOException("the light did not answer")
         val c = ask(BulbWire.COLOR)?.takeIf { at(it, 2) == BulbWire.NEW_COLOR }
+        // It writes colors the new way itself, so there is nothing to find out.
+        if (c != null) kindKnown = true
         return Now(
             at(p, 2) != 0, at(b, 2).coerceIn(1, 100),
             if (c == null) 0 else (at(c, 3) shl 16) or (at(c, 4) shl 8) or at(c, 5),
@@ -280,7 +318,7 @@ class BulbLink private constructor(private val ctx: Context) : BluetoothGattCall
 
     /** A bulb hangs up when nothing comes for a while. */
     fun stay() {
-        if (gone) throw IOException("the light hung up")
+        if (gone) throw IOException("the light hung up" + if (code != 0) " ($code)" else "")
         if (SystemClock.elapsedRealtime() - lastSent >= 2_000) send(BulbWire.ask(BulbWire.POWER))
         // Nobody reads the answers during a change.
         if (answers.size > 50) answers.clear()

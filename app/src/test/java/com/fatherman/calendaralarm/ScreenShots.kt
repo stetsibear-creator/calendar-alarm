@@ -137,6 +137,25 @@ class ScreenShots {
         a.finish()
     }
 
+    /** One event with three alarms: the ringing screen says which of them this is. */
+    @Test
+    @Config(sdk = [34], qualifiers = "w384dp-h832dp-xhdpi")
+    fun fraction() {
+        val app = org.robolectric.RuntimeEnvironment.getApplication()
+        val now = System.currentTimeMillis()
+        val a = Alarm("7_5_30", Alarm.SOURCE_CALENDAR, "Gym", "1 hour until event", now, now + 3_600_000L, ringing = true, ringingSince = now)
+        val it = AlarmLogic.numbered(listOf(a), listOf("7_5_90", "7_5_10", "7_5_30", "8_5_30")).single()
+        org.junit.Assert.assertEquals(listOf(2, 3), listOf(it.part, it.parts))
+        org.junit.Assert.assertEquals(0, AlarmLogic.numbered(listOf(a), listOf("7_5_30")).single().parts)
+        AlarmStore(app).save(listOf(it))
+        val screen = Robolectric.buildActivity(AlarmActivity::class.java).setup().get()
+        ShadowLooper.idleMainLooper()
+        org.junit.Assert.assertNotNull(find(screen.window.decorView) { t -> t.text.toString() == "Alarm 2/3" })
+        save(screen.window.decorView, "q_fraction", 1660)
+        AlarmStore(app).save(emptyList())
+        screen.finish()
+    }
+
     @Test
     fun screens() {
         val app = Robolectric.buildActivity(MainActivity::class.java).setup().get()
@@ -242,6 +261,17 @@ class ScreenShots {
         app.alarmRows.clear()
         app.show(MainActivity.ALARMS)
         AlarmsScreen(app).edit(blank, AlarmEngine.all(app).first { it.title == "Laundry" })
+        dialog("a_edit_closed", 1660)
+        fun openSettings() {
+            ShadowLooper.idleMainLooper()
+            val all = org.robolectric.shadows.ShadowDialog.getLatestDialog().window!!.decorView
+            var v: View = find(all) { it.text.toString() == "Settings" }!!
+            while (!v.isClickable) v = v.parent as View
+            v.performClick()
+            ShadowLooper.idleMainLooper(900, java.util.concurrent.TimeUnit.MILLISECONDS)
+        }
+        AlarmsScreen(app).edit(blank, AlarmEngine.all(app).first { it.title == "Laundry" })
+        openSettings()
         dialog("a_edit")
         find(org.robolectric.shadows.ShadowDialog.getLatestDialog().window!!.decorView) { it.text.toString().contains("Copy settings to...") }!!.performClick()
         dialog("a_copy_to", 3600)
@@ -745,6 +775,12 @@ class ScreenShots {
             find(org.robolectric.shadows.ShadowDialog.getLatestDialog().window!!.decorView) { it.text.toString().endsWith(words) }!!.performClick()
             ShadowLooper.idleMainLooper()
         }
+        find(org.robolectric.shadows.ShadowDialog.getLatestDialog().window!!.decorView) { it.text.toString() == "Settings" }!!.let {
+            var v: View = it
+            while (!v.isClickable) v = v.parent as View
+            v.performClick()
+        }
+        ShadowLooper.idleMainLooper(900, java.util.concurrent.TimeUnit.MILLISECONDS)
         tap("Copy settings to...")
         save(org.robolectric.shadows.ShadowDialog.getLatestDialog().window!!.decorView, "n_copy", 1660)
         tap("New alarm")

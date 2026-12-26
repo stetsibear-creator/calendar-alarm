@@ -46,7 +46,10 @@ data class Alarm(
     /** The night countdown runs to it. */
     val count: Boolean = false,
     /** When to ask "Are you up?" before it rings again, 1 once asked, 0 for an alarm like any other (see UpCheck). */
-    val upAt: Long = 0L
+    val upAt: Long = 0L,
+    /** This is alarm [part] of the [parts] its calendar event has; 0 if it has only one. */
+    val part: Int = 0,
+    val parts: Int = 0
 ) {
     companion object {
         const val SOURCE_CALENDAR = "calendar"
@@ -87,6 +90,15 @@ object AlarmLogic {
             else now - it.fireAt > MAX_LATE
         }
         return Split(keep, missed)
+    }
+
+    /** Gives the alarms of one event their place among [ids], the ids "event_begin_time" of every alarm it has. */
+    fun numbered(list: List<Alarm>, ids: Collection<String>): List<Alarm> {
+        val times = ids.groupBy({ it.substringBeforeLast('_') }, { it.substringAfterLast('_').toLong() }).mapValues { it.value.sorted() }
+        return list.map { a ->
+            val all = times[a.id.substringBeforeLast('_')].orEmpty()
+            if (all.size < 2) a else a.copy(part = all.indexOf(a.id.substringAfterLast('_').toLong()) + 1, parts = all.size)
+        }
     }
 
     /** Combines a fresh calendar reading with the saved alarms. */

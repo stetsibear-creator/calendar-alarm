@@ -535,20 +535,22 @@ class TonightScreen(private val app: MainActivity) {
             // Read again each time: a volume change saves without drawing this anew.
             fun now() = shown().step(id) ?: s
             val upNow = UpCheck.old(prefs, s.role)
-            ringRows(ringOf(s), openRows, redraw, chime = s.notify, upNow = upNow) { r -> change { it.copy(ring = r) } }
-            if (!s.notify) puzzleRow(s.puzzle, s.read, openRows, redraw, ringOf(s).quiet, { q ->
-                change { it.copy(ring = ringOf(now()).copy(quiet = q)) }
-            }) { p, r -> change { it.copy(puzzle = p, read = r) } }
-            copyTo(loadoutTargets(app, id) + CopyTargets.alarms(app), {
-                Twin(name(), Math.floorMod(shown().let { it.readyAt - it.lead - it.toEnd(id) }, 24 * 60))
-            }, {
-                val x = now()
-                CalendarExtras.Extra(ringOf(x).let { it.copy(up = if (it.up >= 0) it.up else upNow) }, x.puzzle, x.read)
-            }, puzzle = !s.notify, chime = s.notify) { unsavedWords(app) }
-            wideButton(R.drawable.ic_copy, "Sound settings to all", "Copy sound settings to all alarms here") {
-                val from = ringOf(now())
-                rework { x -> x.copy(steps = x.steps.map { it.copy(ring = ringOf(it).withOutputOf(from)) }) }
-                app.toast("Copied to all ${l.steps.size} alarms. Snooze, Are you up? and Play after dismiss were not copied.")
+            subfold("settings", "Settings", openRows, redraw) {
+                ringRows(ringOf(s), openRows, redraw, chime = s.notify, upNow = upNow) { r -> change { it.copy(ring = r) } }
+                if (!s.notify) puzzleRow(s.puzzle, s.read, openRows, redraw, ringOf(s).quiet, { q ->
+                    change { it.copy(ring = ringOf(now()).copy(quiet = q)) }
+                }) { p, r -> change { it.copy(puzzle = p, read = r) } }
+                copyTo(loadoutTargets(app, id) + CopyTargets.alarms(app), {
+                    Twin(name(), Math.floorMod(shown().let { it.readyAt - it.lead - it.toEnd(id) }, 24 * 60))
+                }, {
+                    val x = now()
+                    CalendarExtras.Extra(ringOf(x).let { it.copy(up = if (it.up >= 0) it.up else upNow) }, x.puzzle, x.read)
+                }, puzzle = !s.notify, chime = s.notify) { unsavedWords(app) }
+                wideButton(R.drawable.ic_copy, "Sound settings to all", "Copy sound settings to all alarms here") {
+                    val from = ringOf(now())
+                    rework { x -> x.copy(steps = x.steps.map { it.copy(ring = ringOf(it).withOutputOf(from)) }) }
+                    app.toast("Copied to all ${l.steps.size} alarms. Snooze, Are you up? and Play after dismiss were not copied.")
+                }
             }
             val buttons = ArrayList<Choice>()
             if (l.steps.size > 1) buttons.add(Choice(R.drawable.ic_trash, "", "Delete this alarm") {

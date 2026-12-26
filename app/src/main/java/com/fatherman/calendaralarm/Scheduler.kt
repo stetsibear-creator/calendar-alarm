@@ -148,7 +148,7 @@ object Scheduler {
                 }
             }
         }
-        return out
+        return AlarmLogic.numbered(out, seen)
     }
 
     private fun addPlanned(
@@ -156,9 +156,10 @@ object Scheduler {
         eventId: Long, begin: Long, fireAt: Long, title: String, label: String,
         allDay: Boolean, eventStart: Long
     ) {
-        if (fireAt <= now - AlarmLogic.CALENDAR_GRACE || fireAt > windowEnd) return
         val key = eventId.toString() + "_" + begin + "_" + fireAt
+        // Those already over or still far off count too: "2/3" stays right.
         if (!seen.add(key)) return
+        if (fireAt <= now - AlarmLogic.CALENDAR_GRACE || fireAt > windowEnd) return
         out.add(Alarm(key, Alarm.SOURCE_CALENDAR, title, label, fireAt, eventStart, allDay))
     }
 

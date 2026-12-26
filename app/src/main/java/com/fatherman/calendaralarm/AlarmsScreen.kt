@@ -508,27 +508,29 @@ class AlarmsScreen(private val app: MainActivity) {
                 days = days xor bit
                 redraw()
             }
-            special {
-                switch("Keep asking until tomorrow is set", wait > 0) {
-                    wait = if (it) 30 else 0
-                    redraw()
-                }
-                if (wait > 0) setting("Asks again every", hoursText(wait)) {
-                    askNumber("Ask again every (minutes)", wait, 1, 600, listOf(5, 10, 15, 30, 60)) { n ->
-                        wait = n
+            subfold("settings", "Settings", openRows, redraw) {
+                special {
+                    switch("Keep asking until tomorrow is set", wait > 0) {
+                        wait = if (it) 30 else 0
                         redraw()
                     }
+                    if (wait > 0) setting("Asks again every", hoursText(wait)) {
+                        askNumber("Ask again every (minutes)", wait, 1, 600, listOf(5, 10, 15, 30, 60)) { n ->
+                            wait = n
+                            redraw()
+                        }
+                    }
                 }
-            }
-            ringRows(ring, openRows, redraw) {
-                ring = it
-                changed = true
-            }
-            copyTo(CopyTargets.alarms(app, reminder = false) + loadoutTargets(app), { Twin(name, minutes, repeat, days) }, {
-                CalendarExtras.Extra(ring.copy(up = maxOf(ring.up, 0)))
-            }, puzzle = false, up = false) {
-                app.render()
-                unsavedWords(app)
+                ringRows(ring, openRows, redraw) {
+                    ring = it
+                    changed = true
+                }
+                copyTo(CopyTargets.alarms(app, reminder = false) + loadoutTargets(app), { Twin(name, minutes, repeat, days) }, {
+                    CalendarExtras.Extra(ring.copy(up = maxOf(ring.up, 0)))
+                }, puzzle = false, up = false) {
+                    app.render()
+                    unsavedWords(app)
+                }
             }
             pictureRow(Choice(R.drawable.ic_close, "", "Cancel") { d.dismiss() }, Choice(0, "Save", main = true) {
                 val new = if (repeat == "daily" || days and 127 == 127) 0 else days and 127
@@ -638,17 +640,19 @@ class AlarmsScreen(private val app: MainActivity) {
             // The heads-up before leaving is only a notification with sound.
             val chime = plan && old!!.quiet
             val upNow = if (plan) UpCheck.old(prefs, old!!.role) else 0
-            ringRows(ring, openRows, redraw, canAgain = !plan, chime = chime, upNow = upNow) { ring = it }
-            if (!chime) puzzleRow(puzzle, read, openRows, redraw, ring.quiet, { ring = ring.copy(quiet = it) }) { p, r ->
-                puzzle = p
-                read = r
-            }
-            copyTo(
-                CopyTargets.alarms(app, old?.let { ListOrder.key(it) } ?: "") + loadoutTargets(app), { Twin(name.ifBlank { "Alarm" }, minutes, repeat, days, date) },
-                { CalendarExtras.Extra(ring.copy(up = if (ring.up >= 0) ring.up else upNow), puzzle, read) }, puzzle = !chime, again = !plan, chime = chime
-            ) {
-                app.render()
-                unsavedWords(app)
+            subfold("settings", "Settings", openRows, redraw) {
+                ringRows(ring, openRows, redraw, canAgain = !plan, chime = chime, upNow = upNow) { ring = it }
+                if (!chime) puzzleRow(puzzle, read, openRows, redraw, ring.quiet, { ring = ring.copy(quiet = it) }) { p, r ->
+                    puzzle = p
+                    read = r
+                }
+                copyTo(
+                    CopyTargets.alarms(app, old?.let { ListOrder.key(it) } ?: "") + loadoutTargets(app), { Twin(name.ifBlank { "Alarm" }, minutes, repeat, days, date) },
+                    { CalendarExtras.Extra(ring.copy(up = if (ring.up >= 0) ring.up else upNow), puzzle, read) }, puzzle = !chime, again = !plan, chime = chime
+                ) {
+                    app.render()
+                    unsavedWords(app)
+                }
             }
             fun save() {
                 if (plan) {

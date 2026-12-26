@@ -357,10 +357,12 @@ class AlarmActivity : Activity() {
         val ui = Ui(this, panel, Theme.surface)
         val a = list.last()
         val name = if (list.size == 1) a.title else list.joinToString(" + ") { it.title }
+        val part = if (a.parts > 1) "${a.part}/${a.parts}" else ""
         if (stage == Stage.PUZZLE) {
             val r = ui.hrow()
             r.addView(clock("h:mm a", 24f, false))
             val t = ui.label2(name, 20f)
+            if (part.isNotEmpty()) r.addView(ui.label2(part, 20f), LinearLayout.LayoutParams(-2, -2).also { it.marginStart = dp(12) })
             t.maxLines = 1
             t.ellipsize = android.text.TextUtils.TruncateAt.END
             t.gravity = Gravity.END
@@ -392,6 +394,7 @@ class AlarmActivity : Activity() {
                 "Event: " + if (a.allDay) SimpleDateFormat("EEEE, MMMM d", Locale.getDefault()).format(at) + ", all day"
                 else ClockFormat("EEE h:mm a").format(at), Theme.text, 22f
             ).gravity = Gravity.CENTER
+            if (part.isNotEmpty()) ui.text("Alarm $part", Theme.text, 22f, true).gravity = Gravity.CENTER
         }
         if (a.label.isNotEmpty() && a.label != "Reminder" && a.label != "Timer") {
             ui.text(a.label, Theme.text, 18f).gravity = Gravity.CENTER

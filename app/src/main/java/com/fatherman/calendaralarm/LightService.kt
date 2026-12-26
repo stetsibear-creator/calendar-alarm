@@ -5,6 +5,7 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.bluetooth.BluetoothDevice
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
@@ -13,6 +14,8 @@ import android.os.IBinder
 import android.os.PowerManager
 import android.os.SystemClock
 import java.io.IOException
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
@@ -111,10 +114,25 @@ class LightService : Service() {
             val reached = AtomicInteger()
             val missed = java.util.Collections.synchronizedList(ArrayList<String>())
             val bulbs = s.bulbs.filter { it.mode.isNotEmpty() }
+            val found = if (seconds <= 0) emptyMap() else
+                BulbLink.seek(this, bulbs.filter { BulbLink.obstacle(this, it).isEmpty() }) { AlarmLog.add(this, it) }
+            // All of them begin at the same moment, once each is ready or was not reached.
+            val ready = CountDownLatch(bulbs.size)
             for (b in bulbs) kids.add(Thread {
+                var counted = false
+                fun together(meanwhile: () -> Unit) {
+                    if (counted) return
+                    counted = true
+                    ready.countDown()
+                    val latest = SystemClock.elapsedRealtime() + 15_000
+                    while (!ready.await(500, TimeUnit.MILLISECONDS) && SystemClock.elapsedRealtime() < latest) meanwhile()
+                }
                 try {
                     val why = if (seconds <= 0) "" else BulbLink.obstacle(this, b).ifEmpty {
-                        overBluetooth(b, seconds, begin, { reached.get() == 0 && missed.size >= 2 }) { reached.incrementAndGet() }
+                        overBluetooth(b, found[b.device], seconds, begin, { found.isEmpty() && reached.get() == 0 && missed.size >= 1 }) { link ->
+                            reached.incrementAndGet()
+                            together { link.stay() }
+                        }
                     }
                     if (seconds > 0 && why.isEmpty()) near.incrementAndGet()
                     else {
@@ -122,6 +140,7 @@ class LightService : Service() {
                             missed.add(why)
                             AlarmLog.add(this, "Light " + b.name + ": not over Bluetooth, " + why)
                         }
+                        if (seconds > 0) together {}
                         overInternet(key, b, seconds, begin, recent)
                     }
                 } catch (_: InterruptedException) {
@@ -160,77 +179,100 @@ class LightService : Service() {
         }
     }
 
-    /** Changes [b] in as many small steps as there are. Returns "" once it is done, or why it did not work. */
-    private fun overBluetooth(b: Bulb, seconds: Int, begin: Long, giveUp: () -> Boolean, onReached: () -> Unit): String {
+    /**
+     * Changes [b] in as many small steps as there are. [onReady] waits for the other bulbs. Returns "" once it is done, or why it did
+     * not work.
+     */
+    private fun overBluetooth(
+        b: Bulb, seen: BluetoothDevice?, seconds: Int, begin: Long, giveUp: () -> Boolean, onReady: (BulbLink) -> Unit
+    ): String {
         var link: BulbLink? = null
         var calls = 0
         val off = b.mode == "off"
         val white = b.mode == "white"
-        val goal = if (off) 1 else b.brightness
+        val goal = if (off) 0f else b.brightness.toFloat()
+        val goalRgb = if (white) Fade.white(b.kelvin) else b.color and 0xFFFFFF
         try {
-            link = BulbLink.open(this, b, giveUp)
-            onReached()
+            link = BulbLink.open(this, b, seen, giveUp)
             val was = link.now()
+            onReady(link)
             if (off && !was.on) return ""
-            fun tint(l: BulbLink) = if (white) l.white(b.kelvin) else l.color(b.color and 0xFFFFFF)
-            val from = if (was.on) was.brightness else 1
-            val wasRgb = if (was.kelvin > 0) Fade.white(was.kelvin) else was.rgb
+            fun tint(l: BulbLink) = if (white) l.white(b.kelvin) else l.color(goalRgb)
+            val wasWhite = was.kelvin > 0
+            // Its color may be written darker than it is, as this does for low light.
+            val strong = if (was.on && !wasWhite && was.rgb != 0) Fade.strongest(was.rgb) else 255
+            val wasRgb = if (wasWhite) Fade.white(was.kelvin) else Fade.mix(0, was.rgb, 255f / strong).let { it and 0xFFFFFF }
             // Two whites go through the whites between them; everything else blends as colors.
-            val whites = was.on && white && was.kelvin > 0 && was.kelvin != b.kelvin
-            val blend = was.on && !off && !whites && wasRgb != 0 && Fade.differs(wasRgb, if (white) Fade.white(b.kelvin) else b.color and 0xFFFFFF)
+            val whites = was.on && white && wasWhite && was.kelvin != b.kelvin
+            val blend = was.on && !off && !whites && wasRgb != 0 && Fade.differs(wasRgb, goalRgb)
+            // Only a color can be made darker than 1 percent and in steps finer than that.
+            val fine = if (off) !wasWhite && wasRgb != 0 else blend || !white
+            val low = if (fine) Fade.DARKEST else 1f
+            val from = if (was.on) maxOf(low, was.brightness * strong / 255f) else low
+            val to = maxOf(low, goal)
+
+            var bright = -1
+            var shade = -1
+            /** Brings the bulb to [part] of the change. */
+            fun show(l: BulbLink, part: Float) {
+                val level = Fade.fine(from, to, part)
+                val (next, share) = if (fine) Fade.split(level) else Math.round(level).coerceIn(1, 100) to 1f
+                val color = when {
+                    whites -> Math.round((was.kelvin + (b.kelvin - was.kelvin) * part) / 100) * 100
+                    fine -> Fade.darker(if (blend) Fade.mix(wasRgb, goalRgb, part) else if (off) wasRgb else goalRgb, share)
+                    else -> shade
+                }
+                // The darker color first, so the higher brightness that goes with it is never seen.
+                if (color != shade) {
+                    if (whites) l.white(color) else l.color(color)
+                    shade = color
+                }
+                if (next != bright) {
+                    l.brightness(next)
+                    bright = next
+                }
+            }
             if (!was.on) {
                 link.brightness(1)
-                tint(link)
+                if (fine) show(link, 0f) else tint(link)
                 link.power(true)
                 // A bulb may forget a brightness it was given while off.
-                link.brightness(1)
-            } else if (!off && !whites && !blend) tint(link)
+                bright = -1
+                show(link, 0f)
+            } else if (!off && !whites && !fine) tint(link)
 
             val start = SystemClock.elapsedRealtime()
             val end = maxOf(begin + seconds * 1000L, start + 1_000)
-            var level = from
-            var shade = -1
-            var round = 0
             while (true) {
                 val at = SystemClock.elapsedRealtime()
                 val part = ((at - start).toFloat() / (end - start)).coerceAtMost(1f)
                 if (part >= 1f) break
                 try {
-                    val l = link ?: BulbLink.open(this, b) { false }.also { link = it }
-                    val next = Fade.level(from, goal, part)
-                    if (next != level) {
-                        l.brightness(next)
-                        level = next
-                    }
-                    if (round++ % 2 == 0 && (whites || blend)) {
-                        val now = if (whites) Math.round((was.kelvin + (b.kelvin - was.kelvin) * part) / 100) * 100
-                        else Fade.mix(wasRgb, if (white) Fade.white(b.kelvin) else b.color, part)
-                        if (now != shade) {
-                            if (whites) l.white(now) else l.color(now)
-                            shade = now
-                        }
-                    }
+                    val l = link ?: BulbLink.open(this, b, seen) { false }.also { link = it }
+                    show(l, part)
                     l.stay()
                 } catch (e: IOException) {
                     link?.close()
                     link = null
                     // It goes on from where the clock is by then.
                     if (++calls > 3) return e.message ?: "lost"
-                    level = -1
+                    AlarmLog.add(this, "Light " + b.name + ": " + e.message + ", calling again")
+                    bright = -1
                     shade = -1
                 }
-                Thread.sleep(maxOf(10L, 150 - (SystemClock.elapsedRealtime() - at)))
+                Thread.sleep(maxOf(5L, 100 - (SystemClock.elapsedRealtime() - at)))
             }
-            val l = link ?: BulbLink.open(this, b) { false }.also { link = it }
-            for (i in 1..3) {
-                if (!off) tint(l)
-                l.brightness(goal)
-                Thread.sleep(200)
-                if (l.now().brightness == goal) break
-            }
+            val l = link ?: BulbLink.open(this, b, seen) { false }.also { link = it }
             if (off) {
                 l.power(false)
                 Thread.sleep(200)
+                return ""
+            }
+            for (i in 1..3) {
+                l.brightness(b.brightness)
+                tint(l)
+                Thread.sleep(200)
+                if (l.now().brightness == b.brightness) break
             }
             return ""
         } catch (e: IOException) {

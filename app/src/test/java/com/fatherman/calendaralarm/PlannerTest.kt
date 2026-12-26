@@ -143,6 +143,19 @@ class PlannerTest {
         assertEquals(listOf(80, 1), listOf(Fade.level(80, 1, 0f), Fade.level(80, 1, 1f)))
     }
 
+    @Test fun lowLightHasFineSteps() {
+        fun light(l: Float) = Fade.split(l).let { (b, share) -> b * Fade.strongest(Fade.darker(0xFF8040, share)) / 255f }
+        for ((from, to) in listOf(Fade.DARKEST to 100f, 100f to 1f, 100f to Fade.DARKEST)) {
+            val all = (0..300).map { light(Fade.fine(from, to, it / 300f)) }
+            val steps = all.zipWithNext().filter { (a, b) -> minOf(a, b) >= 1f }
+            // In half a minute no step is more than an eighth of the light there is.
+            assertTrue(steps.all { (a, b) -> maxOf(a, b) / minOf(a, b) < 1.125f })
+            // Even to the eye: half way it is near a fifth of full light, not near one end.
+            assertTrue("$from $to " + all[150], all[150] in 18f..36f)
+        }
+        assertEquals(100 to 1f, Fade.split(100f))
+    }
+
     /** Against commands of a real phone and light, published by egold555/Govee-Reverse-Engineering. */
     @Test fun bulbCommandsAreAsGoveeWritesThem() {
         fun hex(s: String) = s.chunked(2).map { it.toInt(16).toByte() }.toByteArray()
