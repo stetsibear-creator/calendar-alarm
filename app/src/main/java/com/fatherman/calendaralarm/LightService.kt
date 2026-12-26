@@ -98,6 +98,9 @@ class LightService : Service() {
         val begin = SystemClock.elapsedRealtime()
         failed.set(0)
         val kids = ArrayList<Thread>()
+        // For the Alarm log, if the change is cut off: which bulbs had answered and which had not.
+        val answered = java.util.Collections.synchronizedList(ArrayList<String>())
+        var waiting = emptyList<String>()
         val lock = (getSystemService(Context.POWER_SERVICE) as PowerManager)
             .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "calendaralarm:lights")
         try {
@@ -125,17 +128,24 @@ class LightService : Service() {
                 BulbLink.seek(this, bulbs.filter { BulbLink.obstacle(this, it).isEmpty() }) { AlarmLog.add(this, it) }
             // All of them begin at the same moment, once each is ready or was not reached.
             val ready = CountDownLatch(bulbs.size)
+            if (seconds > 0) waiting = bulbs.map { it.name }
+            // Trying it out, he is told that something is going on while the bulbs are called.
+            val told = java.util.concurrent.atomic.AtomicBoolean()
+            if (testing && seconds > 0) say("Calling " + bulbs.size + (if (bulbs.size == 1) " light..." else " lights..."))
             for (b in bulbs) kids.add(Thread {
                 var counted = false
                 fun together(meanwhile: () -> Unit) {
                     if (counted) return
                     counted = true
                     ready.countDown()
-                    val latest = SystemClock.elapsedRealtime() + 15_000
+                    // One that is slow to answer joins when it can; the others do not sit still for it.
+                    val latest = SystemClock.elapsedRealtime() + 8_000
                     while (!ready.await(500, TimeUnit.MILLISECONDS) && SystemClock.elapsedRealtime() < latest) meanwhile()
+                    if (testing && seconds > 0 && told.compareAndSet(false, true)) say("${answered.size} of ${bulbs.size} lights answered, changing now")
                 }
                 val onReady = { link: BulbLink ->
                     reached.incrementAndGet()
+                    answered.add(b.name)
                     together { link.stay() }
                 }
                 try {
@@ -147,7 +157,7 @@ class LightService : Service() {
                             change(b, {
                                 val giveUp = first
                                 first = false
-                                BulbLink.open(this, b, found[b.device]) {
+                                BulbLink.open(this, b, found[b.device], { AlarmLog.add(this, "Light " + b.name + ": " + it) }) {
                                     giveUp && found.isEmpty() && reached.get() == 0 && missed.size >= 1
                                 }
                             }, seconds, begin, by, onReady)
@@ -187,7 +197,12 @@ class LightService : Service() {
                     if (failed.get() > 0) ", $failed commands failed" else ""
             )
         } catch (_: InterruptedException) {
-            AlarmLog.add(this, "LIGHTS stopped before the end")
+            val late = waiting.filter { it !in answered }
+            AlarmLog.add(
+                this, "LIGHTS stopped before the end, after " + Counting.countdown(SystemClock.elapsedRealtime() - begin) +
+                    if (waiting.isEmpty()) "" else ", answered: " + answered.toList().joinToString().ifEmpty { "none" } +
+                        ", not yet: " + late.joinToString().ifEmpty { "none" }
+            )
         } catch (t: Throwable) {
             AlarmLog.add(this, "Lights failed: " + (t.message ?: t.javaClass.simpleName))
         } finally {
@@ -218,7 +233,7 @@ class LightService : Service() {
         fun into() = Counting.countdown(SystemClock.elapsedRealtime() - begin)
         fun secs(ms: Long) = String.format(java.util.Locale.US, "%.1f s", ms / 1000.0)
         fun how(n: BulbLink.Now) = if (!n.on) "off" else "on at ${n.brightness}%, " +
-            if (n.kelvin > 0) "white ${n.kelvin} K" else String.format("color %06X", n.rgb)
+            if (n.kelvin > 0) "white ${n.kelvin} K" else if (n.rgb == 0) "a scene or effect" else String.format("color %06X", n.rgb)
         /** What the bulb itself says, or that it says nothing. A bulb too busy to answer is no reason to give up on it. */
         fun says(l: BulbLink): String = try {
             how(l.now())
@@ -316,7 +331,8 @@ class LightService : Service() {
                     shown = next
                     l.stay()
                     if (quarter < 4 && shown >= quarter / 4f) {
-                        note("${quarter * 25}% of the way at " + into() + String.format(": sent $bright%%, color %06X, light says ", maxOf(shade, 0)) + says(l))
+                        val tinted = if (shade < 0) "" else if (whites) ", white $shade K" else String.format(", color %06X", shade)
+                        note("${quarter * 25}% of the way at " + into() + ": sent $bright%$tinted, light says " + says(l))
                         quarter++
                     }
                 } catch (e: IOException) {
@@ -416,6 +432,10 @@ class LightService : Service() {
             // The last one must arrive, or the bulb stays short of its goal.
             attempt(b, if (final) 6 else 1) { Govee.brightness(key, b, step.brightness) }
         }
+    }
+
+    private fun say(words: String) {
+        android.os.Handler(mainLooper).post { android.widget.Toast.makeText(this, words, android.widget.Toast.LENGTH_SHORT).show() }
     }
 
     private fun sleepUntil(at: Long) = Thread.sleep(maxOf(0L, at - SystemClock.elapsedRealtime()))

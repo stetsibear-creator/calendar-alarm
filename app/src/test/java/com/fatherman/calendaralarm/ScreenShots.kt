@@ -823,6 +823,65 @@ class ScreenShots {
         app.prefs.customLook = false
     }
 
+    /** Days under a name, the notes drop-down, its preview, copying, the panel of selecting and the wake-ups at the bottom. */
+    @Test
+    @Config(sdk = [34], qualifiers = "w384dp-h832dp-xhdpi")
+    fun notesCopyAndSelect() {
+        Draft.clear()
+        val app = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        fill(app)
+        val now = Planner.nextClock(System.currentTimeMillis(), 420)
+        val ring = Ring(notesOn = true, notes = "\u2022 Keys\n\u2022 Water the plant", notesHush = true, notesSec = 75, notesSize = 26)
+        val days = Alarm("rem:d@$now", Alarm.SOURCE_REMINDER, "Gym", "Mon, Wed, Fri", now, now, repeatDays = 1, repeatAt = 420, days = 0b0101010, ring = ring, pinned = true)
+        val long = days.copy(id = "rem:e@$now", title = "A rather long name for one alarm", days = 0b0111110, pinned = false)
+        AlarmStore(app).save(AlarmStore(app).load() + days + long)
+        app.show(MainActivity.ALARMS)
+        app.open.add("folder:f1")
+        app.render()
+        fun lay(v: View, high: Int = 1664) {
+            v.measure(View.MeasureSpec.makeMeasureSpec(768, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(high, View.MeasureSpec.EXACTLY))
+            v.layout(0, 0, 768, high)
+            ShadowLooper.idleMainLooper()
+        }
+        ShadowLooper.idleMainLooper()
+        save(app.window.decorView, "w_list", 3400)
+        app.picked.add(ListOrder.key(days))
+        app.render()
+        lay(app.window.decorView)
+        save(app.window.decorView, "w_select", 1664)
+        app.picked.clear()
+        app.render()
+
+        AlarmsScreen(app).edit(Ui(app, android.widget.LinearLayout(app)), days)
+        ShadowLooper.idleMainLooper()
+        fun sheet() = org.robolectric.shadows.ShadowDialog.getLatestDialog().window!!.decorView
+        fun press(words: String) {
+            find(sheet()) { it.text.toString().endsWith(words) }!!.performClick()
+            ShadowLooper.idleMainLooper()
+        }
+        fun title(words: String) {
+            generateSequence<android.view.ViewParent>(find(sheet()) { it.text.toString() == words }!!.parent) { it.parent }
+                .filterIsInstance<View>().first { it.hasOnClickListeners() }.performClick()
+            ShadowLooper.idleMainLooper()
+        }
+        title("Notes")
+        save(sheet(), "w_notes", 4200)
+        press("Preview")
+        val screen = Robolectric.buildActivity(AlarmActivity::class.java, org.robolectric.Shadows.shadowOf(app).nextStartedActivity).setup().get()
+        ShadowLooper.idleMainLooper()
+        lay(screen.window.decorView)
+        org.junit.Assert.assertNotNull(find(screen.window.decorView) { it.text.toString() == "Quiet 1 min 15 s" })
+        save(screen.window.decorView, "w_preview", 1664)
+        screen.finish()
+
+        press("Copy settings to...")
+        save(sheet(), "w_copy", 2600)
+        find(sheet()) { it.text.toString().contains("WAKE UP NOW") }!!.performClick()
+        ShadowLooper.idleMainLooper()
+        press("Copy")
+        save(sheet(), "w_copy_sure", 2600)
+    }
+
     /** "Copy settings to..." a new alarm: named one further, the same time, days and settings, and switched off. */
     @Test
     fun copyToANewAlarm() {

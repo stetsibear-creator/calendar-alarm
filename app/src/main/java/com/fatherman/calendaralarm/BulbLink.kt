@@ -126,7 +126,7 @@ class BulbLink private constructor(private val ctx: Context) : BluetoothGattCall
         }
 
         /** [seen] is the bulb as [seek] found it. [giveUp] is asked once it is this bulb's turn. */
-        fun open(ctx: Context, b: Bulb, found: Seen?, giveUp: () -> Boolean): BulbLink {
+        fun open(ctx: Context, b: Bulb, found: Seen?, log: (String) -> Unit = {}, giveUp: () -> Boolean): BulbLink {
             val seen = found?.device
             calling.lockInterruptibly()
             try {
@@ -140,15 +140,21 @@ class BulbLink private constructor(private val ctx: Context) : BluetoothGattCall
                     if (Build.VERSION.SDK_INT >= 33) adapter.getRemoteLeDevice(address, type) else adapter.getRemoteDevice(address)
 
                 var why = IOException("not found nearby")
+                fun failed(at: Long, e: Throwable) = log(
+                    "a call did not work after " + String.format(java.util.Locale.US, "%.1f s", (SystemClock.elapsedRealtime() - at) / 1000.0) +
+                        ": " + (e.message ?: e.javaClass.simpleName)
+                )
                 fun attempt(d: BluetoothDevice, type: String, ms: Long): BulbLink? {
                     // Newer software hangs up on a plain command, so the other way needs a new call.
                     for (sealed in if (was.endsWith("e")) listOf(true, false) else listOf(false, true)) {
                         val link = BulbLink(ctx)
+                        val at = SystemClock.elapsedRealtime()
                         try {
                             link.connect(d, ms)
                         } catch (e: Throwable) {
                             link.close()
                             if (e is IOException) why = e else throw e
+                            failed(at, e)
                             return null
                         }
                         try {
@@ -160,6 +166,7 @@ class BulbLink private constructor(private val ctx: Context) : BluetoothGattCall
                         } catch (e: Throwable) {
                             link.close()
                             if (e is IOException) why = e else throw e
+                            failed(at, e)
                             Thread.sleep(300)
                         }
                     }
