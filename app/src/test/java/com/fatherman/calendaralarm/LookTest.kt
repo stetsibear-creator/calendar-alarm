@@ -21,11 +21,10 @@ class LookTest {
         fun at(h: Int, m: Int = 0) = java.util.Calendar.getInstance().also { it.set(2027, 5, 1, h, m, 0) }.timeInMillis
         val am = Theme.amColor(back)
         val pm = Theme.pmColor(back)
-        for (h in listOf(0, 1, 7)) org.junit.Assert.assertEquals(am, Theme.clockColor(at(h), back))
-        for (h in listOf(12, 15, 20)) org.junit.Assert.assertEquals(pm, Theme.clockColor(at(h), back))
-        org.junit.Assert.assertEquals(am, Theme.clockColor(at(8, 59), back))
-        for ((h, m) in listOf(9 to 0, 11 to 59)) org.junit.Assert.assertEquals(Theme.blend(pm, am, 0.25f), Theme.clockColor(at(h, m), back))
-        for ((h, m) in listOf(21 to 0, 23 to 59)) org.junit.Assert.assertEquals(Theme.blend(am, pm, 0.25f), Theme.clockColor(at(h, m), back))
+        for (h in listOf(0, 1, 7, 9, 11)) org.junit.Assert.assertEquals(am, Theme.clockColor(at(h), back))
+        for (h in listOf(12, 15, 20, 21, 23)) org.junit.Assert.assertEquals(pm, Theme.clockColor(at(h), back))
+        org.junit.Assert.assertEquals(am, Theme.clockColor(at(11, 59), back))
+        org.junit.Assert.assertEquals(pm, Theme.clockColor(at(23, 59), back))
     }
 
     /** The light on a background shape stays in proportion when the colors get darker. */
