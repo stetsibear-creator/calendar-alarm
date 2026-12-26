@@ -1471,9 +1471,11 @@ class ScreenShots {
         org.junit.Assert.assertFalse(app.getSystemService(android.app.NotificationManager::class.java).getNotificationChannel(n.channelId).canShowBadge())
         org.junit.Assert.assertEquals("05h 08m", Countdown.left(5 * 3_600_000L + 7 * 60_000L + 30_000L))
         org.junit.Assert.assertEquals("00h 01m", Countdown.left(900L))
-        // As Android puts it together, closed and opened: the time is in the middle.
+        // As Android puts it together: there is no opened form, and the time is in the middle.
+        @Suppress("DEPRECATION")
+        org.junit.Assert.assertNull(n.bigContentView)
         val made = android.app.Notification.Builder.recoverBuilder(app, n)
-        for (views in listOf(made.createContentView(), made.createBigContentView())) {
+        for (views in listOf(made.createContentView())) {
             val v = views.apply(app, android.widget.FrameLayout(app)) as android.view.ViewGroup
             v.measure(View.MeasureSpec.makeMeasureSpec(712, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
             v.layout(0, 0, 712, v.measuredHeight)
@@ -1491,7 +1493,6 @@ class ScreenShots {
             it.findViewById<android.widget.TextView>(R.id.count_title).text = name
             it.findViewById<android.widget.TextView>(R.id.count_at).text = "12:38 AM"
         })
-        box.addView(made.createBigContentView().apply(app, box))
         save(box, "n_countdown", 900)
         AlarmStore(app).save(emptyList())
         org.junit.Assert.assertEquals(android.app.Service.START_NOT_STICKY, s.get().onStartCommand(null, 0, 2))
