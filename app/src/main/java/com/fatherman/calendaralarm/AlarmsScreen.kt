@@ -492,8 +492,7 @@ class AlarmsScreen(private val app: MainActivity) {
         val openRows = hashSetOf("settings")
         var minutes = if (prefs.tomorrowAt >= 0) prefs.tomorrowAt else prefs.tomorrowLast
         var name = prefs.reminderName
-        var repeat = if (prefs.tomorrowDays == 0) "daily" else "days"
-        var days = prefs.tomorrowDays.takeIf { it != 0 } ?: 0b0111110
+        val pick = RepeatPick(false, prefs.tomorrowDays.takeIf { it != 0 } ?: 127)
         var wait = prefs.nagMinutes
         var ring = prefs.tomorrowRing ?: prefs.usualRing().copy(snoozes = 0)
         var changed = false
@@ -501,14 +500,7 @@ class AlarmsScreen(private val app: MainActivity) {
             timeWheels(minutes) { minutes = it }
             field(name, "Alarm title...").addTextChangedListener(afterText { name = it })
             label("REPEAT")
-            chips(listOf("daily" to "Every day", "days" to "Chosen days"), repeat) {
-                repeat = it
-                redraw()
-            }
-            if (repeat == "days") weekdays(days) { bit ->
-                days = days xor bit
-                redraw()
-            }
+            repeatButtons(pick, once = false, redraw)
             subfold("settings", "Settings", openRows, redraw) {
                 special {
                     switch("Keep asking until tomorrow is set", wait > 0) {
@@ -526,7 +518,7 @@ class AlarmsScreen(private val app: MainActivity) {
                     ring = it
                     changed = true
                 }
-                copyTo(CopyTargets.alarms(app, reminder = false) + loadoutTargets(app), { Twin(name, minutes, repeat, days) }, {
+                copyTo(CopyTargets.alarms(app, reminder = false) + loadoutTargets(app), { Twin(name, minutes, pick.repeat, pick.days) }, {
                     CalendarExtras.Extra(ring.copy(up = maxOf(ring.up, 0)))
                 }, puzzle = false, up = false) {
                     app.render()
@@ -534,8 +526,8 @@ class AlarmsScreen(private val app: MainActivity) {
                 }
             }
             pictureRow(Choice(R.drawable.ic_close, "", "Cancel") { d.dismiss() }, Choice(0, "Save", main = true) {
-                val new = if (repeat == "daily" || days and 127 == 127) 0 else days and 127
-                if (repeat == "days" && days and 127 == 0) app.toast("Pick at least one day") else {
+                val new = if (pick.days == 127) 0 else pick.days
+                if (pick.days == 0) app.toast("Pick at least one day") else {
                     d.dismiss()
                     val moved = prefs.tomorrowAt != minutes
                     if (name.trim() != prefs.reminderName) prefs.reminderName = name.trim()
@@ -572,17 +564,17 @@ class AlarmsScreen(private val app: MainActivity) {
         var minutes = if (old != null) AlarmLogic.clockMinutes(old) else c.get(Calendar.HOUR_OF_DAY) * 60 + c.get(Calendar.MINUTE)
         // Null means "the next time the clock shows this". Only a day he picks himself is kept.
         var date: Long? = old?.eventStart?.takeIf {
-            old.enabled && (old.repeatDays == 0 || old.repeatDays == 7) && it > Planner.nextClock(System.currentTimeMillis(), minutes)
+            old.enabled && old.repeatDays == 0 && it > Planner.nextClock(System.currentTimeMillis(), minutes)
         }
         var name = old?.title ?: ""
-        var repeat = when {
-            old == null -> "once"
-            old.days != 0 -> "days"
-            old.repeatDays == 1 -> "daily"
-            old.repeatDays == 7 -> "weekly"
-            else -> "once"
+        // An alarm saved as "Weekly" rings on the one day it started on.
+        val weekday = old?.takeIf { it.days == 0 && it.repeatDays == 7 }?.let {
+            1 shl (Calendar.getInstance().apply { timeInMillis = it.eventStart }.get(Calendar.DAY_OF_WEEK) - 1)
         }
-        var days = old?.days?.takeIf { it != 0 } ?: 0b0111110
+        val pick = RepeatPick(
+            old == null || old.days == 0 && old.repeatDays != 1 && weekday == null,
+            weekday ?: old?.days?.takeIf { it != 0 } ?: if (old?.repeatDays == 1) 127 else 0
+        )
         val start = prefs.alarmDefault
         var puzzle = old?.puzzle ?: start.puzzle
         var read = old?.read ?: start.read
@@ -611,8 +603,7 @@ class AlarmsScreen(private val app: MainActivity) {
             // Follows the wheels without redrawing them under his thumb.
             fun told() {
                 val now = System.currentTimeMillis()
-                val dated = repeat == "once" || repeat == "weekly"
-                val at = AlarmLogic.ringsAt(now, minutes, if (dated) date else null)
+                val at = AlarmLogic.ringsAt(now, minutes, if (pick.once) date else null)
                 val far = at > Planner.nextClock(now, minutes)
                 warning.visibility = if (far) android.view.View.VISIBLE else android.view.View.GONE
                 warning.text = "This alarm is set for ${AlarmLogic.hoursUntil(now, at)} hours from now"
@@ -622,15 +613,8 @@ class AlarmsScreen(private val app: MainActivity) {
             field(name, "Alarm title...").addTextChangedListener(afterText { name = it })
             // A wake-up alarm belongs to its one night.
             if (!plan) label("REPEAT")
-            if (!plan) chips(listOf("once" to "Once", "daily" to "Every day", "days" to "Chosen days", "weekly" to "Weekly"), repeat) {
-                repeat = it
-                redraw()
-            }
-            if (repeat == "days") weekdays(days) { bit ->
-                days = days xor bit
-                redraw()
-            }
-            if (!plan && (repeat == "once" || repeat == "weekly")) {
+            if (!plan) repeatButtons(pick, once = true, redraw)
+            if (!plan && pick.once) {
                 dateShown = setting("Date", "Today") {
                     askDate(AlarmLogic.ringsAt(System.currentTimeMillis(), minutes, date)) {
                         date = it
@@ -649,7 +633,7 @@ class AlarmsScreen(private val app: MainActivity) {
                     read = r
                 }
                 copyTo(
-                    CopyTargets.alarms(app, old?.let { ListOrder.key(it) } ?: "") + loadoutTargets(app), { Twin(name.ifBlank { "Alarm" }, minutes, repeat, days, date) },
+                    CopyTargets.alarms(app, old?.let { ListOrder.key(it) } ?: "") + loadoutTargets(app), { Twin(name.ifBlank { "Alarm" }, minutes, pick.repeat, pick.days, date) },
                     { CalendarExtras.Extra(ring.copy(up = if (ring.up >= 0) ring.up else upNow), puzzle, read) }, puzzle = !chime, again = !plan, chime = chime
                 ) {
                     app.render()
@@ -671,9 +655,9 @@ class AlarmsScreen(private val app: MainActivity) {
                     }
                     return
                 }
-                val alarm = make(name.ifBlank { "Alarm" }, minutes, date, repeat, days and 127, puzzle, read)
+                val alarm = make(name.ifBlank { "Alarm" }, minutes, date, pick.repeat, pick.days, puzzle, read)
                     ?.copy(ring = ring, pinned = old?.pinned ?: false, folder = old?.folder ?: "")
-                if (alarm == null) app.toast(if (repeat == "days") "Pick at least one day" else "That time is already past")
+                if (alarm == null) app.toast(if (pick.repeat == "days") "Pick at least one day" else "That time is already past")
                 else {
                     d.dismiss()
                     if (old != null) AlarmEngine.remove(app, all)
@@ -709,17 +693,11 @@ class AlarmsScreen(private val app: MainActivity) {
     ): Alarm? {
         val now = System.currentTimeMillis()
         if (repeat == "days" && days == 0) return null
-        val every = when (repeat) { "daily", "days" -> 1; "weekly" -> 7; else -> 0 }
+        val every = when (repeat) { "daily", "days" -> 1; else -> 0 }
         val mask = if (repeat == "days") days else 0
         val at = when (repeat) {
             "daily" -> Planner.nextClock(now, minutes)
             "days" -> AlarmLogic.firstOnDay(now, minutes, days)
-            "weekly" -> {
-                val c = Calendar.getInstance()
-                c.timeInMillis = AlarmLogic.ringsAt(now, minutes, date)
-                while (c.timeInMillis <= now) c.add(Calendar.DAY_OF_MONTH, 7)
-                c.timeInMillis
-            }
             else -> AlarmLogic.ringsAt(now, minutes, date)
         }
         if (at <= now) return null

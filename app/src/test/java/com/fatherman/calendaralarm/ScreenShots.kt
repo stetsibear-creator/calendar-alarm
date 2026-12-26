@@ -379,7 +379,7 @@ class ScreenShots {
                 for (i in listOf(R.drawable.ic_gear, R.drawable.ic_back, R.drawable.ic_add)) r.addView(iconButton(i, "") {})
                 switch("Switch", true) {}
                 check("Check mark", true) {}
-                chips(listOf(1 to "Once", 2 to "Every day", 3 to "Chosen days"), 1) {}
+                repeatButtons(RepeatPick(false, 42), true) {}
                 weekdays(42) {}
                 stepper("Times", 3, 1, 9) {}
                 button("Main button", true) {}
@@ -707,6 +707,9 @@ class ScreenShots {
         app.show(MainActivity.ALARMS)
         AlarmsScreen(app).edit(blank, null)
         dialog("b_new", 2400)
+        find(org.robolectric.shadows.ShadowDialog.getLatestDialog().window!!.decorView) { it.text.toString() == "Weekdays" }!!.performClick()
+        ShadowLooper.idleMainLooper()
+        dialog("b_new_weekdays", 2400)
         // The ringing screen with each puzzle on it.
         for ((kind, name) in listOf(Shapes.HEX to "hex", Shapes.FLORET to "floret")) {
             p.shape = kind
