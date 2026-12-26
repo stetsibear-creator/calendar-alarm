@@ -735,7 +735,7 @@ class ScreenShots {
         AlarmStore(app).save(listOf(Alarm("rem:n@$now", Alarm.SOURCE_REMINDER, "Trim body", "Reminder", now, now, ringing = true, ringingSince = now, ring = ring)))
         val a = Robolectric.buildActivity(AlarmActivity::class.java).setup().get()
         ShadowLooper.idleMainLooper()
-        org.junit.Assert.assertNotNull(find(a.window.decorView) { it.text.toString() == "Quiet 30 s" })
+        org.junit.Assert.assertNotNull(find(a.window.decorView) { it.text.toString() == "Quiet\n30 s" })
         save(a.window.decorView, "n_ring", 2200)
         org.junit.Assert.assertEquals(ring, RingJson.read(RingJson.write(ring)))
         org.junit.Assert.assertEquals(ring.notes, ring.given(Ring(), chime = false, again = true, up = true).notes)
@@ -762,7 +762,7 @@ class ScreenShots {
             ShadowLooper.idleMainLooper()
         }
         fun still() {
-            var v: View? = find(root) { it.text.toString() == "Quiet 30 s" }
+            var v: View? = find(root) { it.text.toString() == "Quiet\n30 s" }
             var outer: android.widget.ScrollView? = null
             while (v != null) {
                 if (v is android.widget.ScrollView) outer = v
@@ -880,7 +880,7 @@ class ScreenShots {
         val screen = Robolectric.buildActivity(AlarmActivity::class.java, org.robolectric.Shadows.shadowOf(app).nextStartedActivity).setup().get()
         ShadowLooper.idleMainLooper()
         lay(screen.window.decorView)
-        org.junit.Assert.assertNotNull(find(screen.window.decorView) { it.text.toString() == "Quiet 1 min 15 s" })
+        org.junit.Assert.assertNotNull(find(screen.window.decorView) { it.text.toString() == "Quiet\n1 min 15 s" })
         save(screen.window.decorView, "w_preview", 1664)
         screen.finish()
 

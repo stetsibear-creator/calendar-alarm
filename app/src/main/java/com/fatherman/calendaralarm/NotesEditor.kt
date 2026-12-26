@@ -59,8 +59,9 @@ fun Ui.notesRow(
         }
         switch("Show a note when it rings", r.notesOn) { set(r.copy(notesOn = it)) }
         if (!r.notesOn) return@expander
+        var typed: EditText? = null
         card(8) {
-            noteBox(r.notes) { keep(r.copy(notes = it)) }
+            typed = noteBox(r.notes, r.notesSize) { keep(r.copy(notes = it)) }
             switch("Note quiet button", r.notesHush) { set(r.copy(notesHush = it)) }
             if (r.notesHush) {
                 val row = hrow(4)
@@ -68,13 +69,17 @@ fun Ui.notesRow(
                 quietLength(row)
             }
         }
-        slider("Text size", r.notesSize, Notes.SMALLEST, Notes.LARGEST, { set(r) }, "") { keep(r.copy(notesSize = it)) }
+        slider("Text size", r.notesSize, Notes.SMALLEST, Notes.LARGEST, { set(r) }, "") {
+            keep(r.copy(notesSize = it))
+            // The words in the box grow and shrink under his finger.
+            typed?.textSize = it.toFloat()
+        }
         if (preview != null) wideButton(R.drawable.ic_play, "Preview", "Preview the alarm screen") { preview(r) }
     }
 }
 
 /** The text box of the notes, with a button at its top right that starts a bullet point. */
-private fun Ui.noteBox(words: String, change: (String) -> Unit) {
+private fun Ui.noteBox(words: String, size: Int, change: (String) -> Unit): EditText {
     val frame = FrameLayout(act)
     box.addView(frame, LinearLayout.LayoutParams(-1, -2))
     val holder = LinearLayout(act)
@@ -82,6 +87,7 @@ private fun Ui.noteBox(words: String, change: (String) -> Unit) {
     frame.addView(holder, FrameLayout.LayoutParams(-1, -2))
     val input: EditText = Ui(act, holder, back).field(words, "Notes...", lines = true)
     input.minLines = 3
+    input.textSize = size.toFloat()
     input.setPadding(input.paddingLeft, input.paddingTop, dp(58), input.paddingBottom)
     input.addTextChangedListener(object : android.text.TextWatcher {
         private var before = ""
@@ -117,4 +123,5 @@ private fun Ui.noteBox(words: String, change: (String) -> Unit) {
         it.topMargin = dp(16)
         it.marginEnd = dp(6)
     })
+    return input
 }

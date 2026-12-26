@@ -69,6 +69,9 @@ class AlarmActivity : Activity() {
     private var noteButton: Button? = null
     /** How long the button under the notes keeps it quiet. */
     private var noteSeconds = 30
+
+    /** One of the notes on the screen has the quiet button. */
+    private var hushes = false
     /** Set while this only shows what the screen would look like: nothing sounds, and every way out just closes it. */
     private var sample: Alarm? = null
     private var sampleUntil = 0L
@@ -327,7 +330,7 @@ class AlarmActivity : Activity() {
             }
             val until = if (sample != null) sampleUntil else AlarmService.noteUntil
             val note = (until - android.os.SystemClock.elapsedRealtime() + 999) / 1000
-            noteButton?.text = "Quiet " + Notes.length(if (note > 0) note.toInt() else noteSeconds)
+            noteButton?.text = "Quiet\n" + Notes.length(if (note > 0) note.toInt() else noteSeconds)
             if (left > 0 || note > 0) handler.postDelayed(this, 250L)
         }
     }
@@ -412,6 +415,7 @@ class AlarmActivity : Activity() {
         val at = noteScroll?.scrollY ?: 0
         noteScroll = null
         noteCard = null
+        hushes = false
         val usual = Prefs(this).usualRing()
         val written = list.map { Ring.of(it, usual) }.filter { it.notesOn && it.notes.isNotBlank() }
         if (written.isEmpty()) return
@@ -463,16 +467,52 @@ class AlarmActivity : Activity() {
         }
         noteScroll = scroll
         noteCard = box
-        if (written.none { it.notesHush }) return
-        val row = LinearLayout(this)
-        middle.addView(row, LinearLayout.LayoutParams(-1, -2).also { it.bottomMargin = dp(8) })
-        val b = Ui(this, row, Theme.alarmBottom).button("", false) {
+        hushes = written.any { it.notesHush }
+    }
+
+    /**
+     * The round quiet button of the notes, at the left of the last button under the screen, which gets narrower
+     * for it. With no last button it stands there alone.
+     */
+    private fun besideQuiet(last: Button?) {
+        if (!hushes) return
+        val ui = Ui(this, bottom, Theme.alarmBottom)
+        val b = ui.plainButton("", false)
+        val ink = Theme.ink(Theme.raised)
+        val round = android.graphics.drawable.GradientDrawable()
+        round.shape = android.graphics.drawable.GradientDrawable.OVAL
+        round.setColor(Theme.raised)
+        round.setStroke(dp(3), Theme.blend(ink, Theme.raised, 0.55f))
+        b.background = android.graphics.drawable.RippleDrawable(
+            android.content.res.ColorStateList.valueOf(ink and 0x44FFFFFF), round, null
+        )
+        b.textSize = 13f
+        b.typeface = Fonts.bold
+        b.minWidth = 0
+        b.minimumWidth = 0
+        b.minHeight = 0
+        b.minimumHeight = 0
+        b.setPadding(0, 0, 0, 0)
+        b.setOnClickListener {
             // In a preview only the number counts down.
             if (sample != null) sampleUntil = android.os.SystemClock.elapsedRealtime() + noteSeconds * 1000L
             else AlarmService.noteQuiet(noteSeconds)
             countdown.run()
         }
-        b.layoutParams = LinearLayout.LayoutParams(dp(150), dp(52))
+        val row = LinearLayout(this)
+        row.gravity = Gravity.CENTER_VERTICAL
+        val at = if (last != null) bottom.indexOfChild(last) else bottom.childCount
+        row.addView(b, LinearLayout.LayoutParams(dp(76), dp(76)).also { it.marginEnd = dp(10) })
+        if (last != null) {
+            val height = last.layoutParams.height
+            bottom.removeView(last)
+            last.maxLines = 2
+            val room = resources.displayMetrics.widthPixels - dp(40) - dp(86) - last.paddingLeft - last.paddingRight
+            val need = last.paint.measureText(last.text.toString())
+            if (need > room) last.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, last.textSize * maxOf(room / need, 0.7f))
+            row.addView(last, LinearLayout.LayoutParams(0, height, 1f))
+        }
+        bottom.addView(row, at, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = dp(12) })
         noteButton = b
         countdown.run()
     }
@@ -690,6 +730,7 @@ class AlarmActivity : Activity() {
                 finishButton = big(ui, state.first, true) { finishState?.third?.invoke() }
                 showFinish()
             }
+            besideQuiet(finishButton)
             return
         }
         val wait = Prefs(this).nagMinutes
@@ -700,13 +741,14 @@ class AlarmActivity : Activity() {
             again != null -> "Done"
             else -> "Dismiss"
         }
-        big(ui, name, !choosing) {
+        val last = big(ui, name, !choosing) {
             if (sample != null) finish()
             else if (locked) {
                 stage = Stage.PUZZLE
                 render()
             } else turnOff(askAgain = choosing && wait > 0)
         }
+        besideQuiet(last)
     }
 
     // ---------- puzzle ----------

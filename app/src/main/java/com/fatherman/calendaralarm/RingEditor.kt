@@ -37,6 +37,15 @@ fun Ui.expander(
         r.addView(names)
     }
     val v = label2(value, 14f, Theme.accent)
+    // A setting that says On or Off says it in green or red, also when it changes while open.
+    v.addTextChangedListener(object : android.text.TextWatcher {
+        override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+        override fun onTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+        override fun afterTextChanged(s: android.text.Editable?) {
+            if (s != null) paintOnOff(s, back)
+        }
+    })
+    v.text = android.text.SpannableStringBuilder(v.text)
     v.gravity = Gravity.END
     v.maxLines = 2
     v.ellipsize = android.text.TextUtils.TruncateAt.END
@@ -62,6 +71,15 @@ fun Ui.expander(
             redraw()
         }
     }
+}
+
+private val onOffWord = Regex("^(On|Off)\\b")
+
+/** Colors a leading "On" green and "Off" red. */
+private fun paintOnOff(s: android.text.Spannable, back: Int) {
+    val found = onOffWord.find(s) ?: return
+    val color = Theme.fit(if (found.value == "On") Theme.good else Theme.bad, back)
+    s.setSpan(android.text.style.ForegroundColorSpan(color), 0, found.value.length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
 }
 
 fun soundName(ui: Ui, key: String): String {
