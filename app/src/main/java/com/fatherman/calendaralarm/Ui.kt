@@ -166,6 +166,37 @@ class Ui(val act: Activity, val box: LinearLayout, val back: Int = Theme.bg) {
         box.addView(r, full(6))
     }
 
+    /** The repeat buttons on one line, and the days under them unless it rings once. */
+    fun repeatButtons(pick: RepeatPick, once: Boolean, redraw: () -> Unit) {
+        val items = listOfNotNull(
+            (RepeatPick.ONCE to "Once").takeIf { once }, RepeatPick.WEEKDAYS to "Weekdays", RepeatPick.WEEKENDS to "Weekends",
+            RepeatPick.DAILY to "Every day", RepeatPick.CHOSEN to "Chosen"
+        )
+        val r = hrow(6)
+        for ((value, words) in items) {
+            val b = plainButton(words, false)
+            b.minWidth = 0
+            b.minimumWidth = 0
+            b.maxLines = 1
+            b.textSize = 12f
+            b.setPadding(dp(2), 0, dp(2), 0)
+            if (value == pick.selected) {
+                b.background = outlined(Theme.accent, 16, style = Hex.POINTED)
+                b.setTextColor(Theme.onAccent)
+            } else if (tinted) Theme.buttonFill(back).let { b.background = pressable(outlined(it, 16, style = Hex.POINTED).tint(it), Theme.ink(it)) }
+            b.setOnClickListener {
+                pick.pick(value)
+                redraw()
+            }
+            // Longer words get more of the line.
+            r.addView(b, LinearLayout.LayoutParams(0, dp(48), words.length + 5f).also { it.marginStart = dp(1); it.marginEnd = dp(1) })
+        }
+        if (!pick.once) weekdays(pick.days) {
+            pick.toggle(it)
+            redraw()
+        }
+    }
+
     fun switch(s: String, checked: Boolean, onChange: (Boolean) -> Unit) {
         val w = HexSwitch(act, this, false)
         w.text = s
