@@ -49,8 +49,12 @@ data class Alarm(
     val upAt: Long = 0L,
     /** This is alarm [part] of the [parts] its calendar event has; 0 if it has only one. */
     val part: Int = 0,
-    val parts: Int = 0
+    val parts: Int = 0,
+    /** Named on its wake-up folder; null in nights set before this was a choice. */
+    val onFolder: Boolean? = null
 ) {
+    val shown: Boolean get() = onFolder ?: (role == Planner.BED_WIND || role == Planner.WAKE_FINAL)
+
     companion object {
         const val SOURCE_CALENDAR = "calendar"
         const val SOURCE_TEST = "test"

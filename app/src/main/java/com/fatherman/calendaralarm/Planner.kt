@@ -18,6 +18,8 @@ data class Step(
     val on: Boolean = true,
     /** The night countdown runs to it. */
     val count: Boolean = false,
+    /** Named with its time on the wake-up folder. */
+    val onFolder: Boolean = id == Planner.BED_WIND || id == Planner.WAKE_FINAL,
     val puzzle: String = "",
     val read: List<String> = emptyList(),
     val ring: Ring? = null
@@ -184,6 +186,12 @@ object Planner {
         ?: list.filter { !it.quiet }.sortedBy { it.eventStart }.zipWithNext().maxByOrNull { (a, b) -> b.eventStart - a.eventStart }
             ?.takeIf { (a, b) -> b.eventStart - a.eventStart >= SLEEP * AlarmLogic.MINUTE }?.first
 
+    /** The last alarm of a night that is on, out of those on its folder if any of them is. */
+    fun nightEnd(list: List<Alarm>): Alarm? {
+        val on = list.filter { it.enabled && !it.quiet }
+        return on.filter { it.shown }.ifEmpty { on }.maxByOrNull { it.fireAt }
+    }
+
     /** True for every set of alarms of that day: a second one is called "plan:2027-1-12#2". */
     fun sameDay(group: String, day: String) = group.substringBefore('#') == day.substringBefore('#')
 
@@ -235,7 +243,7 @@ object Planner {
                 snoozeMax = if (p.step.role == WAKE_FINAL) 0 else -1,
                 group = group, role = p.step.role, quiet = p.quiet,
                 read = if (p.quiet) emptyList() else p.step.read,
-                ring = p.step.ring, enabled = p.at > now, count = p.step.count
+                ring = p.step.ring, enabled = p.at > now, count = p.step.count, onFolder = p.step.onFolder
             )
         }
     }

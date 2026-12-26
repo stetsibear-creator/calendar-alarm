@@ -385,6 +385,10 @@ class TonightScreen(private val app: MainActivity) {
         innerCard {
             for (s in l.steps) check(l.nameOf(s), s.count) { on -> changed { it.change(s.id) { x -> x.copy(count = on) } } }
         }
+        label("SHOWN ON THE FOLDER")
+        innerCard {
+            for (s in l.steps) if (!s.notify) check(l.nameOf(s), s.onFolder) { on -> changed { it.change(s.id) { x -> x.copy(onFolder = on) } } }
+        }
         label("THE ALARMS IN ORDER")
         val times = Planner.times(l, ready)
         innerCard {

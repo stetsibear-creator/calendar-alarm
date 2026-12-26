@@ -51,7 +51,7 @@ object Loadouts {
         .put("steps", JSONArray().also { a ->
             for (s in l.steps) {
                 val o = JSONObject().put("id", s.id).put("name", s.name).put("gap", s.gap).put("notify", s.notify).put("on", s.on)
-                    .put("count", s.count).put("puzzle", s.puzzle).put("read", Reminders.encode(s.read))
+                    .put("count", s.count).put("onFolder", s.onFolder).put("puzzle", s.puzzle).put("read", Reminders.encode(s.read))
                 if (s.ring != null) o.put("ring", RingJson.write(s.ring))
                 a.put(o)
             }
@@ -63,7 +63,8 @@ object Loadouts {
             val s = saved.getJSONObject(i)
             Step(
                 s.getString("id"), s.optString("name"), s.optInt("gap", Planner.GAP), s.optBoolean("notify"), s.optBoolean("on", true),
-                s.optBoolean("count"), s.optString("puzzle"), Reminders.decode(s.optString("read")), RingJson.read(s.optJSONObject("ring"))
+                s.optBoolean("count"),
+                s.optBoolean("onFolder", s.getString("id") == Planner.BED_WIND || s.getString("id") == Planner.WAKE_FINAL), s.optString("puzzle"), Reminders.decode(s.optString("read")), RingJson.read(s.optJSONObject("ring"))
             )
         }
         return Loadout(

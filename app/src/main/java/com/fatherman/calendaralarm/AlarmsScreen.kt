@@ -101,10 +101,10 @@ class AlarmsScreen(private val app: MainActivity) {
         if (count >= 0 && under.isNotEmpty()) col.addView(if (moon) fitted(under, 13f, Theme.dim).also { lastTime(it) } else label2(under, 13f, Theme.dim))
     }
 
-    /** The bedtime and the time the last alarm rings stand out, larger and white; the words and the AM or PM stay as they are. */
+    /** The times on a wake-up folder stand out, larger and white; the names and the AM or PM stay as they are. */
     private fun Ui.lastTime(t: android.widget.TextView) {
         val s = android.text.SpannableString(t.text)
-        for (m in Regex("(?<=^Bedtime )\\d{1,2}:\\d{2}(?=(\\s[AP]M)?\\n)|(?<= at )\\d{1,2}:\\d{2}(?=(\\s[AP]M)?$)").findAll(t.text))
+        for (m in Regex("(?<= at )\\d{1,2}:\\d{2}(?=(\\s[AP]M)?$)", RegexOption.MULTILINE).findAll(t.text))
             for (span in listOf(android.text.style.RelativeSizeSpan(1.35f), android.text.style.ForegroundColorSpan(Theme.ink(back))))
                 s.setSpan(span, m.range.first, m.range.last + 1, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         t.text = s
@@ -188,7 +188,7 @@ class AlarmsScreen(private val app: MainActivity) {
             end(r)
         }
         whole.tag = "fold:$key"
-        // Once it is bedtime, what tells about it goes.
+        // At the first named time, what tells about it goes.
         if (bed != null) whole.postDelayed({ if (whole.isAttachedToWindow && !app.sorting) app.render() }, bed - System.currentTimeMillis() + 500L)
         if (!isOpen) return
         val below = LinearLayout(ui.act)
@@ -215,19 +215,18 @@ class AlarmsScreen(private val app: MainActivity) {
         val list = all.filter { !it.quiet }
         if (list.isEmpty()) return
         val inside = list.map { it.copy(folder = key) }
-        val wake = Planner.mainOf(all) ?: list.last()
         val on = list.any { it.enabled }
         val picked = list.count { it.id in app.picked }
-        // Shown until it is time to get in bed.
-        val bed = Planner.bedOf(all)?.takeIf { it.enabled && it.fireAt > System.currentTimeMillis() }?.fireAt
+        // The alarms he chose for the folder, by their own names, until each one's time.
+        val now = System.currentTimeMillis()
+        val named = list.filter { it.shown && it.enabled && it.fireAt > now }.sortedBy { it.fireAt }
+        val first = if (named.size > 1) named.first().fireAt else null
         val under = when {
             picked > 0 -> "$picked of ${list.size} selected"
             !on -> "Off"
-            // The last one that will ring, by its own name.
-            else -> (if (bed == null) "" else "Bedtime " + time.format(Date(bed)) + "\n") +
-                list.filter { it.enabled }.maxByOrNull { it.fireAt }!!.let { it.title + " at " + time.format(Date(it.fireAt)) }
+            else -> named.joinToString("\n") { it.title + " at " + time.format(Date(it.fireAt)) }
         }
-        val ahead = if (wake.enabled) wake.fireAt else list.filter { it.enabled }.minOfOrNull { it.fireAt }
+        val ahead = named.lastOrNull()?.fireAt ?: list.filter { it.enabled }.minOfOrNull { it.fireAt }
         val ticked = app.picking && key in app.pickedFolders
         group(ui, true, key, f.name, under, list.size, list.count { it.enabled }, ahead, { Picking.toggleFolder(app, key) }, ticked, { r ->
             if (app.picking) {
@@ -262,7 +261,7 @@ class AlarmsScreen(private val app: MainActivity) {
             val last = inside.maxByOrNull { it.eventStart }
             for (a in inside) row(this, a, f.name, if (a === last) notices(all, a) else "")
         },
-            bed)
+            first)
     }
 
     /** "Notifies 5 min before", for the card of the last alarm. */
@@ -358,7 +357,7 @@ class AlarmsScreen(private val app: MainActivity) {
     }
 
     private fun tonight(ui: Ui, saved: List<Alarm>) {
-        val next = saved.filter { Picking.isPlan(it) }.groupBy { it.group }.values.mapNotNull { Planner.mainOf(it) }.filter { it.enabled }.minOfOrNull { it.fireAt }
+        val next = saved.filter { Picking.isPlan(it) }.groupBy { it.group }.values.mapNotNull { Planner.nightEnd(it) }.minOfOrNull { it.fireAt }
         ui.heroCard({ app.show(MainActivity.TONIGHT) }, fixed = true) {
             val r = hrow()
             val moon = ImageView(act)
