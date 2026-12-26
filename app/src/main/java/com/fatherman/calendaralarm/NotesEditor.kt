@@ -61,10 +61,12 @@ fun Ui.notesRow(
         if (!r.notesOn) return@expander
         card(8) {
             noteBox(r.notes) { keep(r.copy(notes = it)) }
-            val row = hrow(4)
-            Ui(act, row, back).switch("Note quiet button", r.notesHush) { set(r.copy(notesHush = it)) }
-            row.getChildAt(0).layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
-            if (r.notesHush) quietLength(row)
+            switch("Note quiet button", r.notesHush) { set(r.copy(notesHush = it)) }
+            if (r.notesHush) {
+                val row = hrow(4)
+                row.addView(label2("Quiet for", 15f), LinearLayout.LayoutParams(0, -2, 1f))
+                quietLength(row)
+            }
         }
         slider("Text size", r.notesSize, Notes.SMALLEST, Notes.LARGEST, { set(r) }, "") { keep(r.copy(notesSize = it)) }
         if (preview != null) wideButton(R.drawable.ic_play, "Preview", "Preview the alarm screen") { preview(r) }

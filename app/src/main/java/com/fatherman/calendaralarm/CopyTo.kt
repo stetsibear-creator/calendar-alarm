@@ -136,7 +136,7 @@ private fun Ui.confirmRow(d: android.app.Dialog, warning: android.widget.TextVie
             } else {
                 warning.text = "\u26A0 Are you sure? This changes " + (if (wake == 1) "a generated wake-up alarm" else "$wake generated wake-up alarms") + " that may be what gets you up."
                 warning.visibility = android.view.View.VISIBLE
-                b.text = "\u26A0 Yes, change wake-up alarms"
+                b.text = "\u26A0 Yes, change them"
                 b.background = pressable(outlined(Theme.bad, 16, style = Hex.POINTED), Theme.ink(Theme.bad))
                 b.setTextColor(Theme.ink(Theme.bad))
                 // So the words above the button are on screen.

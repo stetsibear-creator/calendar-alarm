@@ -845,12 +845,22 @@ class ScreenShots {
         }
         ShadowLooper.idleMainLooper()
         save(app.window.decorView, "w_list", 3400)
-        app.picked.add(ListOrder.key(days))
-        app.render()
+        Picking.toggleAlarm(app, days)
+        ShadowLooper.idleMainLooper()
         lay(app.window.decorView)
         save(app.window.decorView, "w_select", 1664)
-        app.picked.clear()
+        Picking.stop(app)
         app.render()
+        // The wake-ups are below the rest.
+        var list: android.widget.ScrollView? = null
+        var up: View? = find(app.window.decorView) { it.text.toString() == "Laundry" }
+        while (up != null && list == null) {
+            list = up as? android.widget.ScrollView
+            up = up.parent as? View
+        }
+        lay(app.window.decorView)
+        list!!.scrollTo(0, 100_000)
+        save(app.window.decorView, "w_end", 1664)
 
         AlarmsScreen(app).edit(Ui(app, android.widget.LinearLayout(app)), days)
         ShadowLooper.idleMainLooper()
