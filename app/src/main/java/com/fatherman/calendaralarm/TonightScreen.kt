@@ -541,10 +541,15 @@ class TonightScreen(private val app: MainActivity) {
             fun now() = shown().step(id) ?: s
             val upNow = UpCheck.old(prefs, s.role)
             subfold("settings", "Settings", openRows, redraw) {
-                ringRows(ringOf(s), openRows, redraw, chime = s.notify, upNow = upNow) { r -> change { it.copy(ring = r) } }
-                if (!s.notify) puzzleRow(s.puzzle, s.read, openRows, redraw, ringOf(s).quiet, { q ->
-                    change { it.copy(ring = ringOf(now()).copy(quiet = q)) }
-                }) { p, r -> change { it.copy(puzzle = p, read = r) } }
+                ringRows(ringOf(s), openRows, redraw, chime = s.notify, upNow = upNow, puzzle = {
+                    if (!s.notify) puzzleRow(s.puzzle, s.read, openRows, redraw, ringOf(now()).quiet, { q ->
+                        change { it.copy(ring = ringOf(now()).copy(quiet = q)) }
+                    }) { p, r -> change { it.copy(puzzle = p, read = r) } }
+                }, preview = { ring ->
+                    val x = now()
+                    val minutes = Math.floorMod(shown().let { it.readyAt - it.lead - it.toEnd(id) }, 24 * 60)
+                    AlarmActivity.preview(app, name(), minutes, x.puzzle, x.read, ring)
+                }) { r -> change { it.copy(ring = r) } }
                 copyTo(loadoutTargets(app, id) + CopyTargets.alarms(app), {
                     Twin(name(), Math.floorMod(shown().let { it.readyAt - it.lead - it.toEnd(id) }, 24 * 60))
                 }, {

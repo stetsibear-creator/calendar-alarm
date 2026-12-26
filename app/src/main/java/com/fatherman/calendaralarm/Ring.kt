@@ -65,8 +65,12 @@ data class Ring(
     /** Words of his own on the ringing screen, only while [notesOn]. */
     val notesOn: Boolean = false,
     val notes: String = "",
-    /** A button under the notes that keeps it quiet for 30 seconds. */
-    val notesHush: Boolean = false
+    /** A button under the notes that keeps it quiet for [notesSec] seconds. */
+    val notesHush: Boolean = false,
+    /** How long that button keeps it quiet; 0 is what the default alarm settings say. */
+    val notesSec: Int = 0,
+    /** How large the notes are written. */
+    val notesSize: Int = Notes.SIZE
 ) {
     companion object {
         const val PULSE = "pulse"
@@ -132,7 +136,7 @@ data class Ring(
         if (chime) copy(sound = o.sound, loudness = o.loudness, fade = o.fade, vibrate = o.vibrate, power = o.power, pace = o.pace, strobe = o.strobe, flash = o.flash)
         else o.copy(again = if (again) o.again else this.again, up = if (up) o.up else this.up).let {
             // Copied settings without notes never wipe the notes written here.
-            if (o.notesOn) it else it.copy(notesOn = notesOn, notes = notes, notesHush = notesHush)
+            if (o.notesOn) it else it.copy(notesOn = notesOn, notes = notes, notesHush = notesHush, notesSec = notesSec, notesSize = notesSize)
         }
 
     /** Everything that is heard, felt or seen from [o]; snoozing stays as it is here. */

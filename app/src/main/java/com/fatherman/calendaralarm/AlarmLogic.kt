@@ -350,12 +350,17 @@ object AlarmLogic {
         return if (n % 6 == 0L) "${n / 6}" else "${n / 6} ${n % 6}/6"
     }
 
+    const val CUSTOM = "Custom"
+
+    /** [words] with its list of days given up for [CUSTOM]. */
+    fun brief(words: String, days: String) = if (',' in days) words.replace(days, CUSTOM) else words
+
     fun shortDays(days: Int): String = when (days and 127) {
         0, 127 -> "Every day"
         0b0111110 -> "Weekdays"
         0b1000001 -> "Weekends"
-        // One or two days by name, more would not fit.
-        else -> dayNames.filterIndexed { i, _ -> days and (1 shl i) != 0 }.let { if (it.size <= 2) it.joinToString(", ") else "Custom" }
+        // By name. Where that does not fit a card, the card says [CUSTOM].
+        else -> dayNames.filterIndexed { i, _ -> days and (1 shl i) != 0 }.joinToString(", ")
     }
 
     /** The days it rings, as short as possible. */

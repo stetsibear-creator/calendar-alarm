@@ -17,12 +17,10 @@ class AlarmsScreen(private val app: MainActivity) {
     fun render(ui: Ui) {
         val saved = AlarmEngine.all(app)
         val waiting = saved.filter { !it.ringing }.sortedBy { it.fireAt }
-        // Three clusters: what is always on top, what he pinned, and the rest.
+        // Clusters: what is always on top, what he pinned, the rest, and at the very bottom the generated wake-ups.
         cluster(ui, 12, NEAR) {
             if (prefs.showTonight) tonight(this, saved)
             if (prefs.showReminder) tomorrow(this, waiting)
-            val nights = waiting.filter { it.source == Alarm.SOURCE_PLAN }.groupBy { it.group }
-            for ((group, list) in nights) wakeUps(this, group, list, nights.keys.count { Planner.sameDay(it, group) } > 1)
         }
 
         val mine = Picking.mine(waiting)
@@ -37,6 +35,10 @@ class AlarmsScreen(private val app: MainActivity) {
             ui, FAR, folders.filter { it.pinned == pinned } + mine.filter { it.pinned == pinned && it.folder !in known }
         ) { into, item ->
             if (item is Folder) folder(into, item, mine.filter { it.folder == item.id }) else row(into, item as Alarm)
+        }
+        cluster(ui, FAR, NEAR) {
+            val nights = waiting.filter { it.source == Alarm.SOURCE_PLAN }.groupBy { it.group }
+            for ((group, list) in nights) wakeUps(this, group, list, nights.keys.count { Planner.sameDay(it, group) } > 1)
         }
     }
 
@@ -184,6 +186,8 @@ class AlarmsScreen(private val app: MainActivity) {
             words.maxLines = 2
             words.ellipsize = android.text.TextUtils.TruncateAt.END
             col.addView(words)
+            // Made by Tonight, not by hand.
+            if (auto) col.addView(label2("\u26A0 Generated wake-up alarm", 13f, 0xFFF2993A.toInt()).also { it.gravity = android.view.Gravity.CENTER })
             status(col, under, next, count, bed, auto, active)
             end(r)
         }
@@ -406,10 +410,19 @@ class AlarmsScreen(private val app: MainActivity) {
         // The day is quieter than the name.
         val quiet = Theme.fit(Theme.dim, back)
         if (folder.isNotEmpty()) {
-            val both = android.text.SpannableString(a.title + " \u00B7 " + day)
-            both.setSpan(android.text.style.ForegroundColorSpan(quiet), a.title.length, both.length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-            words(a.title, 2)
-            (col.getChildAt(col.childCount - 1) as android.widget.TextView).text = both
+            fun both(days: String) = android.text.SpannableString(a.title + " \u00B7 " + days).also {
+                it.setSpan(android.text.style.ForegroundColorSpan(quiet), a.title.length, it.length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            }
+            val line = BriefText(act)
+            line.textSize = 14.3f
+            line.setTextColor(ink)
+            line.typeface = Fonts.regular
+            line.maxLines = 2
+            line.ellipsize = android.text.TextUtils.TruncateAt.END
+            line.full = both(day)
+            if (',' in day) line.short = both(AlarmLogic.brief(day, day))
+            line.text = line.full
+            col.addView(line)
             if (under.isNotEmpty()) col.addView(label2(under, 11f, quiet))
         }
         else {
@@ -438,9 +451,10 @@ class AlarmsScreen(private val app: MainActivity) {
 
     /** The day, and beside it the time left, so the clock has a whole line. */
     private fun dayLine(ui: Ui, col: LinearLayout, day: String, next: Long?) {
-        val low = LinearLayout(ui.act)
+        val named = ui.label2(day, 14.3f, Theme.fit(Theme.dim, ui.back)).also { it.maxLines = 1 }
+        val low = DayRow(ui.act, named, day)
         low.gravity = android.view.Gravity.CENTER_VERTICAL
-        low.addView(ui.label2(day, 14.3f, Theme.fit(Theme.dim, ui.back)).also { it.maxLines = 1 })
+        low.addView(named)
         if (next != null) low.addView(ui.badge(next), LinearLayout.LayoutParams(-2, -2).also { it.marginStart = ui.dp(10) })
         col.addView(low)
     }
@@ -513,15 +527,15 @@ class AlarmsScreen(private val app: MainActivity) {
                         }
                     }
                 }
-                ringRows(ring, openRows, redraw) {
+                ringRows(ring, openRows, redraw, preview = { AlarmActivity.preview(app, name.ifBlank { prefs.reminderName }, minutes, "", emptyList(), it) }) {
                     ring = it
                     changed = true
                 }
-                copyTo(CopyTargets.alarms(app, reminder = false) + loadoutTargets(app), { Twin(name, minutes, pick.repeat, pick.days) }, {
+                copyTo(CopyTargets.alarms(app), { Twin(name, minutes, pick.repeat, pick.days) }, {
                     CalendarExtras.Extra(ring.copy(up = maxOf(ring.up, 0)))
                 }, puzzle = false, up = false) {
                     app.render()
-                    unsavedWords(app)
+                    ""
                 }
             }
             pictureRow(Choice(R.drawable.ic_close, "", "Cancel") { d.dismiss() }, Choice(0, "Save", main = true) {
@@ -626,17 +640,18 @@ class AlarmsScreen(private val app: MainActivity) {
             val chime = plan && old!!.quiet
             val upNow = if (plan) UpCheck.old(prefs, old!!.role) else 0
             subfold("settings", "Settings", openRows, redraw) {
-                ringRows(ring, openRows, redraw, canAgain = !plan, chime = chime, upNow = upNow) { ring = it }
-                if (!chime) puzzleRow(puzzle, read, openRows, redraw, ring.quiet, { ring = ring.copy(quiet = it) }) { p, r ->
-                    puzzle = p
-                    read = r
-                }
+                ringRows(ring, openRows, redraw, canAgain = !plan, chime = chime, upNow = upNow, puzzle = {
+                    if (!chime) puzzleRow(puzzle, read, openRows, redraw, ring.quiet, { ring = ring.copy(quiet = it) }) { p, r ->
+                        puzzle = p
+                        read = r
+                    }
+                }, preview = { AlarmActivity.preview(app, name.ifBlank { "Alarm" }, minutes, puzzle, read, it) }) { ring = it }
                 copyTo(
-                    CopyTargets.alarms(app, old?.let { ListOrder.key(it) } ?: "") + loadoutTargets(app), { Twin(name.ifBlank { "Alarm" }, minutes, pick.repeat, pick.days, date) },
+                    CopyTargets.alarms(app, old?.let { ListOrder.key(it) } ?: ""), { Twin(name.ifBlank { "Alarm" }, minutes, pick.repeat, pick.days, date) },
                     { CalendarExtras.Extra(ring.copy(up = if (ring.up >= 0) ring.up else upNow), puzzle, read) }, puzzle = !chime, again = !plan, chime = chime
                 ) {
                     app.render()
-                    unsavedWords(app)
+                    ""
                 }
             }
             fun save() {

@@ -261,10 +261,11 @@ class SettingsScreen(private val app: MainActivity) {
             if ((app.alarmDraft == null) != same) app.renderSoon()
         }
         val n = now()
-        ringRows(n.ring!!, app.alarmRows, app::render, canAgain = true, upNow = 0, usual = true) { put(now().copy(ring = it)) }
-        puzzleRow(n.puzzle, n.read, app.alarmRows, app::render, n.ring.quiet, { q -> put(now().copy(ring = now().ring!!.copy(quiet = q))) }) { p, r ->
-            put(now().copy(puzzle = p, read = r))
-        }
+        ringRows(n.ring!!, app.alarmRows, app::render, canAgain = true, upNow = 0, usual = true, puzzle = {
+            puzzleRow(n.puzzle, n.read, app.alarmRows, app::render, n.ring.quiet, { q -> put(now().copy(ring = now().ring!!.copy(quiet = q))) }) { p, r ->
+                put(now().copy(puzzle = p, read = r))
+            }
+        }) { put(now().copy(ring = it)) }
         defaultBar(app.alarmDraft == null, save = {
             val ring = now().ring!!
             // The sound picked here is the usual one, for every alarm set to it.
@@ -290,10 +291,11 @@ class SettingsScreen(private val app: MainActivity) {
             if ((app.calendarDraft == null) != same) app.renderSoon()
         }
         val n = now()
-        ringRows(n.ring!!, app.calendarRows, app::render, notes = false) { put(now().copy(ring = it)) }
-        puzzleRow(n.puzzle, n.read, app.calendarRows, app::render, n.ring.quiet, { q -> put(now().copy(ring = now().ring!!.copy(quiet = q))) }) { p, r ->
-            put(now().copy(puzzle = p, read = r))
-        }
+        ringRows(n.ring!!, app.calendarRows, app::render, notes = false, puzzle = {
+            puzzleRow(n.puzzle, n.read, app.calendarRows, app::render, n.ring.quiet, { q -> put(now().copy(ring = now().ring!!.copy(quiet = q))) }) { p, r ->
+                put(now().copy(puzzle = p, read = r))
+            }
+        }) { put(now().copy(ring = it)) }
         defaultBar(app.calendarDraft == null, save = {
             prefs.calendarDefault = now()
             app.calendarDraft = null

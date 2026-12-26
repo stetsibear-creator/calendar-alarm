@@ -5,7 +5,14 @@ import java.util.Date
 import java.util.Locale
 
 /** One alarm, or one calendar event, that can be given the settings of another. */
-class CopyTarget(val part: String, val name: String, val paste: (Copied) -> Unit)
+class CopyTarget(
+    val part: String, val name: String,
+    /** Two folders may have one name, so this tells the parts of the list apart. */
+    val group: String = part,
+    /** A wake-up alarm made by Tonight: copying onto it asks once more, in red. */
+    val generated: Boolean = false,
+    val paste: (Copied) -> Unit
+)
 
 /** The settings [e] of one alarm on their way to others, and which of them its kind has. */
 class Copied(val e: CalendarExtras.Extra, private val puzzle: Boolean, private val again: Boolean, private val up: Boolean, private val chime: Boolean) {
@@ -68,50 +75,113 @@ fun Ui.copyTo(
                     } else app.toast("Pick at least one day")
                 }
             }
-            for ((part, list) in targets.groupBy { it.part }) {
-                label(part.uppercase())
+            var asked = {}
+            for ((_, list) in targets.groupBy { it.group }) {
+                label((if (list[0].generated) "\u26A0 " else "") + list[0].part.uppercase())
                 for (t in list) check(t.name, t in picked) { on ->
                     if (on) picked.add(t) else picked.remove(t)
                     told()
+                    asked()
                 }
             }
-            pictureRow(
-                Choice(R.drawable.ic_close, "", "Cancel") { d.dismiss() },
-                Choice(0, "Copy", main = true) {
-                    if (picked.isEmpty()) app.toast("Tick at least one") else {
-                        d.dismiss()
-                        val settings = Copied(from(), puzzle, again, up, chime)
-                        for (t in picked) t.paste(settings)
-                        app.toast("Copied to ${picked.size}" + after())
-                    }
-                }, high = 56
-            )
+            val warning = text("", Theme.bad, 15f, true)
+            warning.gravity = android.view.Gravity.CENTER
+            warning.visibility = android.view.View.GONE
+            asked = confirmRow(d, warning, { picked.toList() }) {
+                d.dismiss()
+                val settings = Copied(from(), puzzle, again, up, chime)
+                for (t in picked) t.paste(settings)
+                app.toast("Copied to ${picked.size}" + after())
+            }
         }
     }
 }
 
-/** What an alarm can be copied to: his own alarms, the wake-up alarms that are set and "Set alarm reminder". */
+/**
+ * Cancel and "Copy". The first tap asks; only the second one copies. With a generated wake-up alarm among the [picked]
+ * the question is red, says why, and stays until it is answered. Gives back what takes a question back again.
+ */
+private fun Ui.confirmRow(d: android.app.Dialog, warning: android.widget.TextView, picked: () -> List<CopyTarget>, copy: () -> Unit): () -> Unit {
+    val r = hrow(8)
+    r.addView(pictureButton(R.drawable.ic_close, "", "Cancel", false) { d.dismiss() }, LinearLayout.LayoutParams(dp(64), dp(56)))
+    val b = plainButton("Copy", true)
+    r.addView(b, LinearLayout.LayoutParams(0, -2, 1f).also { it.marginStart = dp(8) })
+    b.minHeight = dp(56)
+    b.minimumHeight = b.minHeight
+    val look = b.background
+    val ink = b.currentTextColor
+    var asked = false
+    val back = Runnable {
+        asked = false
+        b.text = "Copy"
+        b.background = look
+        b.setTextColor(ink)
+        warning.visibility = android.view.View.GONE
+    }
+    b.twice(true)
+    b.setOnClickListener {
+        val to = picked()
+        val wake = to.count { it.generated }
+        if (to.isEmpty()) act.let { a -> (a as MainActivity).toast("Tick at least one") }
+        else if (asked) {
+            b.removeCallbacks(back)
+            back.run()
+            copy()
+        } else {
+            asked = true
+            if (wake == 0) {
+                b.text = "Confirm"
+                b.postDelayed(back, ASKS)
+            } else {
+                warning.text = "\u26A0 Are you sure? This changes " + (if (wake == 1) "a generated wake-up alarm" else "$wake generated wake-up alarms") + " that may be what gets you up."
+                warning.visibility = android.view.View.VISIBLE
+                b.text = "\u26A0 Yes, change wake-up alarms"
+                b.background = pressable(outlined(Theme.bad, 16, style = Hex.POINTED), Theme.ink(Theme.bad))
+                b.setTextColor(Theme.ink(Theme.bad))
+                // So the words above the button are on screen.
+                warning.post { warning.requestRectangleOnScreen(android.graphics.Rect(0, 0, warning.width, warning.height + b.height + dp(24))) }
+            }
+        }
+    }
+    return {
+        b.removeCallbacks(back)
+        back.run()
+    }
+}
+
+/** What an alarm can be copied to: his own alarms and the wake-up alarms that Tonight has set. */
 object CopyTargets {
-    /** [but] is the key of the alarm itself, see [ListOrder.key]. */
-    fun alarms(app: MainActivity, but: String = "", reminder: Boolean = true): List<CopyTarget> {
+    /**
+     * [but] is the key of the alarm itself, see [ListOrder.key]. Pinned folders, pinned alarms, the other folders, the other
+     * alarms, each in the order of the list; the generated wake-ups come last.
+     */
+    fun alarms(app: MainActivity, but: String = ""): List<CopyTarget> {
         val time = ClockFormat("h:mm a")
         val all = AlarmEngine.all(app).filter { !it.ringing }
-        fun of(part: String, a: Alarm) = CopyTarget(part, time.format(Date(a.eventStart)) + "  " + a.title) { c ->
-            AlarmEngine.restyle(app, ListOrder.key(a), c)
+        fun of(part: String, a: Alarm, group: String = part, generated: Boolean = false) =
+            CopyTarget(part, time.format(Date(a.eventStart)) + "  " + a.title, group, generated) { c ->
+                AlarmEngine.restyle(app, ListOrder.key(a), c)
+            }
+        // A snoozed one stands beside its own series.
+        val mine = Picking.mine(all).sortedByDescending { it.repeatDays }.distinctBy { ListOrder.key(it) }
+            .sortedWith(compareBy({ !it.pinned }, { AlarmLogic.clockMinutes(it) }, { it.fireAt }))
+        val order = app.prefs.listOrder
+        val folders = Folders.all(app)
+        val known = folders.map { it.id }.toSet()
+        val own = listOf(true, false).flatMap { pinned ->
+            val inFolders = ListOrder.sorted(folders.filter { it.pinned == pinned }, order) { ListOrder.key(it) }.flatMap { f ->
+                val inside = mine.filter { it.folder == f.id && ListOrder.key(it) != but }
+                listOf(true, false).flatMap { p -> ListOrder.sorted(inside.filter { it.pinned == p }, order) { ListOrder.key(it) } }
+                    .map { of(f.name, it, "f:" + f.id) }
+            }
+            val loose = ListOrder.sorted(mine.filter { it.pinned == pinned && it.folder !in known && ListOrder.key(it) != but }, order) { ListOrder.key(it) }
+            inFolders + loose.map { of(if (pinned) "Pinned alarms" else "Unpinned alarms", it) }
         }
-        val own = all.filter { it.source == Alarm.SOURCE_REMINDER && it.role != Planner.TOMORROW }
-            // A snoozed one stands beside its own series.
-            .sortedByDescending { it.repeatDays }.distinctBy { ListOrder.key(it) }.sortedBy { AlarmLogic.clockMinutes(it) }
         val nights = all.filter { it.source == Alarm.SOURCE_PLAN }.groupBy { it.group }
-        return own.filter { ListOrder.key(it) != but }.map { of("My alarms", it) } +
-            nights.flatMap { (group, list) ->
-                val name = Picking.night(app, group, list).name
-                list.sortedBy { it.eventStart }.filter { ListOrder.key(it) != but }.map { of(name, it) }
-            } +
-            if (!reminder || !app.prefs.showReminder) emptyList() else listOf(CopyTarget("Top of the alarm list", app.prefs.reminderName) { c ->
-                app.prefs.tomorrowRing = c.ring(app.prefs.tomorrowRing ?: app.prefs.usualRing().copy(snoozes = 0), again = false, up = false)
-                AlarmEngine.ensureTomorrow(app)
-            })
+        return own + nights.flatMap { (group, list) ->
+            val name = Picking.night(app, group, list).name
+            list.sortedBy { it.eventStart }.filter { ListOrder.key(it) != but }.map { of(name, it, "n:$group", true) }
+        }
     }
 
     /** The other calendar events; each gets the settings for all its reminders and dates. */

@@ -54,13 +54,12 @@ class AlarmService : Service() {
             live?.hush()
         }
 
-        const val NOTE_SECONDS = 30
         /** When the quiet spell of the button under the notes ends (elapsedRealtime). */
         var noteUntil = 0L
 
-        /** The button under the notes: 30 seconds again from now, however often it is pressed. */
-        fun noteQuiet() {
-            live?.hush(NOTE_SECONDS)
+        /** The button under the notes: the whole time again from now, however often it is pressed. */
+        fun noteQuiet(seconds: Int) {
+            live?.hush(seconds)
         }
 
         /** Ends the quiet spell at once. */

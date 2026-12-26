@@ -110,15 +110,18 @@ object Picking {
         if (strip.visibility == android.view.View.GONE) return
         val panel = LinearLayout(app)
         panel.orientation = LinearLayout.VERTICAL
-        panel.background = outer.rounded(Theme.surface, 26, Hex.PLATE).apply { setStroke(outer.dp(3), Theme.thickLine) }
-        panel.setPadding(outer.dp(12), outer.dp(12), outer.dp(12), outer.dp(14))
+        // See-through like his other such cards, as solid as "See-through cards" says.
+        panel.background = outer.rounded(Theme.glass(Theme.surface), 22, Hex.PLATE).apply { setStroke(outer.dp(3), Theme.thickLine) }
+        panel.setPadding(outer.dp(10), outer.dp(8), outer.dp(10), outer.dp(8))
+        // A tap between its buttons must not reach the list under it.
+        panel.isClickable = true
         strip.addView(panel, LinearLayout.LayoutParams(-1, -2))
         val ui = Ui(app, panel, Theme.surface)
 
         /** A picture over its word, all the same size. Without a word the picture is larger. Faded, it does nothing. */
         fun tile(
             into: LinearLayout, picture: Int, words: String, what: String = words, on: Boolean = true,
-            beside: Boolean = false, main: Boolean = false, act: () -> Unit
+            beside: Boolean = true, main: Boolean = false, act: () -> Unit
         ) {
             val fill = if (main) Theme.accent else Theme.buttonFill(Theme.surface)
             val ink = Theme.ink(fill)
@@ -130,7 +133,7 @@ object Picking {
             val icon = android.widget.ImageView(app)
             icon.setImageResource(picture)
             icon.setColorFilter(ink)
-            val size = ui.dp(if (words.isEmpty()) 28 else 22)
+            val size = ui.dp(if (words.isEmpty()) 24 else 19)
             t.addView(icon, LinearLayout.LayoutParams(size, size).also { if (beside && words.isNotEmpty()) it.marginEnd = ui.dp(8) })
             if (words.isNotEmpty()) {
                 val w = ui.label2(words, 13f)
@@ -143,7 +146,7 @@ object Picking {
             t.isEnabled = on
             t.alpha = if (on) 1f else 0.35f
             if (on) t.setOnClickListener { act() }
-            into.addView(t, LinearLayout.LayoutParams(0, ui.dp(if (beside) 48 else 58), 1f).also {
+            into.addView(t, LinearLayout.LayoutParams(0, ui.dp(if (into.childCount > 0 && into.getChildAt(0) is android.widget.ImageButton) 38 else 40), 1f).also {
                 it.marginStart = ui.dp(3)
                 it.marginEnd = ui.dp(3)
             })
@@ -168,9 +171,9 @@ object Picking {
         val picked = chosen(app)
         val all = everything(mine, folders, app.picked, app.pickedFolders)
         val head = ui.hrow()
-        head.addView(ui.iconButton(R.drawable.ic_close, "Stop selecting", size = 48) { done(app) },
-            LinearLayout.LayoutParams(ui.dp(48), ui.dp(48)).also { it.marginStart = ui.dp(3) })
-        val title = ui.label2("${app.picked.size + app.pickedFolders.size} selected", 19f)
+        head.addView(ui.iconButton(R.drawable.ic_close, "Stop selecting", size = 38) { done(app) },
+            LinearLayout.LayoutParams(ui.dp(38), ui.dp(38)).also { it.marginStart = ui.dp(3) })
+        val title = ui.label2("${app.picked.size + app.pickedFolders.size} selected", 17f)
         title.typeface = Fonts.bold
         head.addView(title, LinearLayout.LayoutParams(0, -2, 0.8f).also { it.marginStart = ui.dp(10) })
         tile(head, R.drawable.ic_all, if (all) "Unselect all" else "Select all", on = mine.isNotEmpty() || folders.isNotEmpty(), beside = true) {
@@ -189,7 +192,7 @@ object Picking {
         val pinAlarms = picked.loose.filter { !isPlan(it) }
         val canPin = pinFolders.isNotEmpty() || pinAlarms.isNotEmpty()
         val pinned = canPin && pinFolders.all { it.pinned } && pinAlarms.all { it.pinned }
-        val first = ui.hrow(8)
+        val first = ui.hrow(5)
         tile(first, R.drawable.ic_on, "Turn on", on = some) { switch(app, true) }
         tile(first, R.drawable.ic_off, "Turn off", on = some) { switch(app, false) }
         tile(first, if (pinned) R.drawable.ic_pin else R.drawable.ic_pin_on, if (pinned) "Unpin" else "Pin", on = canPin) {
@@ -197,7 +200,7 @@ object Picking {
             for (a in pinAlarms) AlarmEngine.setPinned(app, a.id, !pinned)
             done(app)
         }
-        val second = ui.hrow(6)
+        val second = ui.hrow(4)
         tile(second, R.drawable.ic_copy, "Copy", on = some) { copy(app, picked) }
         // A folder cannot go into a folder.
         tile(second, R.drawable.ic_folder, "Folder", "Move to folder", on = some && app.pickedFolders.isEmpty() && picked.loose.none { isPlan(it) }) { move(app, ui) }

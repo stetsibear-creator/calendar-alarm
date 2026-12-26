@@ -36,6 +36,21 @@ class AlarmActivity : Activity() {
         @Volatile
         var visible = false
             private set
+
+        private const val EXTRA_PREVIEW = "preview"
+        private var shownSample: Alarm? = null
+
+        /** The ringing screen as [a] would fill it, without sound, vibration, flashlight or lights. */
+        fun preview(context: Context, a: Alarm) {
+            shownSample = a
+            context.startActivity(Intent(context, AlarmActivity::class.java).putExtra(EXTRA_PREVIEW, true))
+        }
+
+        /** For an alarm that is still being set up: [minutes] is its time of day. */
+        fun preview(context: Context, title: String, minutes: Int, puzzle: String, read: List<String>, ring: Ring) {
+            val at = Planner.nextClock(System.currentTimeMillis(), minutes)
+            preview(context, Alarm("preview", Alarm.SOURCE_REMINDER, title, "", at, at, puzzle = puzzle, read = read, ring = ring))
+        }
     }
 
     /** MAIN shows Dismiss, PUZZLE the puzzle behind it, SOLVED what is left to choose afterwards. */
@@ -52,6 +67,11 @@ class AlarmActivity : Activity() {
     private lateinit var bottom: LinearLayout
     private var quietBox: CheckBox? = null
     private var noteButton: Button? = null
+    /** How long the button under the notes keeps it quiet. */
+    private var noteSeconds = 30
+    /** Set while this only shows what the screen would look like: nothing sounds, and every way out just closes it. */
+    private var sample: Alarm? = null
+    private var sampleUntil = 0L
     /** The card with the notes: as tall as there is room for, and scrolling inside itself past that. */
     private var noteCard: Capped? = null
     private var noteScroll: ScrollView? = null
@@ -84,6 +104,7 @@ class AlarmActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        sample = if (intent.getBooleanExtra(EXTRA_PREVIEW, false)) shownSample else null
         if (Build.VERSION.SDK_INT >= 27) {
             setShowWhenLocked(true)
             setTurnScreenOn(true)
@@ -111,6 +132,7 @@ class AlarmActivity : Activity() {
         // The middle takes all the room left over and centers what is in it.
         middle.gravity = Gravity.CENTER
         val scroll = ScrollView(this)
+        scroll.softEdges()
         scroll.isFillViewport = true
         // Only this part can scroll, so a long title or large phone text can never push Dismiss off the screen. It stays still
         // as long as the notes card can give up enough room.
@@ -217,7 +239,7 @@ class AlarmActivity : Activity() {
 
     override fun onStart() {
         super.onStart()
-        visible = true
+        if (sample == null) visible = true
         val filter = IntentFilter(AlarmService.ACTION_UPDATE)
         if (Build.VERSION.SDK_INT >= 33) {
             registerReceiver(updateReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
@@ -225,7 +247,7 @@ class AlarmActivity : Activity() {
             @Suppress("UnspecifiedRegisterReceiverFlag")
             registerReceiver(updateReceiver, filter)
         }
-        AlarmService.screenShown()
+        if (sample == null) AlarmService.screenShown()
         render()
     }
 
@@ -242,10 +264,17 @@ class AlarmActivity : Activity() {
         } catch (_: Throwable) {
         }
         super.onStop()
+        // A preview left behind does not stay around.
+        if (sample != null && !isChangingConfigurations) finish()
     }
 
     override fun onNewIntent(intent: Intent?) {
         super.onNewIntent(intent)
+        sample = if (intent?.getBooleanExtra(EXTRA_PREVIEW, false) == true) shownSample else null
+        if (sample == null) {
+            visible = true
+            AlarmService.screenShown()
+        }
         render()
     }
 
@@ -253,10 +282,11 @@ class AlarmActivity : Activity() {
     @Deprecated("Deprecated in Java")
     @android.annotation.SuppressLint("MissingSuperCall")
     override fun onBackPressed() {
+        if (sample != null) finish()
     }
 
     /** Volume keys do nothing here, so a sleepy hand cannot turn the alarm down. */
-    override fun dispatchKeyEvent(event: KeyEvent): Boolean = when (event.keyCode) {
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean = if (sample != null) super.dispatchKeyEvent(event) else when (event.keyCode) {
         KeyEvent.KEYCODE_VOLUME_UP, KeyEvent.KEYCODE_VOLUME_DOWN, KeyEvent.KEYCODE_VOLUME_MUTE -> true
         else -> super.dispatchKeyEvent(event)
     }
@@ -295,8 +325,9 @@ class AlarmActivity : Activity() {
                 it.isEnabled = left <= 0
                 it.text = "Quiet for " + (if (left > 0) left else Prefs(this@AlarmActivity).quietSeconds) + " seconds"
             }
-            val note = (AlarmService.noteUntil - android.os.SystemClock.elapsedRealtime() + 999) / 1000
-            noteButton?.text = "Quiet " + (if (note > 0) note else AlarmService.NOTE_SECONDS) + " s"
+            val until = if (sample != null) sampleUntil else AlarmService.noteUntil
+            val note = (until - android.os.SystemClock.elapsedRealtime() + 999) / 1000
+            noteButton?.text = "Quiet " + Notes.length(if (note > 0) note.toInt() else noteSeconds)
             if (left > 0 || note > 0) handler.postDelayed(this, 250L)
         }
     }
@@ -304,6 +335,7 @@ class AlarmActivity : Activity() {
     // ---------- actions ----------
 
     private fun send(action: String, minutes: Int = 0, solved: Boolean = false, askAgain: Boolean = false) {
+        if (sample != null) return finish()
         startService(
             Intent(this, AlarmService::class.java).setAction(action).putExtra(AlarmService.EXTRA_SOLVED, solved)
                 .putExtra(AlarmService.EXTRA_SHOWN, shownIds).putExtra(AlarmService.EXTRA_MINUTES, minutes)
@@ -330,7 +362,10 @@ class AlarmActivity : Activity() {
     // ---------- drawing ----------
 
     private fun render() {
-        val list = AlarmEngine.ringing(this)
+        val ringing = AlarmEngine.ringing(this)
+        // A real alarm always wins over a preview.
+        if (ringing.isNotEmpty()) sample = null
+        val list = sample?.let { listOf(it) } ?: ringing
         if (list.isEmpty()) {
             stopPuzzle()
             finish()
@@ -354,6 +389,7 @@ class AlarmActivity : Activity() {
         }
         val locked = !broken && stage != Stage.SOLVED && (puzzle.isNotEmpty() || reading.isNotEmpty())
         header(list)
+        if (sample != null) Ui(this, top, Theme.alarmTop).text("Preview \u00B7 Back or Dismiss closes it", Theme.ink(Theme.alarmTop), 14f).gravity = Gravity.CENTER
         if (stage == Stage.PUZZLE) {
             noteCard = null
             noteScroll = null
@@ -379,6 +415,8 @@ class AlarmActivity : Activity() {
         val usual = Prefs(this).usualRing()
         val written = list.map { Ring.of(it, usual) }.filter { it.notesOn && it.notes.isNotBlank() }
         if (written.isEmpty()) return
+        val standard = usualNoteSeconds(Prefs(this))
+        noteSeconds = written.filter { it.notesHush }.maxOfOrNull { Notes.seconds(it.notesSec, standard) } ?: Notes.seconds(0, standard)
         val box = Capped(this)
         box.background = Ui(this, middle).rounded(Theme.surface, 20).apply { setStroke(dp(3), Theme.thickLine) }
         box.setPadding(dp(3), dp(3), dp(3), dp(3))
@@ -386,7 +424,10 @@ class AlarmActivity : Activity() {
         val words = LinearLayout(this)
         words.orientation = LinearLayout.VERTICAL
         words.setPadding(dp(13), dp(9), dp(13), dp(9))
-        Ui(this, words, Theme.surface).text(written.map { it.notes.trim() }.distinct().joinToString("\n\n"), Theme.text, 20f)
+        written.map { it.notes.trim() to it.notesSize }.distinct().forEachIndexed { i, (note, size) ->
+            val t = Ui(this, words, Theme.surface).text(note, Theme.text, size.toFloat())
+            if (i > 0) t.setPadding(t.paddingLeft, dp(14), t.paddingRight, t.paddingBottom)
+        }
         val scroll = ScrollView(this)
         scroll.isScrollbarFadingEnabled = false
         scroll.addView(words, FrameLayout.LayoutParams(-1, -2))
@@ -426,7 +467,9 @@ class AlarmActivity : Activity() {
         val row = LinearLayout(this)
         middle.addView(row, LinearLayout.LayoutParams(-1, -2).also { it.bottomMargin = dp(8) })
         val b = Ui(this, row, Theme.alarmBottom).button("", false) {
-            AlarmService.noteQuiet()
+            // In a preview only the number counts down.
+            if (sample != null) sampleUntil = android.os.SystemClock.elapsedRealtime() + noteSeconds * 1000L
+            else AlarmService.noteQuiet(noteSeconds)
             countdown.run()
         }
         b.layoutParams = LinearLayout.LayoutParams(dp(150), dp(52))
@@ -658,7 +701,8 @@ class AlarmActivity : Activity() {
             else -> "Dismiss"
         }
         big(ui, name, !choosing) {
-            if (locked) {
+            if (sample != null) finish()
+            else if (locked) {
                 stage = Stage.PUZZLE
                 render()
             } else turnOff(askAgain = choosing && wait > 0)

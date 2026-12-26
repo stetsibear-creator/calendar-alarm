@@ -56,10 +56,11 @@ class CalendarScreen(private val app: MainActivity) {
         }
         fun ring() = now.ring ?: prefs.calendarDefault.ring!!
         ui.sheet(title) { d, redraw ->
-            ringRows(ring(), openRows, redraw) { change(now.copy(ring = it)) }
-            puzzleRow(now.puzzle, now.read, openRows, redraw, now.ring?.quiet ?: true, { q ->
-                change(now.copy(ring = ring().copy(quiet = q)))
-            }) { p, r -> change(now.copy(puzzle = p, read = r)) }
+            ringRows(ring(), openRows, redraw, puzzle = {
+                puzzleRow(now.puzzle, now.read, openRows, redraw, now.ring?.quiet ?: true, { q ->
+                    change(now.copy(ring = ring().copy(quiet = q)))
+                }) { p, r -> change(now.copy(puzzle = p, read = r)) }
+            }, preview = { AlarmActivity.preview(app, a.copy(id = "preview", puzzle = now.puzzle, read = now.read, ring = it, ringing = false)) }) { change(now.copy(ring = it)) }
             copyTo(CopyTargets.events(app, a), {
                 val c = java.util.Calendar.getInstance().also { it.timeInMillis = a.fireAt }
                 Twin(a.title, c.get(java.util.Calendar.HOUR_OF_DAY) * 60 + c.get(java.util.Calendar.MINUTE), date = a.fireAt)

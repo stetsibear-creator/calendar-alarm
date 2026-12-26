@@ -93,7 +93,27 @@ class MainActivity : Activity() {
     var undo: Picking.Undo? = null
     private lateinit var actions: LinearLayout
 
-    fun refreshActions() = Picking.bar(this, actions)
+    fun refreshActions() {
+        Picking.bar(this, actions)
+        clearOfPanel()
+    }
+
+    /** How far the panel of selecting has pushed the start of the list down. */
+    private var pushed = 0
+
+    /** The list gets room at its start for the panel over it, without anything on screen moving. */
+    private fun clearOfPanel() {
+        val width = resources.displayMetrics.widthPixels
+        if (actions.visibility == View.VISIBLE) actions.measure(
+            View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+        )
+        val need = if (actions.visibility == View.VISIBLE) actions.measuredHeight else 0
+        val side = content.paddingLeft
+        content.setPadding(side, side + need, content.paddingRight, content.paddingBottom)
+        val by = need - pushed
+        pushed = need
+        if (by != 0) scroll.beforeDraw { scroll.scrollBy(0, by) }
+    }
 
     /** Which folding panels are open. */
     val open = HashSet<String>()
@@ -155,7 +175,8 @@ class MainActivity : Activity() {
         root.addView(middle, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
         actions = LinearLayout(this)
         actions.orientation = LinearLayout.VERTICAL
-        root.addView(actions)
+        // The panel of selecting lies over the top of the list.
+        middle.addView(actions, FrameLayout.LayoutParams(-1, -2, Gravity.TOP))
         tabs = LinearLayout(this)
         strip = HorizontalScrollView(this)
         strip.isHorizontalScrollBarEnabled = false
@@ -169,6 +190,7 @@ class MainActivity : Activity() {
     /** An empty page that scrolls. */
     private fun newPage(): ScrollView {
         val s = ScrollView(this)
+        s.softEdges()
         val c = LinearLayout(this)
         c.orientation = LinearLayout.VERTICAL
         val pad = (16 * resources.displayMetrics.density).toInt()
@@ -307,6 +329,7 @@ class MainActivity : Activity() {
             middle.removeView(scroll)
             scroll = p
             content = p.getChildAt(0) as LinearLayout
+            pushed = 0
             tab = besideTab
             beside = null
         }

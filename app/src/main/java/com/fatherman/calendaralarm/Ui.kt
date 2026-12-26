@@ -242,6 +242,7 @@ class Ui(val act: Activity, val box: LinearLayout, val back: Int = Theme.bg) {
         inner.orientation = LinearLayout.VERTICAL
         inner.setPadding(dp(20), dp(16), dp(20), dp(20))
         val scroll = ScrollView(act)
+        scroll.softEdges()
         scroll.addView(inner)
         // Closing a pop-up ends whatever it was testing.
         scroll.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {

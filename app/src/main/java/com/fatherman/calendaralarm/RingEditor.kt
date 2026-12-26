@@ -83,7 +83,8 @@ private fun fadeText(seconds: Int) = Counting.countdown(seconds * 1000L)
  */
 fun Ui.ringRows(
     current: Ring, open: MutableSet<String>, redraw: () -> Unit, canAgain: Boolean = false, chime: Boolean = false,
-    upNow: Int? = null, usual: Boolean = false, timer: Boolean = false, notes: Boolean = true, onChange: (Ring) -> Unit
+    upNow: Int? = null, usual: Boolean = false, timer: Boolean = false, notes: Boolean = true,
+    puzzle: (Ui.() -> Unit)? = null, preview: ((Ring) -> Unit)? = null, onChange: (Ring) -> Unit
 ) {
     var r = if (chime) current.copy(fade = minOf(current.fade, ChimeService.MOST_FADE)) else current
     fun save(new: Ring) {
@@ -112,18 +113,6 @@ fun Ui.ringRows(
         if (RingTest.what == part) RingTest.stop() else test(part)
     }.also { if (RingTest.what == part) Testing.mark(it) }
     fun soundText() = soundWords(r)
-
-    // Only for one alarm; the settings new alarms start with have no words of their own.
-    if (notes && !chime && !usual && !timer) {
-        switch("Notes", r.notesOn) { set(r.copy(notesOn = it)) }
-        // The box and its button on one card, close together, so the button reads as part of the note.
-        if (r.notesOn) card(8) {
-            // Kept letter by letter without redrawing, so the keyboard stays.
-            field(r.notes, "Notes...", lines = true).addTextChangedListener(afterText { save(r.copy(notes = it)) })
-            switch("30 second note quiet button", r.notesHush) { set(r.copy(notesHush = it)) }
-            (box.getChildAt(box.childCount - 1).layoutParams as android.widget.LinearLayout.LayoutParams).topMargin = dp(2)
-        }
-    }
 
     expander("sound", if (usual) "Usual sound" else "Sound", soundText(), open, redraw) { shown ->
         slider("Volume", r.loudness, 10, 100, { save(r) }) {
@@ -214,7 +203,8 @@ fun Ui.ringRows(
         }
     }
 
-    echoRow(r, open, redraw) { set(r.copy(echo = it)) }
+    // How it is stopped comes after what it does.
+    testButton(RingTest.ALL, "Test sound, vibration, flashlight together")
 
     val snooze = if (r.snoozes > 0) "${r.snoozeMinutes} min \u00B7 up to ${r.snoozes} time" + (if (r.snoozes == 1) "" else "s") else "Off"
     if (timer) check("Countdown notification", r.countdown) { set(r.copy(countdown = it)) }
@@ -224,6 +214,7 @@ fun Ui.ringRows(
             askNumber("Snooze length (minutes)", r.snoozeMinutes, 1, 120, listOf(5, 9, 10, 15)) { set(r.copy(snoozeMinutes = it)) }
         }
     }
+    puzzle?.invoke(this)
 
     if (upNow != null) {
         val up = if (r.up >= 0) r.up else upNow
@@ -238,7 +229,9 @@ fun Ui.ringRows(
     // How long is picked on the alarm screen, when it rings.
     if (canAgain) switch("\"Not yet\" button when it rings", r.again > 0) { set(r.copy(again = if (it) 10 else 0)) }
 
-    testButton(RingTest.ALL, "Test sound, vibration, flashlight together")
+    // The extras.
+    if (notes && !timer) notesRow(r, open, redraw, usual, preview, { save(it) }) { set(it) }
+    echoRow(r, open, redraw) { set(r.copy(echo = it)) }
 }
 
 /** The phone shows a flashlight sign in its top row, which would jump in and out with every flash. */

@@ -201,7 +201,8 @@ class AlarmLogicTest {
         assertEquals("Mon, Wed", AlarmLogic.shortRepeat(a.copy(days = 0b0001010), utc))
         assertEquals("Tue", AlarmLogic.shortRepeat(a.copy(days = 0b0000100), utc))
         assertEquals("Weekends", AlarmLogic.shortRepeat(a.copy(days = 0b1000001), utc))
-        assertEquals("Custom", AlarmLogic.shortRepeat(a.copy(days = 0b0101010), utc))
+        assertEquals("Mon, Wed, Fri", AlarmLogic.shortRepeat(a.copy(days = 0b0101010), utc))
+        assertEquals("Custom", AlarmLogic.brief("Mon, Wed, Fri", "Mon, Wed, Fri"))
         assertEquals("Every day", AlarmLogic.shortRepeat(a, utc))
         assertEquals("Every Fri", AlarmLogic.shortRepeat(a.copy(repeatDays = 7), utc))
     }
