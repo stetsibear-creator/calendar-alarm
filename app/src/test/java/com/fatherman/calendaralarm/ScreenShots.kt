@@ -775,6 +775,8 @@ class ScreenShots {
             find(org.robolectric.shadows.ShadowDialog.getLatestDialog().window!!.decorView) { it.text.toString().endsWith(words) }!!.performClick()
             ShadowLooper.idleMainLooper()
         }
+        // It only turns once it is on the screen.
+        ShadowLooper.idleMainLooper()
         find(org.robolectric.shadows.ShadowDialog.getLatestDialog().window!!.decorView) { it.text.toString() == "Settings" }!!.let {
             var v: View = it
             while (!v.isClickable) v = v.parent as View
