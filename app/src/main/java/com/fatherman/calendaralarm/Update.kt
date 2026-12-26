@@ -9,8 +9,8 @@ import java.net.URL
 /** Asks GitHub which Clock is the newest, so the version at the top can tell when this one is behind. */
 object Update {
     private const val LATEST = "https://api.github.com/repos/stetsibear-creator/calendar-alarm/releases/latest"
-    /** The newest app file itself, so the phone's browser downloads it. */
-    const val DOWNLOAD = "https://github.com/stetsibear-creator/calendar-alarm/releases/download/latest/CalendarAlarm.apk"
+    /** The newest app file itself, its version in its name, so the phone's browser downloads it. */
+    fun download(build: Int) = "https://github.com/stetsibear-creator/calendar-alarm/releases/download/latest/Clock-v${build / 10}.${build % 10}.apk"
     private const val APART = 60_000L
     private var asked = 0L
 
@@ -28,6 +28,8 @@ object Update {
 
     // Its own file, which no backup holds: it says nothing about him.
     private fun prefs(ctx: Context) = Storage.ctx(ctx).getSharedPreferences("updates", Context.MODE_PRIVATE)
+
+    fun newest(ctx: Context) = prefs(ctx).getInt("latest", 0)
 
     @Suppress("DEPRECATION")
     fun text(ctx: Context) = label(info(ctx).versionCode, prefs(ctx).getInt("latest", 0))
