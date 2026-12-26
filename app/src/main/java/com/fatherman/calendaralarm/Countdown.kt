@@ -110,8 +110,8 @@ object Countdown {
         // Its own layout: Android's live notice allows none, so this is not one.
         val view = RemoteViews(ctx.packageName, R.layout.countdown)
         view.setTextViewText(R.id.count_time, left(next.fireAt - now))
-        view.setTextViewText(R.id.count_title, "until " + next.title)
-        view.setTextViewText(R.id.count_at, "Rings at " + ClockFormat("h:mm a").format(Date(next.fireAt)))
+        view.setTextViewText(R.id.count_title, next.title)
+        view.setTextViewText(R.id.count_at, ClockFormat("h:mm a").format(Date(next.fireAt)))
         if (colored) {
             val color = IconList.tints[IconList.color(Prefs(ctx).iconIndex.coerceIn(0, IconList.images.size - 1))]
             val ink = Theme.ink(color)
@@ -120,7 +120,7 @@ object Countdown {
         val b = Notification.Builder(ctx, CHANNEL)
             .appIcon(ctx)
             .setColorized(colored)
-            .setContentTitle(left(next.fireAt - now) + " until " + next.title)
+            .setContentTitle(left(next.fireAt - now) + "  " + next.title)
             .setCustomContentView(view)
             .setCustomBigContentView(view)
             .setContentIntent(open)

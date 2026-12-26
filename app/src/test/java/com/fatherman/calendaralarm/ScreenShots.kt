@@ -1385,7 +1385,7 @@ class ScreenShots {
         org.junit.Assert.assertTrue(CountdownService.running)
         val n = org.robolectric.Shadows.shadowOf(s.get()).lastForegroundNotification
         org.junit.Assert.assertTrue(n.extras.getBoolean(android.app.Notification.EXTRA_COLORIZED))
-        org.junit.Assert.assertEquals("02h 30m until Get in bed", n.extras.getCharSequence(android.app.Notification.EXTRA_TITLE).toString())
+        org.junit.Assert.assertEquals("02h 30m  Get in bed", n.extras.getCharSequence(android.app.Notification.EXTRA_TITLE).toString())
         // Nothing on the app's icon.
         org.junit.Assert.assertFalse(app.getSystemService(android.app.NotificationManager::class.java).getNotificationChannel(n.channelId).canShowBadge())
         org.junit.Assert.assertEquals("05h 08m", Countdown.left(5 * 3_600_000L + 7 * 60_000L + 30_000L))
@@ -1407,8 +1407,8 @@ class ScreenShots {
         box.setBackgroundColor(n.color)
         box.addView(made.createContentView().apply(app, box))
         for (name in listOf("WAKE UP NOW", "Get ready for bed")) box.addView(made.createContentView().apply(app, box).also {
-            it.findViewById<android.widget.TextView>(R.id.count_title).text = "until $name"
-            it.findViewById<android.widget.TextView>(R.id.count_at).text = "Rings at 12:38 AM"
+            it.findViewById<android.widget.TextView>(R.id.count_title).text = name
+            it.findViewById<android.widget.TextView>(R.id.count_at).text = "12:38 AM"
         })
         box.addView(made.createBigContentView().apply(app, box))
         save(box, "n_countdown", 900)

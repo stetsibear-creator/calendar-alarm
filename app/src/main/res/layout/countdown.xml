@@ -35,7 +35,8 @@
             android:gravity="center_vertical"
             android:includeFontPadding="false"
             android:maxLines="1"
-            android:textAppearance="@android:style/TextAppearance.Material.Notification" />
+            android:textAppearance="@android:style/TextAppearance.Material.Notification"
+            android:fontFamily="sans-serif-medium" />
 
         <TextView
             android:id="@+id/count_at"
