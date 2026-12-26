@@ -280,7 +280,10 @@ class AlarmActivity : Activity() {
             finish()
             return
         }
-        shownIds = list.map { it.id }.toTypedArray()
+        val ids = list.map { it.id }.toTypedArray()
+        // Another alarm starts as its kind does.
+        if (!ids.contentEquals(shownIds)) later = null
+        shownIds = ids
         val puzzle = AlarmLogic.puzzleFor(list)
         val reading = Reminders.forAlarms(this, list)
         val asksTomorrow = list.any { it.role == Planner.TOMORROW }
@@ -306,8 +309,8 @@ class AlarmActivity : Activity() {
         Fonts.dress(window.decorView)
     }
 
-    /** The six times under "Not yet" are shown. */
-    private var later = false
+    /** The six times under "Not yet" are shown. Until he taps it, they are for calendar alarms and not for his own. */
+    private var later: Boolean? = null
 
     /** "Not yet" opens six times to ring again in. The same for his own and for calendar alarms; each kind has its own times. */
     private fun notYet(list: List<Alarm>) {
@@ -316,23 +319,24 @@ class AlarmActivity : Activity() {
         val calendar = list.any { it.source == Alarm.SOURCE_CALENDAR }
         val own = stage == Stage.MAIN && list.any { Ring.of(it, usual).again > 0 }
         if (!calendar && !own) return
+        val isOpen = later ?: calendar
         val ui = Ui(this, middle, Theme.alarmBottom)
         val b = big(ui, "Not yet", false, 64) {
-            later = !later
+            later = !isOpen
             render()
         }
-        b.contentDescription = "Not yet, " + if (later) "close" else "open"
+        b.contentDescription = "Not yet, " + if (isOpen) "close" else "open"
         val at = middle.indexOfChild(b)
         val place = b.layoutParams
         middle.removeView(b)
         val both = android.widget.FrameLayout(this)
         both.addView(b, android.widget.FrameLayout.LayoutParams(-1, -1))
-        val arrow = Ui(this, middle, Theme.raised).arrow(later)
+        val arrow = Ui(this, middle, Theme.raised).arrow(isOpen)
         arrow.elevation = dp(8).toFloat()
         val size = arrow.layoutParams
         both.addView(arrow, android.widget.FrameLayout.LayoutParams(size?.width ?: -2, size?.height ?: -2, Gravity.CENTER_VERTICAL or Gravity.END).also { it.marginEnd = dp(28) })
         middle.addView(both, at, place)
-        if (!later) return
+        if (!isOpen) return
         val panel = LinearLayout(this)
         panel.orientation = LinearLayout.VERTICAL
         panel.background = Ui(this, middle).rounded(Theme.surface, 28).apply { setStroke(dp(3), Theme.thickLine) }
@@ -345,7 +349,6 @@ class AlarmActivity : Activity() {
             inner.row(*three.map { m ->
                 hoursText(m) to {
                     shownIds = ids
-                    later = false
                     if (calendar) send(AlarmService.ACTION_LATER, m)
                     if (own) send(AlarmService.ACTION_NOT_DONE, m)
                 }

@@ -152,9 +152,11 @@ class ScreenShots {
         ShadowLooper.idleMainLooper()
         org.junit.Assert.assertNotNull(find(screen.window.decorView) { t -> t.text.toString() == "Alarm 2/3" })
         save(screen.window.decorView, "q_fraction", 1660)
+        // Open from the start, and a tap closes it.
+        org.junit.Assert.assertNotNull(find(screen.window.decorView) { t -> t.text.toString() == "24 h" })
         find(screen.window.decorView) { t -> t.text.toString() == "Not yet" }!!.performClick()
         ShadowLooper.idleMainLooper()
-        org.junit.Assert.assertNotNull(find(screen.window.decorView) { t -> t.text.toString() == "24 h" })
+        org.junit.Assert.assertNull(find(screen.window.decorView) { t -> t.text.toString() == "24 h" })
         save(screen.window.decorView, "q_not_yet_calendar", 1660)
         // His own alarm looks the same, with its own times.
         AlarmStore(app).save(listOf(Alarm("rem:q@$now", Alarm.SOURCE_REMINDER, "Take out the trash", "Reminder", now, now, ringing = true, ringingSince = now, ring = Ring(again = 10))))
