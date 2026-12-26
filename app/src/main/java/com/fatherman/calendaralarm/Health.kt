@@ -25,11 +25,15 @@ object Health {
         CALENDAR_FOUND("Your calendar is on this phone", "Your calendar was not found"),
         SYNC("Account sync", "Account sync is off, so new calendar events will not arrive"),
         NEARBY("Nearby devices, for smooth light changes", "Smooth light changes are off"),
-        BLUETOOTH("Bluetooth, for smooth light changes", "Bluetooth is off, so lights can't fade")
+        BLUETOOTH("Bluetooth, for smooth light changes", "Bluetooth is off, so lights can't fade"),
+        CAMERA("Camera, for scanning codes", "Camera is off, so codes can't be scanned")
     }
 
     /** These only spoil the lights; no alarm depends on them. */
     val lights = setOf(Item.NEARBY, Item.BLUETOOTH)
+
+    /** No alarm stays silent because of these. */
+    val extras = lights + Item.CAMERA
 
     private fun hasBulbs(ctx: Context) = Prefs(ctx).goveeKey.isNotEmpty() && Govee.bulbs(ctx).isNotEmpty()
 
@@ -57,6 +61,7 @@ object Health {
                 ctx.checkSelfPermission(Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED
             Item.CALENDAR_FOUND -> calendarFound(ctx)
             Item.SYNC -> ContentResolver.getMasterSyncAutomatically()
+            Item.CAMERA -> Codes.allowed(ctx) || Codes.all(ctx).isEmpty()
             Item.NEARBY -> BulbLink.allowed(ctx) || !hasBulbs(ctx)
             // Without the permission that one comes first.
             Item.BLUETOOTH -> BulbLink.on(ctx) || !BulbLink.allowed(ctx) || !hasBulbs(ctx)

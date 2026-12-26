@@ -5,13 +5,21 @@ import android.widget.LinearLayout
 
 /** Picking a puzzle for an alarm, with its settings, its reminders and a button to try it. */
 
-private fun summary(ui: Ui, spec: String, lines: List<String>): String {
-    if (spec.isEmpty()) return if (lines.isEmpty()) "Off" else "Type reminders"
+private fun summary(ui: Ui, specs: String, lines: List<String>): String {
+    val all = Puzzles.split(specs)
+    if (all.isEmpty()) return if (lines.isEmpty()) "Off" else "Type reminders"
+    if (all.size > 2) return "${all.size} puzzles"
+    if (all.size == 2) return Puzzles.name(specs)
+    val spec = all[0]
     val n = Puzzles.repeats(spec)
     val how = when (Puzzles.type(spec)) {
         Puzzles.TYPE -> Reminders.resolve(Reminders.all(ui.act), lines).size.let {
             if (it == 0) "random one" else "$it reminder" + if (it == 1) "" else "s"
         }
+        Puzzles.SCAN -> Codes.all(ui.act).filter { it.id in Puzzles.codes(spec) }.let { c ->
+            if (c.size == 1) c[0].name else "${c.size} codes"
+        }
+        Puzzles.SHAKE -> "${Puzzles.shakes(spec)} times"
         else -> Puzzles.levels.first { it.first == Puzzles.level(spec) }.second.lowercase()
     }
     return Puzzles.name(spec) + " \u00B7 " + how + if (n > 1) " \u00B7 $n times" else ""
@@ -26,98 +34,215 @@ fun Ui.puzzleRow(
     quiet: Boolean, onQuiet: (Boolean) -> Unit, onChange: (String, List<String>) -> Unit
 ) = expander(
     "puzzle", "Puzzle to turn it off", summary(this, current, currentLines), open, redraw,
-    warn = if (!quiet && (current.isNotEmpty() || currentLines.isNotEmpty())) "Quiet button off" else ""
+    warn = when {
+        Puzzles.has(current, Puzzles.SCAN) && Codes.all(act).isEmpty() -> "No code added"
+        !quiet && (current.isNotEmpty() || currentLines.isNotEmpty()) -> "Quiet button off"
+        else -> ""
+    }
 ) {
-    val spec = current
     val lines = Reminders.resolve(Reminders.all(act), currentLines)
     fun set(new: String, texts: List<String> = lines) {
         // Turning a puzzle on turns the quiet button on with it.
-        if (spec.isEmpty() && new.isNotEmpty() && !quiet) onQuiet(true)
-        onChange(new, if (Puzzles.type(new) == Puzzles.TYPE) texts else emptyList())
+        if (current.isEmpty() && new.isNotEmpty() && !quiet) onQuiet(true)
+        onChange(new, if (Puzzles.has(new, Puzzles.TYPE)) texts else emptyList())
         redraw()
     }
-    chips(Puzzles.names, Puzzles.type(spec)) { if (it != Puzzles.type(spec)) set(it) }
-    if (spec.isEmpty()) {
-        // Reminders attached before they became a puzzle are still typed first.
-        if (lines.isNotEmpty()) wideButton(R.drawable.ic_trash, "${lines.size} reminders", "Remove the ${lines.size} reminders") { set("") }
-        return@expander
+    fun change(new: String, texts: List<String> = lines) = set(Puzzles.replace(current, new), texts)
+    val all = Puzzles.split(current)
+    for ((type, name) in Puzzles.names) {
+        val spec = all.firstOrNull { Puzzles.type(it) == type }
+        val place = if (spec != null && all.size > 1) "${all.indexOf(spec) + 1}. " else ""
+        check(place + name, spec != null) { on ->
+            val ticked = Puzzles.toggle(current, type, on)
+            // The codes there are now; one added later for another alarm does not count here.
+            set(if (on && type == Puzzles.SCAN) Puzzles.replace(ticked, Puzzles.scanSpec(Codes.all(act).map { it.id })) else ticked)
+        }
+        if (spec != null) innerCard {
+            when (type) {
+                Puzzles.TYPE -> typeOptions(spec, lines, redraw, ::change)
+                Puzzles.SCAN -> scanOptions(spec, redraw) { change(it) }
+                else -> options(spec) { change(it) }
+            }
+            wideButton(R.drawable.ic_play, "Test", "Test $name") { tryPuzzle(listOf(spec), lines) }
+        }
     }
+    // Reminders attached before they became a puzzle are still typed first.
+    if (lines.isNotEmpty() && !Puzzles.has(current, Puzzles.TYPE))
+        wideButton(R.drawable.ic_trash, "${lines.size} reminders", "Remove the ${lines.size} reminders") { set(current, emptyList()) }
+    if (all.isEmpty()) return@expander
+    if (all.size > 1) wideButton(R.drawable.ic_play, "Test all ${all.size}") { tryPuzzle(all, lines) }
+    switch("Quiet while I touch the screen", quiet) {
+        onQuiet(it)
+        redraw()
+    }
+}
+
+/** Difficulty and length of the ones that need nothing else. Also used for the backup of the scanning puzzle. */
+private fun Ui.options(spec: String, set: (String) -> Unit) {
     val type = Puzzles.type(spec)
     val level = Puzzles.level(spec)
     val times = Puzzles.repeats(spec)
-    if (type != Puzzles.TYPE) {
-        label("DIFFICULTY")
-        chips(Puzzles.levels, level) { set(Puzzles.with(spec, level = it)) }
+    label(if (type == Puzzles.SHAKE) "HOW HARD TO SHAKE" else "DIFFICULTY")
+    chips(Puzzles.levels, level) { set(Puzzles.with(spec, level = it)) }
+    if (type == Puzzles.SHAKE) {
+        setting("Number of shakes", Puzzles.shakes(spec).toString()) {
+            askNumber("Number of shakes", Puzzles.shakes(spec), 5, Puzzles.MOST_SHAKES, listOf(20, 30, 50, 100, 200)) { set(Puzzles.shakeSpec(level, it)) }
+        }
+        return
     }
     if (type == Puzzles.MATH) {
         label("TYPE OF MATH")
         chips(Puzzles.kinds, Puzzles.kind(spec)) { set(Puzzles.mathSpec(level, it, times)) }
         note("For example: " + Puzzles.math(spec).text)
     }
-    if (type == Puzzles.TYPE) {
-        val mode = Puzzles.mode(spec)
-        val percent = Puzzles.mistakes(spec)
-        label("DIFFICULTY (SPELLING MISTAKES ALLOWED)")
-        chips(Puzzles.mistakeChoices.map { it to "$it%" }, percent) { set(Puzzles.typeSpec(mode, it, times)) }
-        label("YOU TYPE")
-        chips(Puzzles.modes, mode) { set(Puzzles.typeSpec(it, percent, times)) }
-        label("REMINDERS TO TYPE")
-        for (l in lines) {
-            val r = hrow()
-            r.addView(label2("\u2022  " + l, 16f), LinearLayout.LayoutParams(0, -2, 1f))
-            r.addView(iconButton(R.drawable.ic_trash, "Remove " + l, Theme.dim) { set(spec, lines - l) },
-                LinearLayout.LayoutParams(dp(44), dp(44)))
-        }
-        val input = field(draft, "Type a reminder")
-        input.addTextChangedListener(afterText { draft = it })
-        row(
-            "Add to alarm" to {
-                val l = draft.trim()
-                if (Puzzles.normalize(l).isNotEmpty()) {
-                    draft = ""
-                    set(spec, if (l in lines) lines else lines + l)
-                }
-            },
-            "Save for later" to {
-                val l = draft.trim()
-                if (Puzzles.normalize(l).isNotEmpty()) {
-                    val all = Reminders.all(act)
-                    if (all.none { it.text == l }) Reminders.save(act, all + Reminder(Reminders.newId(), l))
-                    (act as? MainActivity)?.toast("Saved to the list")
-                    redraw()
-                }
-            }
-        )
-        label("SAVED")
-        savedReminders(redraw, onDoubleTap = { gone ->
-            Reminders.save(act, Reminders.all(act).filter { it.id != gone.id })
-            (act as? MainActivity)?.toast("Deleted")
-            redraw()
-        }) {
-            input.setText(it.text)
-            input.setSelection(input.text.length)
-        }
-    }
     stepper("Times to solve it", times, 1, Puzzles.MOST_REPEATS) { set(Puzzles.with(spec, repeats = it)) }
-    switch("Quiet while I touch the screen", quiet) {
-        onQuiet(it)
-        redraw()
-    }
-    wideButton(R.drawable.ic_play, "Test", "Test this puzzle") { tryPuzzle(spec, lines) }
 }
 
-/** The puzzle as the alarm will show it, without anything ringing. */
-private fun Ui.tryPuzzle(spec: String, lines: List<String>) {
+private fun Ui.typeOptions(spec: String, lines: List<String>, redraw: () -> Unit, set: (String, List<String>) -> Unit) {
+    val mode = Puzzles.mode(spec)
+    val percent = Puzzles.mistakes(spec)
+    val times = Puzzles.repeats(spec)
+    label("DIFFICULTY (SPELLING MISTAKES ALLOWED)")
+    chips(Puzzles.mistakeChoices.map { it to "$it%" }, percent) { set(Puzzles.typeSpec(mode, it, times), lines) }
+    label("YOU TYPE")
+    chips(Puzzles.modes, mode) { set(Puzzles.typeSpec(it, percent, times), lines) }
+    label("REMINDERS TO TYPE")
+    for (l in lines) {
+        val r = hrow()
+        r.addView(label2("\u2022  " + l, 16f), LinearLayout.LayoutParams(0, -2, 1f))
+        r.addView(iconButton(R.drawable.ic_trash, "Remove " + l, Theme.dim) { set(spec, lines - l) },
+            LinearLayout.LayoutParams(dp(44), dp(44)))
+    }
+    val input = field(draft, "Type a reminder")
+    input.addTextChangedListener(afterText { draft = it })
+    row(
+        "Add to alarm" to {
+            val l = draft.trim()
+            if (Puzzles.normalize(l).isNotEmpty()) {
+                draft = ""
+                set(spec, if (l in lines) lines else lines + l)
+            }
+        },
+        "Save for later" to {
+            val l = draft.trim()
+            if (Puzzles.normalize(l).isNotEmpty()) {
+                val all = Reminders.all(act)
+                if (all.none { it.text == l }) Reminders.save(act, all + Reminder(Reminders.newId(), l))
+                (act as? MainActivity)?.toast("Saved to the list")
+                redraw()
+            }
+        }
+    )
+    label("SAVED")
+    savedReminders(redraw, onDoubleTap = { gone ->
+        Reminders.save(act, Reminders.all(act).filter { it.id != gone.id })
+        (act as? MainActivity)?.toast("Deleted")
+        redraw()
+    }) {
+        input.setText(it.text)
+        input.setSelection(input.text.length)
+    }
+    stepper("Times to solve it", times, 1, Puzzles.MOST_REPEATS) { set(Puzzles.with(spec, repeats = it), lines) }
+}
+
+private fun Ui.scanOptions(spec: String, redraw: () -> Unit, set: (String) -> Unit) {
+    val saved = Codes.all(act)
+    val ticked = Codes.of(saved, spec).map { it.id }
+    val wait = Puzzles.wait(spec)
+    val backup = Puzzles.backup(spec)
+    if (saved.isNotEmpty()) label("ANY TICKED CODE TURNS IT OFF")
+    for (c in saved) {
+        val r = hrow(2)
+        val name = LinearLayout(act)
+        name.orientation = LinearLayout.VERTICAL
+        Ui(act, name, back).check(c.name, c.id in ticked) { on ->
+            val now = saved.map { it.id }.filter { if (it == c.id) on else it in ticked }
+            if (now.isEmpty()) {
+                (act as? MainActivity)?.toast("Tick at least one code")
+                redraw()
+            } else set(Puzzles.scanSpec(now, wait, backup))
+        }
+        r.addView(name, LinearLayout.LayoutParams(0, -2, 1f))
+        fun icon(res: Int, what: String, run: () -> Unit) = r.addView(iconButton(res, what + c.name, onClick = run),
+            LinearLayout.LayoutParams(dp(44), dp(44)).also { it.marginStart = dp(4); it.topMargin = dp(3) })
+        icon(R.drawable.ic_edit, "Rename ") {
+            askText("Name", c.name) { new ->
+                if (new.isNotBlank()) Codes.save(act, Codes.all(act).map { if (it.id == c.id) it.copy(name = new.trim()) else it })
+                redraw()
+            }
+        }
+        icon(R.drawable.ic_trash, "Delete ") {
+            confirm("Delete the code \"${c.name}\"? It goes from every alarm that uses it.", "Delete") {
+                Codes.save(act, Codes.all(act).filter { it.id != c.id })
+                redraw()
+            }
+        }
+    }
+    wideButton(R.drawable.ic_add, "Add a code") {
+        newCode { set(Puzzles.scanSpec((ticked + it.id).distinct(), wait, backup)) }
+    }
+    label("BACKUP PUZZLE IF YOU CAN'T SCAN")
+    chips(Puzzles.names.filter { it.first in Puzzles.backups }, Puzzles.type(backup)) {
+        if (it != Puzzles.type(backup)) set(Puzzles.scanSpec(Puzzles.codes(spec), wait, if (it == Puzzles.MEMORY) Puzzles.BACKUP else it))
+    }
+    options(backup) { set(Puzzles.scanSpec(Puzzles.codes(spec), wait, it)) }
+    stepper("\"Can't scan\" shows after (min)", wait, 1, Puzzles.MOST_WAIT) { set(Puzzles.scanSpec(Puzzles.codes(spec), it, backup)) }
+}
+
+/** Scans a code, asks for its name and saves it. */
+private fun Ui.newCode(done: (Code) -> Unit) {
+    val app = act as? MainActivity ?: return
+    app.withCamera {
+        var view: ScanView? = null
+        sheet("Scan the code to save") { d, _ ->
+            var found = false
+            val v = ScanView(act, { act.resources.displayMetrics.heightPixels * 55 / 100 }, { value ->
+                if (!found) {
+                    found = true
+                    view?.end()
+                    d.dismiss()
+                    val old = Codes.all(act).firstOrNull { Codes.same(it.value, value) }
+                    if (old != null) {
+                        app.toast("Already saved as " + old.name)
+                        done(old)
+                    } else askText("Name, like \"Toothpaste\"", "") { name ->
+                        val all = Codes.all(act)
+                        val new = Code(Codes.newId(), name.trim().ifEmpty { "Code ${all.size + 1}" }, value)
+                        Codes.save(act, all + new)
+                        done(new)
+                    }
+                }
+            }) { app.toast("The camera does not work right now") }
+            view = v
+            box.addView(v, LinearLayout.LayoutParams(-2, -2).also { it.gravity = Gravity.CENTER_HORIZONTAL; it.topMargin = dp(10) })
+            lightButton(this, v)
+            closeButton(d)
+        }.setOnDismissListener { view?.end() }
+    }
+}
+
+/** The puzzles as the alarm will show them, without anything ringing. */
+private fun Ui.tryPuzzle(specs: List<String>, lines: List<String>) {
     var views: PuzzleViews? = null
-    sheet("Try it") { d, _ ->
+    var at = 0
+    sheet("Try it") { d, redraw ->
         views?.stop()
+        if (specs.size > 1) label("PUZZLE ${at + 1} OF ${specs.size}").gravity = Gravity.CENTER
         val holder = LinearLayout(act)
         holder.orientation = LinearLayout.VERTICAL
         box.addView(holder, LinearLayout.LayoutParams(-1, -2))
         views = PuzzleViews(act, holder, Theme.surface) {
-            d.dismiss()
-            (act as? MainActivity)?.toast("Solved. This would turn the alarm off.")
-        }.also { it.show(spec, lines) }
+            if (at < specs.size - 1) {
+                at++
+                redraw()
+            } else {
+                d.dismiss()
+                (act as? MainActivity)?.toast("Solved. This would turn the alarm off.")
+            }
+        }.also {
+            if (at < specs.size - 1) it.lastLabel = "Next"
+            it.show(specs[at], lines)
+        }
         closeButton(d, "Close")
     }.setOnDismissListener { views?.stop() }
 }

@@ -1058,6 +1058,66 @@ class ScreenShots {
     }
 
     /** The largest and the smallest words, and the widest borders. */
+    /** Several puzzles on one alarm, shaking, scanning and its backup. */
+    @Test
+    @Config(sdk = [34], qualifiers = "w384dp-h832dp-xhdpi")
+    fun severalPuzzles() {
+        val app = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        Codes.save(app, listOf(Code("a", "Toothpaste", "036000291452"), Code("b", "Coffee machine", "x")))
+        org.robolectric.Shadows.shadowOf(app.application).grantPermissions(android.Manifest.permission.CAMERA)
+        fun row(spec: String, name: String) {
+            val page = android.widget.LinearLayout(app)
+            page.orientation = android.widget.LinearLayout.VERTICAL
+            page.setPadding(30, 30, 30, 30)
+            page.setBackgroundColor(Theme.surface)
+            Ui(app, page, Theme.surface).puzzleRow(spec, emptyList(), mutableSetOf("puzzle"), {}, true, {}) { _, _ -> }
+            Fonts.dress(page)
+            save(page, name, 4200)
+        }
+        row("", "d_puzzle_none")
+        row("math+shake+" + Puzzles.scanSpec(listOf("a")), "d_puzzle_three")
+        fun ring(spec: String, then: (AlarmActivity) -> Unit) {
+            val now = System.currentTimeMillis()
+            AlarmStore(app).save(listOf(Alarm("rem:r@$now", Alarm.SOURCE_REMINDER, "WAKE UP NOW", "Reminder", now, now, ringing = true, ringingSince = now, puzzle = spec)))
+            val a = Robolectric.buildActivity(AlarmActivity::class.java).setup().get()
+            ShadowLooper.idleMainLooper()
+            then(a)
+            a.finish()
+        }
+        fun AlarmActivity.tap(words: String): Boolean = (find(window.decorView) { it.text.startsWith(words) && it.hasOnClickListeners() }?.performClick() ?: false)
+            .also { ShadowLooper.idleMainLooper() }
+        val scan = Puzzles.scanSpec(listOf("a"))
+        ring("shake+$scan+math") { a ->
+            save(a.window.decorView, "d_ring_three", 1664)
+            org.junit.Assert.assertTrue(a.tap("Dismiss: 3 puzzles"))
+            save(a.window.decorView, "d_ring_shake", 1664)
+        }
+        ring(scan) { a ->
+            a.tap("Dismiss:")
+            // There is no camera here, so the way out is offered at once.
+            save(a.window.decorView, "d_ring_scan", 1664)
+            ShadowLooper.idleMainLooper(6, java.util.concurrent.TimeUnit.MINUTES)
+            save(a.window.decorView, "d_ring_cant", 1664)
+            org.junit.Assert.assertTrue(a.tap("Can't scan"))
+            save(a.window.decorView, "d_ring_sure", 1664)
+            org.junit.Assert.assertTrue(a.tap("Yes"))
+            save(a.window.decorView, "d_ring_backup", 1664)
+            org.junit.Assert.assertNotNull(find(a.window.decorView) { it.text.contains("of 4") })
+        }
+        // The next puzzle comes only after the first is solved.
+        ring("math:easy:add:1+tiles") { a ->
+            a.tap("Dismiss:")
+            org.junit.Assert.assertNotNull(find(a.window.decorView) { it.text.toString() == "Puzzle 1 of 2" })
+            val sum = find(a.window.decorView) { it.text.endsWith("= ?") }!!.text.split(' ')
+            for (c in (sum[0].toInt() + sum[2].toInt()).toString()) a.tap(c.toString())
+            find(a.window.decorView) { it.contentDescription == "Check answer" }!!.performClick()
+            ShadowLooper.idleMainLooper()
+            org.junit.Assert.assertNotNull(find(a.window.decorView) { it.text.toString() == "Puzzle 2 of 2" })
+            org.junit.Assert.assertTrue(AlarmStore(app).load().any { it.ringing })
+            save(a.window.decorView, "d_ring_second", 1664)
+        }
+    }
+
     @Test
     fun sizes() {
         val prefs = Prefs(org.robolectric.RuntimeEnvironment.getApplication())

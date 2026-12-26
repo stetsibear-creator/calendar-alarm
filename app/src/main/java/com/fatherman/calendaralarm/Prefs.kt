@@ -87,6 +87,15 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("askedCalendar", false)
         set(v) { sp.edit().putBoolean("askedCalendar", v).apply() }
 
+    var askedCamera: Boolean
+        get() = sp.getBoolean("askedCamera", false)
+        set(v) { sp.edit().putBoolean("askedCamera", v).apply() }
+
+    /** Barcodes and QR codes for the scanning puzzle (see Codes). */
+    var codesJson: String
+        get() = sp.getString("scanCodes", "") ?: ""
+        set(v) { sp.edit().putString("scanCodes", v).apply() }
+
     var askedNearby: Boolean
         get() = sp.getBoolean("askedNearby", false)
         set(v) { sp.edit().putBoolean("askedNearby", v).apply() }

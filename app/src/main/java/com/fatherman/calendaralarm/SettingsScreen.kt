@@ -51,7 +51,7 @@ class SettingsScreen(private val app: MainActivity) {
             good = if (problems.isEmpty()) "All Good" else "") {
             for (item in Health.Item.entries) {
                 // Not a permission: only there while it is off.
-                if (item == Health.Item.BLUETOOTH && item !in problems) continue
+                if ((item == Health.Item.BLUETOOTH || item == Health.Item.CAMERA) && item !in problems) continue
                 if (item !in problems) {
                     text("", Theme.good).text = pictured(R.drawable.ic_check, item.label, Theme.fit(Theme.good, back), 18)
                 } else {
@@ -367,6 +367,7 @@ class SettingsScreen(private val app: MainActivity) {
                         app.requestPermissions(arrayOf(Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_SCAN), MainActivity.REQ_NEARBY)
                     }
                 }
+            Health.Item.CAMERA -> app.withCamera { app.render() }
             Health.Item.SYNC -> open(Intent(Settings.ACTION_SYNC_SETTINGS))
             Health.Item.NOTIFICATIONS ->
                 if (Build.VERSION.SDK_INT >= 33 &&

@@ -35,6 +35,7 @@ class MainActivity : Activity() {
         const val REQ_CAL = 1
         const val REQ_NOTIF = 2
         const val REQ_NEARBY = 7
+        private const val REQ_CAMERA = 8
         private const val REQ_PICK = 3
         private const val REQ_CLIP = 5
         /** The bottom tabs, in the order they are shown and swiped through. */
@@ -892,6 +893,30 @@ class MainActivity : Activity() {
         problems = Health.problems(this)
         refreshAsync()
         render()
+        if (requestCode == REQ_CAMERA) {
+            if (Codes.allowed(this)) withCameraNow?.invoke()
+            withCameraNow = null
+        }
+    }
+
+    private var withCameraNow: (() -> Unit)? = null
+
+    /** Does [run] once the camera is allowed, and asks for that first if needed. */
+    fun withCamera(run: () -> Unit) {
+        val name = android.Manifest.permission.CAMERA
+        when {
+            Codes.allowed(this) -> run()
+            // After two refusals Android ignores the question, so only the settings page helps.
+            prefs.askedCamera && !shouldShowRequestPermissionRationale(name) -> {
+                startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
+                toast("Tap Permissions, then Camera, then Allow")
+            }
+            else -> {
+                prefs.askedCamera = true
+                withCameraNow = run
+                requestPermissions(arrayOf(name), REQ_CAMERA)
+            }
+        }
     }
 
     override fun onDestroy() {

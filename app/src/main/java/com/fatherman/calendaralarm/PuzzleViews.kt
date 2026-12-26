@@ -30,7 +30,22 @@ class PuzzleViews(
     private val ui = Ui(act, box, back)
     private val handler = Handler(Looper.getMainLooper())
 
-    fun stop() = handler.removeCallbacksAndMessages(null)
+    /** Lets go of the camera or the motion sensor. */
+    private var release: (() -> Unit)? = null
+
+    fun stop() {
+        handler.removeCallbacksAndMessages(null)
+        release?.invoke()
+        release = null
+    }
+
+    /** Which ringing this is, so leaving the screen does not start the wait for "Can't scan" again. */
+    var ringing = ""
+
+    private companion object {
+        var waitingFor = ""
+        var waitingSince = 0L
+    }
 
     /** Where the typing puzzle's finishing button lives, when the screen has its own place for it. */
     var gate: ((label: String, ready: Boolean, onTap: () -> Unit) -> Unit)? = null
@@ -39,11 +54,14 @@ class PuzzleViews(
 
     /** [spec] is the puzzle with its settings; [lines] are the reminders for the typing one. */
     fun show(spec: String, lines: List<String> = emptyList()) {
+        stop()
         box.removeAllViews()
         when (Puzzles.type(spec)) {
             Puzzles.MEMORY -> memory(spec)
             Puzzles.TILES -> tiles(spec)
             Puzzles.TYPE -> typing(spec, lines)
+            Puzzles.SHAKE -> shake(spec)
+            Puzzles.SCAN -> scan(spec)
             else -> math(spec)
         }
     }
@@ -287,6 +305,92 @@ class PuzzleViews(
         }
     }
 
+    private fun shake(spec: String) {
+        val sensors = act.getSystemService(android.hardware.SensorManager::class.java)
+        val sensor = sensors?.getDefaultSensor(android.hardware.Sensor.TYPE_ACCELEROMETER) ?: return math(Puzzles.MATH)
+        val total = Puzzles.shakes(spec)
+        var done = 0
+        title("Shake the phone")
+        val count = Ui(act, box, Theme.surface).text("$total", Theme.accent, 110f, true)
+        count.gravity = Gravity.CENTER
+        count.background = ui.outlined(Theme.surface, 28, fine = false)
+        count.setPadding(ui.dp(12), ui.dp(28), ui.dp(12), ui.dp(28))
+        val shaking = Puzzles.Shaking(Puzzles.force(spec))
+        val listener = object : android.hardware.SensorEventListener {
+            override fun onSensorChanged(e: android.hardware.SensorEvent) {
+                if (done >= total || !shaking.add(e.values[0], e.values[1], e.values[2], e.timestamp / 1_000_000)) return
+                done++
+                count.text = "${total - done}"
+                (act as? AlarmActivity)?.touched()
+                if (done == total) {
+                    stop()
+                    solved()
+                }
+            }
+
+            override fun onAccuracyChanged(s: android.hardware.Sensor?, accuracy: Int) {}
+        }
+        sensors.registerListener(listener, sensor, android.hardware.SensorManager.SENSOR_DELAY_GAME, handler)
+        release = { sensors.unregisterListener(listener) }
+    }
+
+    private fun scan(spec: String) {
+        val codes = Codes.of(Codes.all(act), spec)
+        val names = codes.joinToString(" or ") { it.name }
+        val ask = "Scan $names"
+        val head = title(ask)
+        var help: Button? = null
+        var camera: ScanView? = null
+        fun offer() {
+            if (help != null) return
+            help = ui.button("Can't scan") { unreachable(spec, names) }
+            // It has to make room.
+            camera?.requestLayout()
+        }
+        if (codes.isEmpty() || !Codes.allowed(act)) {
+            head.text = if (codes.isEmpty()) "No code added" else "$ask\nCamera is off"
+            return offer()
+        }
+        val key = "$ringing|$spec"
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (ringing.isEmpty() || waitingFor != key) {
+            waitingFor = key
+            waitingSince = now
+        }
+        val wrong = Runnable { head.text = ask }
+        var done = false
+        val v = ScanView(act, ::most, { found ->
+            if (!done) {
+                if (codes.any { Codes.same(it.value, found) }) {
+                    done = true
+                    stop()
+                    solved()
+                } else {
+                    head.text = "Wrong code"
+                    handler.removeCallbacks(wrong)
+                    handler.postDelayed(wrong, 1_500L)
+                }
+            }
+        }) {
+            head.text = "$ask\nCamera does not work"
+            offer()
+        }
+        camera = v
+        release = { v.end() }
+        place(v, -2)
+        lightButton(ui, v)
+        handler.postDelayed({ offer() }, (waitingSince + Puzzles.wait(spec) * 60_000L - now).coerceAtLeast(0L))
+    }
+
+    /** He has to say that he really can't get to it before the backup puzzle opens. */
+    private fun unreachable(spec: String, names: String) {
+        stop()
+        box.removeAllViews()
+        title(if (names.isEmpty()) "Use the backup puzzle?" else "Are you unable to reach $names?")
+        ui.button("Yes, use the backup puzzle", true) { show(Puzzles.backup(spec)) }
+        if (names.isNotEmpty()) ui.button("No, go back to scanning") { show(spec) }
+    }
+
     private fun typing(spec: String, lines: List<String>) {
         // The keyboard may not be available before the first unlock after a restart.
         if (!Storage.isUnlocked(act)) {
@@ -422,5 +526,14 @@ class PuzzleViews(
         override fun onPrepareActionMode(mode: ActionMode?, menu: Menu?) = false
         override fun onActionItemClicked(mode: ActionMode?, item: MenuItem?) = false
         override fun onDestroyActionMode(mode: ActionMode?) {}
+    }
+}
+
+/** Turns the phone's light on or off while scanning. */
+fun lightButton(ui: Ui, v: ScanView) {
+    var b: Button? = null
+    b = ui.button("Light on") {
+        v.lit = !v.lit
+        b?.text = if (v.lit) "Light off" else "Light on"
     }
 }

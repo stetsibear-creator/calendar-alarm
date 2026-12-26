@@ -2,21 +2,45 @@ package com.fatherman.calendaralarm
 
 import kotlin.random.Random
 
-/** The rules of the four puzzles. The screens are in PuzzleViews. */
+/** The rules of the puzzles. The screens are in PuzzleViews. */
 object Puzzles {
     const val MATH = "math"
     const val MEMORY = "memory"
     const val TILES = "tiles"
     const val TYPE = "type"
+    const val SHAKE = "shake"
+    const val SCAN = "scan"
 
-    val names = listOf("" to "None", MATH to "Math", MEMORY to "Memory pattern", TILES to "Sliding tiles", TYPE to "Type reminders")
+    val names = listOf(
+        MATH to "Math", MEMORY to "Memory pattern", TILES to "Sliding tiles", TYPE to "Type reminders",
+        SHAKE to "Shake phone", SCAN to "Scan barcode or QR code"
+    )
+
+    // ---------- several ----------
+
+    /** An alarm can have several puzzles, solved one after another: "math:easy:add:3+shake:medium:30". */
+    fun split(specs: String): List<String> = specs.split('+').filter { it.isNotEmpty() }
+    fun join(list: List<String>): String = list.joinToString("+")
+    fun has(specs: String, type: String) = split(specs).any { type(it) == type }
+
+    /** Ticks or unticks one kind. A new one is asked last. */
+    fun toggle(specs: String, type: String, on: Boolean): String =
+        join(split(specs).filter { type(it) != type } + if (on) listOf(type) else emptyList())
+
+    /** The settings of one of them changed. */
+    fun replace(specs: String, new: String): String = join(split(specs).map { if (type(it) == type(new)) new else it })
+
+    /** What an alarm asks, in order. [reading]: it has reminders, typed first if there is no typing puzzle for them. */
+    fun steps(specs: String, reading: Boolean): List<String> =
+        (if (reading && !has(specs, TYPE)) listOf(typeSpec(ENDS, 0)) else emptyList()) + split(specs)
 
     /** A saved puzzle choice is its type, then its settings: "math:easy:add", "type:all:10". */
     fun type(spec: String): String = spec.substringBefore(':')
 
     private fun part(spec: String, i: Int) = spec.split(':').getOrNull(i) ?: ""
 
-    fun name(spec: String): String = names.firstOrNull { it.first == type(spec) }?.second ?: "None"
+    fun name(specs: String): String =
+        split(specs).mapNotNull { s -> names.firstOrNull { it.first == type(s) }?.second }.joinToString(" + ").ifEmpty { "None" }
 
     val DEFAULT_SENTENCES = listOf(
         "I am awake and I am getting out of bed.",
@@ -37,6 +61,7 @@ object Puzzles {
 
     /** How many times in a row it has to be solved. */
     fun repeats(spec: String): Int {
+        if (type(spec) == SHAKE || type(spec) == SCAN) return 1
         val saved = when (type(spec)) { MATH, TYPE -> part(spec, 3); else -> part(spec, 2) }.toIntOrNull()
         return (saved ?: when (type(spec)) { MATH, MEMORY -> 3; else -> 1 }).coerceIn(1, MOST_REPEATS)
     }
@@ -46,6 +71,7 @@ object Puzzles {
         MATH -> mathSpec(level, kind(spec), repeats)
         TYPE -> typeSpec(mode(spec), mistakes(spec), repeats)
         MEMORY, TILES -> type(spec) + ":$level:$repeats"
+        SHAKE -> shakeSpec(level, shakes(spec))
         else -> spec
     }
 
@@ -104,6 +130,60 @@ object Puzzles {
             }
         }
     }
+
+    // ---------- shaking ----------
+
+    const val MOST_SHAKES = 500
+    fun shakes(spec: String): Int = part(spec, 2).toIntOrNull()?.coerceIn(5, MOST_SHAKES) ?: 30
+    fun shakeSpec(level: String, shakes: Int) = "$SHAKE:$level:$shakes"
+
+    /** How hard one shake has to be, in m/s2. Above what the phone's own vibration does. */
+    fun force(spec: String): Float = when (level(spec)) { "easy" -> 11f; "hard" -> 24f; else -> 16f }
+
+    /** Counts shakes out of what the motion sensor says. */
+    class Shaking(private val force: Float) {
+        private val rest = FloatArray(3)
+        private var known = false
+        private var ready = true
+        private var last = -1_000L
+
+        /** True if this was a new shake. */
+        fun add(x: Float, y: Float, z: Float, ms: Long): Boolean {
+            val now = floatArrayOf(x, y, z)
+            if (!known) {
+                now.copyInto(rest)
+                known = true
+                return false
+            }
+            var sum = 0f
+            for (i in 0..2) {
+                // What stays the same is only the pull of the earth.
+                rest[i] = rest[i] * 0.9f + now[i] * 0.1f
+                sum += (now[i] - rest[i]) * (now[i] - rest[i])
+            }
+            val size = kotlin.math.sqrt(sum)
+            if (size < force * 0.6f) ready = true
+            if (!ready || size < force || ms - last < 120) return false
+            ready = false
+            last = ms
+            return true
+        }
+    }
+
+    // ---------- scanning ----------
+
+    /** Asked when the code is out of reach: the memory pattern, hard, 4 times. */
+    const val BACKUP = "$MEMORY:hard:4"
+    const val MOST_WAIT = 60
+
+    /** Ids of the ticked codes, any one of which will do. */
+    fun codes(spec: String): List<String> = part(spec, 1).split(',').filter { it.isNotEmpty() }
+    /** Minutes until "Can't scan" shows up. */
+    fun wait(spec: String): Int = part(spec, 2).toIntOrNull()?.coerceIn(1, MOST_WAIT) ?: 5
+    fun backup(spec: String): String = part(spec, 3).replace('/', ':').takeIf { type(it) in backups } ?: BACKUP
+    val backups = listOf(MATH, MEMORY, TILES, SHAKE)
+    fun scanSpec(codes: List<String>, wait: Int = 5, backup: String = BACKUP) =
+        "$SCAN:${codes.joinToString(",")}:$wait:${backup.replace(':', '/')}"
 
     // ---------- typing ----------
 
