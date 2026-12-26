@@ -116,10 +116,12 @@ fun Ui.ringRows(
     // Only for one alarm; the settings new alarms start with have no words of their own.
     if (notes && !chime && !usual && !timer) {
         switch("Notes", r.notesOn) { set(r.copy(notesOn = it)) }
-        if (r.notesOn) {
+        // The box and its button on one card, close together, so the button reads as part of the note.
+        if (r.notesOn) card(8) {
             // Kept letter by letter without redrawing, so the keyboard stays.
             field(r.notes, "Notes...", lines = true).addTextChangedListener(afterText { save(r.copy(notes = it)) })
-            switch("30 second quiet button", r.notesHush) { set(r.copy(notesHush = it)) }
+            switch("30 second note quiet button", r.notesHush) { set(r.copy(notesHush = it)) }
+            (box.getChildAt(box.childCount - 1).layoutParams as android.widget.LinearLayout.LayoutParams).topMargin = dp(2)
         }
     }
 

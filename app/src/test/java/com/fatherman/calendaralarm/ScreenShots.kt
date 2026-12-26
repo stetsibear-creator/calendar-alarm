@@ -1456,6 +1456,21 @@ class ScreenShots {
         org.junit.Assert.assertTrue(p.isDefaultLook())
     }
 
+    /** An alarm's pop-up with its note box and the note's quiet button. */
+    @Test
+    @Config(sdk = [34], qualifiers = "w384dp-h832dp-xhdpi")
+    fun noteEditor() {
+        val app = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        val at = System.currentTimeMillis() + 3_600_000L
+        val ring = Prefs(app).alarmDefault.ring!!.copy(notesOn = true, notes = "Take the blue one with water", notesHush = true)
+        app.render()
+        ShadowLooper.idleMainLooper()
+        val blank = Ui(app, android.widget.LinearLayout(app))
+        AlarmsScreen(app).edit(blank, Alarm("rem:n@1", Alarm.SOURCE_REMINDER, "Pills", "Reminder", at, at, ring = ring))
+        ShadowLooper.idleMainLooper()
+        save(org.robolectric.shadows.ShadowDialog.getLatestDialog().window!!.decorView, "e_note", 2600)
+    }
+
     /** The countdown's notice is a colored one of a service, and goes when its alarms go. */
     @Test
     fun countdownNotice() {
