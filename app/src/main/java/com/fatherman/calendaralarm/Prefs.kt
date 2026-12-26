@@ -204,6 +204,11 @@ class Prefs(context: Context) {
         get() = (sp.getString("bulbLinks", "") ?: "").split('\n').filter { '=' in it }.associate { it.substringBefore('=') to it.substringAfter('=') }
         set(v) { sp.edit().putString("bulbLinks", v.entries.joinToString("\n") { it.key + "=" + it.value }).apply() }
 
+    /** Bulbs seen over Bluetooth, address to name, so they can be looked for while the screen is off. */
+    var bulbSeen: Map<String, String>
+        get() = (sp.getString("bulbSeen", "") ?: "").split('\n').filter { '=' in it }.associate { it.substringBefore('=') to it.substringAfter('=') }
+        set(v) { sp.edit().putString("bulbSeen", v.entries.joinToString("\n") { it.key + "=" + it.value }).apply() }
+
     /** The last scene set and when, as "id|time". */
     var lightsLast: String
         get() = sp.getString("lightsLast", "") ?: ""

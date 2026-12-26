@@ -78,4 +78,50 @@ object BulbWire {
     /** Its Bluetooth address is the last six parts of Govee's id. */
     fun address(device: String): String? =
         device.uppercase().split(':').takeIf { p -> p.size == 8 && p.all { it.matches(Regex("[0-9A-F]{2}")) } }?.drop(2)?.joinToString(":")
+
+    /** Some bulbs call over Bluetooth a few numbers away from the address in Govee's id. */
+    private const val CLOSE = 4L
+
+    private fun number(address: String) = address.replace(":", "").toLongOrNull(16)
+
+    /**
+     * Which seen bulb is which. [seen] is address to name, [known] is light to the address that worked before. In [Matches.sure]
+     * it is certain which is which. In [Matches.guessed] it is not, so it is only used for lights set the same, where it can't show.
+     */
+    fun pair(bulbs: List<Bulb>, seen: Map<String, String>, known: Map<String, String>): Matches {
+        val sure = LinkedHashMap<String, String>()
+        fun free() = seen.keys.filter { it !in sure.values }
+        for (b in bulbs) {
+            val wanted = address(b.device)
+            val tail = wanted?.replace(":", "")?.takeLast(4)
+            val hit = free().firstOrNull { it.equals(known[b.device], true) }
+                ?: free().firstOrNull { it.equals(wanted, true) }
+                ?: tail?.let { t -> free().firstOrNull { seen.getValue(it).let { n -> n.contains(b.sku, true) && n.endsWith(t, true) } } }
+            if (hit != null) sure[b.device] = hit
+        }
+        fun far(b: Bulb, a: String): Long {
+            val x = address(b.device)?.let { number(it) } ?: return Long.MAX_VALUE
+            val y = number(a) ?: return Long.MAX_VALUE
+            return if (seen.getValue(a).contains(b.sku, true)) Math.abs(x - y) else Long.MAX_VALUE
+        }
+        // The closest first, and only where no other light or bulb is just as close.
+        while (true) {
+            val rest = bulbs.filter { it.device !in sure }
+            val near = rest.flatMap { b -> free().map { Triple(b, it, far(b, it)) } }.filter { it.third <= CLOSE }
+            val best = near.minByOrNull { it.third } ?: break
+            if (near.count { it.third == best.third && (it.first.device == best.first.device || it.second == best.second) } > 1) break
+            sure[best.first.device] = best.second
+        }
+        val guessed = LinkedHashMap<String, String>()
+        for ((sku, rest) in bulbs.filter { it.device !in sure }.groupBy { it.sku }) {
+            val there = free().filter { seen.getValue(it).contains(sku, true) }.sorted()
+            val alike = rest.map { listOf(it.mode, it.color, it.kelvin, it.brightness) }.distinct().size == 1
+            if (alike && there.size == rest.size) rest.forEachIndexed { i, b -> guessed[b.device] = there[i] }
+        }
+        return Matches(sure, guessed)
+    }
+
+    data class Matches(val sure: Map<String, String>, val guessed: Map<String, String>) {
+        val all get() = sure + guessed
+    }
 }

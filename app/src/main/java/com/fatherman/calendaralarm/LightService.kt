@@ -184,7 +184,7 @@ class LightService : Service() {
      * not work.
      */
     private fun overBluetooth(
-        b: Bulb, seen: BluetoothDevice?, seconds: Int, begin: Long, giveUp: () -> Boolean, onReady: (BulbLink) -> Unit
+        b: Bulb, seen: BulbLink.Companion.Seen?, seconds: Int, begin: Long, giveUp: () -> Boolean, onReady: (BulbLink) -> Unit
     ): String {
         var link: BulbLink? = null
         var calls = 0
