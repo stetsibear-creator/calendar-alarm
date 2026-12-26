@@ -1108,7 +1108,7 @@ class ScreenShots {
         ring("math:easy:add:1+tiles") { a ->
             a.tap("Dismiss:")
             org.junit.Assert.assertNotNull(find(a.window.decorView) { it.text.toString() == "Puzzle 1 of 2" })
-            val sum = find(a.window.decorView) { it.text.endsWith("= ?") }!!.text.split(' ')
+            val sum = (find(a.window.decorView) { it.text.endsWith("= ?") } as android.widget.TextView).text.split(' ')
             for (c in (sum[0].toInt() + sum[2].toInt()).toString()) a.tap(c.toString())
             find(a.window.decorView) { it.contentDescription == "Check answer" }!!.performClick()
             ShadowLooper.idleMainLooper()
