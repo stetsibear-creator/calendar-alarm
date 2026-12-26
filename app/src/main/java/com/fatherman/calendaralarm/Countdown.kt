@@ -8,7 +8,6 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.os.SystemClock
 import android.widget.RemoteViews
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -18,43 +17,6 @@ import java.util.Locale
 object Countdown {
     private const val CHANNEL = "night_top"
     internal const val ID = 45
-    /** Notification.FLAG_PROMOTED_ONGOING, whose name is only in newer Android kits: the phone took it as a live one. */
-    private const val PINNED = 0x00040000
-
-    /**
-     * Whether the phone lets this be a live notice, which it keeps above all others. Samsung refuses that unless
-     * "Live notifications for all apps" is on. Null until tried.
-     */
-    @Volatile
-    private var live: Boolean? = null
-    private val hand by lazy { android.os.Handler(android.os.Looper.getMainLooper()) }
-
-    private fun tryLive() = android.os.Build.VERSION.SDK_INT >= 36 && live != false
-
-    /** He may have changed that switch since. */
-    fun retry(ctx: Context) {
-        if (live != false || android.os.Build.VERSION.SDK_INT < 36) return
-        live = null
-        update(ctx)
-    }
-
-    /** Looks at what the phone made of it. Refused, it gets his own layout back. */
-    internal fun check(ctx: Context) {
-        if (!tryLive()) return
-        val app = ctx.applicationContext
-        hand.removeCallbacksAndMessages(null)
-        hand.postDelayed({
-            try {
-                val sent = app.getSystemService(NotificationManager::class.java).activeNotifications
-                    .firstOrNull { it.id == ID && it.tag == null }?.notification
-                if (sent != null) {
-                    live = sent.flags and PINNED != 0
-                    if (live == false) update(app)
-                }
-            } catch (_: Throwable) {
-            }
-        }, 800L)
-    }
 
     /** The alarm to count down to: the first one still to come, of the first night, that is of a kind he picked. */
     internal fun next(alarms: List<Alarm>, now: Long, kinds: (String) -> Set<String>): Alarm? {
@@ -79,9 +41,7 @@ object Countdown {
                 ctx.getSystemService(NotificationManager::class.java).cancel(ID)
             } else if (CountdownService.running) {
                 ctx.getSystemService(NotificationManager::class.java).notify(ID, n)
-                check(ctx)
-            }
-            else show(ctx)
+            } else show(ctx)
         } catch (_: Throwable) {
         }
     }
@@ -143,13 +103,15 @@ object Countdown {
         val open = PendingIntent.getActivity(
             ctx, 0, Intent(ctx, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
-        if (colored && tryLive()) return pinned(ctx, next, now, open, again)
-        // Its own layout, so the ticking time can be the big line.
+        // Without the service nobody else sends it again each minute, and its time would stand still.
+        if (!colored) am.set(AlarmManager.RTC, now + 60_200L - now % 60_000L, PendingIntent.getBroadcast(
+            ctx, 46, Intent(ctx, CountdownReceiver::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        ))
+        // Its own layout: Android's live notice allows none, so this is not one.
         val view = RemoteViews(ctx.packageName, R.layout.countdown)
-        view.setTextViewText(R.id.count_title, "Time left until " + next.title)
-        view.setChronometerCountDown(R.id.count_time, true)
-        view.setChronometer(R.id.count_time, SystemClock.elapsedRealtime() + (next.fireAt - now), null, true)
-        view.setTextViewText(R.id.count_at, "(rings at " + ClockFormat("h:mm a").format(Date(next.fireAt)) + ")")
+        view.setTextViewText(R.id.count_time, left(next.fireAt - now))
+        view.setTextViewText(R.id.count_title, "until " + next.title)
+        view.setTextViewText(R.id.count_at, "Rings at " + ClockFormat("h:mm a").format(Date(next.fireAt)))
         if (colored) {
             val color = IconList.tints[IconList.color(Prefs(ctx).iconIndex.coerceIn(0, IconList.images.size - 1))]
             val ink = Theme.ink(color)
@@ -158,10 +120,9 @@ object Countdown {
         return Notification.Builder(ctx, CHANNEL)
             .appIcon(ctx)
             .setColorized(colored)
-            .setContentTitle("Time left until " + next.title)
-            .setStyle(Notification.DecoratedCustomViewStyle())
+            .setContentTitle(left(next.fireAt - now) + " until " + next.title)
+            // No style and no big one: those get a row with the app's name on top, and the time would not be in the middle.
             .setCustomContentView(view)
-            .setCustomBigContentView(view)
             .setContentIntent(open)
             // The newest stands highest among its kind, and this one is sent again and again.
             .setWhen(now)
@@ -180,27 +141,10 @@ object Countdown {
     /** Important enough for the top, but it never pops up: only a group's summary may, and there is none. */
     private fun Notification.Builder.quiet() = setGroup("night").setGroupAlertBehavior(Notification.GROUP_ALERT_SUMMARY)
 
-    /** What Android asks of a live notice: no layout or background of its own. Its minutes are right because it is sent again and again. */
-    private fun pinned(ctx: Context, next: Alarm, now: Long, open: PendingIntent, again: PendingIntent): Notification {
-        val minutes = ((next.fireAt - now + 59_999L) / 60_000L).toInt()
-        return Notification.Builder(ctx, CHANNEL)
-            .appIcon(ctx)
-            .setContentTitle(hoursText(minutes) + " until " + next.title)
-            .setContentText("Rings at " + ClockFormat("h:mm a").format(Date(next.fireAt)))
-            .setContentIntent(open)
-            .setWhen(next.fireAt)
-            .setShowWhen(true)
-            .setUsesChronometer(true)
-            .setChronometerCountDown(true)
-            .quiet()
-            .setOngoing(true)
-            .setOnlyAlertOnce(true)
-            .setVisibility(Notification.VISIBILITY_PUBLIC)
-            .setDeleteIntent(again)
-            .setTimeoutAfter(next.fireAt - now)
-            .addExtras(android.os.Bundle().also { it.putBoolean("android.requestPromotedOngoing", true) })
-            .apply { if (android.os.Build.VERSION.SDK_INT >= 31) setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE) }
-            .build()
+    /** "05h 08m", a begun minute counted in full. */
+    internal fun left(ms: Long): String {
+        val m = maxOf(0L, (ms + 59_999L) / 60_000L)
+        return String.format(Locale.US, "%02dh %02dm", m / 60, m % 60)
     }
 }
 
@@ -253,7 +197,6 @@ class CountdownService : android.app.Service() {
                 startForeground(Countdown.ID, shown, android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SYSTEM_EXEMPTED)
             else startForeground(Countdown.ID, shown)
             running = true
-            if (n != null) Countdown.check(this)
         } catch (t: Throwable) {
             AlarmLog.add(this, "Countdown not kept at the top: " + t.javaClass.simpleName)
             try {

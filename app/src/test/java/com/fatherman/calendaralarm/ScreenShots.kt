@@ -1385,14 +1385,23 @@ class ScreenShots {
         org.junit.Assert.assertTrue(CountdownService.running)
         val n = org.robolectric.Shadows.shadowOf(s.get()).lastForegroundNotification
         org.junit.Assert.assertTrue(n.extras.getBoolean(android.app.Notification.EXTRA_COLORIZED))
-        org.junit.Assert.assertEquals("Time left until Get in bed", n.extras.getCharSequence(android.app.Notification.EXTRA_TITLE).toString())
+        org.junit.Assert.assertEquals("02h 30m until Get in bed", n.extras.getCharSequence(android.app.Notification.EXTRA_TITLE).toString())
         // Nothing on the app's icon.
         org.junit.Assert.assertFalse(app.getSystemService(android.app.NotificationManager::class.java).getNotificationChannel(n.channelId).canShowBadge())
-        val box = android.widget.FrameLayout(app)
+        org.junit.Assert.assertEquals("05h 08m", Countdown.left(5 * 3_600_000L + 7 * 60_000L + 30_000L))
+        org.junit.Assert.assertEquals("00h 01m", Countdown.left(900L))
+        // As Android puts it together, closed; opened it has no other look.
+        val made = android.app.Notification.Builder.recoverBuilder(app, n)
+        org.junit.Assert.assertNull(made.createBigContentView())
+        val box = android.widget.LinearLayout(app)
+        box.orientation = android.widget.LinearLayout.VERTICAL
         box.setBackgroundColor(n.color)
-        @Suppress("DEPRECATION")
-        box.addView(n.contentView.apply(app, box))
-        save(box, "n_countdown", 200)
+        box.addView(made.createContentView().apply(app, box))
+        for (name in listOf("WAKE UP NOW", "Get ready for bed")) box.addView(made.createContentView().apply(app, box).also {
+            it.findViewById<android.widget.TextView>(R.id.count_title).text = "until $name"
+            it.findViewById<android.widget.TextView>(R.id.count_at).text = "Rings at 12:38 AM"
+        })
+        save(box, "n_countdown", 600)
         AlarmStore(app).save(emptyList())
         org.junit.Assert.assertEquals(android.app.Service.START_NOT_STICKY, s.get().onStartCommand(null, 0, 2))
         s.destroy()

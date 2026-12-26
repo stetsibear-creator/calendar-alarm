@@ -388,7 +388,7 @@ class MainActivity : Activity() {
             @Suppress("UnspecifiedRegisterReceiverFlag")
             registerReceiver(changed, rang)
         }
-        Countdown.retry(this)
+        Countdown.update(this)
     }
 
     override fun onStop() {
