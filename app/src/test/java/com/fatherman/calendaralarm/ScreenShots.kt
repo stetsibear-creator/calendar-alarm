@@ -1642,4 +1642,15 @@ class ScreenShots {
         ui.sheet("Change alarm") { _, redraw -> ringRows(r, hashSetOf("sound", "soundRandom"), redraw) {} }
         dialog("c_random_sound", 3000)
     }
+
+    /** The top of the screen when a newer Clock is out. */
+    @Test
+    fun oldVersion() {
+        val app = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        Storage.ctx(app).getSharedPreferences("updates", android.content.Context.MODE_PRIVATE).edit().putInt("latest", 999).commit()
+        app.problems = listOf(Health.Item.CAMERA)
+        app.show(MainActivity.STOPWATCH)
+        ShadowLooper.idleMainLooper()
+        save(app.window.decorView, "c_old_version", 900)
+    }
 }

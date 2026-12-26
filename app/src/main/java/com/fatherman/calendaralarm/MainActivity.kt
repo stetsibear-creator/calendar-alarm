@@ -413,6 +413,7 @@ class MainActivity : Activity() {
         front = true
         openedOther = false
         problems = Health.problems(this)
+        Update.check(this) { runOnUiThread { if (!isDestroyed) renderSoon() } }
         // However he gets here, a ringing alarm comes first.
         if (AlarmEngine.ringing(this).isNotEmpty()) startActivity(Intent(this, AlarmActivity::class.java))
         render()
@@ -564,7 +565,7 @@ class MainActivity : Activity() {
         title.background = ui.rounded(Theme.glass(Theme.ink(Theme.ink(Theme.page))), 16)
         title.setPadding(ui.dp(14), ui.dp(2), ui.dp(16), ui.dp(4))
         r.addView(title, LinearLayout.LayoutParams(-2, -2))
-        val version = ui.label2("v " + packageManager.getPackageInfo(packageName, 0).versionName, 12f, Theme.dim)
+        val version = ui.label2(Update.text(this), 12f, Theme.dim)
         version.background = ui.rounded(Theme.glass(Theme.ink(Theme.ink(Theme.page))), 10)
         version.setPadding(ui.dp(6), ui.dp(1), ui.dp(6), ui.dp(2))
         r.addView(version, LinearLayout.LayoutParams(-2, -2).also { it.marginStart = ui.dp(6) })
