@@ -726,6 +726,22 @@ class ScreenShots {
         }
     }
 
+    /** An alarm with notes rings: the words and the quiet button under them. */
+    @Test
+    fun notesWhileRinging() {
+        val app = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        val now = System.currentTimeMillis()
+        val ring = Ring(notesOn = true, notes = "Razor is in the top drawer.\nCharge it after.", notesHush = true)
+        AlarmStore(app).save(listOf(Alarm("rem:n@$now", Alarm.SOURCE_REMINDER, "Trim body", "Reminder", now, now, ringing = true, ringingSince = now, ring = ring)))
+        val a = Robolectric.buildActivity(AlarmActivity::class.java).setup().get()
+        ShadowLooper.idleMainLooper()
+        org.junit.Assert.assertNotNull(find(a.window.decorView) { it.text.toString() == "Quiet 30 s" })
+        save(a.window.decorView, "n_ring", 2200)
+        org.junit.Assert.assertEquals(ring, RingJson.read(RingJson.write(ring)))
+        org.junit.Assert.assertEquals(ring.notes, ring.given(Ring(), chime = false, again = true, up = true).notes)
+        a.finish()
+    }
+
     /** "Set alarm reminder" beside an ordinary alarm, its pop-up, and what only some alarms have. */
     @Test
     fun reminderLikeTheOthers() {

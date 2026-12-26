@@ -51,6 +51,7 @@ class AlarmActivity : Activity() {
     private var left = 0
     private lateinit var bottom: LinearLayout
     private var quietBox: CheckBox? = null
+    private var noteButton: Button? = null
     private var shownPuzzle: String? = null
     /** Which of its puzzles is being solved. */
     private var step = 0
@@ -243,7 +244,9 @@ class AlarmActivity : Activity() {
                 it.isEnabled = left <= 0
                 it.text = "Quiet for " + (if (left > 0) left else Prefs(this@AlarmActivity).quietSeconds) + " seconds"
             }
-            if (left > 0) handler.postDelayed(this, 500L)
+            val note = (AlarmService.noteUntil - android.os.SystemClock.elapsedRealtime() + 999) / 1000
+            noteButton?.text = "Quiet " + (if (note > 0) note else AlarmService.NOTE_SECONDS) + " s"
+            if (left > 0 || note > 0) handler.postDelayed(this, 250L)
         }
     }
 
@@ -306,10 +309,36 @@ class AlarmActivity : Activity() {
             if (stage != Stage.PUZZLE) return
         } else {
             middle.removeAllViews()
+            notes(list)
             notYet(list)
         }
         footer(list, locked, asksTomorrow)
         Fonts.dress(window.decorView)
+    }
+
+    /** The notes of what rings, and under them on the left the button for 30 seconds of quiet. */
+    private fun notes(list: List<Alarm>) {
+        noteButton = null
+        val usual = Prefs(this).usualRing()
+        val written = list.map { Ring.of(it, usual) }.filter { it.notesOn && it.notes.isNotBlank() }
+        if (written.isEmpty()) return
+        val box = LinearLayout(this)
+        box.orientation = LinearLayout.VERTICAL
+        box.background = Ui(this, middle).rounded(Theme.surface, 20).apply { setStroke(dp(3), Theme.thickLine) }
+        box.setPadding(dp(16), dp(12), dp(16), dp(12))
+        middle.addView(box, LinearLayout.LayoutParams(-1, -2).also { it.bottomMargin = dp(8) })
+        val inner = Ui(this, box, Theme.surface)
+        inner.text(written.map { it.notes.trim() }.distinct().joinToString("\n\n"), Theme.text, 20f)
+        if (written.none { it.notesHush }) return
+        val row = LinearLayout(this)
+        middle.addView(row, LinearLayout.LayoutParams(-1, -2).also { it.bottomMargin = dp(8) })
+        val b = Ui(this, row, Theme.alarmBottom).button("", false) {
+            AlarmService.noteQuiet()
+            countdown.run()
+        }
+        b.layoutParams = LinearLayout.LayoutParams(dp(150), dp(52))
+        noteButton = b
+        countdown.run()
     }
 
     /** The six times under "Not yet" are shown. Until he taps it, they are for calendar alarms and not for his own. */

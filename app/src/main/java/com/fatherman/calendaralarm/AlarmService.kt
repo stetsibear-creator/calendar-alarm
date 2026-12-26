@@ -54,6 +54,15 @@ class AlarmService : Service() {
             live?.hush()
         }
 
+        const val NOTE_SECONDS = 30
+        /** When the quiet spell of the button under the notes ends (elapsedRealtime). */
+        var noteUntil = 0L
+
+        /** The button under the notes: 30 seconds again from now, however often it is pressed. */
+        fun noteQuiet() {
+            live?.hush(NOTE_SECONDS)
+        }
+
         /** Ends the quiet spell at once. */
         fun loudNow() {
             live?.unhush()
@@ -199,17 +208,19 @@ class AlarmService : Service() {
     private fun unhush() {
         if (sound == null) return
         quietUntil = 0L
+        noteUntil = 0L
         sound?.quiet(0)
         handler.removeCallbacks(buzzAgain)
         buzzAgain.run()
     }
 
-    private fun hush() {
+    /** [again] is for the button under the notes, which starts the time over. */
+    private fun hush(again: Int = 0) {
         val s = sound ?: return
         val now = android.os.SystemClock.elapsedRealtime()
         // A quiet spell is never made longer while it is running.
-        if (now < quietUntil) return
-        val seconds = Prefs(this).quietSeconds
+        if (again == 0 && now < quietUntil) return
+        val seconds = if (again > 0) again else Prefs(this).quietSeconds
         s.quiet(seconds)
         if (now >= quietUntil) {
             Buzz.stop(this)
@@ -217,6 +228,7 @@ class AlarmService : Service() {
             AlarmLog.add(this, "QUIET $seconds s")
         }
         quietUntil = now + seconds * 1000L
+        if (again > 0) noteUntil = quietUntil
         handler.removeCallbacks(buzzAgain)
         handler.postDelayed(buzzAgain, seconds * 1000L)
     }
@@ -335,6 +347,7 @@ class AlarmService : Service() {
     private fun hushOutput() {
         handler.removeCallbacksAndMessages(null)
         quietUntil = 0L
+        noteUntil = 0L
         sound?.stop()
         sound = null
         Buzz.stop(this)

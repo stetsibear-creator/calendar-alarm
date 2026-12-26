@@ -83,7 +83,7 @@ private fun fadeText(seconds: Int) = Counting.countdown(seconds * 1000L)
  */
 fun Ui.ringRows(
     current: Ring, open: MutableSet<String>, redraw: () -> Unit, canAgain: Boolean = false, chime: Boolean = false,
-    upNow: Int? = null, usual: Boolean = false, timer: Boolean = false, onChange: (Ring) -> Unit
+    upNow: Int? = null, usual: Boolean = false, timer: Boolean = false, notes: Boolean = true, onChange: (Ring) -> Unit
 ) {
     var r = if (chime) current.copy(fade = minOf(current.fade, ChimeService.MOST_FADE)) else current
     fun save(new: Ring) {
@@ -112,6 +112,16 @@ fun Ui.ringRows(
         if (RingTest.what == part) RingTest.stop() else test(part)
     }.also { if (RingTest.what == part) Testing.mark(it) }
     fun soundText() = soundWords(r)
+
+    // Only for one alarm; the settings new alarms start with have no words of their own.
+    if (notes && !chime && !usual && !timer) {
+        switch("Notes", r.notesOn) { set(r.copy(notesOn = it)) }
+        if (r.notesOn) {
+            // Kept letter by letter without redrawing, so the keyboard stays.
+            field(r.notes, "Notes...", lines = true).addTextChangedListener(afterText { save(r.copy(notes = it)) })
+            switch("30 second quiet button", r.notesHush) { set(r.copy(notesHush = it)) }
+        }
+    }
 
     expander("sound", if (usual) "Usual sound" else "Sound", soundText(), open, redraw) { shown ->
         slider("Volume", r.loudness, 10, 100, { save(r) }) {

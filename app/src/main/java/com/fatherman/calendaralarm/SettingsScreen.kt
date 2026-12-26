@@ -290,7 +290,7 @@ class SettingsScreen(private val app: MainActivity) {
             if ((app.calendarDraft == null) != same) app.renderSoon()
         }
         val n = now()
-        ringRows(n.ring!!, app.calendarRows, app::render) { put(now().copy(ring = it)) }
+        ringRows(n.ring!!, app.calendarRows, app::render, notes = false) { put(now().copy(ring = it)) }
         puzzleRow(n.puzzle, n.read, app.calendarRows, app::render, n.ring.quiet, { q -> put(now().copy(ring = now().ring!!.copy(quiet = q))) }) { p, r ->
             put(now().copy(puzzle = p, read = r))
         }

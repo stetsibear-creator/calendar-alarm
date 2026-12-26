@@ -61,7 +61,12 @@ data class Ring(
     /** Only for timers: a countdown in the notifications while it runs. */
     val countdown: Boolean = true,
     /** Vibration speed in percent: at 200 its buzzes and pauses are half as long. */
-    val pace: Int = 100
+    val pace: Int = 100,
+    /** Words of his own on the ringing screen, only while [notesOn]. */
+    val notesOn: Boolean = false,
+    val notes: String = "",
+    /** A button under the notes that keeps it quiet for 30 seconds. */
+    val notesHush: Boolean = false
 ) {
     companion object {
         const val PULSE = "pulse"
@@ -125,7 +130,10 @@ data class Ring(
      */
     fun given(o: Ring, chime: Boolean, again: Boolean, up: Boolean): Ring =
         if (chime) copy(sound = o.sound, loudness = o.loudness, fade = o.fade, vibrate = o.vibrate, power = o.power, pace = o.pace, strobe = o.strobe, flash = o.flash)
-        else o.copy(again = if (again) o.again else this.again, up = if (up) o.up else this.up)
+        else o.copy(again = if (again) o.again else this.again, up = if (up) o.up else this.up).let {
+            // Copied settings without notes never wipe the notes written here.
+            if (o.notesOn) it else it.copy(notesOn = notesOn, notes = notes, notesHush = notesHush)
+        }
 
     /** Everything that is heard, felt or seen from [o]; snoozing stays as it is here. */
     fun withOutputOf(o: Ring) = copy(
