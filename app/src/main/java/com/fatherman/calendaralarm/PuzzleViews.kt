@@ -359,7 +359,8 @@ class PuzzleViews(
         }
         val wrong = Runnable { head.text = ask }
         var done = false
-        val v = ScanView(act, ::most, { found ->
+        val edge = scanFrame(ui)
+        val v = ScanView(act, { most(edge) - 2 * edge.paddingTop }, { found ->
             if (!done) {
                 if (codes.any { Codes.same(it.value, found) }) {
                     done = true
@@ -377,7 +378,8 @@ class PuzzleViews(
         }
         camera = v
         release = { v.end() }
-        place(v, -2)
+        edge.addView(v)
+        place(edge, -2)
         lightButton(ui, v)
         handler.postDelayed({ offer() }, (waitingSince + Puzzles.wait(spec) * 60_000L - now).coerceAtLeast(0L))
     }
@@ -527,6 +529,13 @@ class PuzzleViews(
         override fun onActionItemClicked(mode: ActionMode?, item: MenuItem?) = false
         override fun onDestroyActionMode(mode: ActionMode?) {}
     }
+}
+
+/** The border round what the camera sees. */
+fun scanFrame(ui: Ui) = android.widget.FrameLayout(ui.act).also {
+    it.background = ui.outlined(Theme.surface, 28, fine = false)
+    val p = ui.dp(10)
+    it.setPadding(p, p, p, p)
 }
 
 /** Turns the phone's light on or off while scanning. */

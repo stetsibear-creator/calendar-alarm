@@ -1087,6 +1087,8 @@ class ScreenShots {
         fun AlarmActivity.tap(words: String): Boolean = (find(window.decorView) { it.text.startsWith(words) && it.hasOnClickListeners() }?.performClick() ?: false)
             .also { ShadowLooper.idleMainLooper() }
         val scan = Puzzles.scanSpec(listOf("a"))
+        org.robolectric.Shadows.shadowOf(app.getSystemService(android.hardware.SensorManager::class.java))
+            .addSensor(org.robolectric.shadows.ShadowSensor.newInstance(android.hardware.Sensor.TYPE_ACCELEROMETER))
         ring("shake+$scan+math") { a ->
             save(a.window.decorView, "d_ring_three", 1664)
             org.junit.Assert.assertTrue(a.tap("Dismiss: 3 puzzles"))
@@ -1094,8 +1096,8 @@ class ScreenShots {
         }
         ring(scan) { a ->
             a.tap("Dismiss:")
-            // There is no camera here, so the way out is offered at once.
             save(a.window.decorView, "d_ring_scan", 1664)
+            org.junit.Assert.assertNull(find(a.window.decorView) { it.text.startsWith("Can't scan") })
             ShadowLooper.idleMainLooper(6, java.util.concurrent.TimeUnit.MINUTES)
             save(a.window.decorView, "d_ring_cant", 1664)
             org.junit.Assert.assertTrue(a.tap("Can't scan"))

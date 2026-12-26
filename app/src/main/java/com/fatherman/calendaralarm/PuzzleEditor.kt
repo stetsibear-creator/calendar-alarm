@@ -214,7 +214,9 @@ private fun Ui.newCode(done: (Code) -> Unit) {
                 }
             }) { app.toast("The camera does not work right now") }
             view = v
-            box.addView(v, LinearLayout.LayoutParams(-2, -2).also { it.gravity = Gravity.CENTER_HORIZONTAL; it.topMargin = dp(10) })
+            val edge = scanFrame(this)
+            edge.addView(v)
+            box.addView(edge, LinearLayout.LayoutParams(-2, -2).also { it.gravity = Gravity.CENTER_HORIZONTAL; it.topMargin = dp(10) })
             lightButton(this, v)
             closeButton(d)
         }.setOnDismissListener { view?.end() }
