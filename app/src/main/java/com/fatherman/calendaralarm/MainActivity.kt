@@ -38,6 +38,8 @@ class MainActivity : Activity() {
         private const val REQ_CAMERA = 8
         private const val REQ_PICK = 3
         private const val REQ_CLIP = 5
+        private const val REQ_SAVE_ALL = 21
+        private const val REQ_LOAD_ALL = 22
         /** The bottom tabs, in the order they are shown and swiped through. */
         private val SWIPED = listOf(ALARMS, CALENDAR, TIMER, STOPWATCH)
 
@@ -768,6 +770,15 @@ class MainActivity : Activity() {
         startActivityForResult(i, REQ_PICK)
     }
 
+    /** Where the backup goes, or which one to read (see Backup). */
+    fun pickBackup(save: Boolean) = try {
+        @Suppress("DEPRECATION")
+        startActivityForResult(backupIntent(save), if (save) REQ_SAVE_ALL else REQ_LOAD_ALL)
+    } catch (_: android.content.ActivityNotFoundException) {
+        openedOther = false
+        toast("This phone has no app for files")
+    }
+
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         @Suppress("DEPRECATION")
@@ -781,6 +792,8 @@ class MainActivity : Activity() {
             val then = onSound
             if (then != null) then(key) else render()
         }
+        if (requestCode == REQ_SAVE_ALL) Backup.save(this, files[0])
+        if (requestCode == REQ_LOAD_ALL) Backup.open(this, files[0])
         if (requestCode == REQ_CLIP) importAll(files, "Adding", this::readClip) { m ->
             if (m.clip!!.to >= Clips.MAX_SECONDS * 1000) toast("Added the first 5 minutes of " + m.name)
             val then = onClip

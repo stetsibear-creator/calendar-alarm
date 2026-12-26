@@ -11,10 +11,13 @@ class AlarmStore(context: Context) {
     private val ctx = context
     private val sp = Storage.ctx(context).getSharedPreferences("alarms", Context.MODE_PRIVATE)
 
-    fun load(): List<Alarm> {
+    fun load(): List<Alarm> = parse(sp.getString("list", "[]"))
+
+    /** The alarms that [text] wrote. */
+    internal fun parse(list: String?): List<Alarm> {
         val out = ArrayList<Alarm>()
         val arr = try {
-            JSONArray(sp.getString("list", "[]"))
+            JSONArray(list)
         } catch (_: Throwable) {
             JSONArray()
         }
@@ -28,10 +31,14 @@ class AlarmStore(context: Context) {
         return out
     }
 
-    fun save(alarms: List<Alarm>, zone: String? = null) {
+    internal fun text(alarms: List<Alarm>): String {
         val arr = JSONArray()
         for (a in alarms) arr.put(toJson(a))
-        val e = sp.edit().putString("list", arr.toString())
+        return arr.toString()
+    }
+
+    fun save(alarms: List<Alarm>, zone: String? = null) {
+        val e = sp.edit().putString("list", text(alarms))
         // Same write as the alarms, so a crash in between cannot shift them twice.
         if (zone != null) e.putString("zone", zone)
         if (!e.commit()) AlarmLog.add(ctx, "Could not save alarms: phone storage may be full")

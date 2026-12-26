@@ -227,8 +227,10 @@ object RingTest {
         app = c
         ended = onEnd
         what = part
-        key = r.sound
-        if (part == ALL || part == SOUND) sound = AlarmSound(c, if (part == ALL) r else r.copy(fade = 0)).also { it.start() }
+        val heard = part == ALL || part == SOUND
+        // One of the random ones is picked here, so its row in the list shows that it plays.
+        key = if (heard) RandomSound.pick(c, r.sound) else r.sound
+        if (heard) sound = AlarmSound(c, r.copy(sound = key, fade = if (part == ALL) r.fade else 0)).also { it.start() }
         if (part == ALL || part == VIBRATION) Buzz.start(c, r.vibrate, r.power, r.pace)
         if (part == ALL || part == FLASH) Strobe.start(c, r.strobe, r.flash)
         // Long enough to listen through a song, and all together at least until it is as loud as it gets.

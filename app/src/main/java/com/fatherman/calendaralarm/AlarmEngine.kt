@@ -63,6 +63,9 @@ object AlarmEngine {
 
     fun ringing(ctx: Context): List<Alarm> = all(ctx).filter { it.ringing }
 
+    /** Nothing about the alarms changes, and none starts to ring, while [run] does its work. */
+    fun <T> alone(run: () -> T): T = synchronized(lock) { run() }
+
     // ---------- changing ----------
 
     fun put(ctx: Context, alarm: Alarm) {

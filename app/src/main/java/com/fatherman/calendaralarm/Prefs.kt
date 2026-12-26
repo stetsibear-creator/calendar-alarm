@@ -55,6 +55,11 @@ class Prefs(context: Context) {
         get() = sp.getString("soundKey", "soft_chimes") ?: "soft_chimes"
         set(v) { sp.edit().putString("soundKey", v).apply() }
 
+    /** What each set of random sounds played last (see RandomSound). */
+    var randomLast: String
+        get() = sp.getString("randomLast", "") ?: ""
+        set(v) { sp.edit().putString("randomLast", v).apply() }
+
     var customSoundName: String?
         get() = sp.getString("customSoundName", null)
         set(v) { sp.edit().putString("customSoundName", v).apply() }
