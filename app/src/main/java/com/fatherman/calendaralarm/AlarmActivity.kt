@@ -55,6 +55,9 @@ class AlarmActivity : Activity() {
     /** The card with the notes: as tall as there is room for, and scrolling inside itself past that. */
     private var noteCard: Capped? = null
     private var noteScroll: ScrollView? = null
+    /** The large time and title, and the one-line form used when there is no room for them. */
+    private var bigHead: LinearLayout? = null
+    private var smallHead: LinearLayout? = null
 
     private class Capped(context: Context) : FrameLayout(context) {
         var cap = Int.MAX_VALUE
@@ -116,25 +119,12 @@ class AlarmActivity : Activity() {
                 measureChildWithMargins(this@AlarmActivity.top, widthSpec, 0, MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED), 0)
                 val room = MeasureSpec.getSize(heightSpec)
                 this@AlarmActivity.left = room - this@AlarmActivity.top.measuredHeight
-                val card = this@AlarmActivity.noteCard
-                if (card != null && room > 0) {
-                    val free = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED)
-                    fun measureMiddle() {
-                        card.forceLayout()
-                        this@AlarmActivity.middle.forceLayout()
-                        measureChildWithMargins(this@AlarmActivity.middle, widthSpec, 0, free, 0)
-                    }
-                    card.cap = Int.MAX_VALUE
-                    measureMiddle()
-                    val over = this@AlarmActivity.top.measuredHeight + this@AlarmActivity.middle.measuredHeight - room
-                    if (over > 0) card.cap = maxOf(dp(110), card.measuredHeight - over)
-                    card.forceLayout()
-                    this@AlarmActivity.middle.forceLayout()
-                }
+                if (this@AlarmActivity.stage != Stage.PUZZLE && room > 0) fit(widthSpec, room)
                 super.onMeasure(widthSpec, heightSpec)
             }
         }
         upper.orientation = LinearLayout.VERTICAL
+
         upper.addView(top)
         upper.addView(middle, LinearLayout.LayoutParams(-1, -2, 1f))
         scroll.addView(upper, FrameLayout.LayoutParams(-1, -2))
@@ -161,6 +151,39 @@ class AlarmActivity : Activity() {
         Fonts.keep(root)
         hideBars()
         render()
+    }
+
+    /**
+     * Keeps everything above the buttons on one screen: first the notes card gets shorter (it scrolls inside), and if that is
+     * not enough the time and title shrink to one line.
+     */
+    private fun fit(widthSpec: Int, room: Int) {
+        val free = android.view.View.MeasureSpec.makeMeasureSpec(0, android.view.View.MeasureSpec.UNSPECIFIED)
+        val card = noteCard
+        fun measure(): Int {
+            var tall = 0
+            for (part in listOfNotNull(card, top, middle)) part.forceLayout()
+            for (part in listOf(top, middle)) {
+                part.measure(android.view.ViewGroup.getChildMeasureSpec(widthSpec, 0, -1), free)
+                tall += part.measuredHeight
+            }
+            return tall - room
+        }
+        card?.cap = Int.MAX_VALUE
+        bigHead?.visibility = android.view.View.VISIBLE
+        smallHead?.visibility = android.view.View.GONE
+        var over = measure()
+        if (over <= 0) return
+        if (over > (card?.let { it.measuredHeight - dp(110) } ?: 0) && smallHead != null) {
+            bigHead?.visibility = android.view.View.GONE
+            smallHead?.visibility = android.view.View.VISIBLE
+            over = measure()
+        }
+        if (over > 0 && card != null) {
+            card.cap = maxOf(dp(110), card.measuredHeight - over)
+            card.forceLayout()
+            middle.forceLayout()
+        }
     }
 
     /**
@@ -381,7 +404,7 @@ class AlarmActivity : Activity() {
             intArrayOf(Theme.surface and 0x00FFFFFF, Theme.surface, Theme.surface)
         )
         more.visibility = android.view.View.INVISIBLE
-        box.addView(more, FrameLayout.LayoutParams(-1, dp(52), Gravity.BOTTOM))
+        box.addView(more, FrameLayout.LayoutParams(-1, dp(48), Gravity.BOTTOM).also { it.setMargins(dp(12), 0, dp(12), dp(2)) })
         fun mark() {
             more.visibility = if (scroll.canScrollVertically(1)) android.view.View.VISIBLE else android.view.View.INVISIBLE
         }
@@ -487,31 +510,48 @@ class AlarmActivity : Activity() {
         for ((t, _) in parts) t.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, t.textSize * room / need)
     }
 
-    /** Large while it rings; small while a puzzle needs the room. */
-    private fun header(list: List<Alarm>) {
-        top.removeAllViews()
+    /** The time and the name on one line, in their own panel. */
+    private fun oneLine(name: String, part: String): LinearLayout {
+        val panel = panel(top)
+        val ui = Ui(this, panel, Theme.surface)
+        val r = ui.hrow()
+        r.addView(clock("h:mm a", 24f, false))
+        val t = ui.label2(name, 20f)
+        if (part.isNotEmpty()) r.addView(ui.label2(part, 20f), LinearLayout.LayoutParams(-2, -2).also { it.marginStart = dp(12) })
+        t.maxLines = 1
+        t.ellipsize = android.text.TextUtils.TruncateAt.END
+        t.gravity = Gravity.END
+        r.addView(t, LinearLayout.LayoutParams(0, -2, 1f).also { it.marginStart = dp(16) })
+        return panel
+    }
+
+    private fun panel(into: LinearLayout): LinearLayout {
         val panel = LinearLayout(this)
         panel.orientation = LinearLayout.VERTICAL
-        panel.background = Ui(this, top).rounded(Theme.surface, 28).apply { setStroke(dp(3), Theme.thickLine) }
+        panel.background = Ui(this, into).rounded(Theme.surface, 28).apply { setStroke(dp(3), Theme.thickLine) }
         panel.setPadding(dp(16), dp(10), dp(16), dp(14))
-        top.addView(panel, LinearLayout.LayoutParams(-1, -2))
-        val ui = Ui(this, panel, Theme.surface)
+        into.addView(panel, LinearLayout.LayoutParams(-1, -2))
+        return panel
+    }
+
+    /** Large while it rings; small while a puzzle, or long notes with "Not yet" open, need the room. */
+    private fun header(list: List<Alarm>) {
+        top.removeAllViews()
+        bigHead = null
+        smallHead = null
         val a = list.last()
         val name = if (list.size == 1) a.title else list.joinToString(" + ") { it.title }
         val part = if (a.parts > 1) "${a.part}/${a.parts}" else ""
         if (stage == Stage.PUZZLE) {
-            val r = ui.hrow()
-            r.addView(clock("h:mm a", 24f, false))
-            val t = ui.label2(name, 20f)
-            if (part.isNotEmpty()) r.addView(ui.label2(part, 20f), LinearLayout.LayoutParams(-2, -2).also { it.marginStart = dp(12) })
-            t.maxLines = 1
-            t.ellipsize = android.text.TextUtils.TruncateAt.END
-            t.gravity = Gravity.END
-            r.addView(t, LinearLayout.LayoutParams(0, -2, 1f).also { it.marginStart = dp(16) })
+            val panel = oneLine(name, part)
             val all = steps(list).size
-            if (all > 1) ui.text("Puzzle ${step + 1} of $all", Theme.text, 16f).gravity = Gravity.CENTER
+            if (all > 1) Ui(this, panel, Theme.surface).text("Puzzle ${step + 1} of $all", Theme.text, 16f).gravity = Gravity.CENTER
             return
         }
+        val panel = panel(top)
+        bigHead = panel
+        smallHead = oneLine(name, part).also { it.visibility = android.view.View.GONE }
+        val ui = Ui(this, panel, Theme.surface)
         val r = ui.hrow()
         r.gravity = Gravity.CENTER or Gravity.BOTTOM
         r.isBaselineAligned = true
