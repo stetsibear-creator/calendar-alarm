@@ -17,14 +17,14 @@ object Testing {
     fun inside(v: View): Boolean = v.getTag(R.id.testing) != null || v is ViewGroup && (0 until v.childCount).any { inside(v.getChildAt(it)) }
 
     /** Quiet at once. What it gives back draws the buttons again, for when nothing is moving any more. */
-    fun hush(ctx: Context): (() -> Unit)? {
-        LightService.stopTest(ctx)
+    fun hush(ctx: Context, why: String = ""): (() -> Unit)? {
+        LightService.stopTest(ctx, why)
         val told = listOfNotNull(RingTest.hush(), ClipPlayer.hushTest())
         return if (told.isEmpty()) null else ({ for (t in told) t() })
     }
 
-    fun stop(ctx: Context) {
-        hush(ctx)?.invoke()
+    fun stop(ctx: Context, why: String = "") {
+        hush(ctx, why)?.invoke()
     }
 
     /** False if the app is not in front: then nothing may start. */

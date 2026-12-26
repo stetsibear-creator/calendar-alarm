@@ -37,7 +37,7 @@ object Folding {
         val whole = wholeOf(inside)
         val page = pageOf(inside)
         // What he tries out inside it ends now; its button is only drawn again once nothing moves.
-        val told = if (isOpen && whole != null && Testing.inside(whole)) Testing.hush(inside.context) else null
+        val told = if (isOpen && whole != null && Testing.inside(whole)) Testing.hush(inside.context, "its drop-down was closed") else null
         val change = {
             told?.invoke()
             turnOver()

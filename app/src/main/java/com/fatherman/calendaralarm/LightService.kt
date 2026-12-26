@@ -38,6 +38,8 @@ class LightService : Service() {
         fun start(ctx: Context, scene: String, fade: Int, restart: Boolean = false, by: Boolean = false, why: String = "") {
             // A scene set at once is done in a moment and is never cut off half way.
             testing = restart && fade > 0
+            // A screen that switched itself off would end the test half way.
+            keepScreen(ctx, testing)
             try {
                 ctx.startForegroundService(
                     Intent(ctx, LightService::class.java).putExtra(EXTRA_SCENE, scene).putExtra(EXTRA_FADE, fade)
@@ -53,10 +55,31 @@ class LightService : Service() {
         var testing = false
             private set
 
-        fun stopTest(ctx: Context) {
+        fun stopTest(ctx: Context, why: String = "") {
             if (!testing) return
             testing = false
+            keepScreen(ctx, false)
+            if (why.isNotEmpty()) {
+                AlarmLog.add(ctx, "Light test stopped because $why")
+                android.widget.Toast.makeText(ctx.applicationContext, "Light test stopped: $why", android.widget.Toast.LENGTH_LONG).show()
+            }
             stop(ctx)
+        }
+
+        /** The window a test holds the screen on for. */
+        private var held: java.lang.ref.WeakReference<android.view.Window>? = null
+
+        private fun keepScreen(ctx: Context, on: Boolean) {
+            val flag = android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
+            android.os.Handler(android.os.Looper.getMainLooper()).post {
+                held?.get()?.clearFlags(flag)
+                held = null
+                val window = (ctx as? android.app.Activity)?.window
+                if (on && window != null) {
+                    window.addFlags(flag)
+                    held = java.lang.ref.WeakReference(window)
+                }
+            }
         }
 
         /** Leaves the lights as they are now. */
@@ -76,6 +99,8 @@ class LightService : Service() {
         goForeground()
         val id = intent?.getStringExtra(EXTRA_SCENE) ?: ""
         if (intent?.action == ACTION_STOP || id.isEmpty()) {
+            testing = false
+            keepScreen(this, false)
             worker?.interrupt()
             worker = null
             stopSelf()
@@ -210,6 +235,7 @@ class LightService : Service() {
             if (lock.isHeld) lock.release()
             // A newer scene may have taken over; only the last one closes the service.
             if (worker === me) {
+                if (testing) keepScreen(this, false)
                 worker = null
                 stopSelf()
             }

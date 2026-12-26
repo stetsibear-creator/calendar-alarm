@@ -445,7 +445,8 @@ class MainActivity : Activity() {
 
     override fun onPause() {
         front = false
-        Testing.stop(this)
+        val screenOn = (getSystemService(POWER_SERVICE) as android.os.PowerManager).isInteractive
+        Testing.stop(this, if (screenOn) "the app was left" else "the screen turned off")
         super.onPause()
     }
 
@@ -531,7 +532,7 @@ class MainActivity : Activity() {
     /** The timer screen always starts closed, with the default sound. */
     private fun entering(name: String) {
         // What he tried out belongs to the page he leaves.
-        Testing.hush(this)?.let { told ->
+        Testing.hush(this, "another page was opened")?.let { told ->
             val hand = window.decorView
             hand.postDelayed(object : Runnable {
                 override fun run() {
@@ -610,6 +611,19 @@ class MainActivity : Activity() {
                 }
             }
             line.addView(update, LinearLayout.LayoutParams(-2, -2).also { it.marginStart = ui.dp(6) })
+            // Beside it, the way to the phone's security page, where Auto Blocker is.
+            val security = ui.label2("Security", 12f)
+            security.setTextColor(Theme.ink(fill))
+            security.background = pressable(ui.outlined(fill, 10), Theme.ink(fill))
+            security.setPadding(ui.dp(10), ui.dp(4), ui.dp(10), ui.dp(5))
+            security.setOnClickListener {
+                try {
+                    startActivity(Intent(android.provider.Settings.ACTION_SECURITY_SETTINGS))
+                } catch (_: android.content.ActivityNotFoundException) {
+                    android.widget.Toast.makeText(this, "Open Settings, then Security and privacy", android.widget.Toast.LENGTH_LONG).show()
+                }
+            }
+            line.addView(security, LinearLayout.LayoutParams(-2, -2).also { it.marginStart = ui.dp(6) })
             (r.parent as android.view.ViewGroup).addView(line, LinearLayout.LayoutParams(-2, -2).also { it.topMargin = ui.dp(4) })
         }
         else r.addView(version, LinearLayout.LayoutParams(-2, -2).also { it.marginStart = ui.dp(6) })

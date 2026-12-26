@@ -248,7 +248,7 @@ class Ui(val act: Activity, val box: LinearLayout, val back: Int = Theme.bg) {
         scroll.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
             override fun onViewAttachedToWindow(v: View) {}
             override fun onViewDetachedFromWindow(v: View) {
-                act.window.decorView.post { Testing.stop(act) }
+                act.window.decorView.post { Testing.stop(act, "its pop-up was closed") }
             }
         })
         fun redraw() {
