@@ -710,6 +710,14 @@ class ScreenShots {
         find(org.robolectric.shadows.ShadowDialog.getLatestDialog().window!!.decorView) { it.text.toString() == "Weekdays" }!!.performClick()
         ShadowLooper.idleMainLooper()
         dialog("b_new_weekdays", 2400)
+        // The widest letters he might pick, on one line all the same.
+        p.customLook = true
+        p.font = "merriweather"
+        AlarmsScreen(app).edit(Ui(app, android.widget.LinearLayout(app)), null)
+        ShadowLooper.idleMainLooper()
+        dialog("b_new_serif", 2400)
+        p.font = ""
+        p.customLook = false
         // The ringing screen with each puzzle on it.
         for ((kind, name) in listOf(Shapes.HEX to "hex", Shapes.FLORET to "floret")) {
             p.shape = kind
