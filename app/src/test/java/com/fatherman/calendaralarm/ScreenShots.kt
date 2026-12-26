@@ -1550,4 +1550,28 @@ class ScreenShots {
         org.robolectric.shadows.ShadowDialog.reset()
         rows("e_flash", "flash", Ring(strobe = "sos", flash = 60))
     }
+
+    /** The open Backup section and the open "Random" of an alarm's sounds. */
+    @Test
+    fun backupAndRandom() {
+        val app = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        fill(app)
+        val copy = java.io.ByteArrayOutputStream().also { Backup.write(app, it) }.toByteArray()
+        val held = Backup.read(app, copy.inputStream())
+        Backup.restore(app)
+        app.show(MainActivity.SETTINGS)
+        app.open.clear()
+        app.open.add(SettingsScreen.BACKUP)
+        app.render()
+        ShadowLooper.idleMainLooper()
+        org.junit.Assert.assertNotNull(find(app.window.decorView) { it.text.toString() == "Undo restore" })
+        save(app.window.decorView, "c_backup", 2200)
+        Backup.ask(app, held)
+        dialog("c_backup_ask", 900)
+        java.io.File(Sounds.dir(app), "123~Rain on the roof.mp3").writeBytes(byteArrayOf(1))
+        val r = Ring(sound = RandomSound.of(listOf("soft_chimes", "calm_kalimba", "file:123~Rain on the roof.mp3")))
+        val ui = Ui(app, android.widget.LinearLayout(app))
+        ui.sheet("Change alarm") { _, redraw -> ringRows(r, hashSetOf("sound", "soundRandom"), redraw) {} }
+        dialog("c_random_sound", 3000)
+    }
 }

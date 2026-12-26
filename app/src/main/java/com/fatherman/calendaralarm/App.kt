@@ -15,6 +15,8 @@ class App : Application() {
             }
             previous?.uncaughtException(thread, error)
         }
+        // Before anything reads the settings.
+        Backup.recover(this)
         Storage.migrate(this)
         try {
             Hours.zero = Prefs(this).zeroHour

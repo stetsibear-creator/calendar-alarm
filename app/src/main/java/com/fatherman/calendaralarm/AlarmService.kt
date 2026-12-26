@@ -75,6 +75,8 @@ class AlarmService : Service() {
     /** The alarm whose settings are playing, and those settings. */
     private var playing = ""
     private var ring = Ring()
+    /** The sound of each alarm that rings, so a random one stays the same when another alarm rang in between. */
+    private val picked = HashMap<String, String>()
     /** What an alarm that just began to ring starts with it. */
     private var music: Echo? = null
     private val buzzAgain = Runnable {
@@ -291,7 +293,9 @@ class AlarmService : Service() {
             if (!onScreen() && inUse() && canTakeOver()) openScreen()
             screen.removeCallbacksAndMessages(null)
             screen.postDelayed(watchScreen, 1_500L)
-            ring = Ring.of(a, Prefs(this).usualRing())
+            ring = Ring.of(a, Prefs(this).usualRing()).let { r ->
+                r.copy(sound = picked.getOrPut(a.id + "|" + a.ringingSince) { RandomSound.pick(this, r.sound) })
+            }
             // Only the very first start fades in, not one that goes on after Android had closed the app.
             val fresh = first && System.currentTimeMillis() - a.ringingSince < 10_000L
             sound = AlarmSound(this, if (fresh) ring else ring.copy(fade = 0)).also { it.start() }
@@ -322,6 +326,7 @@ class AlarmService : Service() {
         running = false
         live = null
         playing = ""
+        picked.clear()
         screen.removeCallbacksAndMessages(null)
         watchPower(false)
         hushOutput()

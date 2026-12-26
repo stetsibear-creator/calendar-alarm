@@ -25,6 +25,7 @@ class SettingsScreen(private val app: MainActivity) {
         const val ECHO = "Play after dismiss"
         const val QUIET = "Quiet while I touch the screen"
         const val LOG = "Alarm log"
+        const val BACKUP = "Backup"
         const val DEFAULTS = "Default alarm settings"
         const val CALENDAR_DEFAULTS = "Default calendar alarm settings"
         const val TIMERS = "Timer"
@@ -80,7 +81,14 @@ class SettingsScreen(private val app: MainActivity) {
         ui.fold(COLORS, COLORS, under, app.open, app::render) {
             appearance(app) { icons(this) }
         }
+        backup(ui)
         log(ui)
+    }
+
+    private fun backup(ui: Ui) = ui.section(BACKUP, app.open, app::render) {
+        button("Save to a file") { app.pickBackup(true) }
+        button("Restore from a file") { app.pickBackup(false) }
+        if (Backup.canUndo(app)) twice(button("Undo restore") {}, "Undo it?") { Backup.undoRestore(app) }
     }
 
     /** Show, hide and rename the two fixed entries. One that is on cannot be hidden. */

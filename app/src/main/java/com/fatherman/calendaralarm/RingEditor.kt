@@ -65,6 +65,7 @@ fun Ui.expander(
 }
 
 fun soundName(ui: Ui, key: String): String {
+    if (RandomSound.on(key)) return "Random (${RandomSound.left(ui.act, key).size})"
     val prefs = Prefs(ui.act)
     return Sounds.label(ui.act, prefs, Sounds.played(ui.act, prefs, key))
 }
@@ -129,13 +130,13 @@ fun Ui.ringRows(
             label("TAP A SOUND TO MAKE IT THE USUAL ONE. EVERY ALARM SET TO \"USUAL\" PLAYS IT.")
             val prefs = Prefs(act)
             // Until it is saved as default, the new one only stands in [r].
-            soundList(r.sound.ifEmpty { prefs.soundKey }, false, { r.copy(sound = it) }, redraw) {
+            soundList(r.sound.ifEmpty { prefs.soundKey }, false, open, { r.copy(sound = it) }, redraw) {
                 set(r.copy(sound = if (it == prefs.soundKey) "" else it), RingTest.SOUND)
             }
             return@expander
         }
         if (RingTest.what == RingTest.SOUND) seekBar()
-        soundList(r.sound, true, { r.copy(sound = it) }, redraw) { set(r.copy(sound = it), RingTest.SOUND) }
+        soundList(r.sound, true, open, { r.copy(sound = it) }, redraw) { set(r.copy(sound = it), RingTest.SOUND) }
     }
 
     fun buzzText() = Ring.name(Ring.vibrations, r.vibrate) + if (r.vibrate.isNotEmpty()) " \u00B7 ${r.power}%" + (if (r.pace != 100 && r.vibrate != "nonstop") " \u00B7 speed ${r.pace}%" else "") else ""
@@ -339,14 +340,17 @@ fun Ui.soundCells(
 
 /**
  * Every sound, starred first: tap to pick, star, drag into order, play, gear to rename or delete, import.
- * [usual] adds "Usual sound", which follows the one picked in settings.
+ * [usual] adds "Usual sound", which follows the one picked in settings, and "Random".
  */
-fun Ui.soundList(selected: String, usual: Boolean, ringOf: (String) -> Ring, redraw: () -> Unit, onPick: (String) -> Unit) {
+fun Ui.soundList(
+    selected: String, usual: Boolean, open: MutableSet<String>, ringOf: (String) -> Ring, redraw: () -> Unit, onPick: (String) -> Unit
+) {
     val app = act as MainActivity
     val prefs = app.prefs
     val stars = prefs.favoriteSounds
     // A file that was deleted no longer counts, so what is ticked is what plays.
-    val chosen = if (selected.isEmpty() || Sounds.played(app, prefs, selected) == selected) selected else if (usual) "" else Sounds.played(app, prefs, "")
+    val random = RandomSound.on(selected)
+    val chosen = if (random || selected.isEmpty() || Sounds.played(app, prefs, selected) == selected) selected else if (usual) "" else Sounds.played(app, prefs, "")
     val (starred, others) = Sounds.ordered(app).partition { it in stars }
 
     /** Name and trash of an imported sound. */
@@ -394,6 +398,7 @@ fun Ui.soundList(selected: String, usual: Boolean, ringOf: (String) -> Ring, red
 
     // In settings there is no test button above the list, so the slider comes with it.
     if (!usual && RingTest.what == RingTest.SOUND) seekBar()
+    if (usual) randomRow(selected, chosen, open, redraw, onPick)
     wider(SOUND_ROOM) {
         if (usual) fill("", hrow(6))
         if (starred.isNotEmpty()) part(starred) { it + others }
@@ -401,6 +406,27 @@ fun Ui.soundList(selected: String, usual: Boolean, ringOf: (String) -> Ring, red
     }
     button("Import sounds") {
         app.pickSound({ key -> onPick(key) }, redraw)
+    }
+}
+
+private const val RANDOM = "soundRandom"
+
+/** "Random" and, while it is open, every sound to tick. [chosen] is the one that is picked now; it starts out ticked. */
+private fun Ui.randomRow(selected: String, chosen: String, open: MutableSet<String>, redraw: () -> Unit, onPick: (String) -> Unit) {
+    val random = RandomSound.on(selected)
+    val ticked = RandomSound.left(act, selected)
+    val shown = random && RANDOM in open
+    wider(SOUND_ROOM) { soundCells(hrow(6), (if (ticked.isEmpty()) "Random" else "Random (${ticked.size})") + if (shown) "  \u25BE" else "  \u25B8", random, null, {}, {
+        // The first tap picks it and opens it; after that a tap opens and closes it.
+        if (random && shown) open.remove(RANDOM) else open.add(RANDOM)
+        if (random) redraw() else onPick(RandomSound.of(listOf(chosen).filter { it.isNotEmpty() }))
+    }, null, false, null) }
+    if (!shown) return
+    val prefs = Prefs(act)
+    val all = Sounds.ordered(act)
+    for (key in all) check(Sounds.label(act, prefs, key), key in ticked) { on ->
+        // Deleted ones go by themselves.
+        onPick(RandomSound.of(all.filter { if (it == key) on else it in ticked }))
     }
 }
 
