@@ -742,6 +742,45 @@ class ScreenShots {
         a.finish()
     }
 
+    /** Long notes scroll inside their card, so the ringing screen itself stays still. */
+    @Test
+    @Config(qualifiers = "w384dp-h832dp-xhdpi")
+    fun longNotesWhileRinging() {
+        val app = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        val now = System.currentTimeMillis()
+        val notes = (1..30).joinToString("\n") { "Line $it of a long note that goes on and on" }
+        val ring = Ring(notesOn = true, notes = notes, notesHush = true, again = 1)
+        AlarmStore(app).save(listOf(Alarm("rem:l@$now", Alarm.SOURCE_REMINDER, "Light test", "Reminder", now, now, ringing = true, ringingSince = now, ring = ring)))
+        val a = Robolectric.buildActivity(AlarmActivity::class.java).setup().get()
+        ShadowLooper.idleMainLooper()
+        val root = a.window.decorView
+        fun lay() {
+            root.measure(
+                View.MeasureSpec.makeMeasureSpec(768, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(1664, View.MeasureSpec.EXACTLY)
+            )
+            root.layout(0, 0, 768, 1664)
+            ShadowLooper.idleMainLooper()
+        }
+        fun still() {
+            var v: View? = find(root) { it.text.toString() == "Quiet 30 s" }
+            var outer: android.widget.ScrollView? = null
+            while (v != null) {
+                if (v is android.widget.ScrollView) outer = v
+                v = v.parent as? View
+            }
+            org.junit.Assert.assertFalse("the whole screen scrolls", outer!!.canScrollVertically(1))
+        }
+        lay()
+        still()
+        save(root, "n_long", 1664)
+        find(root) { it.text.toString() == "Not yet" }!!.performClick()
+        ShadowLooper.idleMainLooper()
+        lay()
+        still()
+        save(root, "n_long_notyet", 1664)
+        a.finish()
+    }
+
     /** "Set alarm reminder" beside an ordinary alarm, its pop-up, and what only some alarms have. */
     @Test
     fun reminderLikeTheOthers() {

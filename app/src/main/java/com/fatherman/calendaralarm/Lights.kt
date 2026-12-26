@@ -70,6 +70,13 @@ object Fade {
         return (100 * Math.pow(a + (b - a) * maxOf(part, 0f), EYE)).toFloat()
     }
 
+    /**
+     * The part of the change to show now: [due] by the clock, but after a gap no more than two and a half times the usual speed,
+     * so a bulb that was lost catches up gently instead of jumping.
+     */
+    fun ease(shown: Float, due: Float, passMs: Long, totalMs: Long): Float =
+        minOf(due, shown + 2.5f * passMs.coerceIn(0L, 1_000L) / totalMs)
+
     /** As dark as a colored bulb can be made, in percent. */
     const val DARKEST = 0.2f
 

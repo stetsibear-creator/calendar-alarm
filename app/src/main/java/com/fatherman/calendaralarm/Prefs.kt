@@ -204,6 +204,11 @@ class Prefs(context: Context) {
         get() = (sp.getString("bulbLinks", "") ?: "").split('\n').filter { '=' in it }.associate { it.substringBefore('=') to it.substringAfter('=') }
         set(v) { sp.edit().putString("bulbLinks", v.entries.joinToString("\n") { it.key + "=" + it.value }).apply() }
 
+    /** Where each bulb was on the home Wi-Fi the last time. */
+    var lanBulbs: Map<String, String>
+        get() = (sp.getString("lanBulbs", "") ?: "").split('\n').filter { '=' in it }.associate { it.substringBefore('=') to it.substringAfter('=') }
+        set(v) { sp.edit().putString("lanBulbs", v.entries.joinToString("\n") { it.key + "=" + it.value }).apply() }
+
     /** Bulbs seen over Bluetooth, address to name, so they can be looked for while the screen is off. */
     var bulbSeen: Map<String, String>
         get() = (sp.getString("bulbSeen", "") ?: "").split('\n').filter { '=' in it }.associate { it.substringBefore('=') to it.substringAfter('=') }

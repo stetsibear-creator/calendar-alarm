@@ -52,6 +52,17 @@ class AlarmActivity : Activity() {
     private lateinit var bottom: LinearLayout
     private var quietBox: CheckBox? = null
     private var noteButton: Button? = null
+    /** The card with the notes: as tall as there is room for, and scrolling inside itself past that. */
+    private var noteCard: Capped? = null
+    private var noteScroll: ScrollView? = null
+
+    private class Capped(context: Context) : FrameLayout(context) {
+        var cap = Int.MAX_VALUE
+        override fun onMeasure(widthSpec: Int, heightSpec: Int) {
+            super.onMeasure(widthSpec, heightSpec)
+            if (measuredHeight > cap) super.onMeasure(widthSpec, MeasureSpec.makeMeasureSpec(cap, MeasureSpec.EXACTLY))
+        }
+    }
     private var shownPuzzle: String? = null
     /** Which of its puzzles is being solved. */
     private var step = 0
@@ -98,11 +109,28 @@ class AlarmActivity : Activity() {
         middle.gravity = Gravity.CENTER
         val scroll = ScrollView(this)
         scroll.isFillViewport = true
-        // Only this part scrolls, so a long title or large phone text can never push Dismiss off the screen.
+        // Only this part can scroll, so a long title or large phone text can never push Dismiss off the screen. It stays still
+        // as long as the notes card can give up enough room.
         val upper = object : LinearLayout(this) {
             override fun onMeasure(widthSpec: Int, heightSpec: Int) {
                 measureChildWithMargins(this@AlarmActivity.top, widthSpec, 0, MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED), 0)
-                this@AlarmActivity.left = MeasureSpec.getSize(heightSpec) - this@AlarmActivity.top.measuredHeight
+                val room = MeasureSpec.getSize(heightSpec)
+                this@AlarmActivity.left = room - this@AlarmActivity.top.measuredHeight
+                val card = this@AlarmActivity.noteCard
+                if (card != null && room > 0) {
+                    val free = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED)
+                    fun measureMiddle() {
+                        card.forceLayout()
+                        this@AlarmActivity.middle.forceLayout()
+                        measureChildWithMargins(this@AlarmActivity.middle, widthSpec, 0, free, 0)
+                    }
+                    card.cap = Int.MAX_VALUE
+                    measureMiddle()
+                    val over = this@AlarmActivity.top.measuredHeight + this@AlarmActivity.middle.measuredHeight - room
+                    if (over > 0) card.cap = maxOf(dp(110), card.measuredHeight - over)
+                    card.forceLayout()
+                    this@AlarmActivity.middle.forceLayout()
+                }
                 super.onMeasure(widthSpec, heightSpec)
             }
         }
@@ -304,6 +332,8 @@ class AlarmActivity : Activity() {
         val locked = !broken && stage != Stage.SOLVED && (puzzle.isNotEmpty() || reading.isNotEmpty())
         header(list)
         if (stage == Stage.PUZZLE) {
+            noteCard = null
+            noteScroll = null
             if (puzzleViews == null) puzzle(list, reading)
             // It broke or was solved while being built, and that already drew the screen again.
             if (stage != Stage.PUZZLE) return
@@ -319,16 +349,56 @@ class AlarmActivity : Activity() {
     /** The notes of what rings, and under them on the left the button for 30 seconds of quiet. */
     private fun notes(list: List<Alarm>) {
         noteButton = null
+        // Drawn again, it stays where he had scrolled to.
+        val at = noteScroll?.scrollY ?: 0
+        noteScroll = null
+        noteCard = null
         val usual = Prefs(this).usualRing()
         val written = list.map { Ring.of(it, usual) }.filter { it.notesOn && it.notes.isNotBlank() }
         if (written.isEmpty()) return
-        val box = LinearLayout(this)
-        box.orientation = LinearLayout.VERTICAL
+        val box = Capped(this)
         box.background = Ui(this, middle).rounded(Theme.surface, 20).apply { setStroke(dp(3), Theme.thickLine) }
-        box.setPadding(dp(16), dp(12), dp(16), dp(12))
+        box.setPadding(dp(3), dp(3), dp(3), dp(3))
         middle.addView(box, LinearLayout.LayoutParams(-1, -2).also { it.bottomMargin = dp(8) })
-        val inner = Ui(this, box, Theme.surface)
-        inner.text(written.map { it.notes.trim() }.distinct().joinToString("\n\n"), Theme.text, 20f)
+        val words = LinearLayout(this)
+        words.orientation = LinearLayout.VERTICAL
+        words.setPadding(dp(13), dp(9), dp(13), dp(9))
+        Ui(this, words, Theme.surface).text(written.map { it.notes.trim() }.distinct().joinToString("\n\n"), Theme.text, 20f)
+        val scroll = ScrollView(this)
+        scroll.isScrollbarFadingEnabled = false
+        scroll.addView(words, FrameLayout.LayoutParams(-1, -2))
+        box.addView(scroll, FrameLayout.LayoutParams(-1, -2))
+        // Shown while there are more words under what can be seen.
+        val more = android.widget.TextView(this)
+        more.text = "\u25bc  More below"
+        more.textSize = 15f
+        more.typeface = Fonts.bold
+        more.setTextColor(Theme.ink(Theme.surface))
+        more.gravity = Gravity.CENTER_HORIZONTAL or Gravity.BOTTOM
+        more.setPadding(0, 0, 0, dp(4))
+        more.background = android.graphics.drawable.GradientDrawable(
+            android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+            intArrayOf(Theme.surface and 0x00FFFFFF, Theme.surface, Theme.surface)
+        )
+        more.visibility = android.view.View.INVISIBLE
+        box.addView(more, FrameLayout.LayoutParams(-1, dp(52), Gravity.BOTTOM))
+        fun mark() {
+            more.visibility = if (scroll.canScrollVertically(1)) android.view.View.VISIBLE else android.view.View.INVISIBLE
+        }
+        scroll.setOnScrollChangeListener { _, _, _, _, _ -> mark() }
+        var placed = false
+        scroll.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+            if (!placed) scroll.scrollTo(0, at)
+            placed = true
+            mark()
+        }
+        // Where the whole screen has to scroll too, a finger on the notes moves the notes.
+        scroll.setOnTouchListener { v, _ ->
+            if (v.canScrollVertically(1) || v.canScrollVertically(-1)) v.parent.requestDisallowInterceptTouchEvent(true)
+            false
+        }
+        noteScroll = scroll
+        noteCard = box
         if (written.none { it.notesHush }) return
         val row = LinearLayout(this)
         middle.addView(row, LinearLayout.LayoutParams(-1, -2).also { it.bottomMargin = dp(8) })
