@@ -570,7 +570,25 @@ class MainActivity : Activity() {
         version.setPadding(ui.dp(6), ui.dp(1), ui.dp(6), ui.dp(2))
         // Behind a newer one it is too long for this row, so it gets the line under it.
         val old = version.text.endsWith("(Old version)")
-        if (old) (r.parent as android.view.ViewGroup).addView(version, LinearLayout.LayoutParams(-2, -2).also { it.topMargin = ui.dp(4) })
+        if (old) {
+            val line = LinearLayout(this)
+            line.gravity = Gravity.CENTER_VERTICAL
+            line.addView(version, LinearLayout.LayoutParams(-2, -2))
+            val update = ui.label2("Update", 12f)
+            val fill = Theme.buttonFill(ui.back)
+            update.setTextColor(Theme.ink(fill))
+            update.background = pressable(ui.outlined(fill, 10), Theme.ink(fill))
+            update.setPadding(ui.dp(10), ui.dp(4), ui.dp(10), ui.dp(5))
+            update.setOnClickListener {
+                try {
+                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(Update.DOWNLOAD)))
+                } catch (_: android.content.ActivityNotFoundException) {
+                    android.widget.Toast.makeText(this, "No browser found to download with", android.widget.Toast.LENGTH_LONG).show()
+                }
+            }
+            line.addView(update, LinearLayout.LayoutParams(-2, -2).also { it.marginStart = ui.dp(6) })
+            (r.parent as android.view.ViewGroup).addView(line, LinearLayout.LayoutParams(-2, -2).also { it.topMargin = ui.dp(4) })
+        }
         else r.addView(version, LinearLayout.LayoutParams(-2, -2).also { it.marginStart = ui.dp(6) })
         r.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
         if (tab != SETTINGS && problems.isNotEmpty()) {

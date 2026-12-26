@@ -9,6 +9,8 @@ import java.net.URL
 /** Asks GitHub which Clock is the newest, so the version at the top can tell when this one is behind. */
 object Update {
     private const val LATEST = "https://api.github.com/repos/stetsibear-creator/calendar-alarm/releases/latest"
+    /** The newest app file itself, so the phone's browser downloads it. */
+    const val DOWNLOAD = "https://github.com/stetsibear-creator/calendar-alarm/releases/download/latest/CalendarAlarm.apk"
     private const val APART = 60_000L
     private var asked = 0L
 
