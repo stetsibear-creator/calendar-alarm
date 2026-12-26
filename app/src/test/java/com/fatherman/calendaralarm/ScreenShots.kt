@@ -715,8 +715,8 @@ class ScreenShots {
         Prefs(app).font = "merriweather"
         Fonts.load(app, Prefs(app))
         val was = Prefs(app).alarmDefault
-        AlarmsScreen(app).edit(Alarm("rem:n@1", Alarm.SOURCE_REMINDER, "Pills", "Reminder", System.currentTimeMillis() + 3_600_000L,
-            System.currentTimeMillis() + 3_600_000L, ring = was.ring!!.copy(notesOn = true, notes = "Take the blue one with water", notesHush = true)), null)
+        AlarmsScreen(app).edit(blank, Alarm("rem:n@1", Alarm.SOURCE_REMINDER, "Pills", "Reminder", System.currentTimeMillis() + 3_600_000L,
+            System.currentTimeMillis() + 3_600_000L, ring = was.ring!!.copy(notesOn = true, notes = "Take the blue one with water", notesHush = true)))
         ShadowLooper.idleMainLooper()
         Fonts.dress(org.robolectric.shadows.ShadowDialog.getLatestDialog().window!!.decorView)
         dialog("b_audit", 3000)
