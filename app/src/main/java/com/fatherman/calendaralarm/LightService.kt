@@ -27,18 +27,21 @@ class LightService : Service() {
         private const val EXTRA_SCENE = "scene"
         private const val EXTRA_FADE = "fade"
         private const val EXTRA_RESTART = "restart"
+        private const val EXTRA_BY = "by"
+        private const val EXTRA_WHY = "why"
         private const val ACTION_STOP = "com.fatherman.calendaralarm.LIGHTS_STOP"
         private const val CHANNEL = "lights_line"
         private const val NOTIF_ID = 49
 
-        /** [fade] is in seconds; -1 uses the length once saved with the scene. [restart] is for the Try buttons: start over even if this scene is already fading. */
-        fun start(ctx: Context, scene: String, fade: Int, restart: Boolean = false) {
+        /** [fade] is in seconds; -1 uses the length once saved with the scene. [restart] is for the Try buttons: start over even if this scene is already fading.
+         * [by]: it has to be done [fade] seconds from now; otherwise it takes [fade] seconds once the bulbs are ready. [why] is for the Alarm log. */
+        fun start(ctx: Context, scene: String, fade: Int, restart: Boolean = false, by: Boolean = false, why: String = "") {
             // A scene set at once is done in a moment and is never cut off half way.
             testing = restart && fade > 0
             try {
                 ctx.startForegroundService(
                     Intent(ctx, LightService::class.java).putExtra(EXTRA_SCENE, scene).putExtra(EXTRA_FADE, fade)
-                        .putExtra(EXTRA_RESTART, restart)
+                        .putExtra(EXTRA_RESTART, restart).putExtra(EXTRA_BY, by).putExtra(EXTRA_WHY, why)
                 )
             } catch (t: Throwable) {
                 AlarmLog.add(ctx, "Lights not started: " + t.javaClass.simpleName)
@@ -83,17 +86,18 @@ class LightService : Service() {
         worker?.interrupt()
         scene = id
         val fade = intent?.getIntExtra(EXTRA_FADE, 0) ?: 0
-        worker = Thread { run(id, fade) }.also { it.start() }
+        val by = intent?.getBooleanExtra(EXTRA_BY, false) == true
+        val why = intent?.getStringExtra(EXTRA_WHY).orEmpty()
+        worker = Thread { run(id, fade, by, why) }.also { it.start() }
         return START_NOT_STICKY
     }
 
-    private fun run(id: String, fade: Int) {
+    private fun run(id: String, fade: Int, by: Boolean, reason: String) {
         val me = Thread.currentThread()
         // From here, so asking and preparing the bulbs does not make it end late.
         val begin = SystemClock.elapsedRealtime()
         failed.set(0)
         val kids = ArrayList<Thread>()
-        var lan: Lan? = null
         val lock = (getSystemService(Context.POWER_SERVICE) as PowerManager)
             .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "calendaralarm:lights")
         try {
@@ -108,19 +112,17 @@ class LightService : Service() {
             val seconds = if (fade < 0) s.fadeMinutes * 60 else fade
             lock.acquire(seconds * 1000L + 120_000L)
 
-            if (seconds > 0) AlarmLog.add(this, "LIGHTS start: " + s.name + ", over " + Counting.countdown(seconds * 1000L))
+            AlarmLog.add(
+                this, "LIGHTS start: " + s.name + (if (seconds > 0) ", over " + Counting.countdown(seconds * 1000L) else ", at once, no change time") +
+                    if (reason.isEmpty()) "" else " ($reason)"
+            )
             // Each bulb on its own, so a slow one does not hold up the others.
-            val wifi = AtomicInteger()
             val near = AtomicInteger()
             val reached = AtomicInteger()
             val missed = java.util.Collections.synchronizedList(ArrayList<String>())
             val bulbs = s.bulbs.filter { it.mode.isNotEmpty() }
-            // Over the home Wi-Fi first: no connection that could drop. Bluetooth for the bulbs that do not answer there.
-            val home = if (seconds <= 0) null else Lan.find(this, bulbs) { AlarmLog.add(this, it) }
-            lan = home?.first
-            val hosts = home?.second.orEmpty()
             val found = if (seconds <= 0) emptyMap() else
-                BulbLink.seek(this, bulbs.filter { it.device !in hosts && BulbLink.obstacle(this, it).isEmpty() }) { AlarmLog.add(this, it) }
+                BulbLink.seek(this, bulbs.filter { BulbLink.obstacle(this, it).isEmpty() }) { AlarmLog.add(this, it) }
             // All of them begin at the same moment, once each is ready or was not reached.
             val ready = CountDownLatch(bulbs.size)
             for (b in bulbs) kids.add(Thread {
@@ -132,31 +134,23 @@ class LightService : Service() {
                     val latest = SystemClock.elapsedRealtime() + 15_000
                     while (!ready.await(500, TimeUnit.MILLISECONDS) && SystemClock.elapsedRealtime() < latest) meanwhile()
                 }
-                val onReady = { link: Link ->
+                val onReady = { link: BulbLink ->
                     reached.incrementAndGet()
                     together { link.stay() }
                 }
                 try {
                     var done = false
                     var why = ""
-                    val host = hosts[b.device]
-                    if (seconds > 0 && host != null) {
-                        why = change(b, "Wi-Fi", { home!!.first.link(host) }, seconds, begin, onReady)
-                        if (why.isEmpty()) {
-                            done = true
-                            wifi.incrementAndGet()
-                        } else AlarmLog.add(this, "Light " + b.name + ": Wi-Fi did not work, " + why + "; trying Bluetooth")
-                    }
-                    if (seconds > 0 && !done) {
+                    if (seconds > 0) {
                         var first = true
                         why = BulbLink.obstacle(this, b).ifEmpty {
-                            change(b, "Bluetooth", {
+                            change(b, {
                                 val giveUp = first
                                 first = false
                                 BulbLink.open(this, b, found[b.device]) {
                                     giveUp && found.isEmpty() && reached.get() == 0 && missed.size >= 1
                                 }
-                            }, seconds, begin, onReady)
+                            }, seconds, begin, by, onReady)
                         }
                         if (why.isEmpty()) {
                             done = true
@@ -181,7 +175,7 @@ class LightService : Service() {
             val trying = testing
             if (trying && missed.isNotEmpty()) android.os.Handler(mainLooper).post {
                 android.widget.Toast.makeText(
-                    this, "${missed.size} of ${bulbs.size} lights not reached over Wi-Fi or Bluetooth (${missed[0]}), so they changed in jumps",
+                    this, "${missed.size} of ${bulbs.size} lights not reached over Bluetooth (${missed[0]}), so they changed in jumps",
                     android.widget.Toast.LENGTH_LONG
                 ).show()
             }
@@ -189,7 +183,7 @@ class LightService : Service() {
             val took = ((SystemClock.elapsedRealtime() - begin) / 1000).toInt()
             AlarmLog.add(
                 this, "LIGHTS set: " + s.name + (if (seconds > 0) ", took " + Counting.countdown(took * 1000L) else "") +
-                    (if (seconds > 0) ", ${wifi.get()} of ${bulbs.size} over Wi-Fi, ${near.get()} over Bluetooth" else "") +
+                    (if (seconds > 0) ", ${near.get()} of ${bulbs.size} over Bluetooth" else "") +
                     if (failed.get() > 0) ", $failed commands failed" else ""
             )
         } catch (_: InterruptedException) {
@@ -198,7 +192,6 @@ class LightService : Service() {
             AlarmLog.add(this, "Lights failed: " + (t.message ?: t.javaClass.simpleName))
         } finally {
             for (k in kids) k.interrupt()
-            lan?.close()
             if (lock.isHeld) lock.release()
             // A newer scene may have taken over; only the last one closes the service.
             if (worker === me) {
@@ -209,11 +202,11 @@ class LightService : Service() {
     }
 
     /**
-     * Changes [b] in small steps, at most about four commands a second. [connect] is used again if the bulb is lost. [onReady] waits
+     * Changes [b] in small steps, the next one only once the bulb has confirmed the last. [connect] is used again if the bulb is lost. [onReady] waits
      * for the other bulbs. Returns "" once it is done, or why it did not work.
      */
-    private fun change(b: Bulb, via: String, connect: () -> Link, seconds: Int, begin: Long, onReady: (Link) -> Unit): String {
-        var link: Link? = null
+    private fun change(b: Bulb, connect: () -> BulbLink, seconds: Int, begin: Long, by: Boolean, onReady: (BulbLink) -> Unit): String {
+        var link: BulbLink? = null
         var drops = 0
         var sentBefore = 0
         val off = b.mode == "off"
@@ -224,20 +217,29 @@ class LightService : Service() {
         /** How far into the change, as m:ss. */
         fun into() = Counting.countdown(SystemClock.elapsedRealtime() - begin)
         fun secs(ms: Long) = String.format(java.util.Locale.US, "%.1f s", ms / 1000.0)
+        fun how(n: BulbLink.Now) = if (!n.on) "off" else "on at ${n.brightness}%, " +
+            if (n.kelvin > 0) "white ${n.kelvin} K" else String.format("color %06X", n.rgb)
+        /** What the bulb itself says, or that it says nothing. A bulb too busy to answer is no reason to give up on it. */
+        fun says(l: BulbLink): String = try {
+            how(l.now())
+        } catch (e: IOException) {
+            if (l.lost) throw e
+            "nothing"
+        }
         try {
             val calledAt = SystemClock.elapsedRealtime()
             val opened = connect()
             link = opened
             val was = opened.now()
             note(
-                "ready over " + via + " after " + secs(SystemClock.elapsedRealtime() - calledAt) + ", was " +
-                    (if (!was.on) "off" else "on at ${was.brightness}%, " + if (was.kelvin > 0) "white ${was.kelvin} K" else String.format("color %06X", was.rgb)) +
-                    ((opened as? BulbLink)?.signal?.takeIf { it != 0 }?.let { ", signal $it dBm" } ?: "") +
-                    ", goal " + (if (off) "off" else "${b.brightness}%")
+                "ready over Bluetooth after " + secs(SystemClock.elapsedRealtime() - calledAt) + ", was " +
+                    how(was) +
+                    (if (opened.signal != 0) ", signal ${opened.signal} dBm" else "") +
+                    ", goal " + how(BulbLink.Now(!off, b.brightness, if (white) 0 else goalRgb, if (white) b.kelvin else 0))
             )
             onReady(opened)
             if (off && !was.on) return ""
-            fun tint(l: Link) = if (white) l.white(b.kelvin) else l.color(goalRgb)
+            fun tint(l: BulbLink) = if (white) l.white(b.kelvin) else l.color(goalRgb)
             val wasWhite = was.kelvin > 0
             // Its color may be written darker than it is, as this does for low light.
             val strong = if (was.on && !wasWhite && was.rgb != 0) Fade.strongest(was.rgb) else 255
@@ -245,8 +247,8 @@ class LightService : Service() {
             // Two whites go through the whites between them; everything else blends as colors.
             val whites = was.on && white && wasWhite && was.kelvin != b.kelvin
             val blend = was.on && !off && !whites && wasRgb != 0 && Fade.differs(wasRgb, goalRgb)
-            // Only a color can be made darker than 1 percent. Over Wi-Fi that is not known to work, so there brightness alone does it.
-            val fine = via == "Bluetooth" && if (off) !wasWhite && wasRgb != 0 else blend || !white
+            // Only a color can be made darker than 1 percent and in steps finer than that.
+            val fine = if (off) !wasWhite && wasRgb != 0 else blend || !white
             val low = if (fine) Fade.DARKEST else 1f
             val from = if (was.on) maxOf(low, was.brightness * strong / 255f) else low
             val to = maxOf(low, goal)
@@ -254,7 +256,7 @@ class LightService : Service() {
             var bright = -1
             var shade = -1
             /** Brings the bulb to [part] of the change. Returns how many commands that took. */
-            fun show(l: Link, part: Float): Int {
+            fun show(l: BulbLink, part: Float): Int {
                 var commands = 0
                 val level = Fade.fine(from, to, part)
                 val (next, share) = if (fine) Fade.split(level) else Math.round(level).coerceIn(1, 100) to 1f
@@ -280,25 +282,20 @@ class LightService : Service() {
             if (!was.on) {
                 opened.brightness(1)
                 if (fine) show(opened, 0f) else tint(opened)
-                Thread.sleep(60)
+                val kept = says(opened)
                 opened.power(true)
-                Thread.sleep(60)
-                // Once more: a command over Wi-Fi can get lost.
-                if (via == "Wi-Fi") opened.power(true)
                 // A bulb may forget a brightness it was given while off.
                 bright = -1
                 shade = -1
                 show(opened, 0f)
+                note("switched on at " + into() + "; while off it said $kept, now it says " + says(opened))
             } else if (!off && !whites && !fine && !blend) tint(opened)
 
             val start = SystemClock.elapsedRealtime()
-            val end = maxOf(begin + seconds * 1000L, start + 1_000)
+            val end = if (by) maxOf(begin + seconds * 1000L, start + 1_000) else start + seconds * 1000L
             var shown = 0f
             var lastPass = start
             var quarter = 1
-            /** When the bulb was asked for its brightness, and what had been sent by then. */
-            var askedAt = 0L
-            var askedSent = 0
             var lostAt = 0L
             while (shown < 1f) {
                 var commands = 0
@@ -316,13 +313,8 @@ class LightService : Service() {
                     commands = show(l, next)
                     shown = next
                     l.stay()
-                    if (askedAt == 0L && quarter < 4 && shown >= quarter / 4f) {
-                        l.peek()
-                        askedAt = at
-                        askedSent = bright
-                    } else if (askedAt != 0L && at - askedAt >= 700) {
-                        note("${quarter * 25}% of the way: sent $askedSent%, light then said " + (l.peek()?.let { "$it%" } ?: "nothing"))
-                        askedAt = 0L
+                    if (quarter < 4 && shown >= quarter / 4f) {
+                        note("${quarter * 25}% of the way at " + into() + String.format(": sent $bright%%, color %06X, light says ", maxOf(shade, 0)) + says(l))
                         quarter++
                     }
                 } catch (e: IOException) {
@@ -334,27 +326,25 @@ class LightService : Service() {
                     note((e.message ?: "lost") + " at " + into() + " with $bright% sent, calling again")
                     bright = -1
                     shade = -1
-                    askedAt = 0L
                 }
-                Thread.sleep(maxOf(5L, 250L * maxOf(1, commands) - (SystemClock.elapsedRealtime() - at)))
+                Thread.sleep(maxOf(5L, 300L * maxOf(1, commands) - (SystemClock.elapsedRealtime() - at)))
             }
             val l = link ?: connect().also { link = it }
-            var says = ""
+            var last = ""
             for (i in 1..3) {
                 if (off) l.power(false) else {
                     l.brightness(b.brightness)
                     tint(l)
                 }
                 Thread.sleep(300)
-                val got = l.now()
-                says = if (got.on) "on at ${got.brightness}%" else "off"
-                if (if (off) !got.on else got.brightness == b.brightness) break
+                last = says(l)
+                if (last.startsWith(if (off) "off" else "on at ${b.brightness}%")) break
             }
-            note("done over $via at " + into() + ", ${sentBefore + l.sent} commands, $drops drops, light says $says")
-            if (l is BulbLink) try {
-                note("can it fade by itself? " + l.probe())
-            } catch (_: IOException) {
-            }
+            note(
+                "done over Bluetooth at " + into() + ", ${sentBefore + l.sent} sent, ${l.confirmed} confirmed in " +
+                    (if (l.confirmed > 0) "${l.waited / l.confirmed} ms each, slowest ${l.slowest} ms" else "no time") +
+                    ", ${l.repeated} repeated, $drops drops, light says " + last
+            )
             return ""
         } catch (e: IOException) {
             return e.message ?: "lost"

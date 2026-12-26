@@ -29,7 +29,7 @@ import java.util.concurrent.locks.ReentrantLock
  */
 @SuppressLint("MissingPermission")
 @Suppress("DEPRECATION")
-class BulbLink private constructor(private val ctx: Context) : BluetoothGattCallback(), Link {
+class BulbLink private constructor(private val ctx: Context) : BluetoothGattCallback() {
 
     data class Now(val on: Boolean, val brightness: Int, val rgb: Int, val kelvin: Int)
 
@@ -196,8 +196,20 @@ class BulbLink private constructor(private val ctx: Context) : BluetoothGattCall
     private var key: ByteArray? = null
     @Volatile
     private var gone = false
-    private var lastAsked = 0L
-    override var sent = 0
+    private var lastSent = 0L
+    /** Whether this bulb confirms commands; null until the first one. */
+    private var confirms: Boolean? = null
+    /** For the Alarm log: how many commands it confirmed and how long that took, all together and at most. */
+    var confirmed = 0
+        private set
+    var waited = 0L
+        private set
+    var slowest = 0L
+        private set
+    /** Commands sent again because the bulb did not confirm them. */
+    var repeated = 0
+        private set
+    var sent = 0
         private set
     /** How strong the bulb was heard when the call began, in dBm; 0 if it did not say. */
     @Volatile
@@ -293,6 +305,7 @@ class BulbLink private constructor(private val ctx: Context) : BluetoothGattCall
         }
         await("written", 2_000)
         sent++
+        lastSent = SystemClock.elapsedRealtime()
     }
 
     private fun send(f: ByteArray) = write(key?.let { BulbWire.seal(it, f) } ?: f)
@@ -317,7 +330,7 @@ class BulbLink private constructor(private val ctx: Context) : BluetoothGattCall
         return null
     }
 
-    override fun now(): Now {
+    fun now(): Now {
         fun at(f: ByteArray, i: Int) = f[i].toInt() and 255
         val p = ask(BulbWire.POWER) ?: throw IOException("the light did not answer")
         val b = ask(BulbWire.BRIGHTNESS) ?: throw IOException("the light did not answer")
@@ -331,57 +344,58 @@ class BulbLink private constructor(private val ctx: Context) : BluetoothGattCall
         )
     }
 
-    override fun power(on: Boolean) = send(BulbWire.power(on))
-    override fun brightness(percent: Int) = send(BulbWire.brightness(percent))
-    override fun color(rgb: Int) = tint { BulbWire.color(rgb, it) }
-    override fun white(kelvin: Int) = tint { BulbWire.white(kelvin, it) }
+    fun power(on: Boolean) { command(BulbWire.power(on)) }
+    fun brightness(percent: Int) { command(BulbWire.brightness(percent)) }
+    fun color(rgb: Int) = tint { BulbWire.color(rgb, it) }
+    fun white(kelvin: Int) = tint { BulbWire.white(kelvin, it) }
 
-    override fun peek(): Int? {
-        var said: Int? = null
-        while (true) {
-            val raw = answers.poll() ?: break
-            val k = key
-            val f = if (k == null) raw else BulbWire.open(k, raw) ?: continue
-            if (BulbWire.valid(f) && f[0] == 0xAA.toByte() && f[1] == BulbWire.BRIGHTNESS.toByte()) said = f[2].toInt() and 255
+    /**
+     * Sends [f] and waits until the bulb says it is done. Sent without waiting, commands pile up in the bulb: it falls behind, loses
+     * some, and in the end stops answering or hangs up. Gives its answer, or null if it never confirms.
+     */
+    private fun command(f: ByteArray): ByteArray? {
+        for (i in 1..3) {
+            answers.clear()
+            val at = SystemClock.elapsedRealtime()
+            send(f)
+            val a = answer(0x33, f[1].toInt() and 255, if (confirms == false) 350 else 1_500)
+            if (a != null) {
+                val took = SystemClock.elapsedRealtime() - at
+                confirms = true
+                confirmed++
+                waited += took
+                slowest = maxOf(slowest, took)
+                return a
+            }
+            if (confirms != true) {
+                confirms = false
+                return null
+            }
+            repeated++
         }
-        send(BulbWire.ask(BulbWire.BRIGHTNESS))
-        return said
-    }
-
-    /** What the bulb answers about fading by itself, for the Alarm log: gradual changes, its sleep timer and its wake-up timer. */
-    fun probe(): String = listOf("gradual" to 0xA3, "sleep timer" to 0x11, "wake-up timer" to 0x12).joinToString("; ") { (name, what) ->
-        answers.clear()
-        send(BulbWire.ask(what))
-        name + " " + (answer(0xAA, what, 700)?.let { f -> f.copyOfRange(2, 10).joinToString("") { "%02x".format(it.toInt() and 255) } } ?: "no answer")
+        return null
     }
 
     /** The bulb says whether it knows this way of writing a color; if not, the older one is used from then on. */
     private fun tint(f: (Int) -> ByteArray) {
-        if (kindKnown) return send(f(kind))
-        answers.clear()
-        send(f(kind))
-        val a = answer(0x33, BulbWire.COLOR, 600)
-        kindKnown = true
-        if (a != null && a[2].toInt() != 0) {
+        val a = command(f(kind))
+        if (!kindKnown && a != null && a[2].toInt() != 0) {
             kind = BulbWire.OLD_COLOR
-            send(f(kind))
+            command(f(kind))
         }
+        kindKnown = true
     }
 
     /** A bulb hangs up when nothing comes for a while. */
-    override fun stay() {
+    fun stay() {
         if (gone) throw IOException("the light hung up" + if (code != 0) " ($code)" else "")
-        // Also while commands keep coming, as Govee's own app does.
-        if (SystemClock.elapsedRealtime() - lastAsked >= 2_000) {
-            lastAsked = SystemClock.elapsedRealtime()
-            send(BulbWire.ask(BulbWire.POWER))
-        }
-        // Nobody reads the answers during a change.
-        if (answers.size > 50) answers.clear()
+        if (SystemClock.elapsedRealtime() - lastSent >= 2_000) ask(BulbWire.POWER)
         if (events.size > 50) events.clear()
     }
 
-    override fun close() {
+    val lost get() = gone
+
+    fun close() {
         gone = true
         try {
             gatt?.disconnect()

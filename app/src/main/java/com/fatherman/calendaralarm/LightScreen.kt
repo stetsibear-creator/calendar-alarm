@@ -99,7 +99,7 @@ private fun Ui.sceneSheet(app: MainActivity, start: LightScene) {
         wideButton(R.drawable.ic_play, "Test", "Test this scene") {
             keep()
             Prefs(act).lightsLast = ""
-            LightService.start(act, s.id, 0, restart = true)
+            LightService.start(act, s.id, 0, restart = true, why = "scene Test button")
         }
         pictureRow(
             Choice(R.drawable.ic_trash, "", "Delete scene") {

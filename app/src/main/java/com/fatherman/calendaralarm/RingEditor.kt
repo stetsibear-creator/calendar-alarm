@@ -188,7 +188,7 @@ fun Ui.ringRows(
     val scene = scenes.firstOrNull { it.id == r.scene }
     // Until he sets it here, an alarm keeps the fade that was saved with its scene.
     val lightFade = if (r.lightFade >= 0) r.lightFade else (scene?.fadeMinutes ?: 0) * 60
-    val lights = if (scene == null) "Off" else scene.name + (if (lightFade > 0) " \u00B7 over ${fadeText(lightFade)}" else "") + when (r.lightWhen) {
+    val lights = if (scene == null) "Off" else scene.name + (if (lightFade > 0) " \u00B7 over ${fadeText(lightFade)}" else " \u00B7 at once") + when (r.lightWhen) {
         "" -> ""
         Ring.LIGHTS_LATER -> " \u00B7 ends ${r.lightEnd} min after alarm"
         else -> " \u00B7 " + Ring.name(Ring.lightTimes, r.lightWhen).replaceFirstChar { it.lowercase() }
@@ -208,7 +208,7 @@ fun Ui.ringRows(
                 }
                 wideButton(R.drawable.ic_play, "Test lights") {
                     Prefs(act).lightsLast = ""
-                    LightService.start(act, scene.id, lightFade, restart = true)
+                    LightService.start(act, scene.id, lightFade, restart = true, why = "Test lights")
                 }.let { Testing.mark(it) }
             }
         }
