@@ -122,7 +122,6 @@ object Countdown {
             .setColorized(colored)
             .setContentTitle(left(next.fireAt - now) + "  " + next.title)
             .setCustomContentView(view)
-            .setCustomBigContentView(view)
             .setContentIntent(open)
             // The newest stands highest among its kind, and this one is sent again and again.
             .setWhen(now)
@@ -135,31 +134,7 @@ object Countdown {
             .setDeleteIntent(again)
             .setTimeoutAfter(next.fireAt - now)
             .apply { if (android.os.Build.VERSION.SDK_INT >= 31) setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE) }
-        val more = low ?: lower(ctx, b.build()).also { low = it }
-        if (more != 0) b.setCustomBigContentView(RemoteViews(view).also { it.setViewPadding(R.id.count_row, 0, maxOf(-more, 0), 0, maxOf(more, 0)) })
         return b.build()
-    }
-
-    /** Room to add under (or, below 0, over) the row of the opened notice so the time is in the middle. Null until measured. */
-    @Volatile
-    private var low: Int? = null
-
-    /** Opened, the phone puts the app's name on top, each phone in its own way, so its own finished layout is measured. */
-    private fun lower(ctx: Context, n: Notification): Int = try {
-        val box = android.widget.FrameLayout(ctx)
-        val v = Notification.Builder.recoverBuilder(ctx, n).createBigContentView().apply(ctx, box)
-        val dm = ctx.resources.displayMetrics
-        v.measure(
-            android.view.View.MeasureSpec.makeMeasureSpec(dm.widthPixels - (28 * dm.density).toInt(), android.view.View.MeasureSpec.EXACTLY),
-            android.view.View.MeasureSpec.makeMeasureSpec(0, android.view.View.MeasureSpec.UNSPECIFIED)
-        )
-        v.layout(0, 0, v.measuredWidth, v.measuredHeight)
-        val t = v.findViewById<android.view.View>(R.id.count_time)
-        val at = android.graphics.Rect(0, 0, t.width, t.height)
-        (v as android.view.ViewGroup).offsetDescendantRectToMyCoords(t, at)
-        (at.top + at.bottom - v.height).coerceIn((-60 * dm.density).toInt(), (60 * dm.density).toInt())
-    } catch (_: Throwable) {
-        0
     }
 
     /** Important enough for the top, but it never pops up: only a group's summary may, and there is none. */
