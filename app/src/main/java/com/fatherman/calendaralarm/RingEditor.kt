@@ -36,7 +36,8 @@ fun Ui.expander(
         names.addView(label2(warn, 13f, Theme.bad))
         r.addView(names)
     }
-    val v = label2(value, 14f, Theme.accent)
+    // Anything picked or switched on reads green; paintOnOff turns "Off" red.
+    val v = label2(value, 14f, Theme.fit(Theme.good, Theme.buttonFill(back)))
     // A setting that says On or Off says it in green or red, also when it changes while open.
     v.addTextChangedListener(object : android.text.TextWatcher {
         override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
@@ -78,7 +79,7 @@ private val onOffWord = Regex("^(On|Off)\\b")
 /** Colors a leading "On" green and "Off" red. */
 private fun paintOnOff(s: android.text.Spannable, back: Int) {
     val found = onOffWord.find(s) ?: return
-    val color = Theme.fit(if (found.value == "On") Theme.good else Theme.bad, back)
+    val color = Theme.fit(if (found.value == "On") Theme.good else Theme.bad, Theme.buttonFill(back))
     s.setSpan(android.text.style.ForegroundColorSpan(color), 0, found.value.length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
 }
 
