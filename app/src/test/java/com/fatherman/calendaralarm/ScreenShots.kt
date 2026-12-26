@@ -1390,9 +1390,18 @@ class ScreenShots {
         org.junit.Assert.assertFalse(app.getSystemService(android.app.NotificationManager::class.java).getNotificationChannel(n.channelId).canShowBadge())
         org.junit.Assert.assertEquals("05h 08m", Countdown.left(5 * 3_600_000L + 7 * 60_000L + 30_000L))
         org.junit.Assert.assertEquals("00h 01m", Countdown.left(900L))
-        // As Android puts it together, closed; opened it has no other look.
+        // As Android puts it together, closed and opened: the time is in the middle.
         val made = android.app.Notification.Builder.recoverBuilder(app, n)
-        org.junit.Assert.assertNull(made.createBigContentView())
+        for (views in listOf(made.createContentView(), made.createBigContentView())) {
+            val v = views.apply(app, android.widget.FrameLayout(app)) as android.view.ViewGroup
+            v.measure(View.MeasureSpec.makeMeasureSpec(712, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
+            v.layout(0, 0, 712, v.measuredHeight)
+            val t = v.findViewById<View>(R.id.count_time)
+            val at = android.graphics.Rect(0, 0, t.width, t.height)
+            v.offsetDescendantRectToMyCoords(t, at)
+            println("COUNT time ${at.top}-${at.bottom} of ${v.height}")
+            org.junit.Assert.assertEquals(v.height / 2f, at.exactCenterY(), 3f)
+        }
         val box = android.widget.LinearLayout(app)
         box.orientation = android.widget.LinearLayout.VERTICAL
         box.setBackgroundColor(n.color)
@@ -1401,7 +1410,8 @@ class ScreenShots {
             it.findViewById<android.widget.TextView>(R.id.count_title).text = "until $name"
             it.findViewById<android.widget.TextView>(R.id.count_at).text = "Rings at 12:38 AM"
         })
-        save(box, "n_countdown", 600)
+        box.addView(made.createBigContentView().apply(app, box))
+        save(box, "n_countdown", 900)
         AlarmStore(app).save(emptyList())
         org.junit.Assert.assertEquals(android.app.Service.START_NOT_STICKY, s.get().onStartCommand(null, 0, 2))
         s.destroy()
