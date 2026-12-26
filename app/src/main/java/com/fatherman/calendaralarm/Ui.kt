@@ -179,6 +179,8 @@ class Ui(val act: Activity, val box: LinearLayout, val back: Int = Theme.bg) {
             b.minimumWidth = 0
             b.maxLines = 1
             b.textSize = 12f
+        // Wide letters or large phone text get smaller, never cut off.
+        b.setAutoSizeTextTypeUniformWithConfiguration(7, 12, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
             b.setPadding(dp(2), 0, dp(2), 0)
             if (value == pick.selected) {
                 b.background = outlined(Theme.accent, 16, style = Hex.POINTED)
