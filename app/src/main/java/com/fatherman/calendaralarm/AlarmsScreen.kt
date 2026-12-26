@@ -101,12 +101,12 @@ class AlarmsScreen(private val app: MainActivity) {
         if (count >= 0 && under.isNotEmpty()) col.addView(if (moon) fitted(under, 13f, Theme.dim).also { lastTime(it) } else label2(under, 13f, Theme.dim))
     }
 
-    /** The time the last alarm rings stands out, larger and white; its name and the AM or PM stay as they are. */
+    /** The bedtime and the time the last alarm rings stand out, larger and white; the words and the AM or PM stay as they are. */
     private fun Ui.lastTime(t: android.widget.TextView) {
-        val m = Regex("(?<= at )\\d{1,2}:\\d{2}(?=(\\s[AP]M)?$)").find(t.text) ?: return
         val s = android.text.SpannableString(t.text)
-        for (span in listOf(android.text.style.RelativeSizeSpan(1.35f), android.text.style.ForegroundColorSpan(Theme.ink(back))))
-            s.setSpan(span, m.range.first, m.range.last + 1, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        for (m in Regex("(?<=^Bedtime )\\d{1,2}:\\d{2}(?=(\\s[AP]M)?\\n)|(?<= at )\\d{1,2}:\\d{2}(?=(\\s[AP]M)?$)").findAll(t.text))
+            for (span in listOf(android.text.style.RelativeSizeSpan(1.35f), android.text.style.ForegroundColorSpan(Theme.ink(back))))
+                s.setSpan(span, m.range.first, m.range.last + 1, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         t.text = s
     }
 
