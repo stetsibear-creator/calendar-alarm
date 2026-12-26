@@ -404,7 +404,7 @@ class AlarmActivity : Activity() {
             intArrayOf(Theme.surface and 0x00FFFFFF, Theme.surface, Theme.surface)
         )
         more.visibility = android.view.View.INVISIBLE
-        box.addView(more, FrameLayout.LayoutParams(-1, dp(48), Gravity.BOTTOM).also { it.setMargins(dp(12), 0, dp(12), dp(2)) })
+        box.addView(more, FrameLayout.LayoutParams(-1, dp(48), Gravity.BOTTOM).also { it.setMargins(dp(12), 0, dp(12), 0) })
         fun mark() {
             more.visibility = if (scroll.canScrollVertically(1)) android.view.View.VISIBLE else android.view.View.INVISIBLE
         }
