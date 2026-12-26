@@ -710,6 +710,16 @@ class ScreenShots {
         find(org.robolectric.shadows.ShadowDialog.getLatestDialog().window!!.decorView) { it.text.toString() == "Weekdays" }!!.performClick()
         ShadowLooper.idleMainLooper()
         dialog("b_new_weekdays", 2400)
+        // AUDIT: the pop-up in his serif font, with Notes on.
+        Prefs(app).customLook = true
+        Prefs(app).font = "merriweather"
+        Fonts.load(app, Prefs(app))
+        val was = Prefs(app).alarmDefault
+        AlarmsScreen(app).edit(Alarm("rem:n@1", Alarm.SOURCE_REMINDER, "Pills", "Reminder", System.currentTimeMillis() + 3_600_000L,
+            System.currentTimeMillis() + 3_600_000L, ring = was.ring!!.copy(notesOn = true, notes = "Take the blue one with water", notesHush = true)), null)
+        ShadowLooper.idleMainLooper()
+        Fonts.dress(org.robolectric.shadows.ShadowDialog.getLatestDialog().window!!.decorView)
+        dialog("b_audit", 3000)
         // The ringing screen with each puzzle on it.
         for ((kind, name) in listOf(Shapes.HEX to "hex", Shapes.FLORET to "floret")) {
             p.shape = kind
