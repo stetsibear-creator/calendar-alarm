@@ -7,6 +7,7 @@ import android.media.AudioAttributes
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.Looper
+import android.os.SystemClock
 import android.os.VibrationEffect
 import android.os.Vibrator
 import org.json.JSONObject
@@ -222,6 +223,9 @@ object RingTest {
     /** The sound being tried, as an alarm names it. */
     var key = ""
         private set
+    /** When the test that is running ends by itself. */
+    private var until = 0L
+    val left: Long get() = until - SystemClock.elapsedRealtime()
 
     fun start(ctx: Context, r: Ring, part: String, onEnd: () -> Unit) {
         stop()
@@ -237,11 +241,13 @@ object RingTest {
         if (part == ALL || part == VIBRATION) Buzz.start(c, r.vibrate, r.power, r.pace)
         if (part == ALL || part == FLASH) Strobe.start(c, r.strobe, r.flash)
         // Long enough to listen through a song, and all together at least until it is as loud as it gets.
-        handler.postDelayed({ stop() }, when (part) {
+        val lasts = when (part) {
             SOUND -> 600_000L
             ALL -> maxOf(20_000L, r.fade * 1000L + 10_000L)
             else -> 20_000L
-        })
+        }
+        until = SystemClock.elapsedRealtime() + lasts
+        handler.postDelayed({ stop() }, lasts)
         Testing.watch(ctx)
     }
 

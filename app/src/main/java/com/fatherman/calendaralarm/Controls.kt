@@ -169,6 +169,44 @@ fun Ui.wideButton(res: Int, words: String, what: String = words, main: Boolean =
     return b
 }
 
+/**
+ * A Test button. While its test runs it says Stop with the time left, and a tap ends it; however it ends (by itself, a tap,
+ * leaving the app) it is soon itself again. [left] is null while nothing of its own runs, and empty while the time is not known yet.
+ */
+fun Ui.countingButton(name: String, left: () -> String?, start: () -> Unit, stop: () -> Unit): Button {
+    var shown = ""
+    lateinit var b: Button
+    fun show() {
+        val time = left()
+        val words = if (time == null) name else if (time.isEmpty()) "Stop" else "Stop \u00B7 $time"
+        if (words == shown) return
+        shown = words
+        b.text = pictured(if (time == null) R.drawable.ic_play else R.drawable.ic_stop, words, Theme.ink(Theme.raised), 20)
+        b.contentDescription = if (time == null) name else "Stop"
+    }
+    b = wideButton(R.drawable.ic_play, name) {
+        if (left() == null) start() else stop()
+        show()
+    }
+    val tick = object : Runnable {
+        override fun run() {
+            show()
+            b.postDelayed(this, 200L)
+        }
+    }
+    b.addOnAttachStateChangeListener(object : android.view.View.OnAttachStateChangeListener {
+        override fun onViewAttachedToWindow(v: android.view.View) {
+            tick.run()
+        }
+
+        override fun onViewDetachedFromWindow(v: android.view.View) {
+            b.removeCallbacks(tick)
+        }
+    })
+    show()
+    return b
+}
+
 /** One of the buttons of [pictureRow]. With no [icon] it is just its words. */
 class Choice(val icon: Int, val words: String, val what: String = words, val main: Boolean = false, val run: () -> Unit)
 

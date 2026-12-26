@@ -1,5 +1,6 @@
 package com.fatherman.calendaralarm
 
+import android.os.SystemClock
 import android.view.Gravity
 import android.view.View
 import android.view.WindowInsets
@@ -128,9 +129,9 @@ fun Ui.ringRows(
         if (again && off) RingTest.stop()
         if (again && !off) test(part) else redraw()
     }
-    fun Ui.testButton(part: String, name: String) = wideButton(if (RingTest.what == part) R.drawable.ic_stop else R.drawable.ic_play, if (RingTest.what == part) "Stop" else name) {
-        if (RingTest.what == part) RingTest.stop() else test(part)
-    }.also { if (RingTest.what == part) Testing.mark(it) }
+    fun Ui.testButton(part: String, name: String) = countingButton(
+        name, { if (RingTest.what == part) Counting.countdown(RingTest.left) else null }, { test(part) }, { RingTest.stop() }
+    ).also { if (RingTest.what == part) Testing.mark(it) }
     fun soundText() = soundWords(r)
 
     expander("sound", if (usual) "Usual sound" else "Sound", soundText(), open, redraw) { shown ->
@@ -214,10 +215,14 @@ fun Ui.ringRows(
                 if (r.lightWhen == Ring.LIGHTS_LATER) setting("Ends after the alarm by", "${r.lightEnd} min") {
                     askNumber("Lights done this long after the alarm (minutes)", r.lightEnd, 1, 120, listOf(2, 5, 10, 15, 30)) { set(r.copy(lightEnd = it)) }
                 }
-                wideButton(R.drawable.ic_play, "Test lights") {
+                countingButton("Test lights", {
+                    if (!LightService.testing) null
+                    else if (LightService.testEnds == 0L) "calling lights"
+                    else Counting.countdown(LightService.testEnds - SystemClock.elapsedRealtime())
+                }, {
                     Prefs(act).lightsLast = ""
                     LightService.start(act, scene.id, lightFade, restart = true, why = "Test lights")
-                }.let { Testing.mark(it) }
+                }, { LightService.stopTest(act) }).let { Testing.mark(it) }
             }
         }
     }

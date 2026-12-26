@@ -972,8 +972,13 @@ class ScreenShots {
         org.junit.Assert.assertNull("another page", RingTest.what)
         wait(1500)
         begin()
+        fun says(words: String) = find(app.window.decorView) { it.text.toString().contains(words) } != null
+        org.junit.Assert.assertTrue("it counts down", says("Stop \u00B7 "))
+        save(app.window.decorView, "b_test_counting", 1664)
         c.pause()
         org.junit.Assert.assertNull("the app", RingTest.what)
+        ShadowLooper.idleMainLooper()
+        org.junit.Assert.assertTrue("itself again", says("Test sound") && !says("Stop \u00B7 "))
         RingTest.start(app, Ring(), RingTest.SOUND) {}
         org.junit.Assert.assertNull("nothing starts behind his back", RingTest.what)
         c.resume()
@@ -1075,6 +1080,11 @@ class ScreenShots {
         ) {}
         Fonts.dress(page)
         save(page, "p_lights", 1800)
+        find(page) { it.contentDescription == "Test lights" }!!.performClick()
+        save(page, "p_lights_testing", 1800)
+        org.junit.Assert.assertEquals("Stop", find(page) { it.text.toString().contains("calling lights") }!!.contentDescription)
+        find(page) { it.text.toString().contains("calling lights") }!!.performClick()
+        org.junit.Assert.assertFalse(LightService.testing)
         // Bluetooth only matters to him with bulbs, once it is allowed, and while it is off.
         val blue = app.getSystemService(android.bluetooth.BluetoothManager::class.java).adapter
         fun off() = Health.Item.BLUETOOTH in Health.problems(app)

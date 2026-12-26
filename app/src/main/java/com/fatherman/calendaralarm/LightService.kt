@@ -38,6 +38,7 @@ class LightService : Service() {
         fun start(ctx: Context, scene: String, fade: Int, restart: Boolean = false, by: Boolean = false, why: String = "") {
             // A scene set at once is done in a moment and is never cut off half way.
             testing = restart && fade > 0
+            testEnds = 0L
             // A screen that switched itself off would end the test half way.
             keepScreen(ctx, testing)
             try {
@@ -46,6 +47,7 @@ class LightService : Service() {
                         .putExtra(EXTRA_RESTART, restart).putExtra(EXTRA_BY, by).putExtra(EXTRA_WHY, why)
                 )
             } catch (t: Throwable) {
+                testing = false
                 AlarmLog.add(ctx, "Lights not started: " + t.javaClass.simpleName)
             }
         }
@@ -53,6 +55,11 @@ class LightService : Service() {
         /** The change that goes on now is only him trying it out. */
         @Volatile
         var testing = false
+            private set
+
+        /** When the test's change is due to be done, or 0 while the bulbs are still being called. */
+        @Volatile
+        var testEnds = 0L
             private set
 
         fun stopTest(ctx: Context, why: String = "") {
@@ -156,6 +163,7 @@ class LightService : Service() {
             if (seconds > 0) waiting = bulbs.map { it.name }
             // Trying it out, he is told that something is going on while the bulbs are called.
             val told = java.util.concurrent.atomic.AtomicBoolean()
+            val said = java.util.concurrent.atomic.AtomicBoolean()
             if (testing && seconds > 0) say("Calling " + bulbs.size + (if (bulbs.size == 1) " light..." else " lights..."))
             for (b in bulbs) kids.add(Thread {
                 var counted = false
@@ -166,7 +174,8 @@ class LightService : Service() {
                     // One that is slow to answer joins when it can; the others do not sit still for it.
                     val latest = SystemClock.elapsedRealtime() + 8_000
                     while (!ready.await(500, TimeUnit.MILLISECONDS) && SystemClock.elapsedRealtime() < latest) meanwhile()
-                    if (testing && seconds > 0 && told.compareAndSet(false, true)) say("${answered.size} of ${bulbs.size} lights answered, changing now")
+                    if (testing && seconds > 0 && told.compareAndSet(false, true)) testEnds = SystemClock.elapsedRealtime() + seconds * 1000L
+                    if (testing && seconds > 0 && said.compareAndSet(false, true)) say("${answered.size} of ${bulbs.size} lights answered, changing now")
                 }
                 val onReady = { link: BulbLink ->
                     reached.incrementAndGet()
@@ -236,6 +245,8 @@ class LightService : Service() {
             // A newer scene may have taken over; only the last one closes the service.
             if (worker === me) {
                 if (testing) keepScreen(this, false)
+                // Over by itself, so leaving later has nothing to report as cut off.
+                testing = false
                 worker = null
                 stopSelf()
             }
