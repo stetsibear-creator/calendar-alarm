@@ -17,10 +17,12 @@ class AlarmsScreen(private val app: MainActivity) {
     fun render(ui: Ui) {
         val saved = AlarmEngine.all(app)
         val waiting = saved.filter { !it.ringing }.sortedBy { it.fireAt }
-        // Clusters: what is always on top, what he pinned, the rest, and at the very bottom the generated wake-ups.
+        // Three clusters: what is always on top, what he pinned, and the rest.
         cluster(ui, 12, NEAR) {
             if (prefs.showTonight) tonight(this, saved)
             if (prefs.showReminder) tomorrow(this, waiting)
+            val nights = waiting.filter { it.source == Alarm.SOURCE_PLAN }.groupBy { it.group }
+            for ((group, list) in nights) wakeUps(this, group, list, nights.keys.count { Planner.sameDay(it, group) } > 1)
         }
 
         val mine = Picking.mine(waiting)
@@ -35,10 +37,6 @@ class AlarmsScreen(private val app: MainActivity) {
             ui, FAR, folders.filter { it.pinned == pinned } + mine.filter { it.pinned == pinned && it.folder !in known }
         ) { into, item ->
             if (item is Folder) folder(into, item, mine.filter { it.folder == item.id }) else row(into, item as Alarm)
-        }
-        cluster(ui, FAR, NEAR) {
-            val nights = waiting.filter { it.source == Alarm.SOURCE_PLAN }.groupBy { it.group }
-            for ((group, list) in nights) wakeUps(this, group, list, nights.keys.count { Planner.sameDay(it, group) } > 1)
         }
     }
 
@@ -186,8 +184,6 @@ class AlarmsScreen(private val app: MainActivity) {
             words.maxLines = 2
             words.ellipsize = android.text.TextUtils.TruncateAt.END
             col.addView(words)
-            // Made by Tonight, not by hand.
-            if (auto) col.addView(label2("\u26A0 Generated wake-up alarm", 13f, 0xFFF2993A.toInt()).also { it.gravity = android.view.Gravity.CENTER })
             status(col, under, next, count, bed, auto, active)
             end(r)
         }
