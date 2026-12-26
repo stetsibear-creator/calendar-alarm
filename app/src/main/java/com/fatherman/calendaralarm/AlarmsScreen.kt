@@ -488,7 +488,8 @@ class AlarmsScreen(private val app: MainActivity) {
 
     /** The same pop-up as for any alarm, without what this one can't have: a single date, a puzzle, deleting. */
     private fun reminderSheet(ui: Ui) {
-        val openRows = HashSet<String>()
+        // "Settings" starts open; he can still close it.
+        val openRows = hashSetOf("settings")
         var minutes = if (prefs.tomorrowAt >= 0) prefs.tomorrowAt else prefs.tomorrowLast
         var name = prefs.reminderName
         var repeat = if (prefs.tomorrowDays == 0) "daily" else "days"
@@ -586,7 +587,8 @@ class AlarmsScreen(private val app: MainActivity) {
         var puzzle = old?.puzzle ?: start.puzzle
         var read = old?.read ?: start.read
         var ring = old?.let { Ring.of(it, prefs.usualRing()) } ?: start.ring!!
-        val openRows = HashSet<String>()
+        // "Settings" starts open; he can still close it.
+        val openRows = hashSetOf("settings")
 
         val plan = old != null && Picking.isPlan(old)
         val night = if (plan) Picking.night(app, old!!.group, AlarmEngine.all(app).filter { it.group == old.group }).name else ""

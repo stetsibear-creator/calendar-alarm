@@ -278,14 +278,7 @@ class ScreenShots {
         app.show(MainActivity.ALARMS)
         AlarmsScreen(app).edit(blank, AlarmEngine.all(app).first { it.title == "Laundry" })
         dialog("a_edit_closed", 1660)
-        fun openSettings() {
-            ShadowLooper.idleMainLooper()
-            val all = org.robolectric.shadows.ShadowDialog.getLatestDialog().window!!.decorView
-            var v: View = find(all) { it.text.toString() == "Settings" }!!
-            while (!v.isClickable) v = v.parent as View
-            v.performClick()
-            ShadowLooper.idleMainLooper(900, java.util.concurrent.TimeUnit.MILLISECONDS)
-        }
+        fun openSettings() = ShadowLooper.idleMainLooper()
         AlarmsScreen(app).edit(blank, AlarmEngine.all(app).first { it.title == "Laundry" })
         openSettings()
         dialog("a_edit")
@@ -793,12 +786,6 @@ class ScreenShots {
         }
         // It only turns once it is on the screen.
         ShadowLooper.idleMainLooper()
-        find(org.robolectric.shadows.ShadowDialog.getLatestDialog().window!!.decorView) { it.text.toString() == "Settings" }!!.let {
-            var v: View = it
-            while (!v.isClickable) v = v.parent as View
-            v.performClick()
-        }
-        ShadowLooper.idleMainLooper(900, java.util.concurrent.TimeUnit.MILLISECONDS)
         tap("Copy settings to...")
         save(org.robolectric.shadows.ShadowDialog.getLatestDialog().window!!.decorView, "n_copy", 1660)
         tap("New alarm")

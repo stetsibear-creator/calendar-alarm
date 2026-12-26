@@ -511,7 +511,8 @@ class TonightScreen(private val app: MainActivity) {
 
     /** One alarm of the loadout: its name, whether it rings or only notifies, and its settings. */
     private fun stepSheet(ui: Ui, id: String) {
-        val openRows = HashSet<String>()
+        // "Settings" starts open; he can still close it.
+        val openRows = hashSetOf("settings")
         fun name() = shown().let { l -> l.step(id)?.let { l.nameOf(it) } ?: "" }
         ui.sheet(name()) { d, redraw ->
             val l = shown()
