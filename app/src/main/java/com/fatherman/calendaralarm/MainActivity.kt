@@ -568,7 +568,10 @@ class MainActivity : Activity() {
         val version = ui.label2(Update.text(this), 12f, Theme.dim)
         version.background = ui.rounded(Theme.glass(Theme.ink(Theme.ink(Theme.page))), 10)
         version.setPadding(ui.dp(6), ui.dp(1), ui.dp(6), ui.dp(2))
-        r.addView(version, LinearLayout.LayoutParams(-2, -2).also { it.marginStart = ui.dp(6) })
+        // Behind a newer one it is too long for this row, so it gets the line under it.
+        val old = version.text.endsWith("(Old version)")
+        if (old) (r.parent as android.view.ViewGroup).addView(version, LinearLayout.LayoutParams(-2, -2).also { it.topMargin = ui.dp(4) })
+        else r.addView(version, LinearLayout.LayoutParams(-2, -2).also { it.marginStart = ui.dp(6) })
         r.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
         if (tab != SETTINGS && problems.isNotEmpty()) {
             val warn = ui.label2("\u26A0", 20f, Theme.warn)

@@ -19,7 +19,7 @@ object Update {
     fun version(build: Int) = "${build / 10}.${build % 10}"
 
     fun label(installed: Int, latest: Int) =
-        if (latest > installed) "v ${version(installed)} / v ${version(latest)}\n(Old version)" else "v ${version(installed)}"
+        if (latest > installed) "v ${version(installed)} / v ${version(latest)} (Old version)" else "v ${version(installed)}"
 
     @Suppress("DEPRECATION")
     private fun info(ctx: Context): PackageInfo = ctx.packageManager.getPackageInfo(ctx.packageName, 0)
