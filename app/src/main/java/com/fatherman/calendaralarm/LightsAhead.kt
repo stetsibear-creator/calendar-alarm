@@ -37,7 +37,7 @@ object LightsAhead {
 
     private fun changeOf(ctx: Context, a: Alarm, r: Ring) = LightTimes.change(a, r, seconds(ctx, r))
 
-    /** A wake-up alarm of a group not ticked "Allow away from home". */
+    /** A wake-up alarm of a group not ticked "Away from home". */
     fun homeOnly(ctx: Context, a: Alarm?) = a != null && a.source == Alarm.SOURCE_PLAN && a.group !in Prefs(ctx).awayGroups
 
     private fun homeOnly(ctx: Context, c: LightTimes.Change) =

@@ -26,6 +26,7 @@ class AlarmsScreen(private val app: MainActivity) {
             for ((group, list) in nights) wakeUps(this, group, list, group in over,
                 group !in over && nights.keys.count { it !in over && Planner.sameDay(it, group) } > 1)
         }
+        lineUp(ui)
 
         val mine = Picking.mine(waiting)
             .sortedWith(compareBy({ !it.pinned }, { AlarmLogic.clockMinutes(it) }, { it.fireAt }))
@@ -39,6 +40,26 @@ class AlarmsScreen(private val app: MainActivity) {
             ui, FAR, folders.filter { it.pinned == pinned } + mine.filter { it.pinned == pinned && it.folder !in known }
         ) { into, item ->
             if (item is Folder) folder(into, item, mine.filter { it.folder == item.id }) else row(into, item as Alarm)
+        }
+    }
+
+    /** The titles of the cards that are always on top, each with what stands beside it and moves along. */
+    private val titles = ArrayList<Pair<android.widget.TextView, List<View>>>()
+
+    /** Centers those titles on one line at the left of the cards: under the middle of the widest one, which starts where the times do. */
+    private fun lineUp(ui: Ui) {
+        fun wide(t: android.widget.TextView) = t.paint.measureText(t.text.toString())
+        val half = (titles.maxOfOrNull { wide(it.first) } ?: return).coerceAtMost(ui.dp(200).toFloat()) / 2
+        for ((title, along) in titles) title.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+            var x = title.width / 2f
+            var v: View = title
+            while (v !is android.widget.ScrollView) {
+                x += v.left
+                v = v.parent as? View ?: return@addOnLayoutChangeListener
+            }
+            val to = ui.box.paddingLeft + ui.dp(60) + half - x
+            title.translationX = to
+            for (a in along) a.translationX = to
         }
     }
 
@@ -188,6 +209,7 @@ class AlarmsScreen(private val app: MainActivity) {
                 words.typeface = Fonts.medium
                 // Only the name is in the middle; the lines under it start at the left.
                 words.gravity = android.view.Gravity.CENTER
+                titles.add(words to emptyList())
             }
             col.addView(words)
             status(col, under, next, count, lines, auto, active)
@@ -264,7 +286,7 @@ class AlarmsScreen(private val app: MainActivity) {
                         Picking.delete(app, Picking.Chosen(listOf(f), all.map { it.copy(folder = key) }, emptyList()), false)
                     }
                 }
-                val away = check("Allow away from home", key in prefs.awayGroups) {
+                val away = check("Away from home", key in prefs.awayGroups) {
                     prefs.allowAway(key, it, AlarmEngine.all(app).map { a -> a.group }.toSet())
                 }
                 // It was put on a line of its own; it goes beside the trash can.
@@ -378,8 +400,11 @@ class AlarmsScreen(private val app: MainActivity) {
             val col = vcolumn(r)
             val name = LinearLayout(act)
             name.gravity = android.view.Gravity.CENTER_VERTICAL
-            name.addView(label2(prefs.tonightName, 24f, light = true))
-            if (next != null) name.addView(badge(next), LinearLayout.LayoutParams(-2, -2).also { it.marginStart = dp(12) })
+            val title = label2(prefs.tonightName, 24f, light = true)
+            name.addView(title)
+            val left = next?.let { badge(it) }
+            if (left != null) name.addView(left, LinearLayout.LayoutParams(-2, -2).also { it.marginStart = dp(12) })
+            titles.add(title to listOfNotNull(left))
             col.addView(name)
             val status = when {
                 next != null -> "Next wake-up " + ClockFormat("EEE h:mm a").format(Date(next))
@@ -486,7 +511,10 @@ class AlarmsScreen(private val app: MainActivity) {
         bell.setPadding(dp(14), 0, dp(10), 0)
         r.addView(bell, LinearLayout.LayoutParams(dp(58), dp(56)))
         val col = vcolumn(r)
-        col.addView(label2(prefs.reminderName, 16.4f, if (on) Theme.text else Theme.dim))
+        val title = label2(prefs.reminderName, 16.4f, if (on) Theme.text else Theme.dim)
+        // Only as wide as its words, so its middle is theirs.
+        col.addView(title, LinearLayout.LayoutParams(-2, -2))
+        titles.add(title to emptyList())
         clockLine(this, col, if (on) prefs.tomorrowAt else prefs.tomorrowLast, on)
         dayLine(this, col, if (on && again != null) "Again at " + time.format(Date(again.fireAt)) else AlarmLogic.shortDays(prefs.tomorrowDays), if (on) next else null)
         r.addView(bareSwitch(on, prefs.reminderName + " on or off") { switchReminder(it) })

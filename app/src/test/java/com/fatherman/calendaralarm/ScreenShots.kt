@@ -72,6 +72,35 @@ class ScreenShots {
         org.junit.Assert.assertEquals("fast", alarm.given(notice, true, false, false).strobe)
     }
 
+    /** The titles of Tonight, the reminder and the wake-up group are centered on one line; the check box says "Away from home". */
+    @Test
+    @Config(sdk = [34], qualifiers = "w384dp-h832dp-xhdpi")
+    fun titlesOnOneLine() {
+        val now = System.currentTimeMillis()
+        val app = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        app.problems = emptyList()
+        fun night(id: String, name: String, hours: Int) = Alarm("plan:$id@$now", Alarm.SOURCE_PLAN, name, "Wake-up", now + hours * 3_600_000L,
+            now + hours * 3_600_000L, group = "n1", role = id, onFolder = true)
+        AlarmStore(app).save(listOf(night("bed", "Get in bed", 10), night("wake", "WAKE UP NOW", 19), night("leave", "LEAVE NOW", 20)))
+        app.open.add("folder:n1")
+        app.open.add("n1")
+        app.show(MainActivity.ALARMS)
+        save(app.window.decorView, "tl_titles", 1664)
+        fun middle(words: String): Float {
+            val t = find(app.window.decorView) { it.text.toString() == words }!!
+            var x = t.width / 2f + t.translationX
+            var v: View = t
+            while (v !is android.widget.ScrollView) {
+                x += v.left
+                v = v.parent as View
+            }
+            return x
+        }
+        val group = find(app.window.decorView) { Regex("[A-Z][a-z]{2} [A-Z][a-z]{2} \\d+").matches(it.text.toString()) }!!.text.toString()
+        org.junit.Assert.assertEquals(middle("Set alarm reminder"), middle("Tonight"), 1.5f)
+        org.junit.Assert.assertEquals(middle("Set alarm reminder"), middle(group), 1.5f)
+    }
+
     /** Five tabs with Lucid first; the app opens on Alarms; Alarm log and Backup are small and by themselves; Lucid's look follows Clock's. */
     @Test
     @Config(sdk = [34], qualifiers = "w384dp-h832dp-xhdpi")
