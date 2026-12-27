@@ -197,6 +197,7 @@ class TonightScreen(private val app: MainActivity) {
             var settle = {}
             startNow(this, l, if (asking) "Set these " + count(rings.size) else "") { settle() }
             early(this, l)
+            check("Away from home", prefs.awayNext == l.id) { prefs.awayNext = if (it) l.id else "" }
             if (there.isNotEmpty()) text(clash, Theme.bad, 12f, true)
             fold("willset", "What will be set (" + count(rings.size) + (if (past > 0) ", $past off" else "") + ")", "", app.open, app::render) {
                 for (p in plan) planned(this, l, p, now)
@@ -210,8 +211,8 @@ class TonightScreen(private val app: MainActivity) {
                     val alive = taken + free
                     // A deleted group of this day may have left its name behind.
                     prefs.namePlan(free, "", alive)
-                    // Each new group starts unticked.
-                    prefs.allowAway(free, false, alive)
+                    // Ticked above for this set, else a new group starts unticked.
+                    prefs.allowAway(free, prefs.awayNext == l.id, alive)
                     prefs.noteNight(free, fresh.first().at, l.id, alive)
                     Planner.toAlarms(fresh, System.currentTimeMillis(), taken = taken)
                 }
@@ -219,6 +220,7 @@ class TonightScreen(private val app: MainActivity) {
                 AlarmEngine.answeredTomorrow(app)
                 if (prefs.skipMorning.isNotEmpty()) prefs.skipMorning = ""
                 AlarmEngine.ensureTomorrow(app)
+                prefs.awayNext = ""
                 prefs.lastLoadout = l.id
                 Draft.offer = unsaved()
                 Draft.stopNow()

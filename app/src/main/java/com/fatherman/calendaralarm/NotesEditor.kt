@@ -74,7 +74,7 @@ fun Ui.notesRow(
             // The words in the box grow and shrink under his finger.
             typed?.textSize = it.toFloat()
         }
-        if (preview != null) wideButton(R.drawable.ic_play, "Preview", "Preview the alarm screen") { preview(r) }
+        if (preview != null) wideButton(R.drawable.ic_play, "Test preview", "Preview the alarm screen") { preview(r) }
     }
 }
 

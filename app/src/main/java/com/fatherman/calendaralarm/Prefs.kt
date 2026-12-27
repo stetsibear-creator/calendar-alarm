@@ -395,6 +395,10 @@ class Prefs(context: Context) {
         set(v) { sp.edit().putStringSet("skipped", HashSet(v)).apply() }
 
     /** The morning he chose to have no alarms (see Planner.comingMorning). */
+    /** The loadout whose next set of alarms starts ticked "Away from home"; empty for none. */
+    var awayNext: String
+        get() = sp.getString("awayNext", "") ?: ""
+        set(v) { sp.edit().putString("awayNext", v).apply() }
     var skipMorning: String
         get() = sp.getString("skipMorning", "") ?: ""
         set(v) { sp.edit().putString("skipMorning", v).apply() }

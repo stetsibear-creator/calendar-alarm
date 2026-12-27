@@ -47,7 +47,8 @@ button.star[aria-pressed=true]{color:#ffd166}
 .recbox{border:1px solid var(--line);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px;font-size:15px;line-height:1.4}
 .recbox ul{margin:0 0 0 18px;padding:0;display:flex;flex-direction:column;gap:6px}
 .cset{display:flex;flex-direction:column;gap:2px}
-.signList{display:flex;flex-direction:column;gap:8px}.signItem{display:flex;gap:8px;align-items:center}
+.signList{display:flex;flex-direction:column;gap:8px}.signItem{display:flex;gap:8px;align-items:center}.signGrip{touch-action:none;cursor:grab;flex:none;padding:8px 2px}.signItem.moving{opacity:.6}.signDel{flex:none;display:flex;align-items:center;justify-content:center;min-width:44px;min-height:42px}.signDel svg{width:20px;height:20px}
+.dcTop{display:flex;flex-direction:column;gap:8px}.dcBox{display:flex;flex-direction:column;gap:8px;border:1px solid var(--line);border-radius:12px;padding:10px 12px}details.dcBox>summary{font-size:16px}details.dcBox>.secin{gap:12px!important;margin-top:12px}.dcHrs{display:flex;gap:10px}.dcHrs label{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}.dcHrs input{width:100%;box-sizing:border-box}#dcList{display:flex;flex-direction:column;gap:8px}.dcRow{display:flex;align-items:center;gap:8px;margin:0}.dcRow button{flex:none;min-width:44px}.dcRow input{flex:none}#dcList .mixRow input[type=checkbox]{width:22px;flex:none}#dcList .mixRow .nm{min-width:0;overflow-wrap:break-word}#dcList .mixLk{flex:none;min-width:0;width:44px;padding:6px 0}#dayCard .dcHrs input[type=time]{padding:10px 4px 10px 8px;font-size:15px}#dayCard .dcHrs input::-webkit-calendar-picker-indicator{margin:0;padding:0;width:14px}
 .signItem textarea{resize:none;overflow:hidden;line-height:1.35;align-self:stretch}
 .signItem input,.signItem textarea,.signNew{flex:1;min-width:0;width:auto;font-size:16px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--text);font-family:inherit}
 .signAddRow{display:flex;gap:8px;align-items:center;margin-top:10px}
@@ -424,14 +425,13 @@ main>p,main>h1{color:var(--textB)}
     </section>
     <section class="card" id="dayCard">
       <details class="sec" id="secDay"><summary id="daySum">Daytime reality checks (off)</summary><div class="secin">
-      <label class="chk"><input type="checkbox" id="dcOn"><span>Reality checks today</span></label>
-      <p class="note">Every time you hear it, do a reality check. The same teal sounds can play in your dream cues at night, so the habit carries into dreams. It uses the teal sounds in the Dream cue sound list (all 4 built-in ones if you picked none), in the shares you set there. Phone app only.</p>
-      <div class="cset"><b class="note">Active hours, every day</b><div class="row" style="gap:8px;align-items:center"><span class="note" style="width:52px;flex:none">From</span><input type="time" id="dcStart" aria-label="Daytime cues start at"></div><div class="row" style="gap:8px;align-items:center"><span class="note" style="width:52px;flex:none">Until</span><input type="time" id="dcEnd" aria-label="Daytime cues stop at"></div></div>
-      <div class="cset"><div class="row"><span class="val" id="dcGapT"></span></div><div class="note">Shortest gap</div><input id="dcLo" type="range" min="1" max="240" step="1" aria-label="Shortest minutes between daytime cues"><div class="note">Longest gap</div><input id="dcHi" type="range" min="1" max="240" step="1" aria-label="Longest minutes between daytime cues"></div>
-      <details class="src nts"><summary>Notes</summary><p class="note" id="dcSndT" style="margin:0"></p></details>
-      <div class="cset"><div class="row"><span class="val" id="dcVolT"></span></div><div class="row" style="gap:12px"><button class="ghost small" id="dcHear" style="flex:none">Hear it</button><input id="dcVol" type="range" min="1" max="100" step="1" aria-label="Daytime cue volume" style="flex:1;min-width:0;width:auto"></div></div>
-      <div class="cset"><b class="note">Quiet times: no cue on these days and hours</b><div id="dcQ" style="display:flex;flex-direction:column;gap:8px;margin-top:6px"></div><button class="ghost small" id="dcQAdd" style="margin-top:6px">Add a quiet time</button><p class="note" style="margin:6px 0 0">Same start and end = the whole day. Ends after midnight (like 22:00 to 06:00) works too.</p></div>
-      <p class="note" id="dcStat"></p>
+      <div class="dcTop"><label class="chk"><input type="checkbox" id="dcOn"><span>Reality checks today</span></label><p class="note" id="dcStat" style="margin:0"></p></div>
+      <div class="dcBox"><b class="note">Active hours, every day</b><div class="dcHrs"><label class="note">From<input type="time" id="dcStart" aria-label="Daytime cues start at"></label><label class="note">Until<input type="time" id="dcEnd" aria-label="Daytime cues stop at"></label></div></div>
+      <div class="dcBox"><span class="val" id="dcGapT"></span><div class="note">Shortest gap</div><input id="dcLo" type="range" min="1" max="240" step="1" aria-label="Shortest minutes between daytime cues"><div class="note">Longest gap</div><input id="dcHi" type="range" min="1" max="240" step="1" aria-label="Longest minutes between daytime cues"></div>
+      <details class="sec" id="dcSndBox"><summary id="dcSndSum">Sound</summary><div class="secin"><div id="dcList"></div></div></details>
+      <div class="dcBox"><span class="val" id="dcVolT"></span><div class="row" style="gap:12px;flex-wrap:nowrap"><button class="ghost small" id="dcHear" style="flex:none">Test sound</button><input id="dcVol" type="range" min="1" max="100" step="1" aria-label="Daytime cue volume" style="flex:1;min-width:0;width:auto"></div></div>
+      <div class="dcBox"><b class="note">Quiet times: no cue on these days and hours</b><div id="dcQ" style="display:flex;flex-direction:column;gap:8px;margin-top:6px"></div><button class="ghost small" id="dcQAdd" style="margin-top:6px">Add a quiet time</button></div>
+      <details class="src nts"><summary>Instructions</summary><p class="note">Every time you hear it, do a reality check. It plays on the phone app only. For quiet times, the same start and end means the whole day, and ending after midnight (22:00 to 06:00) works. To add your own sound, use "Add my own reality check cue" in Dream cue, Cue sounds.</p></details>
       </div></details>
     </section>
     <section class="card">
@@ -523,7 +523,7 @@ main>p,main>h1{color:var(--textB)}
       </div>
       <div class="cset hidden"><div class="row"><span class="val" id="regMoveT"></span></div><input id="regMove" type="range" min="0" max="30" step="1" aria-label="Minutes the WBTB alarm stays quiet after the phone moves"></div>
       <div class="cset hidden"><div class="row"><span class="val" id="awAlT2"></span></div><input id="awAl2" type="range" min="0" max="180" step="1" data-snap="5" aria-label="Minutes to skip alarms after I am awake"></div>
-      <div class="row" style="flex-wrap:wrap"><button class="ghost small" id="regTest">Hear it (9 s)</button></div>
+      <div class="row" style="flex-wrap:wrap"><button class="ghost small" id="regTest">Test (9 s)</button></div>
       <p class="note defStat" id="stReg"></p>
       <div class="row defRow"><button class="ghost small" id="staySave">Save as default</button><button class="ghost small" id="stayReset">Load default</button><button class="ghost small" id="revReg">Revert</button></div>
       </div></details>
@@ -646,7 +646,7 @@ main>p,main>h1{color:var(--textB)}
       <details class="sec" id="secDrVol" open><summary>Volume and timing</summary><div class="secin">
       <div class="cset"><div class="row"><span class="val" id="drVolT"></span></div><input id="drVol" type="range" min="1" max="125" step="1" aria-label="Note prompt alarm volume"></div>
       <div class="cset"><div class="row"><span class="val" id="drFadeT"></span></div><input id="drFade" type="range" min="0" max="240" step="5" aria-label="Note prompt alarm slow rise seconds"></div>
-      <div class="row"><button class="ghost small" id="drTest">Hear it (9 s)</button></div>
+      <div class="row"><button class="ghost small" id="drTest">Test (9 s)</button></div>
       <p class="note defStat" id="stDr"></p>
       <div class="row defRow"><button class="ghost small" id="drSaveDef">Save as default</button><button class="ghost small" id="drResetDef">Load default</button><button class="ghost small" id="drRev">Revert</button></div>
       </div></details>
@@ -681,7 +681,7 @@ main>p,main>h1{color:var(--textB)}
       <div class="cset"><div class="row"><span class="val" id="catchNT"></span></div><input id="catchN" type="range" min="1" max="5" step="1" aria-label="Number of sounds"><div class="chips"><button type="button" class="chip" data-ctk="catchN" data-ctv="5">Studied: 5</button><button type="button" class="chip" data-ctk="catchN" data-ctv="3">3</button><button type="button" class="chip" data-ctk="catchN" data-ctv="1">1</button></div></div>
       <div class="cset"><div class="row"><span class="val" id="catchGapT"></span></div><input id="catchGap" type="range" min="1" max="5" step="1" aria-label="Average minutes between sounds"><div class="chips"><button type="button" class="chip" data-ctk="catchGap" data-ctv="3">Default: 3 min</button><button type="button" class="chip" data-ctk="catchGap" data-ctv="2">2 min</button><button type="button" class="chip" data-ctk="catchGap" data-ctv="5">5 min</button></div></div>
       <label class="chk"><input type="checkbox" id="catchWb"><span>Also when I go back to sleep after WBTB</span></label>
-      <div class="row"><button class="ghost small" id="catchHear">Hear it</button></div>
+      <div class="row"><button class="ghost small" id="catchHear">Test sound</button></div>
       <p class="note defStat" id="stCt"></p>
       <div class="row defRow"><button class="ghost small" id="ctSaveDef">Save as default</button><button class="ghost small" id="ctResetDef">Load default</button><button class="ghost small" id="ctRev">Revert</button></div>
       </div></details>
@@ -738,7 +738,7 @@ main>p,main>h1{color:var(--textB)}
       <details class="sec" id="secRem"><summary id="remSum">Notes reminder</summary><div class="secin">
       <label class="chk"><input type="checkbox" id="remOn"><span>Remind me to write my dreams when I move</span></label>
       <div class="cset"><div class="row"><span class="val" id="remSensT"></span></div><input id="remSens" type="range" min="1" max="10" step="1" aria-label="What counts as movement for the notes reminder"></div>
-      <div class="cset"><div class="row"><span class="val" id="remVolT"></span></div><div class="row" style="gap:12px"><button class="ghost small" id="remHear" style="flex:none">Hear it</button><input id="remVol" type="range" min="1" max="100" step="1" aria-label="Notes reminder volume" style="flex:1;min-width:0;width:auto"></div></div>
+      <div class="cset"><div class="row"><span class="val" id="remVolT"></span></div><div class="row" style="gap:12px"><button class="ghost small" id="remHear" style="flex:none">Test sound</button><input id="remVol" type="range" min="1" max="100" step="1" aria-label="Notes reminder volume" style="flex:1;min-width:0;width:auto"></div></div>
       <div class="cset"><div class="row"><span class="val" id="remLenT"></span></div><input id="remLen" type="range" min="1" max="8" step="1" aria-label="Notes reminder chime length in seconds"></div>
       <div class="cset"><div class="row"><span class="val" id="remGapT0"></span></div><input id="remGap" type="range" min="1" max="60" step="1" aria-label="Minutes between notes reminders"></div>
       <p class="note">When the phone senses you move during a night with no alarms, it plays a soft chime and a gentle buzz, and shows a notification. Tap it to open Notes. Never in the first minute after Start. Works with the screen locked (phone app only).</p>
@@ -775,7 +775,7 @@ main>p,main>h1{color:var(--textB)}
       <p class="note" id="vtMsg" style="margin:0"></p>
       <div class="cset"><div class="row"><span class="val" id="vtEyeT"></span></div><input id="vtEye" type="range" min="35" max="55" step="1" aria-label="Eye spacing for the headset"></div>
       <div class="cset"><div class="row"><span class="val" id="vtDepthT"></span></div><input id="vtDepth" type="range" min="0" max="20" step="1" aria-label="Depth of the words"></div>
-      <div class="row"><button type="button" class="ghost small" id="vtPrev">Preview</button></div>
+      <div class="row"><button type="button" class="ghost small" id="vtPrev">Test preview</button></div>
       <details class="src nts"><summary>Notes</summary><p class="note">2 photos: hold the phone sideways, take one, slide it about 2.5 inches sideways without turning it, take another. Video: slide slowly sideways the same way. "Show picture": put the phone in your headset; the screen stays black and the picture shows with each cue. Double tap to go back.</p></details>
     </div>
     <button id="pStop" class="ghost">End session</button>
@@ -3587,7 +3587,7 @@ main>p,main>h1{color:var(--textB)}
     if(e.type==='pointercancel'||Math.abs(d.dy)<6){cueSlotsPaint();return}
     cueMove(d.id,t.idx);
   }
-  function dcSndPaint(){if(typeof catchPaint==='function'&&$('catchSnd'))catchPaint();var el=$('dcSndT');if(!el)return;var f=cueFlat().filter(function(x){return isRc(x.id)&&cuePcm(x.id)});el.textContent=f.length?'Sounds: '+f.map(function(x){return cueName(x.id)}).join(', ')+' (the ticked reality check sounds in Dream cue, Cue sounds).':'Sounds: the 4 built-in reality check sounds (none are ticked in Dream cue, Cue sounds).'}
+  function dcSndPaint(){if(typeof catchPaint==='function'&&$('catchSnd'))catchPaint();if(typeof dcUp!=='undefined'&&dcUp){dcListPaint();if(S.dcOn)dcSyncSoon()}}
   function i16f(r){var f=new Float32Array(r.length);for(var i=0;i<r.length;i++)f[i]=r[i]/32767;return f}
   function f16i(q){var r=new Int16Array(q.length);for(var i=0;i<q.length;i++)r[i]=Math.max(-32767,Math.min(32767,Math.round(q[i]*32767)));return r}
   function ownEdit(id){var o=OWN[id];if(!o)return;var raw=o.raw?i16f(o.raw):o.pcm,du=raw.length/SR,st=o.raw?(o.s||0):0,en=o.raw&&typeof o.e==='number'?o.e:du;trimOpen(o.name,raw,{id:id,s:st,e:Math.min(du,en)})}
@@ -4386,8 +4386,9 @@ main>p,main>h1{color:var(--textB)}
       SIGNS.forEach(function(t,i){
         var d=document.createElement('div');d.className='signItem';
         var inp=document.createElement('textarea');inp.rows=1;inp.className='signEdit';inp.maxLength=120;inp.value=t;inp.setAttribute('data-si',String(i));inp.setAttribute('aria-label','Dream sign '+(i+1));
-        var b=document.createElement('button');b.className='ghost small signDel';b.setAttribute('data-si',String(i));b.textContent=signDel===i?'Sure?':'Delete';
-        d.appendChild(inp);d.appendChild(b);l.appendChild(d);
+        var b=document.createElement('button');b.className='ghost small signDel';b.setAttribute('data-si',String(i));if(signDel===i){b.textContent='Sure?';b.setAttribute('data-armed','1')}else b.innerHTML=ICO.bin;b.setAttribute('aria-label','Delete dream sign '+(i+1));
+        var g=document.createElement('span');g.className='grip signGrip';g.textContent='\u283F';g.tabIndex=0;g.setAttribute('role','button');g.setAttribute('aria-label','Drag to move dream sign '+(i+1)+'. Or press the up and down arrow keys.');
+        d.appendChild(g);d.appendChild(inp);d.appendChild(b);l.appendChild(d);
       });
     }
     setTimeout(function(){document.querySelectorAll('.signEdit').forEach(signFit)},0);
@@ -4398,6 +4399,24 @@ main>p,main>h1{color:var(--textB)}
   function signFit(t){if(!t||t.offsetParent===null)return;t.style.height='auto';t.style.height=t.scrollHeight+'px'}
   document.addEventListener('input',function(e){if(e.target&&e.target.classList&&e.target.classList.contains('signEdit'))signFit(e.target)});
   document.addEventListener('toggle',function(e){if(e.target&&e.target.querySelectorAll)e.target.querySelectorAll('.signEdit').forEach(signFit)},true);
+  function signMove(from,to){if(to<0||to>=SIGNS.length||to===from)return false;SIGNS.splice(to,0,SIGNS.splice(from,1)[0]);signDel=-1;return true}
+  document.addEventListener('pointerdown',function(e){
+    var g=e.target&&e.target.closest&&e.target.closest('.signGrip');if(!g)return;e.preventDefault();
+    var row=g.parentNode,list=row.parentNode,moved=false;row.classList.add('moving');
+    var mv=function(ev){
+      var rows=[].slice.call(list.querySelectorAll('.signItem')),from=rows.indexOf(row),to=from;
+      rows.forEach(function(r,i){var bx=r.getBoundingClientRect(),mid=bx.top+bx.height/2;if(i<from&&ev.clientY<mid&&i<to)to=i;if(i>from&&ev.clientY>mid)to=i});
+      if(!signMove(from,to))return;moved=true;
+      list.insertBefore(row,to>from?rows[to].nextSibling:rows[to]);
+      list.querySelectorAll('.signItem').forEach(function(r,i){r.querySelector('.signEdit').setAttribute('data-si',String(i));r.querySelector('.signDel').setAttribute('data-si',String(i))});
+    },up=function(){document.removeEventListener('pointermove',mv);document.removeEventListener('pointerup',up);document.removeEventListener('pointercancel',up);row.classList.remove('moving');if(moved){saveSigns();drawSigns()}};
+    document.addEventListener('pointermove',mv);document.addEventListener('pointerup',up);document.addEventListener('pointercancel',up);
+  });
+  document.addEventListener('keydown',function(e){
+    var g=e.target&&e.target.classList&&e.target.classList.contains('signGrip')?e.target:null;if(!g||(e.key!=='ArrowUp'&&e.key!=='ArrowDown'))return;e.preventDefault();
+    var list=g.parentNode.parentNode,i=[].indexOf.call(list.querySelectorAll('.signItem'),g.parentNode),to=i+(e.key==='ArrowUp'?-1:1);
+    if(signMove(i,to)){saveSigns();drawSigns();var n=list.querySelectorAll('.signGrip')[to];if(n)n.focus()}
+  });
   function addSignFrom(inp){
     var v=(inp.value||'').trim().slice(0,120);if(!v)return;
     if(SIGNS.length>=60){inp.placeholder='The list is full (60)';return}
@@ -5668,10 +5687,39 @@ main>p,main>h1{color:var(--textB)}
   function dcFix(){
     S.dcOn=!!S.dcOn;S.dcStart=dcI(S.dcStart,0,1439,540);S.dcEnd=dcI(S.dcEnd,0,1439,1260);S.dcLo=dcI(S.dcLo,1,240,25);S.dcHi=Math.max(S.dcLo,dcI(S.dcHi,1,240,35));S.dcVol=dcI(S.dcVol,1,100,40);
     if(!Array.isArray(S.dcQuiet))S.dcQuiet=[];
+    S.dcSnd=typeof S.dcSnd==='string'&&S.dcSnd?S.dcSnd:'rnd';
+    S.dcMix=(Array.isArray(S.dcMix)?S.dcMix:[]).filter(function(x){return x&&typeof x.id==='string'}).slice(0,8).map(function(x){return {id:x.id,p:dcI(x.p,1,100,1),lk:!!x.lk}});
     S.dcQuiet=S.dcQuiet.slice(0,10).filter(function(r){return r&&typeof r==='object'}).map(function(r){return {days:(Array.isArray(r.days)?r.days:[]).map(Number).filter(function(d,i,a){return d>=0&&d<=6&&a.indexOf(d)===i}),from:dcI(r.from,0,1439,480),to:dcI(r.to,0,1439,960)}});
   }
   dcFix();
-  function dcSounds(){var f=cueFlat().filter(function(x){return isRc(x.id)&&cuePcm(x.id)});if(!f.length)f=Object.keys(RCNAME).map(function(id){return {id:id,w:25}});return f.slice(0,8)}
+  function dcIds(){return cueSide(true).filter(function(id){return !!cuePcm(id)})}
+  // the mix he set; until then, what played before: the ticked teal sounds in their shares, else the 4 built-in ones
+  function dcMixNow(){
+    var ids=dcIds(),m=(S.dcMix||[]).filter(function(x){return ids.indexOf(x.id)>=0}).map(function(x){return {id:x.id,p:x.p,lk:!!x.lk}});
+    if(!m.length){var f=cueFlat().filter(function(x){return isRc(x.id)&&cuePcm(x.id)});if(!f.length)f=Object.keys(RCNAME).map(function(id){return {id:id,w:25}});m=f.map(function(x){return {id:x.id,p:Math.max(1,Math.round(x.w)),lk:false}})}
+    m=m.slice(0,8);
+    if(slotTot(m)!==100){m.forEach(function(x){x.lk=false});normSlots(m,-1)}
+    return m;
+  }
+  function dcOne(){var s=S.dcSnd;return s&&s!=='rnd'&&dcIds().indexOf(s)>=0?s:''}
+  function dcSounds(){var one=dcOne();return one?[{id:one,w:100}]:dcMixNow().map(function(x){return {id:x.id,w:x.p}})}
+  function dcListPaint(){
+    var box=$('dcList');if(!box)return;var one=dcOne(),mix=dcMixNow(),used={};mix.forEach(function(x,i){used[x.id]=i});
+    var h='';
+    dcIds().forEach(function(id){var nm=esc(cueName(id)),on=one===id;h+='<div class="snd dcRow'+(on?' on':'')+'"><label><span class="row" style="gap:10px;flex-wrap:nowrap;align-items:center"><input type="radio" name="dcPickR" data-dcs="'+id+'"'+(on?' checked':'')+'><span class="nm">'+nm+'</span></span></label><button class="ghost small dcPlay" data-dct="'+id+'" aria-label="Test '+nm+'">\u25B6</button></div>'});
+    h+='<div class="snd dcRow'+(one?'':' on')+'"><label><span class="row" style="gap:10px;flex-wrap:nowrap;align-items:center"><input type="radio" name="dcPickR" data-dcs="rnd"'+(one?'':' checked')+'><span class="nm">Random</span></span></label></div>';
+    if(!one){
+      h+='<div class="cueMix"><b class="note">In the mix (adds up to 100%)</b>';
+      dcIds().forEach(function(id){var i=used[id],on=i!==undefined,nm=esc(cueName(id)),many=mix.length>1;
+        h+='<div class="mixRow rc'+(on&&mix[i].lk?' lk':'')+'"><div class="row" style="gap:8px;flex-wrap:nowrap;align-items:center"><label class="chk" style="flex:1;min-width:0"><input type="checkbox" data-dcu="'+id+'"'+(on?' checked':'')+'><span class="nm">'+nm+'</span></label>';
+        if(on){h+='<b class="csP" data-dcp="'+i+'">'+mix[i].p+'%</b>';if(many)h+='<button class="ghost small mixLk" data-dcl="'+i+'" aria-pressed="'+mix[i].lk+'" aria-label="'+(mix[i].lk?'Unlock ':'Lock ')+nm+'">'+(mix[i].lk?'\uD83D\uDD12':'\uD83D\uDD13')+'</button>'}
+        h+='</div>'+(on&&many?'<input type="range" min="1" max="100" step="1" value="'+mix[i].p+'" data-dcr="'+i+'"'+(mix[i].lk?' disabled':'')+' aria-label="Share of '+nm+'">':'')+'</div>';
+      });
+      h+='</div>';
+    }
+    box.innerHTML=h;
+    $('dcSndSum').textContent='Sound: '+(one?cueName(one):mix.length>1?'Random':mix.length?cueName(mix[0].id):'none');
+  }
   function dcPick(){var f=dcSounds(),t=0;f.forEach(function(x){t+=x.w});var r=Math.random()*t;for(var i=0;i<f.length;i++){r-=f[i].w;if(r<=0)return f[i].id}return f[f.length-1].id}
   function dcRows(){
     var box=$('dcQ');box.innerHTML='';
@@ -5740,6 +5788,28 @@ main>p,main>h1{color:var(--textB)}
   $('dcLo').oninput=function(){S.dcLo=+this.value;if(S.dcHi<S.dcLo)S.dcHi=S.dcLo;dcChanged(false)};
   $('dcHi').oninput=function(){S.dcHi=+this.value;if(S.dcLo>S.dcHi)S.dcLo=S.dcHi;dcChanged(false)};
   $('dcVol').oninput=function(){S.dcVol=+this.value;dcChanged(false)};
+  $('dcList').addEventListener('change',function(e){
+    var t=e.target,v=t.getAttribute('data-dcs');
+    if(v!==null){S.dcSnd=v;if(v==='rnd')S.dcMix=dcMixNow();dcChanged(false);dcListPaint();return}
+    var u=t.getAttribute('data-dcu');
+    if(u!==null){var m=dcMixNow(),at=-1;m.forEach(function(x,i){if(x.id===u)at=i});
+      if(t.checked&&at<0&&m.length<8){m.forEach(function(x){x.lk=false});m.push({id:u,p:Math.round(100/(m.length+1)),lk:false});normSlots(m,m.length-1)}
+      else if(!t.checked&&at>=0&&m.length>1){m.splice(at,1);m.forEach(function(x){x.lk=false});normSlots(m,-1)}
+      S.dcMix=m;dcChanged(false);dcListPaint();return}
+    if(t.getAttribute('data-dcr')!==null)dcListPaint();
+  });
+  $('dcList').addEventListener('input',function(e){
+    var i=e.target.getAttribute('data-dcr');if(i===null)return;var m=cueShare(+i,+e.target.value,dcMixNow());S.dcMix=m;
+    m.forEach(function(x,j){var p=$('dcList').querySelector('[data-dcp="'+j+'"]'),r=$('dcList').querySelector('[data-dcr="'+j+'"]');if(p)p.textContent=x.p+'%';if(r&&+r.value!==x.p)r.value=String(x.p)});
+    dcChanged(false);
+  });
+  $('dcList').addEventListener('click',function(e){
+    var b=e.target.closest&&e.target.closest('button');if(!b)return;
+    var id=b.getAttribute('data-dct'),l=b.getAttribute('data-dcl');
+    if(id!==null){try{prevPlay(buildCue(Math.max(.01,S.dcVol/100),id))}catch(x){}return}
+    if(l!==null){var m=dcMixNow();if(m[+l]){m[+l].lk=!m[+l].lk;S.dcMix=m;dcChanged(false);dcListPaint()}}
+  });
+  var dcUp=true;dcListPaint();
   $('dcHear').onclick=function(){try{prevPlay(buildCue(Math.max(.01,S.dcVol/100),dcPick()))}catch(e){}};
   $('dcQAdd').onclick=function(){if(S.dcQuiet.length>=10)return;S.dcQuiet.push({days:[1,2,3,4,5],from:480,to:960});dcChanged(true)};
   $('dcQ').addEventListener('click',function(e){

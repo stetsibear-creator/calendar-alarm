@@ -269,7 +269,7 @@ fun Ui.ringRows(
     if (!timer) stepTwoRow(r, open, redraw) { set(it) }
 
     // How it is stopped comes after what it does.
-    testButtons(RingTest.ALL, "All: phone", "All: Bluetooth")
+    testButtons(RingTest.ALL, "Test all: phone", "Test all: Bluetooth")
 
     val snooze = if (r.snoozes > 0) "${r.snoozeMinutes} min \u00B7 up to ${r.snoozes} time" + (if (r.snoozes == 1) "" else "s") else "Off"
     if (timer) check("Countdown notification", r.countdown) { set(r.copy(countdown = it)) }
