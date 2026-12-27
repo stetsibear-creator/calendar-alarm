@@ -156,6 +156,11 @@ fun Ui.ringRows(
     fun Ui.testButtons(part: String, phone: String, blue: String) = outputs(phone, blue,
         { bt -> testingTwo == null && RingTest.what == part && RingTest.bluetooth == bt },
         { bt -> testingTwo = null; test(part, bt) })
+    // Vibration and flashlight are the phone's own, so one button.
+    fun Ui.testButton(part: String, name: String) = countingButton(
+        name, { if (testingTwo == null && RingTest.what == part) Counting.countdown(RingTest.left) else null },
+        { testingTwo = null; test(part) }, { RingTest.stop() }
+    ).also { if (testingTwo == null && RingTest.what == part) Testing.mark(it) }
     fun soundText() = soundWords(r, chime)
 
     expander("sound", if (usual) "Usual sound" else "Sound", soundText(), open, redraw) { shown ->
@@ -546,7 +551,7 @@ fun Ui.soundList(
             redraw()
         }, { onPick(key) }, if (Sounds.fileFor(app, key) != null) ({ gear(key, name) }) else null, playing) {
             if (playing) RingTest.stop() else {
-                RingTest.start(act, ringOf(key), RingTest.SOUND, chime, redraw)
+                RingTest.start(act, ringOf(key), RingTest.SOUND, chime, onEnd = redraw)
                 redraw()
             }
         }
