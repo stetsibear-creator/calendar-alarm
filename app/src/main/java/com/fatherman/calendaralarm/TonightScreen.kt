@@ -82,6 +82,10 @@ class TonightScreen(private val app: MainActivity) {
 
     /** "Status: Saved", small, at the left. */
     private fun Ui.status() {
+        text("", Theme.text, 12.5f).text = statusWords(back)
+    }
+
+    private fun statusWords(back: Int): CharSequence {
         val unsaved = unsaved()
         val words = if (unsaved) "Unsaved" else "Saved"
         val t = android.text.SpannableString("Status: $words")
@@ -89,7 +93,7 @@ class TonightScreen(private val app: MainActivity) {
             android.text.style.ForegroundColorSpan(Theme.fit(if (unsaved) Theme.bad else Theme.good, back)), t.length - words.length, t.length,
             android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
         )
-        text("", Theme.text, 12.5f).text = t
+        return t
     }
 
     /** True while the default loadout in Settings is being changed, not one of his own. */
@@ -196,7 +200,6 @@ class TonightScreen(private val app: MainActivity) {
                 text("What will be set (" + count(rings.size) + (if (past > 0) ", $past off" else "") + ")", Theme.text, 16f, true)
                 for (p in plan) planned(this, l, p, now)
             }
-            status()
             fun set(old: Set<String>) {
                 app.askedNight = ""
                 // Some time after the first tap, "now" is a little later.
@@ -258,7 +261,8 @@ class TonightScreen(private val app: MainActivity) {
                 app.editingLoadout = if (editing) null else l.id
                 app.render()
             }
-            foldHead("Edit loadout", "", editing) { toggle() }
+            // Closed, the title says whether it is saved; open, the line under "Save loadout" does.
+            foldHead("Edit loadout", "", editing, tag = if (editing) null else label2("", 12.5f).also { it.text = statusWords(back) }) { toggle() }
             if (editing) settings(this, l, ready, all.size)
             closeTab(box, "loadout:edit", "Edit loadout", editing) { toggle() }
         }

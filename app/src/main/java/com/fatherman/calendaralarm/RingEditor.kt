@@ -91,6 +91,9 @@ fun soundName(ui: Ui, key: String): String {
 /** Fade, volume, and as much of the song's name as fits. */
 fun Ui.soundWords(r: Ring) = "fade ${fadeText(r.fade)} \u00B7 ${r.loudness}% \u00B7 " + soundName(this, r.sound)
 
+private fun flashWords(r: Ring, dims: Boolean) = Ring.name(Ring.strobes, r.strobe) + (if (dims) " \u00B7 ${r.flash}%" else "") +
+    (if (r.strobe.isNotEmpty() && r.strobe != "on" && minOf(r.blink, Ring.fastest(r.strobe)) != 100) " \u00B7 speed ${minOf(r.blink, Ring.fastest(r.strobe))}%" else "")
+
 private fun fadeText(seconds: Int) = Counting.countdown(seconds * 1000L)
 
 /**
@@ -178,11 +181,16 @@ fun Ui.ringRows(
     }
 
     val dims = r.strobe.isNotEmpty() && Strobe.canDim(act)
-    fun flashText() = Ring.name(Ring.strobes, r.strobe) + if (dims) " \u00B7 ${r.flash}%" else ""
+    fun flashText() = flashWords(r, dims)
     expander("flash", "Flashlight", flashText(), open, redraw) { shown ->
         chips(Ring.strobes, r.strobe) { set(r.copy(strobe = it), RingTest.FLASH) }
-        if (dims) slider("Brightness", r.flash, 1, 100, { set(r, RingTest.FLASH) }) {
+        if (dims) slider("Strength", r.flash, 1, 100, { set(r, RingTest.FLASH) }) {
             r = r.copy(flash = it)
+            shown.text = flashText()
+        }
+        // A light that stays on has no speed.
+        if (r.strobe.isNotEmpty() && r.strobe != "on") slider("Speed", minOf(r.blink, Ring.fastest(r.strobe)), Ring.SLOWEST_BLINK, Ring.fastest(r.strobe), { set(r, RingTest.FLASH) }) {
+            r = r.copy(blink = it)
             shown.text = flashText()
         }
         if (r.strobe.isNotEmpty()) testButton(RingTest.FLASH, "Test flashlight")
@@ -303,11 +311,15 @@ private fun Ui.stepTwoRow(r: Ring, open: MutableSet<String>, redraw: () -> Unit,
             soundList(two.sound, true, open, { two.copy(sound = it) }, redraw) { change(two.copy(sound = it)) }
         }
         val dims = two.strobe.isNotEmpty() && Strobe.canDim(act)
-        fun flash() = Ring.name(Ring.strobes, two.strobe) + if (dims) " \u00B7 ${two.flash}%" else ""
+        fun flash() = flashWords(two, dims)
         expander("twoFlash", "Flashlight", flash(), open, redraw) { shown ->
             chips(Ring.strobes, two.strobe) { change(two.copy(strobe = it)) }
-            if (dims) slider("Brightness", two.flash, 1, 100, { change(two) }) {
+            if (dims) slider("Strength", two.flash, 1, 100, { change(two) }) {
                 two = two.copy(flash = it)
+                shown.text = flash()
+            }
+            if (two.strobe.isNotEmpty() && two.strobe != "on") slider("Speed", minOf(two.blink, Ring.fastest(two.strobe)), Ring.SLOWEST_BLINK, Ring.fastest(two.strobe), { change(two) }) {
+                two = two.copy(blink = it)
                 shown.text = flash()
             }
             if (two.strobe.isNotEmpty()) test(RingTest.FLASH, "Test flashlight")

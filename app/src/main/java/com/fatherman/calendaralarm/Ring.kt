@@ -74,13 +74,15 @@ data class Ring(
     /** Seconds of ringing without Dismiss or Snooze after which [stepTwo] takes over; 0 is off. */
     val twoAfter: Int = 0,
     /** Step two. Only its sound, loudness, fade in, flashlight and lights count. */
-    val stepTwo: Ring? = null
+    val stepTwo: Ring? = null,
+    /** Flashlight speed in percent, never past [fastest] for its pattern. */
+    val blink: Int = 100
 ) {
     /** What plays once step two has begun: these settings with step two's sound, light and lights. */
     fun stepped(): Ring {
         val t = stepTwo ?: return this
         return copy(
-            sound = t.sound, loudness = t.loudness, fade = t.fade, strobe = t.strobe, flash = t.flash,
+            sound = t.sound, loudness = t.loudness, fade = t.fade, strobe = t.strobe, flash = t.flash, blink = t.blink,
             scene = t.scene, lightFade = t.lightFade, lightWhen = "", twoAfter = 0, stepTwo = null
         )
     }
@@ -107,6 +109,21 @@ data class Ring(
 
         /** One step of a flash pattern: how bright, from 0 to 1, and for how long. */
         class Beat(val level: Float, val ms: Long)
+
+        const val SLOWEST_BLINK = 30
+
+        /** How fast a pattern may be made, in percent, and still never pass 3 flashes a second. */
+        fun fastest(type: String): Int = when (type) {
+            "slow", "beacon", "breathe" -> 300
+            "sos" -> 110
+            else -> 100
+        }
+
+        /** [beats] at [speed] percent. */
+        fun beats(type: String, speed: Int, r: kotlin.random.Random = kotlin.random.Random.Default): List<Beat> {
+            val s = speed.coerceIn(SLOWEST_BLINK, fastest(type))
+            return beats(type, r).map { Beat(it.level, it.ms * 100 / s) }
+        }
 
         /** One round of a pattern; an empty list is a light that just stays on. */
         fun beats(type: String, r: kotlin.random.Random = kotlin.random.Random.Default): List<Beat> {
@@ -146,7 +163,7 @@ data class Ring(
      * and felt, and "Not done yet" ([again]) and "Are you up?" ([up]) stay as they are here if one of the two can't show them.
      */
     fun given(o: Ring, chime: Boolean, again: Boolean, up: Boolean): Ring =
-        if (chime) copy(sound = o.sound, loudness = o.loudness, fade = o.fade, vibrate = o.vibrate, power = o.power, pace = o.pace, strobe = o.strobe, flash = o.flash)
+        if (chime) copy(sound = o.sound, loudness = o.loudness, fade = o.fade, vibrate = o.vibrate, power = o.power, pace = o.pace, strobe = o.strobe, flash = o.flash, blink = o.blink)
         else o.copy(again = if (again) o.again else this.again, up = if (up) o.up else this.up).let {
             // Copied settings without notes never wipe the notes written here.
             if (o.notesOn) it else it.copy(notesOn = notesOn, notes = notes, notesHush = notesHush, notesSec = notesSec, notesSize = notesSize)
@@ -155,7 +172,7 @@ data class Ring(
     /** Everything that is heard, felt or seen from [o]; snoozing stays as it is here. */
     fun withOutputOf(o: Ring) = copy(
         sound = o.sound, loudness = o.loudness, fade = o.fade, vibrate = o.vibrate, power = o.power, pace = o.pace,
-        strobe = o.strobe, flash = o.flash, scene = o.scene, lightFade = o.lightFade, lightWhen = o.lightWhen, lightEnd = o.lightEnd,
+        strobe = o.strobe, flash = o.flash, blink = o.blink, scene = o.scene, lightFade = o.lightFade, lightWhen = o.lightWhen, lightEnd = o.lightEnd,
         twoAfter = o.twoAfter, stepTwo = o.stepTwo
     )
 }

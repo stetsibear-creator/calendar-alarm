@@ -94,7 +94,7 @@ class AlarmService : Service() {
     private val buzzAgain = Runnable {
         if (running) {
             Buzz.start(this, ring.vibrate, ring.power, ring.pace)
-            Strobe.start(this, ring.strobe, ring.flash)
+            Strobe.start(this, ring.strobe, ring.flash, ring.blink)
         }
     }
 

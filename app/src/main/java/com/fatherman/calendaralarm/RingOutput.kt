@@ -17,7 +17,7 @@ object RingJson {
         .put("sound", r.sound).put("loudness", r.loudness).put("fade", r.fade)
         .put("snoozeMinutes", r.snoozeMinutes).put("snoozes", r.snoozes).put("again", r.again)
         .put("vibrate", r.vibrate).put("power", r.power).put("strobe", r.strobe).put("scene", r.scene)
-        .put("lightFade", r.lightFade).put("lightWhen", r.lightWhen).put("lightEnd", r.lightEnd).put("countdown", r.countdown).put("pace", r.pace).put("quiet", r.quiet).put("flash", r.flash).put("up", r.up)
+        .put("lightFade", r.lightFade).put("lightWhen", r.lightWhen).put("lightEnd", r.lightEnd).put("countdown", r.countdown).put("pace", r.pace).put("quiet", r.quiet).put("flash", r.flash).put("blink", r.blink).put("up", r.up)
         .put("notesOn", r.notesOn).put("notes", r.notes).put("notesHush", r.notesHush).put("notesSec", r.notesSec).put("notesSize", r.notesSize)
         .also { if (r.echo != Echo()) it.put("echo", write(r.echo)) }
         .also { o -> r.stepTwo?.let { o.put("twoAfter", r.twoAfter).put("stepTwo", write(it)) } }
@@ -48,7 +48,7 @@ object RingJson {
             vibrate = o.optString("vibrate", d.vibrate), power = o.optInt("power", d.power),
             strobe = o.optString("strobe", d.strobe), scene = o.optString("scene", d.scene),
             lightFade = o.optInt("lightFade", -1), lightWhen = o.optString("lightWhen", d.lightWhen), lightEnd = o.optInt("lightEnd", d.lightEnd), countdown = o.optBoolean("countdown", true), pace = o.optInt("pace", d.pace), quiet = o.optBoolean("quiet", true),
-            flash = o.optInt("flash", d.flash), echo = echo(o.optJSONObject("echo")),
+            flash = o.optInt("flash", d.flash), blink = o.optInt("blink", d.blink), echo = echo(o.optJSONObject("echo")),
             up = o.optInt("up", -1),
             notesOn = o.optBoolean("notesOn"), notes = o.optString("notes"), notesHush = o.optBoolean("notesHush"),
             notesSec = o.optInt("notesSec"), notesSize = o.optInt("notesSize", d.notesSize),
@@ -118,14 +118,14 @@ object Strobe {
     @Volatile private var turn = 0
 
     /** [percent] is how bright, where the phone can dim its light. */
-    fun start(ctx: Context, type: String, percent: Int = 100) {
+    fun start(ctx: Context, type: String, percent: Int = 100, speed: Int = 100) {
         if (type.isEmpty()) return
         used = true
         val app = ctx.applicationContext
         val mine = ++turn
         worker.removeCallbacksAndMessages(null)
         worker.post(object : Runnable {
-            private var beats = Ring.beats(type)
+            private var beats = Ring.beats(type, speed)
             private var at = 0
             private var shown = -1f
 
@@ -138,7 +138,7 @@ object Strobe {
                 }
                 if (at >= beats.size) {
                     at = 0
-                    beats = Ring.beats(type)
+                    beats = Ring.beats(type, speed)
                 }
                 val b = beats[at]
                 // Two dark steps in a row need only one command.
@@ -241,7 +241,7 @@ object RingTest {
         key = if (heard) RandomSound.pick(c, r.sound) else r.sound
         if (heard) sound = AlarmSound(c, r.copy(sound = key, fade = if (part == ALL) r.fade else 0)).also { it.start() }
         if (part == ALL || part == VIBRATION) Buzz.start(c, r.vibrate, r.power, r.pace)
-        if (part == ALL || part == FLASH) Strobe.start(c, r.strobe, r.flash)
+        if (part == ALL || part == FLASH) Strobe.start(c, r.strobe, r.flash, r.blink)
         // Long enough to listen through a song, and all together at least until it is as loud as it gets.
         val lasts = when (part) {
             SOUND -> 600_000L
