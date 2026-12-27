@@ -205,17 +205,35 @@ class MainActivity : Activity() {
         lucidTab = it
         it.web.visibility = View.GONE
         middle.addView(it.web, FrameLayout.LayoutParams(-1, -1))
+        val side = (56 * resources.displayMetrics.density).toInt()
+        wait = android.widget.ProgressBar(this).also { w ->
+            w.indeterminateTintList = android.content.res.ColorStateList.valueOf(Theme.accent)
+            w.visibility = View.GONE
+            middle.addView(w, FrameLayout.LayoutParams(side, side, Gravity.CENTER))
+        }
+    }
+
+    /** Turns while the page is not there yet. */
+    private var wait: View? = null
+
+    fun lucidReady() {
+        wait?.let { middle.removeView(it) }
+        wait = null
     }
 
     /** Its page was closed by Android; a new one is made. */
     fun lucidGone() {
+        lucidReady()
         lucidTab?.close()
         lucidTab = null
         if (!isDestroyed) window.decorView.post { if (!isDestroyed) around() }
     }
 
+    private var staged = false
+
     /** A picture over the whole screen: the tabs and the warning step aside. */
     fun lucidStage(on: Boolean) {
+        staged = on
         strip.visibility = if (on) View.GONE else View.VISIBLE
         if (on) banner.visibility = View.GONE else {
             Theme.bars(window)
@@ -230,6 +248,7 @@ class MainActivity : Activity() {
         val page = if (on) lucid() else lucidTab ?: return
         val was = page.web.visibility == View.VISIBLE
         page.web.visibility = if (on) View.VISIBLE else View.GONE
+        wait?.visibility = page.web.visibility
         scroll.visibility = if (on) View.GONE else View.VISIBLE
         if (was && !on) page.quiet()
         // The keyboard must not cover what he types there.
@@ -859,8 +878,8 @@ class MainActivity : Activity() {
     /** Red and pinned above every tab while any phone setting could stop an alarm. */
     private fun renderBanner() {
         banner.removeAllViews()
-        banner.visibility = if (problems.isEmpty()) View.GONE else View.VISIBLE
-        if (problems.isEmpty()) return
+        banner.visibility = if (problems.isEmpty() || staged) View.GONE else View.VISIBLE
+        if (problems.isEmpty() || staged) return
         val ui = Ui(this, banner, Theme.alert)
         ui.text(if (Health.lights.containsAll(problems)) "Lights may not work right" else "Alarms may not work right", Color.WHITE, 17f, true)
         // The rest move up as these are fixed, so the banner never covers the whole screen.

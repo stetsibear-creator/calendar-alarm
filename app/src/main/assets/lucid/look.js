@@ -24,5 +24,8 @@
     D.classList.add('ck');
     return true;
   };
-  if(window.clockLook()&&window.CSS&&CSS.paintWorklet&&window.isSecureContext)CSS.paintWorklet.addModule('shape.js').then(function(){D.classList.add('ckp')},function(){});
+  // the drawing code goes over as text: inside an app the browser does not find the file by itself
+  if(window.clockLook()&&window.CSS&&CSS.paintWorklet&&window.isSecureContext)fetch('shape.js').then(function(r){return r.text()}).then(function(t){
+    return CSS.paintWorklet.addModule(URL.createObjectURL(new Blob([t],{type:'text/javascript'})));
+  }).then(function(){D.classList.add('ckp')}).catch(function(e){window.ckErr=String(e)});
 })();

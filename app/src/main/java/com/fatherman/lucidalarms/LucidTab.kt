@@ -61,6 +61,7 @@ class LucidTab(val act: MainActivity) {
             override fun onPageFinished(view: WebView, url: String) {
                 if (!url.contains("index.html")) return
                 pageReady = true
+                act.lucidReady()
                 if (dropHistory) { dropHistory = false; view.clearHistory() }
                 if (wantNotes) { wantNotes = false; view.postDelayed({ openNotes() }, 1200) }
                 if (onCollected != null) view.postDelayed({ gather() }, 1500)
