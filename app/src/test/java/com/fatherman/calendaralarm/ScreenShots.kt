@@ -29,6 +29,10 @@ class ScreenShots {
     }
 
     /** The app's own look, then his old settings brought back. */
+    private fun described(v: View, start: String): View? =
+        if (v.contentDescription?.toString()?.startsWith(start) == true) v
+        else (v as? android.view.ViewGroup)?.let { g -> (0 until g.childCount).firstNotNullOfOrNull { described(g.getChildAt(it), start) } }
+
     /** Step two: its rows in an alarm, its count on the ringing screen, and the end time on the timer. */
     @Test
     @Config(sdk = [34], qualifiers = "w384dp-h832dp-xhdpi")
@@ -41,10 +45,13 @@ class ScreenShots {
         org.junit.Assert.assertEquals(100, ring.stepped().loudness)
         org.junit.Assert.assertEquals(0, ring.stepped().twoAfter)
         AlarmStore(app).save(listOf(Alarm("rem:s@$now", Alarm.SOURCE_REMINDER, "Laundry", "Reminder", now + 3_600_000L, now + 3_600_000L, ring = ring)))
-        app.alarmRows.addAll(listOf("two", "twoSound", "twoFlash"))
         AlarmsScreen(app).edit(Ui(app, android.widget.LinearLayout(app)), AlarmEngine.all(app).single())
+        for (row in listOf("Step two,", "Flashlight, Fast", "Sound, fade 0:30")) {
+            ShadowLooper.idleMainLooper(1, java.util.concurrent.TimeUnit.SECONDS)
+            described(org.robolectric.shadows.ShadowDialog.getLatestDialog().window!!.decorView, row)?.performClick()
+        }
+        ShadowLooper.idleMainLooper(1, java.util.concurrent.TimeUnit.SECONDS)
         dialog("s2_edit", 4200)
-        app.alarmRows.clear()
         app.timerSeconds = 754
         app.show(MainActivity.TIMER)
         ShadowLooper.idleMainLooper()
