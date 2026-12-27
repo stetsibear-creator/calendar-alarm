@@ -377,11 +377,53 @@ class ScreenShots {
         )
         v.layout(0, 0, 768, high)
         if (v.isAttachedToWindow) v.viewTreeObserver.dispatchOnPreDraw()
+        borders(v, name)
         val b = Bitmap.createBitmap(768, high, Bitmap.Config.ARGB_8888)
         v.draw(Canvas(b))
         val half = Bitmap.createScaledBitmap(b, 512, high * 2 / 3, true)
         File("build/shots").mkdirs()
         File("build/shots/$name.jpg").outputStream().use { half.compress(Bitmap.CompressFormat.JPEG, 82, it) }
+    }
+
+    /** Every pair of borders that touch or nearly touch, written beside the pictures. */
+    private fun borders(root: View, name: String) {
+        fun hex(d: android.graphics.drawable.Drawable?): Hex? = when (d) {
+            is Hex -> d
+            is android.graphics.drawable.LayerDrawable -> (0 until d.numberOfLayers).firstNotNullOfOrNull { hex(d.getDrawable(it)) }
+            else -> null
+        }
+        class Box(val v: View, val r: android.graphics.Rect)
+        val found = ArrayList<Box>()
+        fun walk(v: View, x: Int, y: Int) {
+            if (v.visibility != View.VISIBLE || v.alpha == 0f) return
+            val r = android.graphics.Rect(x, y, x + v.width, y + v.height)
+            if (v.width > 1 && hex(v.background)?.bordered == true) found.add(Box(v, r))
+            // A switch draws its knob inside its own rim on purpose.
+            if (v is ViewGroup && !v.javaClass.simpleName.contains("Switch")) for (i in 0 until v.childCount) {
+                val c = v.getChildAt(i)
+                walk(c, x + c.left - v.scrollX + c.translationX.toInt(), y + c.top - v.scrollY + c.translationY.toInt())
+            }
+        }
+        walk(root, 0, 0)
+        fun called(v: View): String {
+            val words = find(v) { it.text.isNotEmpty() }?.let { (it as android.widget.TextView).text.toString() } ?: v.contentDescription?.toString() ?: ""
+            return v.javaClass.simpleName + " '" + words.replace('\n', ' ').take(30) + "'"
+        }
+        fun inside(a: View, b: View) = generateSequence(b.parent) { it.parent }.any { it === a }
+        val gap = 4 // 2 dp
+        val bad = ArrayList<String>()
+        for ((i, a) in found.withIndex()) for ((j, b) in found.withIndex()) {
+            if (i == j) continue
+            if (inside(a.v, b.v)) {
+                val d = minOf(b.r.left - a.r.left, b.r.top - a.r.top, a.r.right - b.r.right, a.r.bottom - b.r.bottom)
+                if (d < gap * 2) bad.add("inside $d ${called(a.v)} > ${called(b.v)}")
+            } else if (j > i && !inside(b.v, a.v)) {
+                val d = maxOf(b.r.left - a.r.right, a.r.left - b.r.right, b.r.top - a.r.bottom, a.r.top - b.r.bottom)
+                if (d < gap) bad.add("beside $d ${called(a.v)} | ${called(b.v)}")
+            }
+        }
+        File("build/shots").mkdirs()
+        if (bad.isNotEmpty()) File("build/shots/borders.txt").appendText(bad.distinct().joinToString("") { "$name: $it\n" })
     }
 
     private fun dialog(name: String, high: Int = 2600) {

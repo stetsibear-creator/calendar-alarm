@@ -69,6 +69,9 @@ class Hex(
     private var edgeColor = 0
     private var gradient: IntArray? = null
 
+    /** Whether a border shows at all; the pictures check that none touches another. */
+    val bordered get() = edgeWidth > 0 && android.graphics.Color.alpha(edgeColor) > 0
+
     /** A second, thinner border inside the first: something that also takes a double tap (see TwoTaps). */
     var twice = false
         set(v) {

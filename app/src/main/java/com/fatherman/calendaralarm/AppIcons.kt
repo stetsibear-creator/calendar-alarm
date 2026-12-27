@@ -3,7 +3,7 @@ package com.fatherman.calendaralarm
 /** Written by tools/make_icons.py. Icon numbers never change: colors added later come after all older icons. */
 object IconList {
     const val DEFAULT = 17
-    val pictures = listOf("Owl", "Alarm clock", "Rooster", "Sunrise", "Hourglass", "Stopwatch", "Pocket watch", "Hex clock", "Digital clock", "Bell", "Cuckoo clock", "Sundial")
+    val pictures = listOf("Owl", "Alarm clock", "Rooster", "Sunrise", "Hourglass", "Stopwatch", "Pocket watch", "Hex clock", "Digital clock", "Bell", "Cuckoo clock", "Sundial", "Sundial face", "Sundial pillar", "Sundial wall", "Sundial rings")
     val colors = listOf("Indigo", "Black", "Forest", "Ember", "Plum", "Ocean", "Midnight", "Rose", "Snow", "Gold", "Red", "Sky", "Teal", "Neon", "Sand", "Slate", "Pink", "Hot pink", "Lavender", "Violet", "Royal", "Navy", "Ice", "Turquoise", "Mint", "Lime", "Olive", "Yellow", "Amber", "Orange", "Coral", "Peach", "Wine", "Chocolate", "Copper", "Silver", "White gold", "Blood", "Toxic", "Sunset", "Aurora", "Cotton candy", "Fire", "Deep sea")
     val images = intArrayOf(
         R.mipmap.ic_launcher, R.mipmap.ic_launcher1, R.mipmap.ic_launcher2, R.mipmap.ic_launcher3, R.mipmap.ic_launcher4, R.mipmap.ic_launcher5, R.mipmap.ic_launcher6, R.mipmap.ic_launcher7, R.mipmap.ic_launcher8, R.mipmap.ic_launcher9, R.mipmap.ic_launcher10, R.mipmap.ic_launcher11,
@@ -49,16 +49,37 @@ object IconList {
         R.mipmap.ic_launcher480, R.mipmap.ic_launcher481, R.mipmap.ic_launcher482, R.mipmap.ic_launcher483, R.mipmap.ic_launcher484, R.mipmap.ic_launcher485, R.mipmap.ic_launcher486, R.mipmap.ic_launcher487, R.mipmap.ic_launcher488, R.mipmap.ic_launcher489, R.mipmap.ic_launcher490, R.mipmap.ic_launcher491,
         R.mipmap.ic_launcher492, R.mipmap.ic_launcher493, R.mipmap.ic_launcher494, R.mipmap.ic_launcher495, R.mipmap.ic_launcher496, R.mipmap.ic_launcher497, R.mipmap.ic_launcher498, R.mipmap.ic_launcher499, R.mipmap.ic_launcher500, R.mipmap.ic_launcher501, R.mipmap.ic_launcher502, R.mipmap.ic_launcher503,
         R.mipmap.ic_launcher504, R.mipmap.ic_launcher505, R.mipmap.ic_launcher506, R.mipmap.ic_launcher507, R.mipmap.ic_launcher508, R.mipmap.ic_launcher509, R.mipmap.ic_launcher510, R.mipmap.ic_launcher511, R.mipmap.ic_launcher512, R.mipmap.ic_launcher513, R.mipmap.ic_launcher514, R.mipmap.ic_launcher515,
-        R.mipmap.ic_launcher516, R.mipmap.ic_launcher517, R.mipmap.ic_launcher518, R.mipmap.ic_launcher519, R.mipmap.ic_launcher520, R.mipmap.ic_launcher521, R.mipmap.ic_launcher522, R.mipmap.ic_launcher523, R.mipmap.ic_launcher524, R.mipmap.ic_launcher525, R.mipmap.ic_launcher526, R.mipmap.ic_launcher527
+        R.mipmap.ic_launcher516, R.mipmap.ic_launcher517, R.mipmap.ic_launcher518, R.mipmap.ic_launcher519, R.mipmap.ic_launcher520, R.mipmap.ic_launcher521, R.mipmap.ic_launcher522, R.mipmap.ic_launcher523, R.mipmap.ic_launcher524, R.mipmap.ic_launcher525, R.mipmap.ic_launcher526, R.mipmap.ic_launcher527,
+        R.mipmap.ic_launcher528, R.mipmap.ic_launcher529, R.mipmap.ic_launcher530, R.mipmap.ic_launcher531, R.mipmap.ic_launcher532, R.mipmap.ic_launcher533, R.mipmap.ic_launcher534, R.mipmap.ic_launcher535, R.mipmap.ic_launcher536, R.mipmap.ic_launcher537, R.mipmap.ic_launcher538, R.mipmap.ic_launcher539,
+        R.mipmap.ic_launcher540, R.mipmap.ic_launcher541, R.mipmap.ic_launcher542, R.mipmap.ic_launcher543, R.mipmap.ic_launcher544, R.mipmap.ic_launcher545, R.mipmap.ic_launcher546, R.mipmap.ic_launcher547, R.mipmap.ic_launcher548, R.mipmap.ic_launcher549, R.mipmap.ic_launcher550, R.mipmap.ic_launcher551,
+        R.mipmap.ic_launcher552, R.mipmap.ic_launcher553, R.mipmap.ic_launcher554, R.mipmap.ic_launcher555, R.mipmap.ic_launcher556, R.mipmap.ic_launcher557, R.mipmap.ic_launcher558, R.mipmap.ic_launcher559, R.mipmap.ic_launcher560, R.mipmap.ic_launcher561, R.mipmap.ic_launcher562, R.mipmap.ic_launcher563,
+        R.mipmap.ic_launcher564, R.mipmap.ic_launcher565, R.mipmap.ic_launcher566, R.mipmap.ic_launcher567, R.mipmap.ic_launcher568, R.mipmap.ic_launcher569, R.mipmap.ic_launcher570, R.mipmap.ic_launcher571, R.mipmap.ic_launcher572, R.mipmap.ic_launcher573, R.mipmap.ic_launcher574, R.mipmap.ic_launcher575,
+        R.mipmap.ic_launcher576, R.mipmap.ic_launcher577, R.mipmap.ic_launcher578, R.mipmap.ic_launcher579, R.mipmap.ic_launcher580, R.mipmap.ic_launcher581, R.mipmap.ic_launcher582, R.mipmap.ic_launcher583, R.mipmap.ic_launcher584, R.mipmap.ic_launcher585, R.mipmap.ic_launcher586, R.mipmap.ic_launcher587,
+        R.mipmap.ic_launcher588, R.mipmap.ic_launcher589, R.mipmap.ic_launcher590, R.mipmap.ic_launcher591, R.mipmap.ic_launcher592, R.mipmap.ic_launcher593, R.mipmap.ic_launcher594, R.mipmap.ic_launcher595, R.mipmap.ic_launcher596, R.mipmap.ic_launcher597, R.mipmap.ic_launcher598, R.mipmap.ic_launcher599,
+        R.mipmap.ic_launcher600, R.mipmap.ic_launcher601, R.mipmap.ic_launcher602, R.mipmap.ic_launcher603, R.mipmap.ic_launcher604, R.mipmap.ic_launcher605, R.mipmap.ic_launcher606, R.mipmap.ic_launcher607, R.mipmap.ic_launcher608, R.mipmap.ic_launcher609, R.mipmap.ic_launcher610, R.mipmap.ic_launcher611,
+        R.mipmap.ic_launcher612, R.mipmap.ic_launcher613, R.mipmap.ic_launcher614, R.mipmap.ic_launcher615, R.mipmap.ic_launcher616, R.mipmap.ic_launcher617, R.mipmap.ic_launcher618, R.mipmap.ic_launcher619, R.mipmap.ic_launcher620, R.mipmap.ic_launcher621, R.mipmap.ic_launcher622, R.mipmap.ic_launcher623,
+        R.mipmap.ic_launcher624, R.mipmap.ic_launcher625, R.mipmap.ic_launcher626, R.mipmap.ic_launcher627, R.mipmap.ic_launcher628, R.mipmap.ic_launcher629, R.mipmap.ic_launcher630, R.mipmap.ic_launcher631, R.mipmap.ic_launcher632, R.mipmap.ic_launcher633, R.mipmap.ic_launcher634, R.mipmap.ic_launcher635,
+        R.mipmap.ic_launcher636, R.mipmap.ic_launcher637, R.mipmap.ic_launcher638, R.mipmap.ic_launcher639, R.mipmap.ic_launcher640, R.mipmap.ic_launcher641, R.mipmap.ic_launcher642, R.mipmap.ic_launcher643, R.mipmap.ic_launcher644, R.mipmap.ic_launcher645, R.mipmap.ic_launcher646, R.mipmap.ic_launcher647,
+        R.mipmap.ic_launcher648, R.mipmap.ic_launcher649, R.mipmap.ic_launcher650, R.mipmap.ic_launcher651, R.mipmap.ic_launcher652, R.mipmap.ic_launcher653, R.mipmap.ic_launcher654, R.mipmap.ic_launcher655, R.mipmap.ic_launcher656, R.mipmap.ic_launcher657, R.mipmap.ic_launcher658, R.mipmap.ic_launcher659,
+        R.mipmap.ic_launcher660, R.mipmap.ic_launcher661, R.mipmap.ic_launcher662, R.mipmap.ic_launcher663, R.mipmap.ic_launcher664, R.mipmap.ic_launcher665, R.mipmap.ic_launcher666, R.mipmap.ic_launcher667, R.mipmap.ic_launcher668, R.mipmap.ic_launcher669, R.mipmap.ic_launcher670, R.mipmap.ic_launcher671,
+        R.mipmap.ic_launcher672, R.mipmap.ic_launcher673, R.mipmap.ic_launcher674, R.mipmap.ic_launcher675, R.mipmap.ic_launcher676, R.mipmap.ic_launcher677, R.mipmap.ic_launcher678, R.mipmap.ic_launcher679, R.mipmap.ic_launcher680, R.mipmap.ic_launcher681, R.mipmap.ic_launcher682, R.mipmap.ic_launcher683,
+        R.mipmap.ic_launcher684, R.mipmap.ic_launcher685, R.mipmap.ic_launcher686, R.mipmap.ic_launcher687, R.mipmap.ic_launcher688, R.mipmap.ic_launcher689, R.mipmap.ic_launcher690, R.mipmap.ic_launcher691, R.mipmap.ic_launcher692, R.mipmap.ic_launcher693, R.mipmap.ic_launcher694, R.mipmap.ic_launcher695,
+        R.mipmap.ic_launcher696, R.mipmap.ic_launcher697, R.mipmap.ic_launcher698, R.mipmap.ic_launcher699, R.mipmap.ic_launcher700, R.mipmap.ic_launcher701, R.mipmap.ic_launcher702, R.mipmap.ic_launcher703
     )
     /** For notifications: each picture in one color, and the color that goes with each set. */
-    val stats = intArrayOf(R.drawable.ic_stat0, R.drawable.ic_stat1, R.drawable.ic_stat2, R.drawable.ic_stat3, R.drawable.ic_stat4, R.drawable.ic_stat5, R.drawable.ic_stat6, R.drawable.ic_stat7, R.drawable.ic_stat8, R.drawable.ic_stat9, R.drawable.ic_stat10, R.drawable.ic_stat11)
+    val stats = intArrayOf(R.drawable.ic_stat0, R.drawable.ic_stat1, R.drawable.ic_stat2, R.drawable.ic_stat3, R.drawable.ic_stat4, R.drawable.ic_stat5, R.drawable.ic_stat6, R.drawable.ic_stat7, R.drawable.ic_stat8, R.drawable.ic_stat9, R.drawable.ic_stat10, R.drawable.ic_stat11, R.drawable.ic_stat12, R.drawable.ic_stat13, R.drawable.ic_stat14, R.drawable.ic_stat15)
     val tints = intArrayOf(0xFF6570DA.toInt(), 0xFF2A2A2A.toInt(), 0xFF34976D.toInt(), 0xFFDA6D40.toInt(), 0xFF9065CC.toInt(), 0xFF2D91B1.toInt(), 0xFF101530.toInt(), 0xFFD36189.toInt(), 0xFF39429C.toInt(), 0xFF221C0E.toInt(), 0xFFC63E45.toInt(), 0xFF123A63.toInt(), 0xFF198B81.toInt(), 0xFF0F0320.toInt(), 0xFF5A3A1B.toInt(), 0xFF535D68.toInt(), 0xFFD7489A.toInt(), 0xFFAD1764.toInt(), 0xFF38236B.toInt(), 0xFF5A2BB9.toInt(), 0xFF2444BF.toInt(), 0xFF132749.toInt(), 0xFF1D6C8C.toInt(), 0xFF2DBFB3.toInt(), 0xFF155E41.toInt(), 0xFF5E9A06.toInt(), 0xFF71743A.toInt(), 0xFF3B2A00.toInt(), 0xFFB85A00.toInt(), 0xFFD35E0F.toInt(), 0xFFD9485F.toInt(), 0xFF8C3B21.toInt(), 0xFF6A1933.toInt(), 0xFF5C3822.toInt(), 0xFF1B100A.toInt(), 0xFF2F3845.toInt(), 0xFF8A6A1F.toInt(), 0xFF190204.toInt(), 0xFF091306.toInt(), 0xFFB45A78.toInt(), 0xFF2E7E97.toInt(), 0xFF4B3A78.toInt(), 0xFFE07325.toInt(), 0xFF062624.toInt())
     private const val FIRST = 16
-    private val old = pictures.size * FIRST
+    private const val EARLY = 12
+    private const val LATER = 528
+    private const val old = EARLY * FIRST
     private val added = colors.size - FIRST
 
-    fun number(picture: Int, color: Int) = if (color < FIRST) picture * FIRST + color else old + picture * added + color - FIRST
-    fun picture(number: Int) = if (number < old) number / FIRST else (number - old) / added
-    fun color(number: Int) = if (number < old) number % FIRST else FIRST + (number - old) % added
+    fun number(picture: Int, color: Int) = when {
+        picture >= EARLY -> LATER + (picture - EARLY) * colors.size + color
+        color < FIRST -> picture * FIRST + color
+        else -> old + picture * added + color - FIRST
+    }
+    fun picture(number: Int) = if (number >= LATER) EARLY + (number - LATER) / colors.size else if (number < old) number / FIRST else (number - old) / added
+    fun color(number: Int) = if (number >= LATER) (number - LATER) % colors.size else if (number < old) number % FIRST else FIRST + (number - old) % added
 }

@@ -55,8 +55,14 @@ SCHEMES = [
 # Colors that were there from the start: picture x 16 + color. The others follow after all of those.
 FIRST = 16
 
+# Pictures added after all those colors: their icons come last, so again no older icon changes its number.
+EARLY = 12
+LATER = 528
+
 def number(i, j):
-    return i * FIRST + j if j < FIRST else len(PICTURES) * FIRST + i * (len(SCHEMES) - FIRST) + j - FIRST
+    if i >= EARLY:
+        return LATER + (i - EARLY) * len(SCHEMES) + j
+    return i * FIRST + j if j < FIRST else EARLY * FIRST + i * (len(SCHEMES) - FIRST) + j - FIRST
 
 # The icon a new install shows: the alarm clock in Black.
 DEFAULT = 17
@@ -189,9 +195,52 @@ def sunrise():
         p("M14,86 C30,70 46,78 56,82 C68,74 82,72 94,80 L94,94 L14,94 Z", "M"),
     ]
 
+def sun(x, y, r):
+    return [c(x, y, r, "A"), p(f"M{x},{y - r - 5} L{x},{y - r - 3} M{x + r + 5},{y} L{x + r + 3},{y} M{x - r - 5},{y} L{x - r - 3},{y}", stroke="A", w=3)]
+
+def sundial_face():
+    """Seen from above: a round stone face, its hour marks and the long shadow."""
+    return [
+        c(54, 54, 34, "M", "A", 3),
+        p("M54,54 L80,70 L72,76 Z", "D"),
+        p("M54,24 L54,30 M69,28 L66,33 M80,39 L75,42 M84,54 L78,54 M24,54 L30,54 M28,39 L33,42 M39,28 L42,33 M28,69 L33,66", stroke="D", w=3),
+        p("M54,54 L54,32 L66,54 Z", "B", "D", 2),
+        c(54, 54, 3.4, "A"),
+    ]
+
+def sundial_pillar():
+    return sun(30, 30, 8) + [
+        p("M44,86 L68,86 M48,82 L60,82", stroke="M", w=6),
+        p("M50,58 L62,58 L60,80 L52,80 Z", "M"),
+        p("M26,52 C26,44 86,44 86,52 C86,62 26,62 26,52 Z", "M", "D", 2),
+        p("M54,52 L74,30 L74,52 Z", "B", "D", 2),
+        p("M54,52 L36,55", stroke="D", w=3),
+    ]
+
+def sundial_wall():
+    return sun(54, 27, 9) + [
+        p("M22,48 L86,48 C86,68 72,84 54,84 C36,84 22,68 22,48 Z", "M", "A", 3),
+        p("M26,60 L32,58 M35,72 L40,68 M54,80 L54,74 M73,72 L68,68 M82,60 L76,58", stroke="D", w=3),
+        p("M54,48 L68,76", stroke="D", w=5),
+        p("M54,48 L54,68", stroke="B", w=4),
+        c(54, 48, 4, "A"),
+    ]
+
+def sundial_rings():
+    """A globe of rings with an arrow through it."""
+    return [
+        c(54, 50, 28, None, "M", 5),
+        p("M54,22 C38,30 38,70 54,78 C70,70 70,30 54,22 Z", stroke="M", w=3),
+        p("M27,56 C34,66 74,66 81,56", stroke="B", w=6),
+        p("M28,76 L78,26", stroke="A", w=4.4),
+        p("M82,22 L80,34 L70,24 Z", "A"),
+        p("M44,88 L64,88 M54,80 L54,87", stroke="M", w=5),
+    ]
+
 PICTURES = [("Owl", owl), ("Alarm clock", alarm_clock), ("Rooster", rooster), ("Sunrise", sunrise), ("Hourglass", hourglass),
             ("Stopwatch", stopwatch), ("Pocket watch", pocket_watch), ("Hex clock", hex_clock), ("Digital clock", digital_clock),
-            ("Bell", bell), ("Cuckoo clock", cuckoo_clock), ("Sundial", sundial)]
+            ("Bell", bell), ("Cuckoo clock", cuckoo_clock), ("Sundial", sundial),
+            ("Sundial face", sundial_face), ("Sundial pillar", sundial_pillar), ("Sundial wall", sundial_wall), ("Sundial rings", sundial_rings)]
 SCALE = 0.86
 HEAD = '<?xml version="1.0" encoding="utf-8"?>\n'
 NS = 'xmlns:android="http://schemas.android.com/apk/res/android"'
@@ -295,12 +344,18 @@ object IconList {{
     val stats = intArrayOf({", ".join(f"R.drawable.ic_stat{i}" for i in range(len(PICTURES)))})
     val tints = intArrayOf({", ".join(tint(s) for s in SCHEMES)})
     private const val FIRST = {FIRST}
-    private val old = pictures.size * FIRST
+    private const val EARLY = {EARLY}
+    private const val LATER = {LATER}
+    private const val old = EARLY * FIRST
     private val added = colors.size - FIRST
 
-    fun number(picture: Int, color: Int) = if (color < FIRST) picture * FIRST + color else old + picture * added + color - FIRST
-    fun picture(number: Int) = if (number < old) number / FIRST else (number - old) / added
-    fun color(number: Int) = if (number < old) number % FIRST else FIRST + (number - old) % added
+    fun number(picture: Int, color: Int) = when {{
+        picture >= EARLY -> LATER + (picture - EARLY) * colors.size + color
+        color < FIRST -> picture * FIRST + color
+        else -> old + picture * added + color - FIRST
+    }}
+    fun picture(number: Int) = if (number >= LATER) EARLY + (number - LATER) / colors.size else if (number < old) number / FIRST else (number - old) / added
+    fun color(number: Int) = if (number >= LATER) (number - LATER) % colors.size else if (number < old) number % FIRST else FIRST + (number - old) % added
 }}
 ''')
     if len(sys.argv) > 1:

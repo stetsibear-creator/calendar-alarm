@@ -206,14 +206,42 @@ class MainActivity : Activity() {
         lucidTab = it
         it.web.visibility = View.GONE
         val soft = SoftFrame(this, it.web)
-        it.web.setOnScrollChangeListener { _, _, _, _, _ -> soft.invalidate() }
+        it.web.setOnScrollChangeListener { _, _, y, _, _ ->
+            soft.invalidate()
+            // The gear scrolls away with the top of the page, like on the other tabs.
+            lucidTop?.translationY = -y.toFloat()
+        }
         middle.addView(soft, FrameLayout.LayoutParams(-1, -1))
+        val top = LinearLayout(this)
+        lucidTop = top
+        val gap = (16 * resources.displayMetrics.density).toInt()
+        middle.addView(top, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END).also { p -> p.marginEnd = gap })
         val side = (56 * resources.displayMetrics.density).toInt()
         wait = android.widget.ProgressBar(this).also { w ->
             w.indeterminateTintList = android.content.res.ColorStateList.valueOf(Theme.accent)
             w.visibility = View.GONE
             middle.addView(w, FrameLayout.LayoutParams(side, side, Gravity.CENTER))
         }
+    }
+
+    /** The warning and the gear over the top right of the Lucid page. */
+    private var lucidTop: LinearLayout? = null
+    /** Off while the page covers its own top: a night, a ringing alarm, a full-screen question. */
+    private var lucidTopOk = true
+
+    fun lucidGear(show: Boolean) {
+        lucidTopOk = show
+        lucidButtons()
+    }
+
+    private fun lucidButtons() {
+        val top = lucidTop ?: return
+        top.removeAllViews()
+        top.visibility = if (tab == LUCID && lucidTopOk && !staged) View.VISIBLE else View.GONE
+        if (top.visibility != View.VISIBLE) return
+        val ui = Ui(this, top, Theme.page)
+        warnKnob(ui, top)
+        top.addView(knob(ui, R.drawable.ic_gear, "Open settings") { show(SETTINGS) }, LinearLayout.LayoutParams(ui.dp(52), ui.dp(56)))
     }
 
     /** Turns while the page is not there yet. */
@@ -236,6 +264,9 @@ class MainActivity : Activity() {
     fun lucidGone() {
         lucidReady()
         (lucidTab?.web?.parent as? View)?.let { middle.removeView(it) }
+        lucidTop?.let { middle.removeView(it) }
+        lucidTop = null
+        lucidTopOk = true
         lucidTab?.close()
         lucidTab = null
         if (!isDestroyed) window.decorView.post { if (!isDestroyed) around() }
@@ -246,6 +277,7 @@ class MainActivity : Activity() {
     /** A picture over the whole screen: the tabs and the warning step aside. */
     fun lucidStage(on: Boolean) {
         staged = on
+        lucidButtons()
         strip.visibility = if (on) View.GONE else View.VISIBLE
         page.background = if (on) android.graphics.drawable.ColorDrawable(Color.BLACK) else Theme.background(resources.displayMetrics.density)
         if (on) banner.visibility = View.GONE else {
@@ -262,6 +294,7 @@ class MainActivity : Activity() {
         val was = page.web.visibility == View.VISIBLE
         page.web.visibility = if (on) View.VISIBLE else View.GONE
         wait?.visibility = page.web.visibility
+        lucidButtons()
         scroll.visibility = if (on) View.GONE else View.VISIBLE
         if (was && !on) page.quiet()
         // The keyboard must not cover what he types there.
@@ -739,22 +772,26 @@ class MainActivity : Activity() {
         }
         else r.addView(version, LinearLayout.LayoutParams(-2, -2).also { it.marginStart = ui.dp(6) })
         r.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
-        if (tab != SETTINGS && problems.isNotEmpty()) {
-            val warn = ui.label2("\u26A0", 20f, Theme.warn)
-            // It lies on its own dark or light button, not on the background.
-            warn.setTextColor(Theme.fit(Theme.warn, Theme.under))
-            warn.setShadowLayer(0f, 0f, 0f, 0)
-            warn.gravity = Gravity.CENTER
-            warn.includeFontPadding = false
-            warn.contentDescription = "Permissions need attention"
-            warn.background = pressable(ui.frame(10, Hex.REGULAR).apply { setStroke(ui.dp(3), Theme.thickLine, Hex.ROUND) }, Theme.ink(Theme.under))
-            warn.setOnClickListener { settings(SettingsScreen.SETUP) }
-            r.addView(warn, LinearLayout.LayoutParams(ui.dp(44), ui.dp(48)).also { it.marginEnd = ui.dp(8) })
-        }
+        if (tab != SETTINGS) warnKnob(ui, r)
         val closing = tab == SETTINGS
         r.addView(knob(ui, if (closing) R.drawable.ic_close else R.drawable.ic_gear,
             if (closing) "Close settings" else "Open settings") { show(if (closing) before else SETTINGS) },
             LinearLayout.LayoutParams(ui.dp(52), ui.dp(56)))
+    }
+
+    /** The warning beside the gear while a phone setting is off. */
+    private fun warnKnob(ui: Ui, r: LinearLayout) {
+        if (problems.isEmpty()) return
+        val warn = ui.label2("\u26A0", 20f, Theme.warn)
+        // It lies on its own dark or light button, not on the background.
+        warn.setTextColor(Theme.fit(Theme.warn, Theme.under))
+        warn.setShadowLayer(0f, 0f, 0f, 0)
+        warn.gravity = Gravity.CENTER
+        warn.includeFontPadding = false
+        warn.contentDescription = "Permissions need attention"
+        warn.background = pressable(ui.frame(10, Hex.REGULAR).apply { setStroke(ui.dp(3), Theme.thickLine, Hex.ROUND) }, Theme.ink(Theme.under))
+        warn.setOnClickListener { settings(SettingsScreen.SETUP) }
+        r.addView(warn, LinearLayout.LayoutParams(ui.dp(44), ui.dp(48)).also { it.marginEnd = ui.dp(8) })
     }
 
     /** A filled hexagon of its own, like a cell of the background that can be pressed. */

@@ -24,6 +24,12 @@ import java.io.FileOutputStream
 // The web page calls these as window.LucidNative.*
 class NativeBridge(private val tab: LucidTab) {
     private val act: Activity = tab.act
+
+    /** Whether Clock's gear may lie over the top of the page. */
+    @JavascriptInterface
+    fun gear(show: Boolean) {
+        act.runOnUiThread { (act as? com.fatherman.calendaralarm.MainActivity)?.lucidGear(show) }
+    }
     // the Sleep graph: this session's movement and sound, one number a minute
     @JavascriptInterface
     fun graphTake(from: Double, to: Double): String = GraphLog.take(act, from.toLong(), to.toLong())

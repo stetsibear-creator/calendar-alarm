@@ -40,3 +40,6 @@ html.ck textarea{font-family:inherit}
 /* a running night: words lie on the page itself, so the moving background steps back */
 html.ck #editGrp{background:var(--surface);color:var(--text);border:var(--ck-thin) solid var(--ck-line)}
 html.ck body:has(#running:not(.hidden)){background:color-mix(in srgb,var(--bg) 88%,transparent)}
+
+/* The title stands left, like on Clock's other tabs, leaving the right for the gear. */
+html.ck #hdRow{justify-content:flex-start!important;min-height:56px}
