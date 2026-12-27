@@ -53,23 +53,46 @@ function outline(W,H,B,K,soft,ended,cut,padL,padT,own){
 // ---- which parts of the page get a shape: pointed ends for buttons, cut corners for boxes ----
 const BTN='button:not(.star):not(.lnk),.chip';
 const CARD='.card';
+const PRE='input.enP:read-only,input.lagP:read-only';
 const BOX='#hnBox>summary,#loBox>summary,#running details:not(.src):not(.why):not(.nts)>summary,details details:not(.src):not(.why):not(.nts):not(#secDrHow):not(#secCtHow)>summary,.snd,.loRow,.techRow,.nitem,.recbox,.qPanel,.cueSlot,.dcQr,#queue,.ckset,.cueRow,.cueMix,.qPin,#bkAsk,#extAsk .box';
 const FIELD='input[type=number],input[type=time],input[type=text],input:not([type]),textarea,select';
 const ALL=[BTN,CARD,BOX,FIELD].join(',');
 const D=document.documentElement,made=new Map();
 let kind='Hex',soft=.5,on=false;
+// What takes a second tap gets a second, thinner border inside the first, as on Clock's other tabs (Hex.twice). Once it is asking,
+// one tap is enough and the second border goes. data-two says so for those that only sometimes ask.
+const TWO='#loList button[data-lo=upd],#loList button[data-lo=del],[data-rkdel],[data-rkres],#pracEnd,#histClear,#clearNotes,#recDelAll,[data-rdel],[data-rdelday],[data-rm],[data-rmreg],[data-rmdr],#cancel,#enClear,#trimExt';
+function two(e){
+  const d=e.getAttribute('data-two');
+  if(d!==null)return d==='1';
+  if(e.matches(PRE))return true;
+  return e.matches(TWO)&&!/^(Tap again|Sure|Back to)|\?$/.test(e.textContent);
+}
+const rgb=c=>{const m=String(c).match(/[\d.]+/g);if(m)return m.slice(0,3).map(Number);const h=String(c).trim().replace('#','');return[0,2,4].map(i=>parseInt(h.substr(i,2),16))};
+const apart=(a,b)=>Math.abs(a[0]-b[0])+Math.abs(a[1]-b[1])+Math.abs(a[2]-b[2]);
+// The colour of the second border (Theme.inner).
+function inner(fill){
+  const s=getComputedStyle(D),f=rgb(fill),a=rgb(s.getPropertyValue('--accent')),r=rgb(s.getPropertyValue('--ck-btn'));
+  const c=apart(a,f)>=90?a:apart(r,f)>=60?r:(f[0]*299+f[1]*587+f[2]*114)/1000>140?[16,16,20]:[255,255,255];
+  return'rgb('+c.map((v,i)=>Math.round(v*.6+f[i]*.4)).join()+')';
+}
 function paint(e){
   const W=e.offsetWidth,H=e.offsetHeight;
   if(!W||!H)return;
   if(!e.hasAttribute('ck'))e.setAttribute('ck','');
   const s=getComputedStyle(e),btn=e.matches(BTN),bw=R(s.borderTopWidth),step=e.classList.contains('stepB');
-  const key=[W,H,bw,kind,soft,btn?'b':e.matches(CARD)?'c':e.matches(FIELD)?'f':'x',btn&&!step?s.paddingLeft+s.paddingTop:step,s.backgroundColor,s.borderTopColor].join();
+  const key=[W,H,bw,kind,soft,btn?'b':e.matches(CARD)?'c':e.matches(FIELD)?'f':'x',btn&&!step?s.paddingLeft+s.paddingTop:step,s.backgroundColor,s.borderTopColor,two(e)].join();
   if(e._ck===key)return;
   e._ck=key;
   let u=made.get(key);
   if(!u){
     const[d,w]=outline(W,H,bw,kind,soft,btn,btn?0:e.matches(CARD)?22:e.matches(FIELD)?8:12,R(s.paddingLeft),R(s.paddingTop),step?9:0);
     u='url("data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="'+W+'" height="'+H+'"><path d="'+d+'" fill="'+s.backgroundColor+'" stroke="'+s.borderTopColor+'" stroke-width="'+N(w)+'" stroke-linejoin="round"/></svg>')+'")';
+    if(two(e)){
+      // Drawn from the outside in and kept inside the outline, so it runs exactly along the border.
+      const thin=Math.max(w*.35,1),gap=Math.max(w*.175,1),line=(c,sw)=>'<path d="'+d+'" fill="none" stroke="'+c+'" stroke-width="'+N(sw)+'"/>';
+      u='url("data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="'+W+'" height="'+H+'"><clipPath id="c"><path d="'+d+'"/></clipPath><path d="'+d+'" fill="'+s.backgroundColor+'"/><g clip-path="url(#c)">'+line(inner(s.backgroundColor),w+2*(gap+thin))+line(s.backgroundColor,w+2*gap)+'</g><path d="'+d+'" fill="none" stroke="'+s.borderTopColor+'" stroke-width="'+N(w)+'" stroke-linejoin="round"/></svg>')+'")';
+    }
     if(made.size>1500)made.clear();
     made.set(key,u);
   }
@@ -87,12 +110,12 @@ function start(){
   mo=new MutationObserver(l=>{
     const seen=new Set();
     l.forEach(r=>{
-      if(r.type==='childList')r.addedNodes.forEach(n=>each(n,meet));
+      if(r.type==='childList'){r.addedNodes.forEach(n=>each(n,meet));if(r.target.nodeType===1&&r.target._cko)again(r.target)}
       else if(!seen.has(r.target)){seen.add(r.target);if(r.target===D||r.target===document.body)return;each(r.target,again)}
     });
     mo.takeRecords();
   });
-  mo.observe(D,{subtree:true,childList:true,attributes:true,attributeFilter:['class','style','aria-pressed','aria-expanded','disabled','open']});
+  mo.observe(D,{subtree:true,childList:true,attributes:true,attributeFilter:['class','style','aria-pressed','aria-expanded','disabled','open','readonly','data-two']});
   each(document.body,meet);mo.takeRecords();
 }
 window.clockShapes=function(k,s){

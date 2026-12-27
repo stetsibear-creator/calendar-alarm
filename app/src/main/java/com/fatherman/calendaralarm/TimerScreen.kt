@@ -336,8 +336,7 @@ class TimerScreen(private val app: MainActivity) {
         fun now() = if (t.left >= 0) t.left else (alarm?.fireAt ?: 0L) - System.currentTimeMillis()
         val col = vcolumn(r)
         col.addView(label2(t.name.ifEmpty { "Timer" } + "  " + digits(t.total) + if (t.left >= 0) " \u00B7 paused" else "", 13f, Theme.dim).also {
-            it.maxLines = 1
-            it.ellipsize = android.text.TextUtils.TruncateAt.END
+            it.maxLines = 2
             it.includeFontPadding = false
         })
         val time = label2(Counting.countdown(now()), 28f)
