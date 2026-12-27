@@ -253,7 +253,8 @@ class AlarmsScreen(private val app: MainActivity) {
                 gradient(Theme.blend(Theme.accent, Theme.surface, 0.3f), Theme.surface)
                 setStroke(ui.dp(2), Theme.line)
             }
-            card.setPadding(ui.dp(12), ui.dp(4), ui.dp(10), ui.dp(4))
+            // Room around the button, so its border never touches the card's.
+            card.setPadding(ui.dp(12), ui.dp(10), ui.dp(18), ui.dp(10))
             ui.box.addView(card, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = ui.dp(12) })
             with(Ui(ui.act, card, Theme.blend(Theme.accent, Theme.surface, 0.17f))) {
                 val words = label2(title, 16.4f, Theme.dim)
