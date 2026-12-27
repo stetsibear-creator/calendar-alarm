@@ -472,6 +472,8 @@ class MainActivity : Activity() {
         finger = false
         val rang = android.content.IntentFilter(AlarmService.ACTION_UPDATE)
         rang.addAction(android.bluetooth.BluetoothAdapter.ACTION_STATE_CHANGED)
+        rang.addAction(Intent.ACTION_TIMEZONE_CHANGED)
+        rang.addAction(Intent.ACTION_TIME_CHANGED)
         if (android.os.Build.VERSION.SDK_INT >= 33) registerReceiver(changed, rang, android.content.Context.RECEIVER_NOT_EXPORTED)
         else {
             @Suppress("UnspecifiedRegisterReceiverFlag")
@@ -773,6 +775,11 @@ class MainActivity : Activity() {
                 val found = Health.problems(this@MainActivity)
                 if (found == problems) return
                 problems = found
+            }
+            // Another time zone while the app is open: alarms move along and are drawn at their new times.
+            if (intent?.action == Intent.ACTION_TIMEZONE_CHANGED || intent?.action == Intent.ACTION_TIME_CHANGED) {
+                problems = Health.problems(this@MainActivity)
+                refreshAsync()
             }
             freshen()
         }

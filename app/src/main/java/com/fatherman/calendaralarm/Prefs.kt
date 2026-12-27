@@ -563,6 +563,11 @@ class Prefs(context: Context) {
     }
 
     /** 1 to 9; 4 is the normal weight. */
+    /** The time zone he said is right (see ZoneCheck). */
+    var zoneRight: String
+        get() = sp.getString("zoneRight", "") ?: ""
+        set(v) = sp.edit().putString("zoneRight", v).apply()
+
     var boldness: Int
         get() = if (!customLook) 4 else sp.getInt("boldness", 4)
         set(v) = sp.edit().putInt("boldness", v).apply()

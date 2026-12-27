@@ -9,6 +9,8 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import kotlin.io.path.createTempDirectory
 
+@org.junit.runner.RunWith(org.robolectric.RobolectricTestRunner::class)
+@org.robolectric.annotation.Config(sdk = [34])
 class BackupTest {
     @Test fun roundTripAndBadFiles() {
         val dir = createTempDirectory().toFile()

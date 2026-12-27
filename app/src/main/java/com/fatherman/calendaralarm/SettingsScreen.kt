@@ -53,7 +53,7 @@ class SettingsScreen(private val app: MainActivity) {
             good = if (problems.isEmpty()) "All Good" else "") {
             for (item in Health.Item.entries) {
                 // Not a permission: only there while it is off.
-                if ((item == Health.Item.BLUETOOTH || item == Health.Item.CAMERA) && item !in problems) continue
+                if ((item == Health.Item.BLUETOOTH || item == Health.Item.CAMERA || item == Health.Item.ZONE) && item !in problems) continue
                 if (item !in problems) {
                     text("", Theme.good).text = pictured(R.drawable.ic_check, item.label, Theme.fit(Theme.good, back), 18)
                 } else {
@@ -347,6 +347,24 @@ class SettingsScreen(private val app: MainActivity) {
     }
 
     /** Opens the exact phone setting, or permission question, for one problem. */
+    /** The clock is his to judge: right, or off to the phone's own screen for it. */
+    private fun askZone() {
+        val now = java.util.Date()
+        val zone = java.util.TimeZone.getDefault()
+        Ui(app, android.widget.LinearLayout(app)).sheet("Is it " + ClockFormat("EEEE, h:mm a").format(now) + " where you are?") { d, _ ->
+            text(zone.getDisplayName(zone.inDaylightTime(now), java.util.TimeZone.LONG), Theme.text, 16f)
+            pictureRow(Choice(0, "No, change it") {
+                d.dismiss()
+                open(Intent(Settings.ACTION_DATE_SETTINGS))
+            }, Choice(0, "Yes", main = true) {
+                d.dismiss()
+                ZoneCheck.confirm(app)
+                app.problems = Health.problems(app)
+                app.render()
+            }, high = 56)
+        }
+    }
+
     fun fix(item: Health.Item) {
         val pkg = Uri.parse("package:" + app.packageName)
         val appNotifications = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
@@ -381,6 +399,7 @@ class SettingsScreen(private val app: MainActivity) {
                     }
                 }
             Health.Item.CAMERA -> app.withCamera { app.render() }
+            Health.Item.ZONE -> askZone()
             Health.Item.SYNC -> open(Intent(Settings.ACTION_SYNC_SETTINGS))
             Health.Item.NOTIFICATIONS ->
                 if (Build.VERSION.SDK_INT >= 33 &&
