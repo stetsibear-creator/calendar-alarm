@@ -598,12 +598,14 @@ class TonightScreen(private val app: MainActivity) {
                     val minutes = Math.floorMod(shown().let { it.readyAt - it.lead - it.toEnd(id) }, 24 * 60)
                     AlarmActivity.preview(app, name(), minutes, x.puzzle, x.read, ring)
                 }) { r -> change { it.copy(ring = r) } }
-                if (!template) copyTo(loadoutTargets(app, id) + CopyTargets.alarms(app), {
+                // In Settings it reaches only the other alarms of the default loadout.
+                val targets = if (template) defaultTargets(id) else loadoutTargets(app, id) + CopyTargets.alarms(app)
+                if (targets.isNotEmpty()) copyTo(targets, if (template) null else ({
                     Twin(name(), Math.floorMod(shown().let { it.readyAt - it.lead - it.toEnd(id) }, 24 * 60))
-                }, {
+                }), {
                     val x = now()
                     CalendarExtras.Extra(ringOf(x).let { it.copy(up = if (it.up >= 0) it.up else upNow) }, x.puzzle, x.read)
-                }, puzzle = !s.notify, chime = s.notify) { unsavedWords(app) }
+                }, puzzle = !s.notify, chime = s.notify) { if (template) "" else unsavedWords(app) }
             }
             val buttons = ArrayList<Choice>()
             if (l.steps.size > 1) buttons.add(Choice(R.drawable.ic_trash, "", "Delete this alarm") {
@@ -615,6 +617,14 @@ class TonightScreen(private val app: MainActivity) {
             buttons.add(Choice(0, "Done", main = true) { d.dismiss() })
             pictureRow(*buttons.toTypedArray(), high = 56)
         }.setOnDismissListener { app.render() }
+    }
+
+    /** The other alarms of the default loadout, to copy settings to. Kept like any change there, with "Save as default". */
+    private fun defaultTargets(but: String): List<CopyTarget> {
+        val l = shown()
+        return l.steps.filter { it.id != but }.map { s ->
+            CopyTarget("Default loadout", l.nameOf(s)) { c -> rework { it.change(s.id) { x -> x.given(c, app.prefs.usualRing()) } } }
+        }
     }
 
     /** Deletes an alarm and remembers a long gap that went with it, to say so above the list. */
@@ -674,13 +684,15 @@ internal fun loadoutTargets(app: MainActivity, but: String = ""): List<CopyTarge
     val l = shown()
     return l.steps.filter { it.id != but }.map { s ->
         CopyTarget("Loadout: " + l.name, l.nameOf(s)) { c ->
-            Draft.keep(shown().change(s.id) { x ->
-                val usual = app.prefs.usualRing()
-                val new = x.copy(ring = c.ring(x.ring ?: if (x.role == Planner.WAKE_FINAL) usual.copy(snoozes = 0) else usual, again = false, up = true))
-                if (x.notify) new else new.copy(puzzle = c.puzzle(x.puzzle), read = c.read(x.read))
-            }, Loadouts.current(app))
+            Draft.keep(shown().change(s.id) { x -> x.given(c, app.prefs.usualRing()) }, Loadouts.current(app))
         }
     }
+}
+
+/** This alarm of a loadout with the settings copied from another one. */
+private fun Step.given(c: Copied, usual: Ring): Step {
+    val new = copy(ring = c.ring(ring ?: if (role == Planner.WAKE_FINAL) usual.copy(snoozes = 0) else usual, again = false, up = true))
+    return if (notify) new else new.copy(puzzle = c.puzzle(puzzle), read = c.read(read))
 }
 
 /** What is still to do after copying to a loadout. */

@@ -57,6 +57,19 @@ class ScreenShots {
         app.open.add(SettingsScreen.LOADOUT)
         app.render()
         save(app.window.decorView, "s2_default_loadout", 9000)
+        // An alarm there copies its settings to the other alarms of the default loadout only.
+        val first = Loadouts.fresh(app).let { it.nameOf(it.steps.first()) }
+        generateSequence<android.view.ViewParent>(find(app.window.decorView) { it.text.toString() == first }!!.parent) { it.parent }
+            .filterIsInstance<View>().first { it.hasOnClickListeners() }.performClick()
+        ShadowLooper.idleMainLooper()
+        fun last() = org.robolectric.shadows.ShadowDialog.getLatestDialog().window!!.decorView
+        dialog("s2_default_step", 4200)
+        find(last()) { it.text.toString().endsWith("Copy settings to...") }!!.performClick()
+        ShadowLooper.idleMainLooper()
+        org.junit.Assert.assertNotNull(find(last()) { it.text.toString() == "DEFAULT LOADOUT" })
+        org.junit.Assert.assertNull(find(last()) { it.text.toString().endsWith("New alarm") || it.text.toString() == "UNPINNED ALARMS" })
+        dialog("s2_default_copy", 2600)
+        org.robolectric.shadows.ShadowDialog.getShownDialogs().forEach { it.dismiss() }
         val made = Loadouts.fresh(app).let { it.copy(steps = it.steps.map { s -> s.copy(gap = 25) }) }
         Loadouts.keepFresh(app, made)
         org.junit.Assert.assertEquals(made, Loadouts.fresh(app))

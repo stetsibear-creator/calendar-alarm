@@ -44,10 +44,10 @@ class Rows(val mark: String) : HashSet<String>()
 /**
  * "Copy settings to...": a list to tick alarms in, which then get exactly the settings [from] this one. Only names, times
  * and days stay their own. [puzzle], [again] and [up] are false for one that can't have them, [chime] is one that only notifies. [after] is for what has to happen once, after the last of them.
- * "New alarm" makes another one of his own with these settings, at the time of [twin], switched off.
+ * "New alarm" makes another one of his own with these settings, at the time of [twin], switched off; with no [twin] there is no such button.
  */
 fun Ui.copyTo(
-    targets: List<CopyTarget>, twin: () -> Twin, from: () -> CalendarExtras.Extra, puzzle: Boolean = true, again: Boolean = false,
+    targets: List<CopyTarget>, twin: (() -> Twin)?, from: () -> CalendarExtras.Extra, puzzle: Boolean = true, again: Boolean = false,
     up: Boolean = true, chime: Boolean = false, after: () -> String = { "" }
 ) {
     wideButton(R.drawable.ic_copy, "Copy settings to...", "Copy all these settings to other alarms") {
@@ -63,7 +63,7 @@ fun Ui.copyTo(
                 redraw()
             }
             told()
-            wideButton(R.drawable.ic_add, "New alarm", "Copy to a new alarm") {
+            if (twin != null) wideButton(R.drawable.ic_add, "New alarm", "Copy to a new alarm") {
                 val t = twin()
                 val taken = AlarmEngine.all(app).map { it.title } + app.prefs.reminderName
                 askText("Name of the new alarm", Twin.next(t.name, taken)) { name ->
