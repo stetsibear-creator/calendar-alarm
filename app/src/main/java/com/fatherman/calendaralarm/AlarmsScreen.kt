@@ -264,9 +264,12 @@ class AlarmsScreen(private val app: MainActivity) {
                         Picking.delete(app, Picking.Chosen(listOf(f), all.map { it.copy(folder = key) }, emptyList()), false)
                     }
                 }
-                r.addView(check("Allow away from home", key in prefs.awayGroups) {
+                val away = check("Allow away from home", key in prefs.awayGroups) {
                     prefs.allowAway(key, it, AlarmEngine.all(app).map { a -> a.group }.toSet())
-                }, LinearLayout.LayoutParams(0, -2, 1f))
+                }
+                // It was put on a line of its own; it goes beside the trash can.
+                (away.parent as android.view.ViewGroup).removeView(away)
+                r.addView(away, LinearLayout.LayoutParams(0, -2, 1f))
             }
         }, {
             val last = inside.maxByOrNull { it.eventStart }
