@@ -1,0 +1,73 @@
+import subprocess,time,json,re,urllib.request,websocket
+P='com.fatherman.calendaralarm'
+def sh(c,t=60):
+    try: return subprocess.run(['adb','shell',c],capture_output=True,text=True,timeout=t).stdout.strip()
+    except Exception as e: return 'ERR '+str(e)
+def adb(*a): return subprocess.run(['adb',*a],capture_output=True,text=True).stdout
+L=open('out/log.txt','w')
+def say(*a): print(*a,flush=True); print(*a,file=L,flush=True)
+def shot(n):
+    open(f'out/{n}.png','wb').write(subprocess.run(['adb','exec-out','screencap','-p'],capture_output=True).stdout)
+def dump():
+    sh('uiautomator dump /sdcard/u.xml'); return sh('cat /sdcard/u.xml')
+def tap(words):
+    for _ in range(3):
+        for n in dump().split('<node'):
+            if f'text="{words}"' in n or f'content-desc="{words}"' in n:
+                a=list(map(int,re.findall(r'\d+',re.search(r'bounds="([^"]+)"',n).group(1))))
+                sh(f'input tap {(a[0]+a[2])//2} {(a[1]+a[3])//2}'); return True
+        time.sleep(1)
+    say('NOT FOUND',words); return False
+class Page:
+    def __init__(s):
+        pid=sh('pidof '+P); adb('forward','tcp:9222',f'localabstract:webview_devtools_remote_{pid}')
+        l=json.load(urllib.request.urlopen('http://localhost:9222/json')); l=[x for x in l if 'lucid' in x['url']]
+        s.w=websocket.create_connection(l[0]['webSocketDebuggerUrl'],suppress_origin=True,timeout=60); s.n=0
+    def js(s,code):
+        s.n+=1; s.w.send(json.dumps({'id':s.n,'method':'Runtime.evaluate','params':{'expression':code,'awaitPromise':True,'returnByValue':True,'userGesture':True}}))
+        while True:
+            m=json.loads(s.w.recv())
+            if m.get('id')==s.n:
+                r=m.get('result',{}); return r.get('exceptionDetails',{}).get('exception',{}).get('description') or r.get('result',{}).get('value')
+def crashes(): return sh('logcat -d -b crash | tail -40')
+say(adb('install','-r','-g','released.apk')); sh(f'monkey -p {P} -c android.intent.category.LAUNCHER 1'); time.sleep(6); shot('0_old')
+sh(f'am force-stop {P}'); say(adb('install','-r','-g','app/build/outputs/apk/debug/app-debug.apk'))
+for o in ('SYSTEM_ALERT_WINDOW','USE_FULL_SCREEN_INTENT'): sh(f'appops set {P} {o} allow')
+sh(f'dumpsys deviceidle whitelist +{P}'); sh('logcat -c')
+sh(f'monkey -p {P} -c android.intent.category.LAUNCHER 1'); time.sleep(7); shot('1_alarms')
+say('opens on Alarms', 'Add alarm' in dump())
+tap('Lucid'); time.sleep(9); shot('2_lucid')
+try:
+    p=Page()
+    say('look',p.js('document.documentElement.className'),'browser',p.js('navigator.userAgent.match(/Chrome.[0-9]+/)[0]'),'font',p.js("getComputedStyle(document.body).fontFamily"),'size',p.js('innerWidth+"x"+innerHeight'))
+    p.js("window.__e=[];addEventListener('error',e=>__e.push(e.message));addEventListener('unhandledrejection',e=>__e.push('P '+e.reason));0")
+    p.js("document.querySelector('#secWhen').open=true;document.querySelector('#secWhen').scrollIntoView()"); time.sleep(2); shot('3_open')
+    # every button, through the real phone functions
+    n=p.js("""(async()=>{const skip=/^(bk|start$|verUpdate|verSecurity|enNotes)/,seen=new Set();let n=0;window.confirm=()=>true;window.alert=()=>{};
+      HTMLInputElement.prototype.click=(o=>function(){if(this.type!='file')o.call(this)})(HTMLInputElement.prototype.click);
+      const key=e=>[e.id,e.className,JSON.stringify(e.dataset),e.id?'':e.textContent.slice(0,18)].join('|');
+      for(let r=0;r<2;r++){document.querySelectorAll('details').forEach(d=>d.open=true);
+       for(const b of [...document.querySelectorAll('button')]){if(!b.isConnected||!b.checkVisibility()||skip.test(b.id)||b.closest('#permBanner,#extAsk')||seen.has(key(b)))continue;seen.add(key(b));b.click();n++;await new Promise(o=>setTimeout(o,25))}}
+      return n+' pressed, errors: '+JSON.stringify(__e)})()""")
+    say(n); time.sleep(2); shot('4_after'); say('ringing test off',p.js("window.lucidQuiet&&lucidQuiet()"))
+    say('gather for backup',p.js("LucidData.collect().then(()=>'ok',e=>'bad '+e)"))
+    say(sh(f"run-as {P} sh -c 'ls -la no_backup/backup/out; rm -rf no_backup/backup/in; cp -r no_backup/backup/out no_backup/backup/in; ls no_backup/backup/in'"))
+    before=p.js("Object.keys(localStorage).length+' '+(localStorage.getItem('deild3')||'').length")
+    say('apply',p.js("LucidBackup.apply('upload')")); time.sleep(9)
+    p=Page(); say('after upload',p.js("document.getElementById('bkNote').textContent"),'|',before,'->',p.js("Object.keys(localStorage).length+' '+(localStorage.getItem('deild3')||'').length")); p.js('scrollTo(0,0)'); time.sleep(1); shot('5_uploaded')
+    p.js("document.querySelectorAll('details').forEach(d=>d.open=false);document.querySelector('#secWhen').open=true;document.getElementById('addSug').click()"); time.sleep(1)
+    p.js("document.getElementById('start').click()"); time.sleep(28)
+    say('night on',p.js("document.getElementById('running').checkVisibility()"),'phone alarms',p.js("JSON.parse(LucidNative.status()).count")); p.js('scrollTo(0,0)'); time.sleep(1); shot('6_night')
+except Exception as e: say('PAGE',repr(e))
+say('alarm at Android:',sh(f"dumpsys alarm | grep -A3 'lucidalarms.AlarmReceiver' | head -8"))
+say(sh(f"dumpsys activity services {P} | grep -E 'ServiceRecord|isForeground' | head"))
+tap('Alarms'); time.sleep(2); shot('7_back_to_alarms'); say('alarms shows','Add alarm' in dump())
+sh('input keyevent HOME'); time.sleep(2); sh(f'monkey -p {P} -c android.intent.category.LAUNCHER 1'); time.sleep(3)
+# a notification of the Lucid part leads to its tab
+sh(f"am start -n {P}/.MainActivity -a com.fatherman.lucidalarms.OPEN -f 0x20000000 --es tab Lucid"); time.sleep(3); shot('8_from_notification')
+tap('Alarms'); time.sleep(1)
+say('zone',sh('cmd alarm set-timezone Asia/Tokyo'),sh('getprop persist.sys.timezone'),'country',sh('getprop gsm.operator.iso-country')); time.sleep(4); shot('9_zone')
+say('asks','time right' in dump()); tap('Open settings'); time.sleep(2)
+for _ in range(5): sh('input swipe 500 1900 500 500 200')
+time.sleep(1); shot('10_settings_end')
+say('CRASHES:',crashes()); say(sh(f"run-as {P} cat /data/user_de/0/{P}/files/alarm_log.txt | tail -15"))

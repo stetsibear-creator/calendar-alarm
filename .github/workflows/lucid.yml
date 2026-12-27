@@ -1,0 +1,39 @@
+name: Lucid tab on a virtual phone
+on:
+  push:
+    branches: ['check-lucid-phone']
+permissions:
+  contents: write
+jobs:
+  phone:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.9' }
+      - run: |
+          yes | "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          gradle :app:assembleDebug -Pvc=9999 --no-daemon -q
+          curl -sL -o released.apk https://github.com/${{ github.repository }}/releases/download/latest/CalendarAlarm.apk
+          pip install websocket-client
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          mkdir -p out
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          script: python3 ci/lucid.py
+      - if: always()
+        run: |
+          cd out && git init -q -b shots-lucid-phone && git config user.name ci && git config user.email ci@users.noreply.github.com
+          git add -A && git commit -qm "${{ github.sha }}"
+          git push -qf "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}" shots-lucid-phone
