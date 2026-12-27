@@ -215,7 +215,7 @@ class AlarmsScreen(private val app: MainActivity) {
                 titles.add(words to emptyList())
             }
             col.addView(words)
-            status(col, under, next, count, lines, auto, active)
+            status(col, under, next, count, lines, auto && key != DAY, active)
             end(r)
         }
         whole.tag = "fold:$key"
@@ -285,7 +285,7 @@ class AlarmsScreen(private val app: MainActivity) {
         }, {
             if (!app.picking) {
                 val r = hrow(6)
-                small(r, R.drawable.ic_edit, "Reality check settings") { app.dayChecks() }
+                small(r, R.drawable.ic_gear, "Reality check settings") { app.dayChecks() }
                 small(r, R.drawable.ic_trash, "Delete today's reality checks") {
                     confirm("Delete today's reality checks? Your settings stay.", "Delete") {
                         DayCue.clear(c)
