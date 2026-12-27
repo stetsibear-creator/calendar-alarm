@@ -59,7 +59,7 @@ class ScreenShots {
         save(app.window.decorView, "s2_default_loadout", 9000)
         // An alarm there copies its settings to the other alarms of the default loadout only.
         val first = Loadouts.fresh(app).let { it.nameOf(it.steps.first()) }
-        generateSequence<android.view.ViewParent>(find(app.window.decorView) { it.text.toString() == first }!!.parent) { it.parent }
+        generateSequence<android.view.ViewParent>(find(app.window.decorView) { it.text.toString() == first && it !is android.widget.CompoundButton && it !is android.widget.Button }!!.parent) { it.parent }
             .filterIsInstance<View>().first { it.hasOnClickListeners() }.performClick()
         ShadowLooper.idleMainLooper()
         fun last() = org.robolectric.shadows.ShadowDialog.getLatestDialog().window!!.decorView
