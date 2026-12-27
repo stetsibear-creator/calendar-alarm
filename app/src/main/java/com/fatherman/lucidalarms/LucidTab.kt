@@ -14,7 +14,7 @@ import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.webkit.WebViewAssetLoader
-import com.fatherman.calendaralarm.Look
+import com.fatherman.calendaralarm.PageLook
 import com.fatherman.calendaralarm.MainActivity
 import org.json.JSONObject
 
@@ -37,7 +37,7 @@ class LucidTab(val act: MainActivity) {
     private var pageReady = false
     private var wantNotes = false
     private var dropHistory = false
-    @Volatile var look = Look.json(act)
+    @Volatile var look = PageLook.json(act)
         private set
     val web = WebView(act)
 
@@ -108,7 +108,7 @@ class LucidTab(val act: MainActivity) {
 
     /** Clock's Appearance settings changed. */
     fun restyle() {
-        look = Look.json(act)
+        look = PageLook.json(act)
         js("window.clockLook&&window.clockLook()")
     }
 
@@ -192,7 +192,7 @@ class LucidTab(val act: MainActivity) {
 
     private fun gather() = js("window.lucidCollect?window.lucidCollect():LucidBackup.collected(false)")
 
-    fun collected(ok: Boolean) = act.runOnUiThread {
+    fun collected(ok: Boolean): Unit = act.runOnUiThread {
         web.removeCallbacks(late)
         val then = onCollected
         onCollected = null

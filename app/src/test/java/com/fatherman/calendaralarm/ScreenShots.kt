@@ -84,7 +84,7 @@ class ScreenShots {
         save(root(), "lt_alarms", 1664)
         app.show(MainActivity.SETTINGS)
         save(root(), "lt_settings", 2400)
-        val look = org.json.JSONObject(Look.json(app))
+        val look = org.json.JSONObject(PageLook.json(app))
         org.junit.Assert.assertEquals(String.format("#%06x", Theme.surface and 0xFFFFFF), look.getString("surface"))
         app.show(MainActivity.LUCID)
         save(root(), "lt_lucid", 1664)

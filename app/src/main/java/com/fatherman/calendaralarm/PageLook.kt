@@ -4,7 +4,7 @@ import android.content.Context
 import org.json.JSONObject
 
 /** The Appearance settings for the Lucid tab, whose page draws itself with them (assets/lucid/look.js). */
-object Look {
+object PageLook {
     fun json(ctx: Context): String {
         val prefs = Prefs(ctx)
         val face = Fonts.all.firstOrNull { it.key == prefs.font } ?: Fonts.all[0]
