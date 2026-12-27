@@ -56,7 +56,7 @@ class ScreenShots {
         app.open.remove(SettingsScreen.SETUP)
         app.open.add(SettingsScreen.LOADOUT)
         app.render()
-        save(app.window.decorView, "s2_default_loadout", 4600)
+        save(app.window.decorView, "s2_default_loadout", 9000)
         val made = Loadouts.fresh(app).let { it.copy(steps = it.steps.map { s -> s.copy(gap = 25) }) }
         Loadouts.keepFresh(app, made)
         org.junit.Assert.assertEquals(made, Loadouts.fresh(app))

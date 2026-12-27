@@ -412,8 +412,15 @@ class TonightScreen(private val app: MainActivity) {
             if (l.beEarly) setting("Early by", "${l.early} min") {
                 askNumber("Be early (minutes)", l.early, 1, 240, listOf(5, 10, 15, 30)) { n -> changed { it.copy(early = n) } }
             }
-            label("START NOW FROM")
-            chips(listOf("" to "Not picked") + l.steps.map { it.id to l.nameOf(it) }, l.from) { id -> changed { it.copy(from = id) } }
+            setting("Start now from", l.step(l.from)?.let { l.nameOf(it) } ?: "Not picked") {
+                sheet("Start now from") { d, _ ->
+                    for (s in l.steps.dropLast(1)) setting(l.nameOf(s), hoursText(l.toEnd(s.id)), "") {
+                        d.dismiss()
+                        changed { it.copy(from = s.id) }
+                    }
+                    closeButton(d)
+                }
+            }
         }
         label("COUNTDOWN NOTIFICATIONS")
         innerCard {
@@ -426,14 +433,14 @@ class TonightScreen(private val app: MainActivity) {
         label("THE ALARMS IN ORDER")
         val times = Planner.times(l, ready)
         innerCard {
-            for ((_, minutes) in Draft.lost) text("The deleted gap was " + hoursText(minutes) + " long", Theme.warn, 14f, true)
+            if (!template) for ((_, minutes) in Draft.lost) text("The deleted gap was " + hoursText(minutes) + " long", Theme.warn, 14f, true)
             l.steps.forEachIndexed { i, s ->
                 step(this, l, s, times.getValue(s.id))
                 if (i < l.steps.size - 1) {
                     val next = l.nameOf(l.steps[i + 1])
                     val b = button("\u2193   " + hoursText(s.gap) + " until " + next) {
                         // He has seen it now.
-                        Draft.lost.removeAll { it.first == s.id || l.step(it.first) == null }
+                        if (!template) Draft.lost.removeAll { it.first == s.id || l.step(it.first) == null }
                         askGap("Until $next", s.gap, 0, 960) { n ->
                             changed {
                                 // With no time after it, the heads-up has nothing to announce.
@@ -608,7 +615,7 @@ class TonightScreen(private val app: MainActivity) {
     private fun Loadout.gone(id: String): Loadout {
         val i = steps.indexOfFirst { it.id == id }
         val near = steps.getOrNull(i - 1)?.id ?: ""
-        for (g in gapsAround(id)) if (g > 120) Draft.lost.add(near to g)
+        for (g in gapsAround(id)) if (g > 120 && !template) Draft.lost.add(near to g)
         return without(id)
     }
 }
