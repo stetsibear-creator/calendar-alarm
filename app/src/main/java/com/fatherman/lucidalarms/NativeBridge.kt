@@ -25,6 +25,10 @@ import java.io.FileOutputStream
 class NativeBridge(private val tab: LucidTab) {
     private val act: Activity = tab.act
 
+    /** Clock's scroll wheels for one of the page's times. */
+    @JavascriptInterface
+    fun pickTime(key: String, minutes: Int, title: String) = tab.pickTime(key, minutes, title)
+
     /** Whether Clock's gear may lie over the top of the page. */
     @JavascriptInterface
     fun gear(show: Boolean) {

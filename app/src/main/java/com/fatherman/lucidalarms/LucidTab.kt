@@ -13,9 +13,12 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.LinearLayout
 import androidx.webkit.WebViewAssetLoader
 import com.fatherman.calendaralarm.PageLook
 import com.fatherman.calendaralarm.MainActivity
+import com.fatherman.calendaralarm.Theme
+import com.fatherman.calendaralarm.Ui
 
 /** What was the Lucid Alarms app: its page, kept running behind Clock's other tabs once it was opened. */
 @SuppressLint("SetJavaScriptEnabled")
@@ -109,6 +112,14 @@ class LucidTab(val act: MainActivity) {
     }
 
     private fun js(code: String) = try { web.evaluateJavascript(code, null) } catch (e: Exception) { }
+
+    /** Clock's own scroll wheels for a time box of the page, which gets the minutes of the day back. */
+    fun pickTime(key: String, minutes: Int, title: String) {
+        if (!key.matches(Regex("[a-z]+[0-9]*"))) return
+        act.runOnUiThread {
+            Ui(act, LinearLayout(act), Theme.accent).askTime(minutes.coerceIn(0, 1439), title) { js("window.lucidTime&&window.lucidTime('$key',$it)") }
+        }
+    }
 
     /** Clock's Appearance settings changed. */
     fun restyle() {

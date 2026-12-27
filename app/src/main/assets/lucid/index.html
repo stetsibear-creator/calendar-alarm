@@ -48,7 +48,7 @@ button.star[aria-pressed=true]{color:#ffd166}
 .recbox ul{margin:0 0 0 18px;padding:0;display:flex;flex-direction:column;gap:6px}
 .cset{display:flex;flex-direction:column;gap:2px}
 .signList{display:flex;flex-direction:column;gap:8px}.signItem{display:flex;gap:8px;align-items:center}.signGrip{touch-action:none;cursor:grab;flex:none;padding:8px 2px}.signItem.moving{opacity:.6}.signDel{flex:none;display:flex;align-items:center;justify-content:center;min-width:44px;min-height:42px}.signDel svg{width:20px;height:20px}
-.dcTop{display:flex;flex-direction:column;gap:8px}.dcBox{display:flex;flex-direction:column;gap:8px;border:1px solid var(--line);border-radius:12px;padding:10px 12px}details.dcBox>summary{font-size:16px}details.dcBox>.secin{gap:12px!important;margin-top:12px}.dcHrs{display:flex;gap:10px}.dcHrs label{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}.dcHrs input{width:100%;box-sizing:border-box}#dcList{display:flex;flex-direction:column;gap:8px}.dcRow{display:flex;align-items:center;gap:8px;margin:0}.dcRow button{flex:none;min-width:44px}.dcRow input{flex:none}#dcList .mixRow input[type=checkbox]{width:22px;flex:none}#dcList .mixRow .nm{min-width:0;overflow-wrap:break-word}#dcList .mixLk{flex:none;min-width:0;width:44px;padding:6px 0}#dayCard .dcHrs input[type=time]{padding:10px 4px 10px 8px;font-size:15px}#dayCard .dcHrs input::-webkit-calendar-picker-indicator{margin:0;padding:0;width:14px}
+.dcTop{display:flex;flex-direction:column;gap:8px}.dcBox{display:flex;flex-direction:column;gap:8px;border:1px solid var(--line);border-radius:12px;padding:10px 12px}details.dcBox>summary{font-size:16px}details.dcBox>.secin{gap:12px!important;margin-top:12px}.dcDays{display:flex;flex-direction:column;gap:8px}.dcDays .defStat{margin:0}button.dcTime{min-width:0;width:100%;padding:12px 6px;font-size:17px}.dcQr button.dcTime{flex:1}.dcHrs{display:flex;gap:10px}.dcHrs label{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}.dcHrs input{width:100%;box-sizing:border-box}#dcList{display:flex;flex-direction:column;gap:8px}.dcRow{display:flex;align-items:center;gap:8px;margin:0}.dcRow button{flex:none;min-width:44px}.dcRow input{flex:none}#dcList .mixRow input[type=checkbox]{width:22px;flex:none}#dcList .mixRow .nm{min-width:0;overflow-wrap:break-word}#dcList .mixLk{flex:none;min-width:0;width:44px;padding:6px 0}#dayCard .dcHrs input[type=time]{padding:10px 4px 10px 8px;font-size:15px}#dayCard .dcHrs input::-webkit-calendar-picker-indicator{margin:0;padding:0;width:14px}
 .signItem textarea{resize:none;overflow:hidden;line-height:1.35;align-self:stretch}
 .signItem input,.signItem textarea,.signNew{flex:1;min-width:0;width:auto;font-size:16px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--text);font-family:inherit}
 .signAddRow{display:flex;gap:8px;align-items:center;margin-top:10px}
@@ -426,12 +426,16 @@ main>p,main>h1{color:var(--textB)}
     <section class="card" id="dayCard">
       <details class="sec" id="secDay"><summary id="daySum">Daytime reality checks (off)</summary><div class="secin">
       <div class="dcTop"><label class="chk"><input type="checkbox" id="dcOn"><span>Reality checks today</span></label><p class="note" id="dcStat" style="margin:0"></p></div>
-      <div class="dcBox"><b class="note">Active hours, every day</b><div class="dcHrs"><label class="note">From<input type="time" id="dcStart" aria-label="Daytime cues start at"></label><label class="note">Until<input type="time" id="dcEnd" aria-label="Daytime cues stop at"></label></div></div>
-      <div class="dcBox"><span class="val" id="dcGapT"></span><div class="note">Shortest gap</div><input id="dcLo" type="range" min="1" max="240" step="1" aria-label="Shortest minutes between daytime cues"><div class="note">Longest gap</div><input id="dcHi" type="range" min="1" max="240" step="1" aria-label="Longest minutes between daytime cues"></div>
-      <details class="sec" id="dcSndBox"><summary id="dcSndSum">Sound</summary><div class="secin"><div id="dcList"></div></div></details>
-      <div class="dcBox"><span class="val" id="dcVolT"></span><div class="row" style="gap:12px;flex-wrap:nowrap"><button class="ghost small" id="dcHear" style="flex:none">Test sound</button><input id="dcVol" type="range" min="1" max="100" step="1" aria-label="Daytime cue volume" style="flex:1;min-width:0;width:auto"></div></div>
+      <div class="dcDays">
+      <div class="dcBox"><b class="note">Active hours, every day</b><div class="dcHrs"><label class="note">From<button type="button" class="ghost dcTime" id="dcStart" aria-label="Daytime cues start at"></button></label><label class="note">Until<button type="button" class="ghost dcTime" id="dcEnd" aria-label="Daytime cues stop at"></button></label></div></div>
       <div class="dcBox"><b class="note">Quiet times: no cue on these days and hours</b><div id="dcQ" style="display:flex;flex-direction:column;gap:8px;margin-top:6px"></div><button class="ghost small" id="dcQAdd" style="margin-top:6px">Add a quiet time</button></div>
-      <details class="src nts"><summary>Instructions</summary><p class="note">Every time you hear it, do a reality check. It plays on the phone app only. For quiet times, the same start and end means the whole day, and ending after midnight (22:00 to 06:00) works. To add your own sound, use "Add my own reality check cue" in Dream cue, Cue sounds.</p></details>
+      <p class="note defStat" id="stDay"></p>
+      <div class="row defRow"><button class="ghost small" id="daySaveDef">Save as default</button><button class="ghost small" id="dayResetDef">Load default</button><button class="ghost small" id="dayRev">Revert</button></div>
+      </div>
+      <div class="dcBox"><span class="val" id="dcGapT"></span><div class="note">Shortest gap</div><input id="dcLo" type="range" min="1" max="240" step="1" aria-label="Shortest minutes between daytime cues"><div class="note">Longest gap</div><input id="dcHi" type="range" min="1" max="240" step="1" aria-label="Longest minutes between daytime cues"></div>
+      <details class="sec" id="dcSndBox"><summary id="dcSndSum">Sound</summary><div class="secin"><div id="dcList"></div><button type="button" class="ghost small rcBtn" id="dcOwn">Add my own reality check cue</button><p class="note" id="dcOwnNote" style="margin:0"></p></div></details>
+      <div class="dcBox"><span class="val" id="dcVolT"></span><div class="row" style="gap:12px;flex-wrap:nowrap"><button class="ghost small" id="dcHear" style="flex:none">Test sound</button><input id="dcVol" type="range" min="1" max="100" step="1" aria-label="Daytime cue volume" style="flex:1;min-width:0;width:auto"></div></div>
+      <details class="src nts"><summary>Instructions</summary><p class="note">Every time you hear it, do a reality check. It plays on the phone app only. For quiet times, the same start and end means the whole day, and ending after midnight (22:00 to 06:00) works.</p></details>
       </div></details>
     </section>
     <section class="card">
@@ -5582,6 +5586,11 @@ main>p,main>h1{color:var(--textB)}
         def:function(){var d=null;try{d=JSON.parse(localStorage.getItem('lucid_intdef'))}catch(e){}return d&&Array.isArray(d.intList)?{intList:d.intList.slice(),intSel:+d.intSel||0}:{intList:[DEFINT],intSel:0}},
         apply:function(o){S.intList=o.intList.slice();S.intSel=o.intSel;intSave()},
         store:function(o){try{localStorage.setItem('lucid_intdef',JSON.stringify(o))}catch(e){}}},
+      day:{save:'daySaveDef',load:'dayResetDef',rev:'dayRev',st:'stDay',
+        cur:function(){return dcHours(S.dcStart,S.dcEnd,S.dcQuiet)},
+        def:function(){var d=null;try{d=JSON.parse(localStorage.getItem('lucid_daydef'))}catch(e){}return d?dcHours(d.start,d.end,d.quiet):dcHours(540,1260,[])},
+        apply:function(o){var n=dcHours(o.start,o.end,o.quiet);S.dcStart=n.start;S.dcEnd=n.end;S.dcQuiet=n.quiet;dcChanged(true)},
+        store:function(o){try{localStorage.setItem('lucid_daydef',JSON.stringify(o))}catch(e){}}},
       cue:{save:'cueSaveDef',load:'cueResetDef',rev:'revCue',st:'stCue',
         cur:function(){var o={};CUEKEYS.forEach(function(k){o[k]=S[k]&&typeof S[k]==='object'?JSON.parse(JSON.stringify(S[k])):S[k]});return o},
         def:function(){var src=CDEF||CUESTART,o={};CUEKEYS.forEach(function(k){o[k]=src[k]!==undefined?src[k]:(CUESTART[k]!==undefined?CUESTART[k]:S[k])});return o},
@@ -5684,6 +5693,8 @@ main>p,main>h1{color:var(--textB)}
   function dcI(v,a,b,d){v=Math.round(+v);return isFinite(v)?Math.max(a,Math.min(b,v)):d}
   function dcTm(m){return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')}
   function dcMin(t){var a=/^(\d\d?):(\d\d)/.exec(t||'');return a?Math.min(1439,(+a[1])*60+(+a[2])):0}
+  // the active hours and quiet times, tidied: what "Save as default" keeps
+  function dcHours(a,b,q){return {start:dcI(a,0,1439,540),end:dcI(b,0,1439,1260),quiet:(Array.isArray(q)?q:[]).slice(0,10).filter(function(r){return r&&typeof r==='object'}).map(function(r){return {days:(Array.isArray(r.days)?r.days:[]).map(Number).filter(function(d,i,a){return d>=0&&d<=6&&a.indexOf(d)===i}).sort(),from:dcI(r.from,0,1439,480),to:dcI(r.to,0,1439,960)}})}}
   function dcFix(){
     S.dcOn=!!S.dcOn;S.dcStart=dcI(S.dcStart,0,1439,540);S.dcEnd=dcI(S.dcEnd,0,1439,1260);S.dcLo=dcI(S.dcLo,1,240,25);S.dcHi=Math.max(S.dcLo,dcI(S.dcHi,1,240,35));S.dcVol=dcI(S.dcVol,1,100,40);
     if(!Array.isArray(S.dcQuiet))S.dcQuiet=[];
@@ -5721,6 +5732,15 @@ main>p,main>h1{color:var(--textB)}
     $('dcSndSum').textContent='Sound: '+(one?cueName(one):mix.length>1?'Random':mix.length?cueName(mix[0].id):'none');
   }
   function dcPick(){var f=dcSounds(),t=0;f.forEach(function(x){t+=x.w});var r=Math.random()*t;for(var i=0;i<f.length;i++){r-=f[i].w;if(r<=0)return f[i].id}return f[f.length-1].id}
+  // times are picked on the same scroll wheels as the Timer and the alarms
+  function dcSay(m){var h=Math.floor(m/60);return (h%12||12)+':'+String(m%60).padStart(2,'0')+(h<12?' AM':' PM')}
+  function dcBtn(m){var b=document.createElement('button');b.type='button';b.className='ghost dcTime';b.textContent=dcSay(m);return b}
+  function dcAsk(key,m,title){if(NAT&&NAT.pickTime)NAT.pickTime(key,m,title)}
+  window.lucidTime=function(key,m){
+    var q=/^([ft])(\d+)$/.exec(key),r=q&&S.dcQuiet[+q[2]];
+    if(key==='start')S.dcStart=m;else if(key==='end')S.dcEnd=m;else if(r)r[q[1]==='f'?'from':'to']=m;else return;
+    dcChanged(true);
+  };
   function dcRows(){
     var box=$('dcQ');box.innerHTML='';
     S.dcQuiet.forEach(function(r,i){
@@ -5729,8 +5749,8 @@ main>p,main>h1{color:var(--textB)}
       DCD.forEach(function(n,k){var b=document.createElement('button');b.className='ghost small dcD';b.textContent=n;b.setAttribute('aria-label',DCN[k]);b.setAttribute('aria-pressed',r.days.indexOf(k)>=0?'true':'false');b.setAttribute('data-qi',String(i));b.setAttribute('data-dk',String(k));ds.appendChild(b)});
       d.appendChild(ds);
       function trow(lbl,inp){var q=document.createElement('div');q.className='row';q.style.cssText='gap:8px;align-items:center';var l=document.createElement('span');l.className='note';l.style.cssText='width:52px;flex:none';l.textContent=lbl;q.appendChild(l);q.appendChild(inp);return q}
-      var a=document.createElement('input');a.type='time';a.value=dcTm(r.from);a.setAttribute('data-qf',String(i));a.setAttribute('aria-label','Quiet time starts');
-      var c=document.createElement('input');c.type='time';c.value=dcTm(r.to);c.setAttribute('data-qt',String(i));c.setAttribute('aria-label','Quiet time ends');
+      var a=dcBtn(r.from);a.setAttribute('data-qf',String(i));a.setAttribute('aria-label','Quiet time starts');
+      var c=dcBtn(r.to);c.setAttribute('data-qt',String(i));c.setAttribute('aria-label','Quiet time ends');
       var x=document.createElement('button');x.className='ghost small';x.textContent='Remove this quiet time';x.setAttribute('data-qx',String(i));
       d.appendChild(trow('From',a));d.appendChild(trow('Until',c));d.appendChild(x);
       if(!r.days.length){var w=document.createElement('p');w.className='note warnLine';w.style.margin='0';w.textContent='Pick at least one day, or this quiet time does nothing.';d.appendChild(w)}
@@ -5739,10 +5759,11 @@ main>p,main>h1{color:var(--textB)}
     $('dcQAdd').disabled=S.dcQuiet.length>=10;$('dcQAdd').textContent=S.dcQuiet.length>=10?'10 quiet times is the most':'Add a quiet time';
   }
   function dcPaint(rows){
-    dcFix();$('dcOn').checked=S.dcOn;$('dcStart').value=dcTm(S.dcStart);$('dcEnd').value=dcTm(S.dcEnd);$('dcLo').value=S.dcLo;$('dcHi').value=S.dcHi;$('dcVol').value=S.dcVol;
-    $('dcGapT').textContent='Gap: '+(S.dcLo===S.dcHi?S.dcLo+' min':S.dcLo+' to '+S.dcHi+' min (random)');$('dcVolT').textContent='Daytime cue volume: '+S.dcVol+'%';
+    dcFix();$('dcOn').checked=S.dcOn;$('dcStart').textContent=dcSay(S.dcStart);$('dcEnd').textContent=dcSay(S.dcEnd);$('dcLo').value=S.dcLo;$('dcHi').value=S.dcHi;$('dcVol').value=S.dcVol;
+    $('dcGapT').innerHTML='Gap: '+(S.dcLo===S.dcHi?'<b>'+S.dcLo+' min</b>':S.dcLo+' to '+S.dcHi+' min, <b>average '+Math.round((S.dcLo+S.dcHi)/2)+' min</b>');$('dcVolT').textContent='Daytime cue volume: '+S.dcVol+'%';
     $('daySum').textContent='Daytime reality checks ('+(S.dcOn?'on today':'off')+')';
     if(rows!==false)dcRows();
+    if(window.dmPaint)dmPaint('day');
     dcStat();
   }
   function dcStat(){
@@ -5783,8 +5804,10 @@ main>p,main>h1{color:var(--textB)}
   }
   function dcChanged(rows){dcFix();touched=true;save();dcPaint(rows);dcSyncSoon()}
   $('dcOn').onchange=function(){S.dcOn=this.checked;if(this.checked)S.dcDay=Date.now();dcChanged(false)};
-  $('dcStart').onchange=function(){S.dcStart=dcMin(this.value);dcChanged(false)};
-  $('dcEnd').onchange=function(){S.dcEnd=dcMin(this.value);dcChanged(false)};
+  $('dcStart').onclick=function(){dcAsk('start',S.dcStart,'Active hours start')};
+  $('dcEnd').onclick=function(){dcAsk('end',S.dcEnd,'Active hours end')};
+  $('dcOwn').onclick=function(){ownRcNext=true;$('ownCueFile').click()};
+  new MutationObserver(function(){$('dcOwnNote').textContent=$('ownCueNote').textContent}).observe($('ownCueNote'),{childList:true,characterData:true,subtree:true});
   $('dcLo').oninput=function(){S.dcLo=+this.value;if(S.dcHi<S.dcLo)S.dcHi=S.dcLo;dcChanged(false)};
   $('dcHi').oninput=function(){S.dcHi=+this.value;if(S.dcLo>S.dcHi)S.dcLo=S.dcHi;dcChanged(false)};
   $('dcVol').oninput=function(){S.dcVol=+this.value;dcChanged(false)};
@@ -5815,13 +5838,9 @@ main>p,main>h1{color:var(--textB)}
   $('dcQ').addEventListener('click',function(e){
     var t=e.target,g=function(k){return t.getAttribute&&t.getAttribute(k)};
     var x=g('data-qx');if(x!==null){S.dcQuiet.splice(+x,1);dcChanged(true);return}
+    var f=g('data-qf'),u=g('data-qt');if(f!==null&&S.dcQuiet[+f]){dcAsk('f'+f,S.dcQuiet[+f].from,'Quiet time starts');return}
+    if(u!==null&&S.dcQuiet[+u]){dcAsk('t'+u,S.dcQuiet[+u].to,'Quiet time ends');return}
     var k=g('data-dk');if(k!==null){var r=S.dcQuiet[+g('data-qi')];if(!r)return;var n=+k,ix=r.days.indexOf(n);if(ix>=0)r.days.splice(ix,1);else r.days.push(n);dcChanged(true)}
-  });
-  $('dcQ').addEventListener('change',function(e){
-    var t=e.target,f=t.getAttribute('data-qf'),to=t.getAttribute('data-qt');
-    if(f!==null&&S.dcQuiet[+f])S.dcQuiet[+f].from=dcMin(t.value);
-    if(to!==null&&S.dcQuiet[+to])S.dcQuiet[+to].to=dcMin(t.value);
-    dcChanged(false);
   });
   try{if(localStorage.getItem('deild_sec_secDay')==='1')$('secDay').open=true}catch(e){}
   $('secDay').addEventListener('toggle',function(){try{localStorage.setItem('deild_sec_secDay',$('secDay').open?'1':'0')}catch(e){}if($('secDay').open)dcStat()});
