@@ -319,14 +319,20 @@ object Shapes {
 
     /** One shape as a side of something solid: which way it faces, in degrees clockwise from the right, how much the light does to it, and a shade it always has. */
     class Side(private val facing: Double, private val deep: Double, private val always: Double = 0.0) {
-        /** Lighter (above 0) or darker than its color once the pattern is turned by [turn] degrees. The light stays at the top of the screen. */
-        fun shade(turn: Double) = (DEEP * (always + deep * cos(Math.toRadians(facing + turn - LIGHT)))).toFloat()
+        /** Lighter (above 0) or darker than its color once the pattern is turned by [turn] degrees, with the light lying towards [light]. */
+        fun shade(turn: Double, light: Double = LIGHT) = (DEEP * (always + deep * cos(Math.toRadians(facing + turn - light)))).toFloat()
     }
 
     /** How strong the 3D look of every shape is; 1 is what the cubes of diamonds had at first. */
     private const val DEEP = 1.17
-    /** Where the light comes from: the top, a little to the left. With light from below the same cubes would look hollow. */
-    private const val LIGHT = -115.0
+    /** Towards the light when no place on the screen is given: up and to the right. */
+    private const val LIGHT = -45.0
+
+    /** Where the light stands, in screen widths and heights: just past the top right corner, the same for every shape. */
+    const val SPOT_X = 1.15f
+    const val SPOT_Y = -0.1f
+    /** How much lighter the shapes by the light are than the ones furthest from it. */
+    const val SPOT_FALL = 0.18f
 
     /**
      * The whole shapes as sides, so that the ones meeting at a corner stand out towards him. Nothing is drawn inside a shape. The first
