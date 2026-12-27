@@ -101,6 +101,16 @@ object Buzz {
         }
     }
 
+    /** Two short buzzes, once, as a notification does; for trying one out. */
+    fun notice(ctx: Context) {
+        try {
+            val attrs = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION).build()
+            @Suppress("DEPRECATION")
+            ctx.getSystemService(Vibrator::class.java)?.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 250, 250, 250), -1), attrs)
+        } catch (_: Throwable) {
+        }
+    }
+
     fun stop(ctx: Context) {
         try {
             ctx.getSystemService(Vibrator::class.java)?.cancel()
@@ -229,7 +239,7 @@ object RingTest {
     private var until = 0L
     val left: Long get() = until - SystemClock.elapsedRealtime()
 
-    fun start(ctx: Context, r: Ring, part: String, onEnd: () -> Unit) {
+    fun start(ctx: Context, r: Ring, part: String, chime: Boolean = false, onEnd: () -> Unit) {
         stop()
         if (AlarmService.running || !Testing.allowed(ctx)) return
         val c = ctx.applicationContext
@@ -238,12 +248,13 @@ object RingTest {
         what = part
         val heard = part == ALL || part == SOUND
         // One of the random ones is picked here, so its row in the list shows that it plays.
-        key = if (heard) RandomSound.pick(c, r.sound) else r.sound
-        if (heard) sound = AlarmSound(c, r.copy(sound = key, fade = if (part == ALL) r.fade else 0)).also { it.start() }
-        if (part == ALL || part == VIBRATION) Buzz.start(c, r.vibrate, r.power, r.pace)
-        if (part == ALL || part == FLASH) Strobe.start(c, r.strobe, r.flash, r.blink)
+        key = if (chime) Sounds.notice(c, r.sound) else if (heard) RandomSound.pick(c, r.sound) else r.sound
+        if (heard) sound = AlarmSound(c, r.copy(sound = key, fade = if (part == ALL) r.fade else 0), chime).also { it.start() }
+        if (chime && part == ALL) Buzz.notice(c)
+        if (!chime && (part == ALL || part == VIBRATION)) Buzz.start(c, r.vibrate, r.power, r.pace)
+        if (!chime && (part == ALL || part == FLASH)) Strobe.start(c, r.strobe, r.flash, r.blink)
         // Long enough to listen through a song, and all together at least until it is as loud as it gets.
-        val lasts = when (part) {
+        val lasts = if (chime) Sounds.NOTICE_MS else when (part) {
             SOUND -> 600_000L
             ALL -> maxOf(20_000L, r.fade * 1000L + 10_000L)
             else -> 20_000L

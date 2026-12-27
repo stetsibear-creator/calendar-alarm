@@ -691,7 +691,7 @@ internal fun loadoutTargets(app: MainActivity, but: String = ""): List<CopyTarge
 
 /** This alarm of a loadout with the settings copied from another one. */
 private fun Step.given(c: Copied, usual: Ring): Step {
-    val new = copy(ring = c.ring(ring ?: if (role == Planner.WAKE_FINAL) usual.copy(snoozes = 0) else usual, again = false, up = true))
+    val new = copy(ring = c.ring(ring ?: if (role == Planner.WAKE_FINAL) usual.copy(snoozes = 0) else usual, again = false, up = true, toChime = notify))
     return if (notify) new else new.copy(puzzle = c.puzzle(puzzle), read = c.read(read))
 }
 

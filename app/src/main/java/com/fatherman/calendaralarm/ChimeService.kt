@@ -13,7 +13,7 @@ import android.os.Looper
 import android.os.PowerManager
 
 /**
- * The heads-up before leaving: a notification with its own sound, vibration and flashlight for a few seconds.
+ * A notification of a loadout, like the heads-up before leaving: its own short sound and the phone's usual vibration.
  * It is not an alarm, so nothing has to be turned off and the notification stays afterwards.
  */
 class ChimeService : Service() {
@@ -24,10 +24,8 @@ class ChimeService : Service() {
         private const val EXTRA_RING = "ring"
         private const val ACTION_STOP = "com.fatherman.calendaralarm.CHIME_STOP"
         private const val NOTIF_ID = 46
-        /** How long it plays at its full volume; a fade in comes before that. */
-        private const val LASTS = 10_000L
-        /** The longest fade in, in seconds. */
-        const val MOST_FADE = 60
+        /** The longest fade in, in seconds: the whole sound is over in six. */
+        const val MOST_FADE = 5
 
         private var live: ChimeService? = null
 
@@ -71,7 +69,7 @@ class ChimeService : Service() {
         note = n
         foreground(n)
         val ring = (RingJson.parse(intent?.getStringExtra(EXTRA_RING) ?: "") ?: Prefs(this).usualRing()).let { it.copy(fade = minOf(it.fade, MOST_FADE)) }
-        val lasts = LASTS + ring.fade * 1000L
+        val lasts = Sounds.NOTICE_MS
         silence()
         if (AlarmService.running) {
             end()
@@ -81,9 +79,7 @@ class ChimeService : Service() {
         RingTest.stop()
         wake = getSystemService(PowerManager::class.java)
             .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "calendaralarm:chime").also { it.acquire(lasts + 5_000L) }
-        sound = AlarmSound(this, ring).also { it.start() }
-        Buzz.start(this, ring.vibrate, ring.power, ring.pace)
-        Strobe.start(this, ring.strobe, ring.flash, ring.blink)
+        sound = AlarmSound(this, ring, chime = true).also { it.start() }
         handler.postDelayed({ end() }, lasts)
         return START_NOT_STICKY
     }
@@ -100,7 +96,7 @@ class ChimeService : Service() {
         )
         return Notification.Builder(this, Notices.CHANNEL_CHIME).appIcon(this)
             .setContentTitle(title).setContentText(text).setContentIntent(open).setDeleteIntent(stop)
-            .setAutoCancel(true).setVisibility(Notification.VISIBILITY_PUBLIC).build()
+            .setAutoCancel(true).setOnlyAlertOnce(true).setVisibility(Notification.VISIBILITY_PUBLIC).build()
     }
 
     private fun foreground(n: Notification) {
@@ -116,11 +112,7 @@ class ChimeService : Service() {
         handler.removeCallbacksAndMessages(null)
         val s = sound
         sound = null
-        if (s != null) {
-            s.stop()
-            Buzz.stop(this)
-            Strobe.stop(this)
-        }
+        s?.stop()
         wake?.let { if (it.isHeld) it.release() }
         wake = null
         live = null

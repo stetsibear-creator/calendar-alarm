@@ -162,8 +162,9 @@ data class Ring(
      * This alarm with the settings of [o], as far as both kinds have them: a notification ([chime]) only gives what is heard
      * and felt, and "Not done yet" ([again]) and "Are you up?" ([up]) stay as they are here if one of the two can't show them.
      */
-    fun given(o: Ring, chime: Boolean, again: Boolean, up: Boolean): Ring =
-        if (chime) copy(sound = o.sound, loudness = o.loudness, fade = o.fade, vibrate = o.vibrate, power = o.power, pace = o.pace, strobe = o.strobe, flash = o.flash, blink = o.blink)
+    fun given(o: Ring, chime: Boolean, again: Boolean, up: Boolean, toChime: Boolean = false): Ring =
+        if (toChime) copy(sound = if (chime || o.sound == "custom" || o.sound.startsWith("file:")) o.sound else sound, loudness = o.loudness, fade = minOf(o.fade, ChimeService.MOST_FADE))
+        else if (chime) copy(sound = if (o.sound.isEmpty() || o.sound.startsWith("n_")) sound else o.sound, loudness = o.loudness, fade = o.fade)
         else o.copy(again = if (again) o.again else this.again, up = if (up) o.up else this.up).let {
             // Copied settings without notes never wipe the notes written here.
             if (o.notesOn) it else it.copy(notesOn = notesOn, notes = notes, notesHush = notesHush, notesSec = notesSec, notesSize = notesSize)

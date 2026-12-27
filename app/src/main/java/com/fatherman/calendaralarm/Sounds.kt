@@ -14,6 +14,38 @@ object Sounds {
         Builtin("calm_kalimba", "Calm Kalimba", R.raw.calm_kalimba)
     )
 
+    /** The short sounds of notifications, none longer than [NOTICE_MS]. */
+    val notices: List<Builtin> = listOf(
+        Builtin("n_chime", "Chime", R.raw.n_chime),
+        Builtin("n_ding", "Ding", R.raw.n_ding),
+        Builtin("n_double_ding", "Double Ding", R.raw.n_double_ding),
+        Builtin("n_marimba", "Marimba", R.raw.n_marimba),
+        Builtin("n_kalimba", "Kalimba", R.raw.n_kalimba),
+        Builtin("n_drop", "Water Drop", R.raw.n_drop),
+        Builtin("n_pop", "Pop", R.raw.n_pop),
+        Builtin("n_glass", "Glass", R.raw.n_glass),
+        Builtin("n_harp", "Harp", R.raw.n_harp),
+        Builtin("n_wood", "Wood Block", R.raw.n_wood),
+        Builtin("n_rise", "Rising", R.raw.n_rise),
+        Builtin("n_fall", "Falling", R.raw.n_fall),
+        Builtin("n_bowl_low", "Singing Bowl, big low", R.raw.n_bowl_low),
+        Builtin("n_bowl_mid", "Singing Bowl, Nepalese", R.raw.n_bowl_mid),
+        Builtin("n_bowl_high", "Singing Bowl, small high", R.raw.n_bowl_high),
+        Builtin("n_bowl_crystal", "Crystal Bowl", R.raw.n_bowl_crystal),
+        Builtin("n_bowl_stick", "Singing Bowl, stick tap", R.raw.n_bowl_stick),
+        Builtin("n_bowl_deep", "Singing Bowl, deep", R.raw.n_bowl_deep),
+        Builtin("n_bowl_deeper", "Singing Bowl, deepest", R.raw.n_bowl_deeper),
+        Builtin("n_bowl_ring", "Singing Bowl, clear ring", R.raw.n_bowl_ring),
+        Builtin("n_bowl_ring2", "Singing Bowl, side strike", R.raw.n_bowl_ring2)
+    )
+
+    /** A notification is never heard for longer than this. */
+    const val NOTICE_MS = 6_000L
+
+    /** What a notification set to [key] plays: one of [notices], or a file of his own; an alarm's sound is none of the two. */
+    fun notice(context: Context, key: String): String =
+        if (notices.any { it.key == key } || fileFor(context, key) != null) key else notices[0].key
+
     /** Where the sound imported with builds 1-6 lives. Still works as key "custom". */
     fun customFile(context: Context): File = File(Storage.ctx(context).filesDir, "custom_sound")
 
@@ -27,12 +59,12 @@ object Sounds {
             (dir(context).listFiles()?.filter { it.length() > 0 }?.map { "file:" + it.name }?.sorted() ?: emptyList())
 
     /** Every sound in the one order used all over the app: starred first, each part in the order he dragged it to. */
-    fun ordered(context: Context): List<String> {
+    fun ordered(context: Context, chime: Boolean = false): List<String> {
         val prefs = Prefs(context)
         val stars = prefs.favoriteSounds
         val order = prefs.soundOrder
         fun place(key: String) = order.indexOf(key).let { if (it < 0) Int.MAX_VALUE else it }
-        return (builtins.map { it.key } + imported(context)).sortedWith(compareBy({ it !in stars }, { place(it) }))
+        return ((if (chime) notices else builtins).map { it.key } + imported(context)).sortedWith(compareBy({ it !in stars }, { place(it) }))
     }
 
     fun fileFor(context: Context, key: String): File? = when {
@@ -45,7 +77,7 @@ object Sounds {
     fun played(context: Context, prefs: Prefs, key: String): String =
         listOf(key, prefs.soundKey).firstOrNull { k -> builtins.any { it.key == k } || fileFor(context, k) != null } ?: builtins[0].key
 
-    fun builtinFor(key: String): Builtin = builtins.firstOrNull { it.key == key } ?: builtins[0]
+    fun builtinFor(key: String): Builtin = (builtins + notices).firstOrNull { it.key == key } ?: builtins[0]
 
     /** A file's name without its ending, like ".mp3". */
     fun plain(file: String): String =

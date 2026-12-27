@@ -34,6 +34,36 @@ class ScreenShots {
         else (v as? android.view.ViewGroup)?.let { g -> (0 until g.childCount).firstNotNullOfOrNull { described(g.getChildAt(it), start) } }
 
     /** Step two: its rows in an alarm, its count on the ringing screen, and the end time on the timer. */
+    /** A notification of a loadout has its own sounds; a folder has a time left on every line. */
+    @Test
+    @Config(sdk = [34], qualifiers = "w384dp-h832dp-xhdpi")
+    fun notificationSounds() {
+        val now = System.currentTimeMillis()
+        val app = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        fun night(id: String, name: String, hours: Int) = Alarm("plan:$id@$now", Alarm.SOURCE_PLAN, name, "Wake-up", now + hours * 3_600_000L,
+            now + hours * 3_600_000L, group = "n1", role = id, onFolder = true)
+        AlarmStore(app).save(listOf(night("bed", "Get in bed", 10), night("wake", "WAKE UP NOW", 19), night("leave", "LEAVE NOW", 20)))
+        app.show(MainActivity.ALARMS)
+        app.render()
+        save(app.window.decorView, "ns_folder", 2400)
+        val ring = Ring(loudness = 80, fade = 3)
+        fun last() = org.robolectric.shadows.ShadowDialog.getLatestDialog().window!!.decorView
+        Ui(app, android.widget.LinearLayout(app)).sheet("Heads-up") { _, redraw -> ringRows(ring, hashSetOf("sound", "credits"), redraw, chime = true) {} }
+        ShadowLooper.idleMainLooper()
+        dialog("ns_sounds", 4200)
+        org.junit.Assert.assertNotNull(find(last()) { it.text.toString().contains("Singing Bowl, big low") })
+        org.junit.Assert.assertNull(find(last()) { it.text.toString() == "Flashlight" || it.text.toString() == "Vibration" })
+        // Every one of them is there to play and over within six seconds.
+        for (b in Sounds.notices) app.resources.openRawResourceFd(b.resId).use { org.junit.Assert.assertTrue(b.key, it.length > 0) }
+        // Copying between the two kinds keeps each one's own list of sounds.
+        val alarm = Ring(sound = "soft_chimes", fade = 30, strobe = "fast")
+        val notice = Ring(sound = "n_ding", fade = 2)
+        org.junit.Assert.assertEquals("n_ding", notice.given(alarm, false, false, false, toChime = true).sound)
+        org.junit.Assert.assertEquals(ChimeService.MOST_FADE, notice.given(alarm, false, false, false, toChime = true).fade)
+        org.junit.Assert.assertEquals("soft_chimes", alarm.given(notice, true, false, false).sound)
+        org.junit.Assert.assertEquals("fast", alarm.given(notice, true, false, false).strobe)
+    }
+
     @Test
     @Config(sdk = [34], qualifiers = "w384dp-h832dp-xhdpi")
     fun stepTwo() {

@@ -16,8 +16,9 @@ import android.os.SystemClock
  * Plays the alarm and keeps it playing. Every 2 seconds it checks that sound is really moving and
  * that the phone's alarm volume is still high enough. If a sound fails, it moves on to the next one.
  */
-class AlarmSound(private val ctx: Context, private val ring: Ring) {
-    private val key = Sounds.played(ctx, Prefs(ctx), RandomSound.pick(ctx, ring.sound))
+class AlarmSound(private val ctx: Context, private val ring: Ring, private val chime: Boolean = false) {
+    /** A notification's sound is heard once, from its own list. */
+    private val key = if (chime) Sounds.notice(ctx, ring.sound) else Sounds.played(ctx, Prefs(ctx), RandomSound.pick(ctx, ring.sound))
     private val store = AlarmStore(ctx)
     private val audio = ctx.getSystemService(AudioManager::class.java)
     private val handler = Handler(Looper.getMainLooper())
@@ -57,7 +58,7 @@ class AlarmSound(private val ctx: Context, private val ring: Ring) {
         val mine = Sounds.fileFor(ctx, key)
         if (mine != null) add { it.setDataSource(mine.absolutePath) }
         val first = Sounds.builtinFor(key)
-        for (b in listOf(first) + Sounds.builtins.filter { it.key != first.key }) {
+        for (b in listOf(first) + (if (chime) Sounds.notices else Sounds.builtins).filter { it.key != first.key }) {
             add { mp ->
                 ctx.resources.openRawResourceFd(b.resId).use { mp.setDataSource(it.fileDescriptor, it.startOffset, it.length) }
             }
@@ -125,7 +126,7 @@ class AlarmSound(private val ctx: Context, private val ring: Ring) {
         keepVolumeUp()
         play()
         handler.post(tick)
-        handler.postDelayed(watchdog, 4_000L)
+        if (!chime) handler.postDelayed(watchdog, 4_000L)
     }
 
     fun stop() {
@@ -169,7 +170,7 @@ class AlarmSound(private val ctx: Context, private val ring: Ring) {
                         .build()
                 )
                 sources[sourceIndex](mp)
-                mp.isLooping = true
+                mp.isLooping = !chime
                 mp.prepare()
                 preferSpeaker(mp)
                 mp.setOnErrorListener { _, what, extra ->

@@ -18,7 +18,7 @@ class CopyTarget(
 /** The settings [e] of one alarm on their way to others, and which of them its kind has. */
 class Copied(val e: CalendarExtras.Extra, private val puzzle: Boolean, private val again: Boolean, private val up: Boolean, private val chime: Boolean) {
     /** For an alarm that has [old] now. [again] and [up] say whether it can have those settings at all. */
-    fun ring(old: Ring, again: Boolean, up: Boolean): Ring = old.given(e.ring ?: old, chime, again && this.again, up && this.up)
+    fun ring(old: Ring, again: Boolean, up: Boolean, toChime: Boolean = false): Ring = old.given(e.ring ?: old, chime, again && this.again, up && this.up, toChime)
 
     fun puzzle(old: String) = if (puzzle) e.puzzle else old
     fun read(old: List<String>) = if (puzzle) e.read else old

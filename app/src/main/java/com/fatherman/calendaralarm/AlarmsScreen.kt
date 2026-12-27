@@ -75,7 +75,7 @@ class AlarmsScreen(private val app: MainActivity) {
     )
 
     /** The small line under a title, with the time left after it. */
-    private fun Ui.status(col: LinearLayout, under: String, next: Long?, count: Int = -1, bed: Long? = null, moon: Boolean = false, on: Int = 0) {
+    private fun Ui.status(col: LinearLayout, under: String, next: Long?, count: Int = -1, lines: List<Pair<String, Long>> = emptyList(), moon: Boolean = false, on: Int = 0) {
         val r = if (count >= 0) SnugRow(act) else LinearLayout(act)
         r.gravity = android.view.Gravity.CENTER_VERTICAL
         if (count >= 0) {
@@ -95,12 +95,18 @@ class AlarmsScreen(private val app: MainActivity) {
         }
         // A folder's row is narrow, so its words go under the count rather than squeezing the time left.
         if (count < 0) r.addView(label2(under, 13f, Theme.dim))
-        if (bed != null) r.addView(badge(bed, passes = true),
-            LinearLayout.LayoutParams(-2, -2).also { it.marginEnd = dp(8) })
-        if (next != null) r.addView(badge(next).also { it.maxLines = 1 },
+        // With its alarms listed below, each line has its own time left.
+        if (next != null && lines.isEmpty()) r.addView(badge(next).also { it.maxLines = 1 },
             LinearLayout.LayoutParams(-2, -2).also { if (count < 0) it.marginStart = dp(8) })
         col.addView(r)
-        if (count >= 0 && under.isNotEmpty()) col.addView(if (moon) fitted(under, 13f, Theme.dim).also { lastTime(it) } else label2(under, 13f, Theme.dim))
+        for ((words, at) in lines) {
+            val line = SnugRow(act)
+            line.gravity = android.view.Gravity.CENTER_VERTICAL
+            line.addView(label2(words, 13f, Theme.dim).also { it.maxLines = 1; lastTime(it) })
+            line.addView(badge(at), LinearLayout.LayoutParams(-2, -2).also { it.marginStart = dp(8) })
+            col.addView(line)
+        }
+        if (count >= 0 && lines.isEmpty() && under.isNotEmpty()) col.addView(if (moon) fitted(under, 13f, Theme.dim).also { lastTime(it) } else label2(under, 13f, Theme.dim))
     }
 
     /** The times on a wake-up folder stand out, larger and white; the names and the AM or PM stay as they are. */
@@ -119,7 +125,7 @@ class AlarmsScreen(private val app: MainActivity) {
     private fun group(
         ui: Ui, auto: Boolean, key: String, title: String, under: String, count: Int, active: Int, next: Long?,
         onHold: (() -> Unit)?, ticked: Boolean, end: Ui.(LinearLayout) -> Unit, tools: (Ui.() -> Unit)?, inside: (Ui.() -> Unit)?,
-        bed: Long? = null, start: (Ui.(LinearLayout) -> Unit)? = null
+        lines: List<Pair<String, Long>> = emptyList(), start: (Ui.(LinearLayout) -> Unit)? = null
     ) {
         val isOpen = key in app.open
         // The same border for every folder, Tonight's own too.
@@ -184,12 +190,12 @@ class AlarmsScreen(private val app: MainActivity) {
                 words.gravity = android.view.Gravity.CENTER
             }
             col.addView(words)
-            status(col, under, next, count, bed, auto, active)
+            status(col, under, next, count, lines, auto, active)
             end(r)
         }
         whole.tag = "fold:$key"
         // At the first named time, what tells about it goes.
-        if (bed != null) whole.postDelayed({ if (whole.isAttachedToWindow && !app.sorting) app.render() }, bed - System.currentTimeMillis() + 500L)
+        lines.firstOrNull()?.let { whole.postDelayed({ if (whole.isAttachedToWindow && !app.sorting) app.render() }, it.second - System.currentTimeMillis() + 500L) }
         if (!isOpen) return
         val below = LinearLayout(ui.act)
         below.orientation = LinearLayout.VERTICAL
@@ -220,7 +226,7 @@ class AlarmsScreen(private val app: MainActivity) {
         // The alarms he chose for the folder, by their own names, until each one's time.
         val now = System.currentTimeMillis()
         val named = list.filter { it.shown && it.enabled && it.fireAt > now }.sortedBy { it.fireAt }
-        val first = if (named.size > 1) named.first().fireAt else null
+        val lines = if (picked > 0 || over || !on) emptyList() else named.map { it.title + " at " + time.format(Date(it.fireAt)) to it.fireAt }
         val under = when {
             picked > 0 -> "$picked of ${list.size} selected"
             over -> "Finished"
@@ -263,7 +269,7 @@ class AlarmsScreen(private val app: MainActivity) {
             val last = inside.maxByOrNull { it.eventStart }
             for (a in inside) row(this, a, f.name, if (a === last) notices(all, a) else "")
         },
-            first)
+            lines)
     }
 
     /** "Notifies 5 min before", for the card of the last alarm. */

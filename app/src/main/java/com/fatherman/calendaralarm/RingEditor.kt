@@ -89,7 +89,8 @@ fun soundName(ui: Ui, key: String): String {
 }
 
 /** Fade, volume, and as much of the song's name as fits. */
-fun Ui.soundWords(r: Ring) = "fade ${fadeText(r.fade)} \u00B7 ${r.loudness}% \u00B7 " + soundName(this, r.sound)
+fun Ui.soundWords(r: Ring, chime: Boolean = false) = "fade ${fadeText(r.fade)} \u00B7 ${r.loudness}% \u00B7 " +
+    if (chime) Sounds.label(act, Prefs(act), Sounds.notice(act, r.sound)) else soundName(this, r.sound)
 
 private fun flashWords(r: Ring, dims: Boolean) = Ring.name(Ring.strobes, r.strobe) + (if (dims) " \u00B7 ${r.flash}%" else "") +
     (if (r.strobe.isNotEmpty() && r.strobe != "on" && minOf(r.blink, Ring.fastest(r.strobe)) != 100) " \u00B7 speed ${minOf(r.blink, Ring.fastest(r.strobe))}%" else "")
@@ -115,7 +116,7 @@ fun Ui.ringRows(
     /** Turns one test on or off; a changed setting restarts a test that is running. */
     fun test(part: String) {
         val blinks = r.strobe.isNotEmpty() && (part == RingTest.FLASH || part == RingTest.ALL)
-        RingTest.start(act, r, part) {
+        RingTest.start(act, r, part, chime) {
             if (blinks) phoneTopRow(true)
             redraw()
         }
@@ -135,7 +136,7 @@ fun Ui.ringRows(
         name, { if (testingTwo == null && RingTest.what == part) Counting.countdown(RingTest.left) else null },
         { testingTwo = null; test(part) }, { RingTest.stop() }
     ).also { if (testingTwo == null && RingTest.what == part) Testing.mark(it) }
-    fun soundText() = soundWords(r)
+    fun soundText() = soundWords(r, chime)
 
     expander("sound", if (usual) "Usual sound" else "Sound", soundText(), open, redraw) { shown ->
         slider("Volume", r.loudness, 10, 100, { save(r) }) {
@@ -145,7 +146,7 @@ fun Ui.ringRows(
         }
         // A notification is over soon, so it has a minute at most to get loud.
         if (chime) setting("Sound fade in", fadeText(r.fade)) {
-            askLength("Sound fade in (up to 1 minute)", r.fade, 1) { set(r.copy(fade = minOf(it, ChimeService.MOST_FADE))) }
+            askSeconds("Sound fade in", r.fade, ChimeService.MOST_FADE) { set(r.copy(fade = minOf(it, ChimeService.MOST_FADE))) }
         } else setting("Sound fade in", fadeText(r.fade)) {
             askLength("Sound fade in", r.fade, 30) { set(r.copy(fade = it)) }
         }
@@ -160,7 +161,17 @@ fun Ui.ringRows(
             return@expander
         }
         if (RingTest.what == RingTest.SOUND) seekBar()
-        soundList(r.sound, true, open, { r.copy(sound = it) }, redraw) { set(r.copy(sound = it), RingTest.SOUND) }
+        soundList(r.sound, !chime, open, { r.copy(sound = it) }, redraw, chime) { set(r.copy(sound = it), RingTest.SOUND) }
+        // Some of the bowls ask to be named.
+        if (chime) expander("credits", "Sound credits", "", open, redraw) {
+            note("Singing bowls from Freesound, trimmed and leveled. Big low: Garuda1982 (CC0). Nepalese: Benboncan; small high and crystal: juskiddink (CC BY 4.0). Stick tap: BigSoundBank. Deep and deepest: dersinnsspace (CC0). Clear ring and side strike: RutgerMuller (CC0).")
+        }
+    }
+
+    // A notification vibrates like any app's and has no flashlight.
+    if (chime) {
+        testButton(RingTest.ALL, "Test notification")
+        return
     }
 
     fun buzzText() = Ring.name(Ring.vibrations, r.vibrate) + if (r.vibrate.isNotEmpty()) " \u00B7 ${r.power}%" + (if (r.pace != 100 && r.vibrate != "nonstop") " \u00B7 speed ${r.pace}%" else "") else ""
@@ -194,11 +205,6 @@ fun Ui.ringRows(
             shown.text = flashText()
         }
         if (r.strobe.isNotEmpty()) testButton(RingTest.FLASH, "Test flashlight")
-    }
-
-    if (chime) {
-        testButton(RingTest.ALL, "Test sound, vibration, flashlight together")
-        return
     }
 
     val scenes = Govee.scenes(act)
@@ -356,6 +362,19 @@ private fun Ui.phoneTopRow(show: Boolean) {
     }
 }
 
+/** Seconds alone on a wheel, for what can't be longer than [most]. */
+private fun Ui.askSeconds(title: String, seconds: Int, most: Int, onOk: (Int) -> Unit) {
+    var s = seconds.coerceIn(0, most)
+    sheet(title) { d, _ ->
+        label2("Seconds", 13f, Theme.dim).also { it.gravity = Gravity.CENTER; box.addView(it) }
+        wheel(columns(), most + 1, s, true, "Seconds", { it.toString() }) { s = it }
+        pictureRow(Choice(0, "Cancel") { d.dismiss() }, Choice(0, "Save", main = true) {
+            d.dismiss()
+            onOk(s)
+        }, high = 56)
+    }
+}
+
 /** Minutes and seconds on wheels. */
 fun Ui.askLength(title: String, seconds: Int, maxMinutes: Int, onOk: (Int) -> Unit) {
     var m = (seconds / 60).coerceAtMost(maxMinutes)
@@ -460,15 +479,16 @@ fun Ui.soundCells(
  * [usual] adds "Usual sound", which follows the one picked in settings, and "Random".
  */
 fun Ui.soundList(
-    selected: String, usual: Boolean, open: MutableSet<String>, ringOf: (String) -> Ring, redraw: () -> Unit, onPick: (String) -> Unit
+    selected: String, usual: Boolean, open: MutableSet<String>, ringOf: (String) -> Ring, redraw: () -> Unit, chime: Boolean = false,
+    onPick: (String) -> Unit
 ) {
     val app = act as MainActivity
     val prefs = app.prefs
     val stars = prefs.favoriteSounds
     // A file that was deleted no longer counts, so what is ticked is what plays.
     val random = RandomSound.on(selected)
-    val chosen = if (random || selected.isEmpty() || Sounds.played(app, prefs, selected) == selected) selected else if (usual) "" else Sounds.played(app, prefs, "")
-    val (starred, others) = Sounds.ordered(app).partition { it in stars }
+    val chosen = if (chime) Sounds.notice(app, selected) else if (random || selected.isEmpty() || Sounds.played(app, prefs, selected) == selected) selected else if (usual) "" else Sounds.played(app, prefs, "")
+    val (starred, others) = Sounds.ordered(app, chime).partition { it in stars }
 
     /** Name and trash of an imported sound. */
     fun gear(key: String, name: String) = sheet("Sound settings") { d, _ ->
@@ -483,7 +503,7 @@ fun Ui.soundList(
                     Sounds.fileFor(app, key)?.delete()
                     prefs.nameSound(key, "")
                     if (prefs.soundKey == key) prefs.soundKey = Sounds.builtins[0].key
-                    if (key == chosen) onPick(if (usual) "" else Sounds.builtins[0].key) else redraw()
+                    if (key == chosen) onPick(if (usual || chime) "" else Sounds.builtins[0].key) else redraw()
                 }
             },
             Choice(0, "Save", main = true) {
@@ -502,7 +522,7 @@ fun Ui.soundList(
             redraw()
         }, { onPick(key) }, if (Sounds.fileFor(app, key) != null) ({ gear(key, name) }) else null, playing) {
             if (playing) RingTest.stop() else {
-                RingTest.start(act, ringOf(key), RingTest.SOUND, redraw)
+                RingTest.start(act, ringOf(key), RingTest.SOUND, chime, redraw)
                 redraw()
             }
         }
