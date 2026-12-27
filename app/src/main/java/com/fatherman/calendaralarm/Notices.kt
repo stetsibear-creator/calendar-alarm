@@ -24,6 +24,35 @@ object Notices {
 
     /** A countdown that stays at the top of the notifications while a timer runs; swiped away, it comes back. */
     fun timer(ctx: Context, id: String, name: String, endsAt: Long, paused: Long = -1L) {
+        postTimer(ctx, id, name, endsAt, paused, System.currentTimeMillis() - 1_000L)
+        orderTimers(ctx)
+        // The notice of the next alarm is sent after them, so it stays above every timer.
+        Countdown.update(ctx)
+    }
+
+    /** One timer's notice as [timerOrder] takes it: running ones have [endsAt], paused ones [paused]. */
+    internal class Running(val id: String, val name: String, val endsAt: Long, val paused: Long = -1L)
+
+    /** Top to bottom: the one that goes off soonest first, paused ones under all running ones. */
+    internal fun timerOrder(list: List<Running>): List<Running> =
+        list.sortedWith(compareBy<Running> { it.paused >= 0 }.thenBy { if (it.paused >= 0) it.paused else it.endsAt })
+
+    /** The phone puts the notice with the later "when" higher, so all are sent again with theirs counting down in order. */
+    private fun orderTimers(ctx: Context) {
+        try {
+            val now = System.currentTimeMillis()
+            val running = AlarmEngine.all(ctx)
+                .filter { it.source == Alarm.SOURCE_TIMER && !it.ringing && it.fireAt > now && it.ring?.countdown != false }
+                .map { Running(it.id, it.title, it.fireAt) }
+            val held = TimerScreen.paused(ctx).filter { TimerScreen.counts(ctx, it.key) }.map { Running(it.key, "", 0L, it.value) }
+            val list = timerOrder(running + held)
+            if (list.size < 2) return
+            list.forEachIndexed { i, t -> postTimer(ctx, t.id, t.name, t.endsAt, t.paused, now - 1_000L * (i + 1)) }
+        } catch (_: Throwable) {
+        }
+    }
+
+    private fun postTimer(ctx: Context, id: String, name: String, endsAt: Long, paused: Long, place: Long) {
         try {
             val nm = ctx.getSystemService(NotificationManager::class.java)
             val channel = NotificationChannel(CHANNEL_TIMER, "Running timers", NotificationManager.IMPORTANCE_DEFAULT)
@@ -73,7 +102,7 @@ object Notices {
                     // No opened form, so the phone has nothing to offer an arrow for.
                     .setCustomContentView(view)
                     .setContentIntent(open)
-                    .setWhen(endsAt)
+                    .setWhen(place)
                     .setShowWhen(false)
                     .setOngoing(true)
                     .setOnlyAlertOnce(true)

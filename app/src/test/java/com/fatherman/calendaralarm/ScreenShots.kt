@@ -82,6 +82,10 @@ class ScreenShots {
         org.junit.Assert.assertTrue(counting.text.toString(), counting.text.toString().contains("0:08"))
         decor.removeView(page)
         notesLock(app)
+        org.junit.Assert.assertEquals(
+            listOf("soon", "later", "held"),
+            Notices.timerOrder(listOf(Notices.Running("held", "", 0L, 5L), Notices.Running("later", "", 900L), Notices.Running("soon", "", 100L))).map { it.id }
+        )
         app.timerSeconds = 754
         app.show(MainActivity.TIMER)
         ShadowLooper.idleMainLooper()
