@@ -307,6 +307,11 @@ class Prefs(context: Context) {
         set(v) = sp.edit().putString("quickGaps", v.joinToString(",")).apply()
 
     /** The loadouts as they were before build 69 wrote them in a new way, in case something is missing. */
+    /** The loadout "New" starts from, or "" for the generic one. */
+    var defaultLoadout: String
+        get() = sp.getString("defaultLoadout", "") ?: ""
+        set(v) { sp.edit().putString("defaultLoadout", v).apply() }
+
     var loadoutsBefore: String
         get() = sp.getString("loadoutsBefore", "") ?: ""
         set(v) { sp.edit().putString("loadoutsBefore", v).apply() }

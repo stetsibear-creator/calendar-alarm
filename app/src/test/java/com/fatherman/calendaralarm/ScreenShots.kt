@@ -52,6 +52,14 @@ class ScreenShots {
         }
         ShadowLooper.idleMainLooper(1, java.util.concurrent.TimeUnit.SECONDS)
         dialog("s2_edit", 4200)
+        app.show(MainActivity.SETTINGS)
+        app.open.remove(SettingsScreen.SETUP)
+        app.open.add(SettingsScreen.LOADOUT)
+        app.render()
+        save(app.window.decorView, "s2_default_loadout", 4600)
+        val made = Loadouts.fresh(app).let { it.copy(steps = it.steps.map { s -> s.copy(gap = 25) }) }
+        Loadouts.keepFresh(app, made)
+        org.junit.Assert.assertEquals(made, Loadouts.fresh(app))
         app.timerSeconds = 754
         app.show(MainActivity.TIMER)
         ShadowLooper.idleMainLooper()

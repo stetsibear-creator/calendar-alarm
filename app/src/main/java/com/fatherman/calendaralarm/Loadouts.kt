@@ -38,6 +38,21 @@ object Loadouts {
         store(ctx, if (list.any { it.id == l.id }) list.map { if (it.id == l.id) l else it } else list + l)
     }
 
+    /** What "New" makes a loadout from: his own default, or the generic one until he saves one. */
+    fun fresh(ctx: Context): Loadout {
+        val prefs = Prefs(ctx)
+        val l = try {
+            read(JSONObject(prefs.defaultLoadout), prefs.awakeMinutes)
+        } catch (_: Throwable) {
+            Loadout("fresh", "")
+        }
+        return if (l.readyAt >= 0) l else l.copy(readyAt = (prefs.awakeMinutes + l.toEnd(Planner.WAKE_FINAL) + l.lead) % 1440)
+    }
+
+    fun keepFresh(ctx: Context, l: Loadout) {
+        Prefs(ctx).defaultLoadout = toJson(l).toString()
+    }
+
     fun delete(ctx: Context, id: String) = store(ctx, all(ctx).filter { it.id != id })
 
     private fun store(ctx: Context, list: List<Loadout>) {

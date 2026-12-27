@@ -78,6 +78,8 @@ class MainActivity : Activity() {
     var timerAsk = ""
     /** The loadout whose settings are showing on the Tonight screen. */
     var editingLoadout: String? = null
+    /** Changes to the default loadout that are not saved yet. */
+    var loadoutDraft: Loadout? = null
 
     /** The night he was told already has alarms, waiting for his second tap. */
     var askedNight = ""

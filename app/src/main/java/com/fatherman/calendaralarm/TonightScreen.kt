@@ -44,6 +44,7 @@ class TonightScreen(private val app: MainActivity) {
 
     /** The loadout on screen: as he is changing it, or as saved. */
     private fun shown(): Loadout {
+        if (template) return app.loadoutDraft ?: Loadouts.fresh(app)
         val saved = Loadouts.current(app)
         return Draft.of(saved) ?: saved
     }
@@ -52,6 +53,10 @@ class TonightScreen(private val app: MainActivity) {
 
     /** Changes of "Edit loadout" wait here until he saves them. */
     private fun rework(change: (Loadout) -> Loadout) {
+        if (template) {
+            app.loadoutDraft = change(shown()).takeIf { it != Loadouts.fresh(app) }
+            return
+        }
         Draft.keep(change(shown()), Loadouts.current(app))
     }
 
@@ -87,6 +92,25 @@ class TonightScreen(private val app: MainActivity) {
         text("", Theme.text, 12.5f).text = t
     }
 
+    /** True while the default loadout in Settings is being changed, not one of his own. */
+    private var template = false
+
+    /** Settings: everything a new loadout starts with. */
+    fun defaultLoadout(ui: Ui) {
+        template = true
+        val l = shown()
+        settings(ui, l, Planner.nextReady(System.currentTimeMillis(), l), 1)
+        ui.defaultBar(app.loadoutDraft == null, save = {
+            Loadouts.keepFresh(app, shown())
+            app.loadoutDraft = null
+            app.toast("Saved as default")
+            app.render()
+        }) {
+            app.loadoutDraft = null
+            app.render()
+        }
+    }
+
     fun render(ui: Ui) {
         // Catches a changed checkbox.
         Countdown.update(app)
@@ -119,7 +143,7 @@ class TonightScreen(private val app: MainActivity) {
                 app.render()
             }
             when {
-                id.isEmpty() -> saveAsNew(ui, l)
+                id.isEmpty() -> saveAsNew(ui, Loadouts.fresh(app), true)
                 id == l.id -> {}
                 unsaved() -> ui.sheet("\"${l.name}\" is not saved") { d, _ ->
                     button("Save loadout", true) {
@@ -363,10 +387,10 @@ class TonightScreen(private val app: MainActivity) {
         if (extras.isNotEmpty()) col.addView(row.label2(extras.joinToString(", "), 13f, Theme.dim))
     }
 
-    /** A new loadout starts from the one on screen, with the normal alarm names and no countdowns. */
-    private fun saveAsNew(ui: Ui, from: Loadout) = ui.askText("Name for the new loadout", "") { name ->
+    /** "New" starts from the default loadout as it is; "Save as new" from the one on screen, with the normal alarm names and no countdowns. */
+    private fun saveAsNew(ui: Ui, from: Loadout, asIs: Boolean = false) = ui.askText("Name for the new loadout", "") { name ->
         if (name.isEmpty()) return@askText
-        val new = from.copy(id = UUID.randomUUID().toString(), name = name, from = "", steps = from.steps.map {
+        val new = if (asIs) from.copy(id = UUID.randomUUID().toString(), name = name) else from.copy(id = UUID.randomUUID().toString(), name = name, from = "", steps = from.steps.map {
             it.copy(name = if (it.role == Planner.ADDED) it.name else "", count = false)
         })
         Loadouts.save(app, new)
@@ -378,8 +402,18 @@ class TonightScreen(private val app: MainActivity) {
 
     /** Everything a loadout holds: its name and its alarms in order, with the time between them. */
     private fun settings(ui: Ui, l: Loadout, ready: Long, count: Int) = with(ui) {
-        setting("Name", l.name) {
+        if (!template) setting("Name", l.name) {
             askText("Loadout name", l.name) { n -> if (n.isNotEmpty()) changed { it.copy(name = n) } }
+        } else {
+            // What one of his own picks at the top of Tonight.
+            val last = l.nameOf(l.steps.last())
+            setting("$last time", clock(ready)) { askTime(minutes(ready), last) { m -> changed { it.copy(readyAt = m) } } }
+            switch("Be early", l.beEarly) { on -> changed { it.copy(beEarly = on) } }
+            if (l.beEarly) setting("Early by", "${l.early} min") {
+                askNumber("Be early (minutes)", l.early, 1, 240, listOf(5, 10, 15, 30)) { n -> changed { it.copy(early = n) } }
+            }
+            label("START NOW FROM")
+            chips(listOf("" to "Not picked") + l.steps.map { it.id to l.nameOf(it) }, l.from) { id -> changed { it.copy(from = id) } }
         }
         label("COUNTDOWN NOTIFICATIONS")
         innerCard {
@@ -418,6 +452,7 @@ class TonightScreen(private val app: MainActivity) {
             }
             wideButton(R.drawable.ic_add, "Add alarm", main = true) { addStep(this) }
         }
+        if (template) return@with
         if (unsaved()) wideButton(R.drawable.ic_undo, "Undo changes") {
             Draft.clear()
             app.render()
@@ -550,7 +585,7 @@ class TonightScreen(private val app: MainActivity) {
                     val minutes = Math.floorMod(shown().let { it.readyAt - it.lead - it.toEnd(id) }, 24 * 60)
                     AlarmActivity.preview(app, name(), minutes, x.puzzle, x.read, ring)
                 }) { r -> change { it.copy(ring = r) } }
-                copyTo(loadoutTargets(app, id) + CopyTargets.alarms(app), {
+                if (!template) copyTo(loadoutTargets(app, id) + CopyTargets.alarms(app), {
                     Twin(name(), Math.floorMod(shown().let { it.readyAt - it.lead - it.toEnd(id) }, 24 * 60))
                 }, {
                     val x = now()

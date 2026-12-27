@@ -30,6 +30,7 @@ class SettingsScreen(private val app: MainActivity) {
         const val CALENDAR_DEFAULTS = "Default calendar alarm settings"
         const val TIMERS = "Timer"
         const val RINGING = "When an alarm rings"
+        const val LOADOUT = "Default loadout"
         const val COLORS = "Appearance"
 
         /** The words under every drop-down that holds defaults, the same but for [what] they are for. */
@@ -75,6 +76,7 @@ class SettingsScreen(private val app: MainActivity) {
             ringChecks(app)
         }
         calendar(ui)
+        ui.fold(LOADOUT, LOADOUT, forNew("loadouts"), app.open, app::render) { TonightScreen(app).defaultLoadout(this) }
         ui.fold(TIMERS, TIMERS, forNew("timers"), app.open, app::render) { TimerScreen(app).defaults(this) }
         topEntries(ui)
         val under = if (prefs.customLook) "Colors, background, shapes, borders, font, app icon" else "Custom look, app icon"
