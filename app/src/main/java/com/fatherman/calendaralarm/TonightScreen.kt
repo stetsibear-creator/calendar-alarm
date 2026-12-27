@@ -591,11 +591,6 @@ class TonightScreen(private val app: MainActivity) {
                     val x = now()
                     CalendarExtras.Extra(ringOf(x).let { it.copy(up = if (it.up >= 0) it.up else upNow) }, x.puzzle, x.read)
                 }, puzzle = !s.notify, chime = s.notify) { unsavedWords(app) }
-                wideButton(R.drawable.ic_copy, "Sound settings to all", "Copy sound settings to all alarms here") {
-                    val from = ringOf(now())
-                    rework { x -> x.copy(steps = x.steps.map { it.copy(ring = ringOf(it).withOutputOf(from)) }) }
-                    app.toast("Copied to all ${l.steps.size} alarms. Snooze, Are you up? and Play after dismiss were not copied.")
-                }
             }
             val buttons = ArrayList<Choice>()
             if (l.steps.size > 1) buttons.add(Choice(R.drawable.ic_trash, "", "Delete this alarm") {
