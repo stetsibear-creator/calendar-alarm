@@ -21,7 +21,7 @@ class PageHandlersTest {
             .toSortedSet()
         assertEquals(sortedSetOf(
             "intDel", "intEdit", "intPick", "lvBuiltC", "lvMineC", "lvPan", "lvR",
-            "signAdd", "signAddRow", "signBox", "signDel", "signEdit", "signList", "stripBtn"
+            "signAdd", "signAddRow", "signBox", "signDel", "signEdit", "signGrip", "signList", "stripBtn"
         ), used)
     }
 

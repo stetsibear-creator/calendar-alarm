@@ -1239,7 +1239,7 @@ class ScreenShots {
         }
         title("Notes")
         save(sheet(), "w_notes", 4200)
-        press("Preview")
+        press("Test preview")
         val screen = Robolectric.buildActivity(AlarmActivity::class.java, org.robolectric.Shadows.shadowOf(app).nextStartedActivity).setup().get()
         ShadowLooper.idleMainLooper()
         lay(screen.window.decorView)
