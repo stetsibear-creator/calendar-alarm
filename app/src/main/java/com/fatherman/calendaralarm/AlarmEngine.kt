@@ -251,7 +251,10 @@ object AlarmEngine {
         val s = AlarmStore(ctx)
         val (ringing, rest) = s.load().partition { it.ringing && (ids == null || it.id in ids) }
         if (ringing.isEmpty()) return null
-        if (!solved && (AlarmLogic.puzzleFor(ringing).isNotEmpty() || Reminders.forAlarms(ctx, ringing).isNotEmpty())) {
+        val usual = Prefs(ctx).usualRing()
+        // Notes are marked as read on the alarm screen, so only that screen may turn such an alarm off.
+        val notes = ringing.any { a -> Ring.of(a, usual).let { it.notesOn && it.notes.isNotBlank() } }
+        if (!solved && (notes || AlarmLogic.puzzleFor(ringing).isNotEmpty() || Reminders.forAlarms(ctx, ringing).isNotEmpty())) {
             AlarmLog.add(ctx, "Not turned off: solve the puzzle or do the reading first")
             return null
         }

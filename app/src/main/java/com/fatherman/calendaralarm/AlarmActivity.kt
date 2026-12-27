@@ -408,6 +408,18 @@ class AlarmActivity : Activity() {
         Fonts.dress(window.decorView)
     }
 
+    /** The notes he marked as read, by [notesKey]; ringing again asks again. */
+    private var notesRead = ""
+
+    /** Which notes are up, for which ringing; "" with none. */
+    private fun notesKey(list: List<Alarm>): String {
+        val usual = Prefs(this).usualRing()
+        val written = list.mapNotNull { a -> Ring.of(a, usual).takeIf { it.notesOn && it.notes.isNotBlank() }?.let { a.id + a.ringingSince + it.notes } }
+        return written.joinToString("\n")
+    }
+
+    private fun unread(list: List<Alarm>): Boolean = notesKey(list).let { it.isNotEmpty() && it != notesRead }
+
     /** The notes of what rings, and under them on the left the button for 30 seconds of quiet. */
     private fun notes(list: List<Alarm>) {
         noteButton = null
@@ -435,7 +447,8 @@ class AlarmActivity : Activity() {
         val scroll = ScrollView(this)
         scroll.isScrollbarFadingEnabled = false
         scroll.addView(words, FrameLayout.LayoutParams(-1, -2))
-        box.addView(scroll, FrameLayout.LayoutParams(-1, -2))
+        // The words stop above the button in the corner.
+        box.addView(scroll, FrameLayout.LayoutParams(-1, -2).also { it.bottomMargin = dp(52) })
         // Shown while there are more words under what can be seen.
         val more = android.widget.TextView(this)
         more.text = "\u25bc  More below"
@@ -449,7 +462,25 @@ class AlarmActivity : Activity() {
             intArrayOf(Theme.surface and 0x00FFFFFF, Theme.surface, Theme.surface)
         )
         more.visibility = android.view.View.INVISIBLE
-        box.addView(more, FrameLayout.LayoutParams(-1, dp(48), Gravity.BOTTOM).also { it.setMargins(dp(12), 0, dp(12), 0) })
+        box.addView(more, FrameLayout.LayoutParams(-1, dp(48), Gravity.BOTTOM).also { it.setMargins(dp(12), 0, dp(12), dp(52)) })
+        val key = notesKey(list)
+        val ui = Ui(this, middle, Theme.surface)
+        val unread = key != notesRead
+        val mark = ui.plainButton(if (unread) "Mark as read" else "Read \u2713", false)
+        mark.textSize = 14f
+        mark.minWidth = 0
+        mark.minimumWidth = 0
+        mark.minHeight = dp(42)
+        mark.minimumHeight = dp(42)
+        mark.setPadding(dp(18), 0, dp(18), 0)
+        if (unread) ui.twice(mark, "Tap again") {
+            notesRead = key
+            render()
+        } else {
+            mark.isEnabled = false
+            mark.setTextColor(Theme.fit(Theme.good, Theme.raised))
+        }
+        box.addView(mark, FrameLayout.LayoutParams(-2, dp(42), Gravity.BOTTOM or Gravity.END).also { it.setMargins(0, 0, dp(8), dp(5)) })
         fun mark() {
             more.visibility = if (scroll.canScrollVertically(1)) android.view.View.VISIBLE else android.view.View.INVISIBLE
         }
@@ -705,8 +736,10 @@ class AlarmActivity : Activity() {
         }
         if (sample == null) stepCount(ui)
         val choosing = asksTomorrow && !locked
+        // Nothing turns it off until the notes are marked as read.
+        val unread = stage == Stage.MAIN && unread(list)
         val again = list.map { Ring.of(it, usual).again }.filter { it > 0 }.minOrNull()
-        if (choosing) {
+        if (choosing && !unread) {
             big(ui, "Set alarm", true) {
                 val open = Intent(this, MainActivity::class.java).putExtra(MainActivity.EXTRA_TAB, MainActivity.TONIGHT)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
@@ -734,6 +767,7 @@ class AlarmActivity : Activity() {
         }
         val wait = Prefs(this).nagMinutes
         val name = when {
+            unread -> "Mark the note as read first"
             choosing -> if (wait > 0) "Ask me again in " + hoursText(wait) else "Dismiss"
             locked -> "Dismiss: " + puzzleName(list)
             list.all { it.source == Alarm.SOURCE_CALENDAR } -> "I read it"
@@ -747,6 +781,7 @@ class AlarmActivity : Activity() {
                 render()
             } else turnOff(askAgain = choosing && wait > 0)
         }
+        if (unread) ui.usable(last, false)
         besideQuiet(last)
     }
 

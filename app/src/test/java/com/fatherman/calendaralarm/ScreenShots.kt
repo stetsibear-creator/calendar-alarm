@@ -81,6 +81,7 @@ class ScreenShots {
         ShadowLooper.idleMainLooper(500, java.util.concurrent.TimeUnit.MILLISECONDS)
         org.junit.Assert.assertTrue(counting.text.toString(), counting.text.toString().contains("0:08"))
         decor.removeView(page)
+        notesLock(app)
         app.timerSeconds = 754
         app.show(MainActivity.TIMER)
         ShadowLooper.idleMainLooper()
@@ -181,6 +182,31 @@ class ScreenShots {
             own(1, "Take out the trash", "f1", true), own(2, "Call the shop", "f1", false), own(4, "Sleep in", "f2", true),
             own(3, "Laundry", "", true), own(30, "Dentist appointment", "", true)
         ))
+    }
+
+    /** Dismiss stays dead until the notes are marked as read with two taps. */
+    private fun notesLock(app: MainActivity) {
+        val old = AlarmStore(app).load()
+        val now = System.currentTimeMillis()
+        val ring = Ring(notesOn = true, notes = "\u2022 CLEAN OIL SPILL ASAP\n\u2022 CHUG THAT COFFEE ASAP", notesSize = 30)
+        AlarmStore(app).save(listOf(Alarm("rem:n@$now", Alarm.SOURCE_REMINDER, "WAKE UP NOW", "Reminder", now, now, ringing = true, ringingSince = now, puzzle = "math", ring = ring)))
+        org.junit.Assert.assertFalse(AlarmEngine.dismissRinging(app, false))
+        val a = Robolectric.buildActivity(AlarmActivity::class.java).setup().get()
+        ShadowLooper.idleMainLooper()
+        fun button(start: String) = find(a.window.decorView) { it is android.widget.Button && it.text.startsWith(start) } as android.widget.Button
+        org.junit.Assert.assertFalse(button("Mark the note as read first").isEnabled)
+        save(a.window.decorView, "r_notes_locked", 1660)
+        val mark = button("Mark as read")
+        mark.performClick()
+        org.junit.Assert.assertFalse(button("Mark the note as read first").isEnabled)
+        mark.performClick()
+        ShadowLooper.idleMainLooper()
+        org.junit.Assert.assertTrue(button("Dismiss: ").isEnabled)
+        save(a.window.decorView, "r_notes_read", 1660)
+        AlarmStore(app).save(old)
+        a.finish()
+        puzzle(app, "type:ends:0", "r_typing_words")
+        puzzle(app, "type:all:0", "r_typing_all")
     }
 
     private fun puzzle(app: MainActivity, spec: String, name: String) {

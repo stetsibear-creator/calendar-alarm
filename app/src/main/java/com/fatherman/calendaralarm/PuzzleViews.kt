@@ -419,8 +419,7 @@ class PuzzleViews(
         if (mode == Puzzles.ENDS || mode == Puzzles.WORDS) list(from, once)
         // On a panel of its own, so the words never lie on the background.
         val line = Ui(act, box, Theme.surface).text("", Theme.text, 26f, true)
-        line.gravity = Gravity.CENTER
-        line.background = ui.outlined(Theme.surface, 24, fine = false)
+        line.background = panel()
         line.setPadding(ui.dp(16), ui.dp(18), ui.dp(16), ui.dp(18))
         val input = EditText(act)
         input.setTextColor(Theme.ink(Theme.field))
@@ -505,8 +504,17 @@ class PuzzleViews(
         input.requestFocus()
     }
 
+    /** The panel the notes of a ringing alarm are on. */
+    private fun panel() = ui.rounded(Theme.surface, 20).apply { setStroke(ui.dp(3), Theme.thickLine) }
+
     /** The reminders as bullets, with [marked] words highlighted. */
-    private fun list(lines: List<String>, marked: List<String>) = ui.card {
+    private fun list(lines: List<String>, marked: List<String>) {
+        val card = LinearLayout(act)
+        card.orientation = LinearLayout.VERTICAL
+        card.background = panel()
+        card.setPadding(ui.dp(16), ui.dp(12), ui.dp(16), ui.dp(12))
+        box.addView(card, LinearLayout.LayoutParams(-1, -2).also { it.bottomMargin = ui.dp(8) })
+        val on = Ui(act, card, Theme.surface)
         val left = marked.toMutableList()
         for (r in lines) {
             val s = SpannableString("\u2022  " + r)
@@ -519,7 +527,7 @@ class PuzzleViews(
                 s.setSpan(ForegroundColorSpan(Theme.onAccent), at, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
                 from = end
             }
-            text("", Theme.text, 17f).text = s
+            on.text("", Theme.text, 22f, true).text = s
         }
     }
 
