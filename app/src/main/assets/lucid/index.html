@@ -229,7 +229,7 @@ input.seek{--tw:20px}.nvTk{position:absolute;top:0;bottom:0;width:3px;margin-lef
 #relagRow{flex-wrap:nowrap!important;gap:5px;white-space:nowrap}#relagRow span:first-child{font-size:15px}#relagRow input,#lagRow input,#timerBox input,#regTimeRow input,#drTimeRow input{flex:none}#relagRow input{width:52px;min-width:0;padding:8px 2px;text-align:center}#relagRow .stepB{width:34px;min-width:34px;padding:6px 0}
 #lagPre{flex-wrap:nowrap;gap:5px;margin-top:10px}#lagPre input{width:48px;min-width:0;padding:8px 2px;text-align:center}#lagPre input.on{border-color:var(--accT);box-shadow:0 0 0 1px var(--accent)}
 #cuePractice{background-color:#22887d!important;box-shadow:none!important;margin-top:28px}
-#regCard,#drCard,#cueCard,#catchCard{margin-top:-10px}#recTestOv{position:fixed;inset:0;z-index:9000;background:var(--bg);overflow-y:auto;padding:18px}#recTestOv.hidden{display:none}#recTestOv .rtIn{display:flex;flex-direction:column;gap:16px;max-width:560px;margin:0 auto;padding-bottom:40px}#rtBar{position:relative;height:38px;background:var(--surface);border:1px solid var(--line);border-radius:10px;overflow:hidden}#rtFill{height:100%;width:0;background:#6c8cff}#rtFloor{position:absolute;top:0;bottom:0;width:2px;background:#8a93b8}#rtTrig{position:absolute;top:0;bottom:0;width:4px;background:#ff8a3d}#rtLow{position:absolute;top:0;bottom:0;width:2px;background:#ffd166;opacity:.85}#catchOv{position:fixed;inset:0;background:#000;z-index:9000;display:flex;align-items:center;justify-content:center;text-align:center;padding:30px;color:rgba(255,255,255,.28);font-size:16px;line-height:1.5}#catchOv.hidden{display:none}
+#regCard,#drCard,#cueCard,#catchCard{margin-top:-10px}#recTestOv{position:fixed;inset:0;z-index:9000;background:var(--bg);overflow-y:auto;padding:18px}#recTestOv.hidden{display:none}#recTestOv .rtIn{display:flex;flex-direction:column;gap:16px;max-width:560px;margin:0 auto;padding-bottom:40px}#rtBar{position:relative;height:38px;background:var(--surface);border:1px solid var(--line);border-radius:10px;overflow:hidden}#rtFill{height:100%;width:0;background:#6c8cff}#rtFloor{position:absolute;top:0;bottom:0;width:2px;background:#8a93b8}#rtTrig{position:absolute;top:0;bottom:0;width:4px;background:#ff8a3d}#rtLow{position:absolute;top:0;bottom:0;width:2px;background:#ffd166;opacity:.85}#catchOv{position:fixed;inset:0;background:#000;z-index:9000;display:flex;align-items:center;justify-content:center;text-align:center;padding:30px;color:rgba(255,255,255,.28);font-size:16px;line-height:1.5}#catchOv.hidden{display:none}#catchCard{display:none!important}
 #vtBox:not(.hidden){display:flex;flex-direction:column;gap:14px}#vtStage{position:fixed;inset:0;z-index:20000;background:#000;overflow:hidden;touch-action:none;user-select:none}#vtStage.hidden{display:none}#vtRot{position:absolute}.vtEye{position:absolute}.vtEye svg{display:block;width:100%;height:100%}#cueOnlyWrap{display:flex;flex-direction:column;gap:2px;margin-top:-14px}
 #cueOnlyT{font-size:12px;color:#6fa8a0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .qS{min-width:0!important;padding:6px 9px!important;position:relative}.tri::before{content:'';display:inline-block;width:.7em;height:.7em;margin-right:.4em;background:currentColor;clip-path:polygon(18% 6%,18% 94%,92% 50%);transition:transform .15s}.tri[aria-expanded=true]::before{transform:rotate(90deg)}.qS::after{content:'';position:absolute;top:-7px;bottom:-7px;left:-5px;right:-5px}
@@ -629,21 +629,21 @@ main>p,main>h1{color:var(--textB)}
       </div></details>
     </section>
     <section class="card" id="drCard">
-      <details id="drBox"><summary id="drSum">Dream recall alarm (off)</summary><div class="cuein">
+      <details id="drBox"><summary id="drSum">Note prompt alarm</summary><div class="cuein">
       <details id="secDrHow"><summary>Instructions</summary><div class="secin">
       <p class="note" style="margin:0"><b>What it is:</b> One alarm that wakes you only so you can write down your dream. No technique, no cues.</p>
       <ol class="note" style="margin:0 0 0 18px;padding:0;display:flex;flex-direction:column;gap:6px"><li>Add one or more times (they show in Your alarms), then start the night as usual.</li><li>When it rings, lie still a few seconds and go back over the dream.</li><li>Tap "I&rsquo;m awake". Notes opens. Write what you remember, even one detail.</li><li>Tap "I&rsquo;m going back to sleep".</li></ol>
       </div></details>
             <p class="note warnLine hidden" id="drWarn"></p>
-      <select id="drSnd" aria-label="Song for the dream recall alarm" style="display:none"></select>
+      <select id="drSnd" aria-label="Song for the note prompt alarm" style="display:none"></select>
       <details id="drMgrBox"><summary id="drMgrSum">Song</summary><div class="secin">
       <p class="note">Tap the circle to choose the song for this alarm. Star = favorite. Drag the dots to reorder. Play tests it at this alarm&rsquo;s volume; the slider under it changes that volume.</p>
       <div id="drList" style="display:flex;flex-direction:column;gap:8px"></div>
       <div class="row" style="margin-top:14px;flex-wrap:wrap"><button id="addAudio3" class="ghost">Add your own audio</button></div>
       </div></details>
       <details class="sec" id="secDrVol" open><summary>Volume and timing</summary><div class="secin">
-      <div class="cset"><div class="row"><span class="val" id="drVolT"></span></div><input id="drVol" type="range" min="1" max="125" step="1" aria-label="Recall alarm volume"></div>
-      <div class="cset"><div class="row"><span class="val" id="drFadeT"></span></div><input id="drFade" type="range" min="0" max="240" step="5" aria-label="Recall alarm slow rise seconds"></div>
+      <div class="cset"><div class="row"><span class="val" id="drVolT"></span></div><input id="drVol" type="range" min="1" max="125" step="1" aria-label="Note prompt alarm volume"></div>
+      <div class="cset"><div class="row"><span class="val" id="drFadeT"></span></div><input id="drFade" type="range" min="0" max="240" step="5" aria-label="Note prompt alarm slow rise seconds"></div>
       <div class="row"><button class="ghost small" id="drTest">Hear it (9 s)</button></div>
       <p class="note defStat" id="stDr"></p>
       <div class="row defRow"><button class="ghost small" id="drSaveDef">Save as default</button><button class="ghost small" id="drResetDef">Load default</button><button class="ghost small" id="drRev">Revert</button></div>
@@ -652,9 +652,9 @@ main>p,main>h1{color:var(--textB)}
         <div id="drSugList" style="display:flex;flex-direction:column;gap:8px"></div>
         <button class="ghost small" id="drMore">+ Add another time (not ranked)</button>
         <div class="rkRange"><div class="row"><span class="val" id="drkNT"></span></div><div class="dual"><div class="dTrack"><div class="dFill" id="drkFill"></div></div><input id="drkLo" type="range" min="1" max="5" step="1" aria-label="First recall rank to add"><input id="drkHi" type="range" min="1" max="5" step="1" aria-label="Last recall rank to add"></div><button class="rkGo" id="drSugGo">Add alarms</button></div>
-        <details class="src"><summary>Source</summary><p>Counted from when you fall asleep. Each time is the middle of a dream (REM) period, the same five times as the DEILD alarm (averaged from 5 sleep sources), later ones ranked higher because dream periods get longer and dreams more vivid. My guess for recall: no study tested when to set a dream recall alarm. Tap Edit to change a time; Revert puts back the original.</p></details>
+        <details class="src"><summary>Source</summary><p>Counted from when you fall asleep. Each time is the middle of a dream (REM) period, the same five times as the DEILD alarm (averaged from 5 sleep sources), later ones ranked higher because dream periods get longer and dreams more vivid. My guess for recall: no study tested when to set a note prompt alarm. Tap Edit to change a time; Revert puts back the original.</p></details>
       </div>
-      <div class="row" id="drTimeRow"><input id="drH" type="number" min="0" max="12" step="1" inputmode="numeric" aria-label="Recall alarm: hours after you fall asleep"><span>h</span><input id="drM" type="number" min="0" max="59" step="5" inputmode="numeric" aria-label="Recall alarm: minutes after you fall asleep"><span>min after I fall asleep</span></div>
+      <div class="row" id="drTimeRow"><input id="drH" type="number" min="0" max="12" step="1" inputmode="numeric" aria-label="Note prompt alarm: hours after you fall asleep"><span>h</span><input id="drM" type="number" min="0" max="59" step="5" inputmode="numeric" aria-label="Note prompt alarm: minutes after you fall asleep"><span>min after I fall asleep</span></div>
       <button id="drAdd">Add this alarm</button>
       <details class="why"><summary>Source</summary><p>Being woken costs some sleep quality: four wake-ups in one night left attention and mood worse, though not clearly worse than a 4 hour night (Kahn 2014, 61 adults); 8 forced wake-ups a night for 3 nights cut good mood by 31% against 12% for a late bedtime (Finan 2015, 62 adults). One wake-up was not tested. Dreaming sleep is more common later in the night.</p></details>
       </div></details>
@@ -844,7 +844,7 @@ main>p,main>h1{color:var(--textB)}
         <p class="note" id="csMsg" style="margin-top:8px"></p>
         <p class="note" id="csHint" style="margin-top:8px"></p>
       </div>
-      <div id="alVolBox" class="hidden"><div class="row" style="justify-content:space-between"><b class="csTitle">Alarm volume tonight</b><b id="alVolNow">50%</b></div><input id="alVol" type="range" min="10" max="100" step="1" value="50" aria-label="Alarm volume tonight"><details class="src nts"><summary>Notes</summary><p class="note" style="margin-top:6px">50% is everything as you set it. Higher or lower changes all DEILD, WBTB and recall alarms and all cues together. Anything already at full volume may not get louder.</p></details></div>
+      <div id="alVolBox" class="hidden"><div class="row" style="justify-content:space-between"><b class="csTitle">Alarm volume tonight</b><b id="alVolNow">50%</b></div><input id="alVol" type="range" min="10" max="100" step="1" value="50" aria-label="Alarm volume tonight"><details class="src nts"><summary>Notes</summary><p class="note" style="margin-top:6px">50% is everything as you set it. Higher or lower changes all DEILD, WBTB and note prompt alarms and all cues together. Anything already at full volume may not get louder.</p></details></div>
       <div id="pracBox" class="hidden" style="margin:14px 0 4px"><button id="pracEnd" class="ghost" style="width:100%">End practice cues for tonight</button><p class="note hidden" id="pracMsg" style="margin:0">Practice cues are off for the rest of tonight.</p></div>
       <div id="silBox" class="hidden" >
         <div class="row" style="justify-content:space-between"><b id="silT" class="csTitle">Not silent</b><span class="note" id="silMax"></span></div>
@@ -2056,7 +2056,7 @@ main>p,main>h1{color:var(--textB)}
     var ht=document.createElement('b');ht.textContent='Song for this alarm';hd.appendChild(ht);
     {
       var vb=document.createElement('div');vb.className='qVol';
-      var mx=kind==='d'?100:125,src=kind==='r'?'WBTB alarm':kind==='c'?'Dream recall alarm':'DEILD alarm';
+      var mx=kind==='d'?100:125,src=kind==='r'?'WBTB alarm':kind==='c'?'Note prompt alarm':'DEILD alarm';
       vb.innerHTML='<div class="row" style="justify-content:space-between"><b class="qVT"></b></div><input type="range" min="1" max="'+mx+'" step="1" data-qv="'+key+'" aria-label="Volume for this alarm"><button class="ghost small" data-qm="'+key+'"></button><button class="ghost small" data-qa="'+key+'"></button>';
       vb.querySelector('.qVT').textContent='This alarm\u2019s volume: '+vol+'%';vb.querySelector('[data-qv]').value=vol;
       var mb=vb.querySelector('[data-qm]');mb.textContent='Match the others ('+base+'%, from the '+src+' toggle)';mb.disabled=vol===base;
@@ -2079,6 +2079,7 @@ main>p,main>h1{color:var(--textB)}
     c.querySelector('.qCueT').textContent=cueRowTxt();q.appendChild(c);
   }
   function qCatchRow(q){
+    return;
     var c=document.createElement('div');c.className='q qPin'+(S.catchOn?'':' off');
     c.innerHTML='<label class="chk"><input type="checkbox" id="qCatchOn"'+(S.catchOn?' checked':'')+' aria-label="TDI alarm on or off"><span><b>TDI alarm</b><br><small class="qCueT"></small></span></label>';
     c.querySelector('.qCueT').textContent=catchRowTxt();q.appendChild(c);
@@ -2103,7 +2104,7 @@ main>p,main>h1{color:var(--textB)}
     });
     var dwt=drWarnText(),dwe=$('drWarn');if(dwe){dwe.textContent=dwt;dwe.classList.toggle('hidden',!dwt)}
     S.drList.forEach(function(tm0,di){
-      var t='Dream recall '+fmtA(tm0)+' - '+sndNm(drSndFor(tm0))+' - '+drVolFor(tm0)+'%',w=S.regList.concat(S.drList.filter(function(o){return o!==tm0})).some(function(o){return Math.abs(o-tm0)<MINGAP})||conflictingQueue(tm0).length>0;
+      var t='Note prompt '+fmtA(tm0)+' - '+sndNm(drSndFor(tm0))+' - '+drVolFor(tm0)+'%',w=S.regList.concat(S.drList.filter(function(o){return o!==tm0})).some(function(o){return Math.abs(o-tm0)<MINGAP})||conflictingQueue(tm0).length>0;
       if(w)t+=' \u26a0 too close to another alarm';
       qRow(q,'c:'+tm0,t,w,'data-rmdr',String(di),'c',drSndFor(tm0),drVolFor(tm0),S.drVol);
     });
@@ -2444,14 +2445,14 @@ main>p,main>h1{color:var(--textB)}
   function show(id){['setup','running','ringing','practice'].forEach(function(s){$(s).classList.toggle('hidden',s!==id)});if(id==='setup')$('setup').style.display='flex';
     var g=$('wbtbGuide');if(g){var gon=id==='ringing'&&typeof runs!=='undefined'&&runs&&runs.some(function(r){return r.state==='ring'&&r.a.reg&&!r.a.recall}),was=!g.classList.contains('hidden');g.classList.toggle('hidden',!gon);if(gon){if(!was)window.scrollTo(0,0)}}}
   function pad(n){return(n<10?'0':'')+n}
-  function ringSay(r){return r.a.recall?'Dream recall: tap the button and write your dream.':r.a.reg?'Time to wake up. Tap the button when you are awake.':'Stay still. Go back to sleep.'}
+  function ringSay(r){return r.a.recall?'Note prompt: tap the button and write your dream.':r.a.reg?'Time to wake up. Tap the button when you are awake.':'Stay still. Go back to sleep.'}
   var drTyped=0;document.addEventListener('input',function(e){if(e.target&&e.target.id==='notes')drTyped=Date.now()});
   var battStart=null,runLogged=false,lastTick=0,pauses=[],hides=[],wakeOK=null,lastSave=0,alarmPausedUntil=0,regPausedUntil=0,awakeAt=0,nightT0=0,runStartAt=0,lastNight=0,extraCues=[],awakePh=null,cueOv=null,cueSet=0,sleptBank=0,catchAt=[],catchDone=[],catchSt={n:0,caught:0},lastCatchT=0,natCatchOk=false,catchOvT=null,pracOff=false,cueOvLo=null,cueSetLo=0,alOv=50;
   function cv(){return cueOv==null?S.cueVol:cueOv}
   function cvLo(){volFix();return Math.min(cv(),cueOvLo==null?S.cueVolLo:cueOvLo)}
   var RAMP0=.6,GAPLO=.57,GAPHI=1.43;
   function rampN(){return Math.min(1,cvLo()/Math.max(1,cv()))}
-  // tonight's volume bar: 50 = everything as set; it scales every DEILD, WBTB and recall alarm and every cue together
+  // tonight's volume bar: 50 = everything as set; it scales every DEILD, WBTB and note prompt alarm and every cue together
   function volK(){return Math.max(10,Math.min(100,alOv))/50}
   function alMul(){var v=Math.min(1,volK());return v*v}
   function paintAlVol(){
@@ -2541,7 +2542,7 @@ main>p,main>h1{color:var(--textB)}
   function tm(x){return new Date(x).toLocaleTimeString([],{hour:'numeric',minute:'2-digit',second:'2-digit'})}
   function mins(ms){var m=Math.round(ms/60000);return m<1?Math.round(ms/1000)+' s':m+' min'}
   function line(r){
-    var t=tm(r.target)+' - '+(r.a.recall?'Dream recall alarm: ':r.a.reg?'WBTB alarm: ':'')+(r.nm||dispName(byId(r.a.sound)))+(r.a.vol?' ('+r.a.vol+'% volume)':'');
+    var t=tm(r.target)+' - '+(r.a.recall?'Note prompt alarm: ':r.a.reg?'WBTB alarm: ':'')+(r.nm||dispName(byId(r.a.sound)))+(r.a.vol?' ('+r.a.vol+'% volume)':'');
     if(r.state==='skipped')t+=r.held?' - skipped: a wake-up alarm was still ringing at '+tm(r.skipAt):r.shake?' - skipped: silent after movement ('+tm(r.skipAt)+')':r.skipWhy==='off'?' - skipped: the phone was off or restarting then':r.skipWhy==='late'?' - skipped: another alarm was due at the same moment':' - skipped: you tapped I\u2019m awake at '+tm(r.skipAt);
     else if(r.state==='missed'&&r.unans)t+=' - MISSED: rang '+mins(r.missedBy)+' and you did not tap '+(r.a.recall?'I\u2019m awake':'I\u2019m awake and ready')+', so it stopped and the night went on';
     else if(r.state==='missed')t+=r.closed?' - the app was closed at this time, and the phone sent no record of it':' - MISSED: the phone paused this page, and it only woke '+mins(r.missedBy)+' after this alarm';
@@ -2795,7 +2796,7 @@ main>p,main>h1{color:var(--textB)}
     lastAdj=null;$('nbUndo').disabled=true;saveLive();runSig='';drawRun();drawNight(now,true);
   };
   function adjLines(){
-    return adjLog.map(function(a){var m=Math.round(Math.abs(a.d)/60000);if(a.awakeOff)return (a.recall?'Dream recall alarm':'Regular alarm')+' turned off at '+tm(a.t)+'. Your dream alarms were paused while you were up.';if(a.auto&&a.recall)return 'After the dream recall alarm you did not tap "going back to sleep". After 10 min without typing, at '+tm(a.t)+', the dream alarms resumed.';if(a.auto)return 'You were up '+Math.round(a.stayed/60000)+' min and did not tap "going back to sleep" within 2 min of the go-back-to-bed dings. At '+tm(a.t)+' the app assumed you slept the whole time and put the dream alarms back to their original times.';if(a.awakeEnd)return 'You were up '+Math.round(a.stayed/60000)+' min. Back to sleep at '+tm(a.t)+' with '+a.mins+' min to fall asleep. The dream alarms resumed.';if(a.sleep)return (a.restart?'You could not sleep: fall-asleep time restarted at '+tm(a.t)+' (upcoming alarms moved '+m+' min later)':'You could not sleep: added '+m+' min to the time to fall asleep at '+tm(a.t));return (a.undo?'You undid a time change at ':'You moved the time ')+(a.undo?tm(a.t)+' ('+m+' min '+(a.d>0?'forward':'back')+')':(a.d>0?'forward ':'back ')+m+' min at '+tm(a.t))});
+    return adjLog.map(function(a){var m=Math.round(Math.abs(a.d)/60000);if(a.awakeOff)return (a.recall?'Note prompt alarm':'Regular alarm')+' turned off at '+tm(a.t)+'. Your dream alarms were paused while you were up.';if(a.auto&&a.recall)return 'After the note prompt alarm you did not tap "going back to sleep". After 10 min without typing, at '+tm(a.t)+', the dream alarms resumed.';if(a.auto)return 'You were up '+Math.round(a.stayed/60000)+' min and did not tap "going back to sleep" within 2 min of the go-back-to-bed dings. At '+tm(a.t)+' the app assumed you slept the whole time and put the dream alarms back to their original times.';if(a.awakeEnd)return 'You were up '+Math.round(a.stayed/60000)+' min. Back to sleep at '+tm(a.t)+' with '+a.mins+' min to fall asleep. The dream alarms resumed.';if(a.sleep)return (a.restart?'You could not sleep: fall-asleep time restarted at '+tm(a.t)+' (upcoming alarms moved '+m+' min later)':'You could not sleep: added '+m+' min to the time to fall asleep at '+tm(a.t));return (a.undo?'You undid a time change at ':'You moved the time ')+(a.undo?tm(a.t)+' ('+m+' min '+(a.d>0?'forward':'back')+')':(a.d>0?'forward ':'back ')+m+' min at '+tm(a.t))});
   }
   var how2Sig='';
   function paintHow2(){
@@ -3702,7 +3703,7 @@ main>p,main>h1{color:var(--textB)}
   $('trimCancel').onclick=function(){trimClose();$('ownCueNote').textContent='Not saved.'};
 
   // ---------- TDI alarm ----------
-  function catchFix(){var c=function(v,a,b,d){v=Math.round(+v);return isNaN(v)?d:Math.max(a,Math.min(b,v))};S.catchFirst=c(S.catchFirst,1,30,5);S.catchN=c(S.catchN,1,5,3);S.catchGap=c(S.catchGap,1,5,3);S.catchVol=c(S.catchVol,1,100,25);if(typeof S.catchSnd!=='string'||(!okCue(S.catchSnd)&&!(/^oc_/.test(S.catchSnd)&&!ownLoaded)))S.catchSnd='A'}
+  function catchFix(){S.catchOn=false;var c=function(v,a,b,d){v=Math.round(+v);return isNaN(v)?d:Math.max(a,Math.min(b,v))};S.catchFirst=c(S.catchFirst,1,30,5);S.catchN=c(S.catchN,1,5,3);S.catchGap=c(S.catchGap,1,5,3);S.catchVol=c(S.catchVol,1,100,25);if(typeof S.catchSnd!=='string'||(!okCue(S.catchSnd)&&!(/^oc_/.test(S.catchSnd)&&!ownLoaded)))S.catchSnd='A'}
   function catchPlan(t0){catchFix();var out=[],t=t0+S.catchFirst*60000;for(var i=0;i<S.catchN;i++){out.push(Math.round(t));t+=S.catchGap*(.67+Math.random()*.66)*60000}return out}
   function catchFm(x){return (Math.round(x*10)/10).toString()}
   function catchRowTxt(){catchFix();return S.catchOn?S.catchN+' catch'+(S.catchN>1?'es':'')+' from '+S.catchFirst+' min after I fall asleep, about '+S.catchGap+' min apart, '+S.catchVol+'%':'Off'}
@@ -4618,7 +4619,7 @@ main>p,main>h1{color:var(--textB)}
   };
   paintReg();
 
-  // ---------- dream recall alarm: wakes me only to write the dream ----------
+  // ---------- note prompt alarm: wakes me only to write the dream ----------
   function drTime(){return Math.max(5,(+S.drH||0)*60+(+S.drM||0))}
   function drSndId(){var id=S.drSnd;if(id&&hasSound(id)&&!(/^u_/.test(id)&&!CUSTOM[id]))return id;return hasSound('heart')?'heart':SOUNDS[0].id}
   function drVolFor(t){var v=S.drVols&&S.drVols[t];return typeof v==='number'&&isFinite(v)?Math.max(1,Math.min(125,v)):S.drVol}
@@ -4628,14 +4629,14 @@ main>p,main>h1{color:var(--textB)}
     S.drList.forEach(function(t){var hit=[];
       if(S.regList.some(function(o){return Math.abs(o-t)<MINGAP}))hit.push('your WBTB alarm');
       if(typeof conflictingQueue==='function'&&conflictingQueue(t).length)hit.push('a DEILD alarm');
-      if(S.drList.some(function(o){return o!==t&&Math.abs(o-t)<MINGAP}))hit.push('another recall alarm');
+      if(S.drList.some(function(o){return o!==t&&Math.abs(o-t)<MINGAP}))hit.push('another note prompt alarm');
       if(hit.length)out.push(fmtA(t)+' is under '+MINGAP+' min of sleep from '+hit.join(' and '))});
     return out.length?out.join('; ')+'. You can still start.':'';
   }
   function paintDr(){
     if(!$('drBox'))return;
-    $('drSum').textContent='Dream recall alarm'+(S.drList.length?' ('+S.drList.map(fmtA).join(', ')+')':' (off)');
-    var dab=$('drAdd'),dup=S.drList.indexOf(drTime())>=0;dab.disabled=dup||S.drList.length>=8;dab.textContent=dup?'This time is already in Your alarms':(S.drList.length?'Add another recall alarm':'Add this alarm');
+    $('drSum').textContent='Note prompt alarm';
+    var dab=$('drAdd'),dup=S.drList.indexOf(drTime())>=0;dab.disabled=dup||S.drList.length>=8;dab.textContent=dup?'This time is already in Your alarms':(S.drList.length?'Add another note prompt alarm':'Add this alarm');
     if(document.activeElement!==$('drH'))$('drH').value=S.drH;
     if(document.activeElement!==$('drM'))$('drM').value=S.drM;
     var sel=$('drSnd'),opts=orderedSounds().map(function(x){return [x.id,dispName(x)]}),sig=JSON.stringify(opts);
@@ -4658,7 +4659,7 @@ main>p,main>h1{color:var(--textB)}
     resetAll();
     var tu=build(drSndId(),9,Math.min(3,S.drFade),S.drVol/100,.3,false);setUrl(tu);
     testing=true;testY=window.scrollY;
-    show('ringing');$('ringMsg').textContent='Test: a short rise, then your recall alarm volume, then it stops.';
+    show('ringing');$('ringMsg').textContent='Test: a short rise, then your note prompt alarm volume, then it stops.';
     testPlay(tu);
   };
   paintDr();
@@ -4736,7 +4737,7 @@ main>p,main>h1{color:var(--textB)}
   function autoAsleep(now){
     if(!awakePh)return;
     var rc=!!awakePh.recall,X=awakePh.sh||0,stayed=now-awakePh.from;
-    // recall alarm: alarms move by the time you were writing plus 10 min at most (not by hours if the page slept)
+    // note prompt alarm: alarms move by the time you were writing plus 10 min at most (not by hours if the page slept)
     if(rc)X=Math.max(0,X-(Math.max(awakePh.from,drTyped)-awakePh.from+600000));
     nightT0-=X;
     runs.forEach(function(r){if(r.state==='wait')r.target-=X});
@@ -5600,8 +5601,8 @@ main>p,main>h1{color:var(--textB)}
     if(document.activeElement!==$('remVol'))$('remVol').value=rv;if(document.activeElement!==$('remLen'))$('remLen').value=rl;if(document.activeElement!==$('remGap'))$('remGap').value=rg;
     $('remVolT').textContent='Reminder volume: '+rv+'%';$('remLenT').textContent='Chime length: '+rl+' s';$('remGapT0').textContent='Wait between reminders: '+rg+' min';
     var nb=$('remGapNight');if(nb){if(document.activeElement!==nb)nb.value=rg;$('remGapT').textContent='Reminder cooldown: '+rg+' min'}
-    var what=[];if(Q.length)what.push('DEILD alarms');if(S.regOn)what.push('a WBTB alarm');if(S.drOn)what.push('a dream recall alarm');if(S.cueOn)what.push('dream cues');
-    var w=remShown&&S.remOn&&what.length?'Warning: the notes reminder is on while '+what.join(', ').replace(/, ([^,]*)$/,' and $1')+(what.length===1&&(what[0]==='a WBTB alarm'||what[0]==='a dream recall alarm')?' is':' are')+' set. Its chime and buzz could wake you fully after an alarm or cue.':'';
+    var what=[];if(Q.length)what.push('DEILD alarms');if(S.regOn)what.push('a WBTB alarm');if(S.drOn)what.push('a note prompt alarm');if(S.cueOn)what.push('dream cues');
+    var w=remShown&&S.remOn&&what.length?'Warning: the notes reminder is on while '+what.join(', ').replace(/, ([^,]*)$/,' and $1')+(what.length===1&&(what[0]==='a WBTB alarm'||what[0]==='a note prompt alarm')?' is':' are')+' set. Its chime and buzz could wake you fully after an alarm or cue.':'';
     ['remWarn','remStartWarn'].forEach(function(id){var e=$(id);e.textContent=w;e.classList.toggle('hidden',!w)});
   }
   $('remOn').onchange=function(){S.remOn=this.checked;touched=true;save();remPaint()};

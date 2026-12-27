@@ -42,7 +42,7 @@ class RingActivity : Activity() {
             textSize = 56f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
         }
         val recall = AlarmService.curRecall
-        val title = when (AlarmService.curKind) { "wbtb" -> if (recall) "Dream recall alarm" else "WBTB alarm"; "deild" -> "DEILD alarm"; else -> "Lucid Alarms" }
+        val title = when (AlarmService.curKind) { "wbtb" -> if (recall) "Note prompt alarm" else "WBTB alarm"; "deild" -> "DEILD alarm"; else -> "Lucid Alarms" }
         val msg = when (AlarmService.curKind) {
             "wbtb" -> if (recall) "Tap the button and write your dream." else "Time to wake up. Tap the button when you are awake."
             "deild" -> "Stay still. Go back to sleep."
