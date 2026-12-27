@@ -203,7 +203,8 @@ fun Ui.countingButton(name: String, left: () -> String?, start: () -> Unit, stop
             b.removeCallbacks(tick)
         }
     })
-    show()
+    // A button drawn anew on a screen that is already up gets no "attached" call, so the counting starts here.
+    if (b.isAttachedToWindow) tick.run() else show()
     return b
 }
 

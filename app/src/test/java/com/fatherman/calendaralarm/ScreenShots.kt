@@ -71,6 +71,16 @@ class ScreenShots {
         press("Confirm")
         press("Set these")
         save(app.window.decorView, "s2_clash", 4200)
+        // A Test button drawn on a screen that is already up still counts down.
+        val page = android.widget.LinearLayout(app)
+        val decor = app.window.decorView as android.view.ViewGroup
+        decor.addView(page)
+        var left = "0:09"
+        val counting = Ui(app, page).countingButton("Test", { left }, {}, {})
+        left = "0:08"
+        ShadowLooper.idleMainLooper(500, java.util.concurrent.TimeUnit.MILLISECONDS)
+        org.junit.Assert.assertTrue(counting.text.toString(), counting.text.toString().contains("0:08"))
+        decor.removeView(page)
         app.timerSeconds = 754
         app.show(MainActivity.TIMER)
         ShadowLooper.idleMainLooper()
