@@ -25,6 +25,9 @@ data class Step(
     val ring: Ring? = null
 ) {
     val role: String get() = id.substringBefore('#')
+
+    /** Counted down to, both on the wake-up folder and in a notification. A notification of its own never is. */
+    val ticked: Boolean get() = !notify && (count || onFolder)
 }
 
 /** A wake-up plan: its alarms in order, measured backwards from the last one. */
@@ -245,7 +248,7 @@ object Planner {
                 snoozeMax = if (p.step.role == WAKE_FINAL) 0 else -1,
                 group = group, role = p.step.role, quiet = p.quiet,
                 read = if (p.quiet) emptyList() else p.step.read,
-                ring = p.step.ring, enabled = p.at > now, count = p.step.count, onFolder = p.step.onFolder
+                ring = p.step.ring, enabled = p.at > now, count = p.step.ticked, onFolder = p.step.ticked
             )
         }
     }

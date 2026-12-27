@@ -197,9 +197,8 @@ class TonightScreen(private val app: MainActivity) {
             var settle = {}
             startNow(this, l, if (asking) "Set these " + count(rings.size) else "") { settle() }
             early(this, l)
-            innerCard {
-                if (there.isNotEmpty()) text(clash, Theme.bad, 12f, true)
-                text("What will be set (" + count(rings.size) + (if (past > 0) ", $past off" else "") + ")", Theme.text, 16f, true)
+            if (there.isNotEmpty()) text(clash, Theme.bad, 12f, true)
+            fold("willset", "What will be set (" + count(rings.size) + (if (past > 0) ", $past off" else "") + ")", "", app.open, app::render) {
                 for (p in plan) planned(this, l, p, now)
             }
             fun set(old: Set<String>) {
@@ -291,7 +290,7 @@ class TonightScreen(private val app: MainActivity) {
         val from = l.step(l.from)
         fun choose() {
             sheet("Start now from") { d, _ ->
-                for (s in l.steps) setting(l.nameOf(s), hoursText(l.toEnd(s.id)), "") {
+                for (s in l.steps) if (!s.notify) setting(l.nameOf(s), hoursText(l.toEnd(s.id)), "") {
                     d.dismiss()
                     Draft.stopNow()
                     pick { it.copy(from = s.id) }
@@ -393,11 +392,11 @@ class TonightScreen(private val app: MainActivity) {
         if (extras.isNotEmpty()) col.addView(row.label2(extras.joinToString(", "), 13f, Theme.dim))
     }
 
-    /** "New" starts from the default loadout as it is; "Save as new" from the one on screen, with the normal alarm names and no countdowns. */
+    /** "New" starts from the default loadout as it is; "Save as new" from the one on screen, with the normal alarm names. */
     private fun saveAsNew(ui: Ui, from: Loadout, asIs: Boolean = false) = ui.askText("Name for the new loadout", "") { name ->
         if (name.isEmpty()) return@askText
         val new = if (asIs) from.copy(id = UUID.randomUUID().toString(), name = name) else from.copy(id = UUID.randomUUID().toString(), name = name, from = "", steps = from.steps.map {
-            it.copy(name = if (it.role == Planner.ADDED) it.name else "", count = false)
+            it.copy(name = if (it.role == Planner.ADDED) it.name else "")
         })
         Loadouts.save(app, new)
         Draft.clear()
@@ -420,7 +419,7 @@ class TonightScreen(private val app: MainActivity) {
             }
             setting("Start now from", l.step(l.from)?.let { l.nameOf(it) } ?: "Not picked") {
                 sheet("Start now from") { d, _ ->
-                    for (s in l.steps) setting(l.nameOf(s), hoursText(l.toEnd(s.id)), "") {
+                    for (s in l.steps) if (!s.notify) setting(l.nameOf(s), hoursText(l.toEnd(s.id)), "") {
                         d.dismiss()
                         changed { it.copy(from = s.id) }
                     }
@@ -428,13 +427,10 @@ class TonightScreen(private val app: MainActivity) {
                 }
             }
         }
-        label("COUNTDOWN NOTIFICATIONS")
+        // One tick does both. Notifications are not alarms, so they are not listed.
+        label("COUNTDOWN ON FOLDER AND NOTIFICATION")
         innerCard {
-            for (s in l.steps) check(l.nameOf(s), s.count) { on -> changed { it.change(s.id) { x -> x.copy(count = on) } } }
-        }
-        label("SHOWN ON THE FOLDER")
-        innerCard {
-            for (s in l.steps) if (!s.notify) check(l.nameOf(s), s.onFolder) { on -> changed { it.change(s.id) { x -> x.copy(onFolder = on) } } }
+            for (s in l.steps) if (!s.notify) check(l.nameOf(s), s.ticked) { on -> changed { it.change(s.id) { x -> x.copy(count = on, onFolder = on) } } }
         }
         label("THE ALARMS IN ORDER")
         val times = Planner.times(l, ready)

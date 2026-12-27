@@ -64,6 +64,38 @@ class ScreenShots {
         org.junit.Assert.assertEquals("fast", alarm.given(notice, true, false, false).strobe)
     }
 
+    /** One tick list for folder and notification; "What will be set" starts closed; no notification is offered to start from. */
+    @Test
+    @Config(sdk = [34], qualifiers = "w384dp-h832dp-xhdpi")
+    fun pickLists() {
+        val app = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        fun root() = app.window.decorView
+        fun shows(words: String) = find(root()) { it.text.toString().startsWith(words) }
+        app.show(MainActivity.TONIGHT)
+        app.render()
+        org.junit.Assert.assertNotNull(shows("What will be set"))
+        org.junit.Assert.assertNull(shows("Get ready for bed"))
+        save(root(), "pl_closed", 1700)
+        app.open.add("willset")
+        app.render()
+        org.junit.Assert.assertNotNull(shows("Get ready for bed"))
+        save(root(), "pl_open", 2400)
+        app.open.add(SettingsScreen.LOADOUT)
+        app.show(MainActivity.SETTINGS)
+        app.render()
+        org.junit.Assert.assertNotNull(shows("COUNTDOWN ON FOLDER AND NOTIFICATION"))
+        org.junit.Assert.assertNull(shows("SHOWN ON THE FOLDER"))
+        save(root(), "pl_default", 3600)
+        var row: View = shows("Start now from")!!
+        while (!row.isClickable) row = row.parent as View
+        row.performClick()
+        ShadowLooper.idleMainLooper(1, java.util.concurrent.TimeUnit.SECONDS)
+        val sheet = org.robolectric.shadows.ShadowDialog.getLatestDialog().window!!.decorView
+        org.junit.Assert.assertNotNull(find(sheet) { it.text.toString() == "LEAVE NOW" })
+        org.junit.Assert.assertNull(find(sheet) { it.text.toString() == "Heads-up before leaving" })
+        dialog("pl_from", 1600)
+    }
+
     @Test
     @Config(sdk = [34], qualifiers = "w384dp-h832dp-xhdpi")
     fun stepTwo() {
