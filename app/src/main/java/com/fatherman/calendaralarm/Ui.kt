@@ -449,7 +449,16 @@ class Ui(val act: Activity, val box: LinearLayout, val back: Int = Theme.bg) {
                 told()
             }
         }) { m = it; told() }
-        wheel(r, 2, h / 12, false, "AM or PM", { if (it == 0) "AM" else "PM" }) { h = h % 12 + it * 12; told() }
+        val half = wheel(r, 2, h / 12, false, "AM or PM", { if (it == 0) "AM" else "PM" }) { h = h % 12 + it * 12; told() }
+        // Sliding the hour past 12 changes AM and PM, as a clock does, and shows that it did.
+        hour.onAround = { passed ->
+            if (passed % 2 != 0) {
+                h = (h + 12) % 24
+                half.turnTo(h / 12)
+                half.flash()
+                told()
+            }
+        }
     }
 
     fun askTime(minutes: Int, title: String = "Pick a time", onOk: (Int) -> Unit) {

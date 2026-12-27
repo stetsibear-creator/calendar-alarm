@@ -3,14 +3,18 @@ package com.fatherman.calendaralarm
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.VelocityTracker
 import android.view.View
 import android.view.ViewConfiguration
 import android.widget.Scroller
+import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.asin
 import kotlin.math.floor
 import kotlin.math.roundToInt
+import kotlin.math.sin
 
 /** A number wheel like the ones in other clock apps: slide a finger up or down, or tap a number. */
 class WheelView(
@@ -38,12 +42,37 @@ class WheelView(
     private var lastY = 0f
     private var dragged = false
 
+    /** Told how many times the wheel has just passed between its last number and its first: + going up, - going down. */
+    var onAround: ((Int) -> Unit)? = null
+    private var turns = Math.floorDiv(initial, count)
+
+    /** When the passing highlight began; 0 while there is none. */
+    private var lit = 0L
+
+    /** How strong the highlight is now, from 0 to 1: in and out once, [LIT] long. */
+    internal fun glow(at: Long = SystemClock.uptimeMillis()): Float {
+        if (lit == 0L) return 0f
+        val part = (at - lit).toFloat() / LIT
+        return if (part in 0f..1f) sin(PI.toFloat() * part) else 0f
+    }
+
+    /** Lights up the chosen number. One that is already lit goes on from as strong as it is, without a blink. */
+    fun flash() {
+        val now = SystemClock.uptimeMillis()
+        lit = now - (asin(glow(now).coerceIn(0f, 1f)) / PI.toFloat() * LIT).toLong()
+        invalidate()
+    }
+
+    /** Turns to [v] as if slid there. */
+    fun turnTo(v: Int) = glide(v)
+
     var value: Int
         get() = reported
         set(v) {
             scroller.forceFinished(true)
             position = v.toFloat()
             reported = v
+            turns = Math.floorDiv(v, count)
             invalidate()
         }
 
@@ -51,7 +80,13 @@ class WheelView(
 
     private fun move(to: Float) {
         position = if (wraps) to else to.coerceIn(0f, (count - 1).toFloat())
-        val now = index(position.roundToInt()) ?: return
+        val row = position.roundToInt()
+        val now = index(row) ?: return
+        if (wraps && Math.floorDiv(row, count) != turns) {
+            val passed = Math.floorDiv(row, count) - turns
+            turns += passed
+            onAround?.invoke(passed)
+        }
         if (now != reported) {
             reported = now
             contentDescription = label(now)
@@ -70,6 +105,16 @@ class WheelView(
         band.setStroke((2.5f * density).toInt(), (textColor and 0x00FFFFFF) or 0x77000000)
         band.setBounds(0, (middle - rowHeight / 2).toInt(), width, (middle + rowHeight / 2).toInt())
         band.draw(canvas)
+        val glow = glow()
+        if (glow > 0f) {
+            val mark = Hex((Theme.accent and 0x00FFFFFF) or ((80 * glow).toInt() shl 24), 14f * density, Hex.POINTED)
+            mark.setStroke((3f * density).toInt(), (Theme.accent and 0x00FFFFFF) or ((230 * glow).toInt() shl 24))
+            mark.bounds = band.bounds
+            mark.draw(canvas)
+        }
+        if (lit != 0L) {
+            if (SystemClock.uptimeMillis() - lit < LIT) postInvalidateOnAnimation() else lit = 0L
+        }
         paint.style = Paint.Style.FILL
         val first = floor(position).toInt() - 2
         for (row in first..first + 5) {
@@ -153,5 +198,9 @@ class WheelView(
             if (scroller.isFinished) move(position.roundToInt().toFloat())
             postInvalidateOnAnimation()
         }
+    }
+
+    companion object {
+        const val LIT = 2000L
     }
 }
