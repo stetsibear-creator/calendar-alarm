@@ -51,6 +51,7 @@ class ScreenShots {
         Ui(app, android.widget.LinearLayout(app)).sheet("Heads-up") { _, redraw -> ringRows(ring, hashSetOf("sound", "credits"), redraw, chime = true) {} }
         ShadowLooper.idleMainLooper()
         dialog("ns_sounds", 4200)
+        org.junit.Assert.assertNotNull(find(last()) { it.text.toString().contains("Test Bluetooth") })
         org.junit.Assert.assertNotNull(find(last()) { it.text.toString().contains("Singing Bowl, big low") })
         org.junit.Assert.assertNull(find(last()) { it.text.toString() == "Flashlight" || it.text.toString() == "Vibration" })
         // Every one of them is there to play and over within six seconds.
@@ -1146,7 +1147,7 @@ class ScreenShots {
             val v = app.window.decorView
             v.measure(View.MeasureSpec.makeMeasureSpec(768, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(1664, View.MeasureSpec.EXACTLY))
             v.layout(0, 0, 768, 1664)
-            tap("Test sound")
+            tap("Test phone")
             org.junit.Assert.assertEquals(RingTest.SOUND, RingTest.what)
         }
         begin()
@@ -1173,7 +1174,7 @@ class ScreenShots {
         c.pause()
         org.junit.Assert.assertNull("the app", RingTest.what)
         ShadowLooper.idleMainLooper()
-        org.junit.Assert.assertTrue("itself again", says("Test sound") && !says("Stop \u00B7 "))
+        org.junit.Assert.assertTrue("itself again", says("Test phone") && !says("Stop \u00B7 "))
         RingTest.start(app, Ring(), RingTest.SOUND) {}
         org.junit.Assert.assertNull("nothing starts behind his back", RingTest.what)
         c.resume()

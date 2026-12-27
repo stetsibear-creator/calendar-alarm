@@ -8,6 +8,27 @@ import android.widget.LinearLayout
 import android.widget.SeekBar
 import android.widget.TextView
 
+/** Two test buttons on one line: as the alarm rings, and on the connected Bluetooth device. */
+private fun Ui.outputs(phone: String, blue: String, mine: (Boolean) -> Boolean, start: (Boolean) -> Unit) {
+    val row = hrow(8)
+    for (bt in listOf(false, true)) {
+        val b = Ui(act, row, back).countingButton(if (bt) blue else phone, { if (mine(bt)) Counting.countdown(RingTest.left) else null }, {
+            val audio = act.getSystemService(android.media.AudioManager::class.java)
+            if (bt && AlarmSound.bluetoothOutput(audio) == null) android.widget.Toast.makeText(act, "No Bluetooth speaker or headphones connected", android.widget.Toast.LENGTH_SHORT).show()
+            else {
+                if (bt && audio.getStreamVolume(android.media.AudioManager.STREAM_MUSIC) == 0) android.widget.Toast.makeText(act, "Media volume is at zero", android.widget.Toast.LENGTH_SHORT).show()
+                start(bt)
+            }
+        }, { RingTest.stop() })
+        b.layoutParams = LinearLayout.LayoutParams(0, -2, 1f).also { if (bt) it.marginStart = dp(8) }
+        b.maxLines = 1
+        b.setPadding(dp(8), 0, dp(8), 0)
+        b.setAutoSizeTextTypeUniformWithConfiguration(10, 15, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
+        b.layoutParams = b.layoutParams.also { it.height = dp(50) }
+        if (mine(bt)) Testing.mark(b)
+    }
+}
+
 /** The settings every alarm has of its own. Each is one line that opens in place. */
 
 /** One setting: its name on the left, what it is set to on the right, and its details underneath once tapped. */
@@ -114,9 +135,9 @@ fun Ui.ringRows(
         onChange(new)
     }
     /** Turns one test on or off; a changed setting restarts a test that is running. */
-    fun test(part: String) {
+    fun test(part: String, bluetooth: Boolean = false) {
         val blinks = r.strobe.isNotEmpty() && (part == RingTest.FLASH || part == RingTest.ALL)
-        RingTest.start(act, r, part, chime) {
+        RingTest.start(act, r, part, chime, bluetooth) {
             if (blinks) phoneTopRow(true)
             redraw()
         }
@@ -129,13 +150,12 @@ fun Ui.ringRows(
         val off = (part == RingTest.VIBRATION && new.vibrate.isEmpty()) || (part == RingTest.FLASH && new.strobe.isEmpty())
         // Nothing is left to test once it is switched off.
         if (again && off) RingTest.stop()
-        if (again && !off) test(part) else redraw()
+        if (again && !off) test(part, RingTest.bluetooth) else redraw()
     }
     if (RingTest.what == null) testingTwo = null
-    fun Ui.testButton(part: String, name: String) = countingButton(
-        name, { if (testingTwo == null && RingTest.what == part) Counting.countdown(RingTest.left) else null },
-        { testingTwo = null; test(part) }, { RingTest.stop() }
-    ).also { if (testingTwo == null && RingTest.what == part) Testing.mark(it) }
+    fun Ui.testButtons(part: String, phone: String, blue: String) = outputs(phone, blue,
+        { bt -> testingTwo == null && RingTest.what == part && RingTest.bluetooth == bt },
+        { bt -> testingTwo = null; test(part, bt) })
     fun soundText() = soundWords(r, chime)
 
     expander("sound", if (usual) "Usual sound" else "Sound", soundText(), open, redraw) { shown ->
@@ -150,7 +170,7 @@ fun Ui.ringRows(
         } else setting("Sound fade in", fadeText(r.fade)) {
             askLength("Sound fade in", r.fade, 30) { set(r.copy(fade = it)) }
         }
-        testButton(RingTest.SOUND, "Test sound")
+        testButtons(RingTest.SOUND, "Test phone", "Test Bluetooth")
         if (usual) {
             label("TAP A SOUND TO MAKE IT THE USUAL ONE. EVERY ALARM SET TO \"USUAL\" PLAYS IT.")
             val prefs = Prefs(act)
@@ -170,7 +190,7 @@ fun Ui.ringRows(
 
     // A notification vibrates like any app's and has no flashlight.
     if (chime) {
-        testButton(RingTest.ALL, "Test notification")
+        testButtons(RingTest.ALL, "Test phone", "Test Bluetooth")
         return
     }
 
@@ -244,7 +264,7 @@ fun Ui.ringRows(
     if (!timer) stepTwoRow(r, open, redraw) { set(it) }
 
     // How it is stopped comes after what it does.
-    testButton(RingTest.ALL, "Test sound, vibration, flashlight together")
+    testButtons(RingTest.ALL, "All: phone", "All: Bluetooth")
 
     val snooze = if (r.snoozes > 0) "${r.snoozeMinutes} min \u00B7 up to ${r.snoozes} time" + (if (r.snoozes == 1) "" else "s") else "Off"
     if (timer) check("Countdown notification", r.countdown) { set(r.copy(countdown = it)) }
@@ -313,7 +333,11 @@ private fun Ui.stepTwoRow(r: Ring, open: MutableSet<String>, redraw: () -> Unit,
                 if (testingTwo != null) RingTest.volume(it)
             }
             setting("Sound fade in", fadeText(two.fade)) { askLength("Sound fade in", two.fade, 30) { change(two.copy(fade = it)) } }
-            test(RingTest.SOUND, "Test sound")
+            outputs("Test phone", "Test Bluetooth", { bt -> testingTwo != null && RingTest.what == RingTest.SOUND && RingTest.bluetooth == bt }) { bt ->
+                testingTwo = two
+                RingTest.start(act, two, RingTest.SOUND, onBluetooth = bt) { redraw() }
+                redraw()
+            }
             soundList(two.sound, true, open, { two.copy(sound = it) }, redraw) { change(two.copy(sound = it)) }
         }
         val dims = two.strobe.isNotEmpty() && Strobe.canDim(act)

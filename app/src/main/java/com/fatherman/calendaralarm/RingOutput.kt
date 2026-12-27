@@ -239,17 +239,22 @@ object RingTest {
     private var until = 0L
     val left: Long get() = until - SystemClock.elapsedRealtime()
 
-    fun start(ctx: Context, r: Ring, part: String, chime: Boolean = false, onEnd: () -> Unit) {
+    /** The test that is running is heard over Bluetooth. */
+    var bluetooth = false
+        private set
+
+    fun start(ctx: Context, r: Ring, part: String, chime: Boolean = false, onBluetooth: Boolean = false, onEnd: () -> Unit) {
         stop()
         if (AlarmService.running || !Testing.allowed(ctx)) return
         val c = ctx.applicationContext
         app = c
         ended = onEnd
         what = part
+        bluetooth = onBluetooth
         val heard = part == ALL || part == SOUND
         // One of the random ones is picked here, so its row in the list shows that it plays.
         key = if (chime) Sounds.notice(c, r.sound) else if (heard) RandomSound.pick(c, r.sound) else r.sound
-        if (heard) sound = AlarmSound(c, r.copy(sound = key, fade = if (part == ALL) r.fade else 0), chime).also { it.start() }
+        if (heard) sound = AlarmSound(c, r.copy(sound = key, fade = if (part == ALL) r.fade else 0), chime, onBluetooth).also { it.start() }
         if (chime && part == ALL) Buzz.notice(c)
         if (!chime && (part == ALL || part == VIBRATION)) Buzz.start(c, r.vibrate, r.power, r.pace)
         if (!chime && (part == ALL || part == FLASH)) Strobe.start(c, r.strobe, r.flash, r.blink)
