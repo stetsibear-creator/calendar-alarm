@@ -14,6 +14,7 @@ import android.graphics.Shader
 import android.graphics.drawable.Drawable
 import android.os.SystemClock
 import kotlin.math.abs
+import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.floor
@@ -38,7 +39,6 @@ class Honeycomb(
 ) : Drawable(), Runnable {
     private val tiling = Shapes.ground(kind, depth)
     private val sides = Shapes.sides(kind)
-    private val shades = Array(sides.size) { FloatArray(sides[it].size) }
     private val span = Shapes.span(kind)
     /** Pixels for one unit of the pattern, so that every kind of shape covers about the same area. */
     private val unit = sqrt((if (kind == Shapes.FLORET || kind == Shapes.DIAMOND) 1900f else 2340f) / (abs(tiling.ux * tiling.vy - tiling.uy * tiling.vx) / tiling.cells.size)) * density * size
@@ -76,6 +76,7 @@ class Honeycomb(
         color = border
     }
     private val place = Matrix()
+    private val aim = Matrix()
     private val at = FloatArray(2)
     private val dense = density
     private var small: Bitmap? = null
@@ -122,8 +123,11 @@ class Honeycomb(
         place.postScale(zoom, zoom)
         place.postRotate(Math.toDegrees(Drift.cellTurn).toFloat())
         place.postTranslate(b.exactCenterX(), b.exactCenterY())
-        // They turn under a light that stays where it is.
-        if (depth) Math.toDegrees(Drift.cellTurn).let { turn -> for (k in sides.indices) for (n in sides[k].indices) shades[k][n] = sides[k][n].shade(turn) }
+        // They move and turn under a light that stands still.
+        val turn = Math.toDegrees(Drift.cellTurn)
+        val spotX = b.left + w * Shapes.SPOT_X
+        val spotY = b.top + h * Shapes.SPOT_Y
+        val furthest = hypot(spotX - b.left, b.bottom - spotY)
         val clear = reachOfCell * zoom * (1f + tilt) + edge.strokeWidth
         val rows = (reach * hypot(ux, uy) / whole).toInt() + 2
         val cols = (reach * hypot(vx, vy) / whole).toInt() + 2
@@ -141,12 +145,20 @@ class Honeycomb(
                 if (at[0] < b.left - clear || at[0] > b.right + clear || at[1] < b.top - clear || at[1] > b.bottom + clear) continue
                 canvas.save()
                 canvas.translate(x, y)
-                val side = if (depth) shades[k][Math.floorMod(i - firstI, span) * span + Math.floorMod(j - firstJ, span)] else 0f
+                // Each shape is lit from where it is now: its sides facing the spot are bright, and all of it dims further off.
+                val toLight = if (depth) Math.toDegrees(atan2(spotY - at[1], spotX - at[0]).toDouble()) else 0.0
+                val side = if (depth) sides[k][Math.floorMod(i - firstI, span) * span + Math.floorMod(j - firstJ, span)].shade(turn, toLight) +
+                    Shapes.SPOT_FALL * (0.5f - hypot(spotX - at[0], spotY - at[1]) / furthest) else 0f
                 val here = if (own || depth) palette(field.at((at[0] - b.exactCenterX()) / h, (at[1] - b.exactCenterY()) / h)) else 0
                 val glow = if (depth) Theme.glow(here) else 0
                 if (own) {
                     fill.color = if (side == 0f) here else Theme.blend(if (side > 0) glow else Color.BLACK, here, abs(side))
                     canvas.drawPath(paths[k], fill)
+                    if (depth) {
+                        // The fade inside a shape runs away from the light too, however the pattern is turned.
+                        aim.setRotate((toLight - turn + 127.0).toFloat(), mx, my)
+                        fades[k].shader.setLocalMatrix(aim)
+                    }
                     canvas.drawPath(paths[k], fades[k])
                 } else if (side != 0f) {
                     // The gradient shows through, only lighter or darker.
