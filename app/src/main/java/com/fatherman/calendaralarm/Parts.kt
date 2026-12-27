@@ -59,6 +59,19 @@ fun Ui.fold(
     }
 }
 
+/** A [fold] with only a title, less high while closed; [top] is the gap above it. */
+fun Ui.lowFold(title: String, open: MutableSet<String>, redraw: () -> Unit, top: Int = 12, build: Ui.() -> Unit) = card(top, slim = title !in open) {
+    foldHead(title, "", title in open) {
+        if (!open.remove(title)) open.add(title)
+        redraw()
+    }
+    if (title in open) build()
+    closeTab(box, title, title, title in open) {
+        open.remove(title)
+        redraw()
+    }
+}
+
 /** The same, inside another panel. */
 fun Ui.subfold(key: String, title: String, open: MutableSet<String>, redraw: () -> Unit, under: String = "", build: Ui.() -> Unit) = innerCard {
     foldHead(title, under, key in open) {

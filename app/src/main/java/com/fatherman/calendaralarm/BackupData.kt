@@ -14,6 +14,8 @@ object BackupData {
     val folders = listOf("sounds", "clips", "notice_sounds")
     /** The sound imported with builds 1-6. */
     const val OLD_SOUND = "custom_sound"
+    /** All of the Lucid tab, a file of its own kind. */
+    const val LUCID = "lucid.zip"
     private val texts = files.map { textOf(it) } + MANIFEST
 
     fun textOf(file: String) = "prefs/$file.json"
@@ -21,7 +23,7 @@ object BackupData {
 
     /** Only what a backup really holds, and nothing that could land outside its folder. */
     fun known(entry: String): Boolean {
-        if (isText(entry) || entry == OLD_SOUND) return true
+        if (isText(entry) || entry == OLD_SOUND || entry == LUCID) return true
         val name = entry.substringAfter('/', "")
         return entry.substringBefore('/') in folders && name.isNotBlank() && name != "." && name != ".." && name.length <= 200 &&
             name.none { it == '/' || it == '\\' || it < ' ' }

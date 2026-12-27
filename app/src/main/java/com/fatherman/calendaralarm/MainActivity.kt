@@ -17,6 +17,8 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import com.fatherman.lucidalarms.LucidTab
+import com.fatherman.lucidalarms.Reopen
 import java.io.File
 
 /** The app's frame: the tabs along the bottom and a gear for settings, each drawn by its own screen file. */
@@ -26,6 +28,7 @@ class MainActivity : Activity() {
         const val EXTRA_TAB = "tab"
         /** A settings panel to open. */
         const val EXTRA_PANEL = "panel"
+        const val LUCID = "Lucid"
         const val TONIGHT = "Tonight"
         const val ALARMS = "Alarms"
         const val CALENDAR = "Calendar"
@@ -188,6 +191,59 @@ class MainActivity : Activity() {
         setContentView(root)
         Fonts.keep(root)
         CalendarJobService.arm(this)
+        if (intent.action == LucidTab.ACTION) lucid().arrive(intent)
+        // A restore that is waiting for its page is finished at once, whatever tab shows.
+        else if (com.fatherman.lucidalarms.Backup.pending(this)) lucid()
+    }
+
+    // ---------- the Lucid tab ----------
+
+    private var lucidTab: LucidTab? = null
+
+    /** Made when it is first needed, then kept running until the app closes. */
+    private fun lucid(): LucidTab = lucidTab ?: LucidTab(this).also {
+        lucidTab = it
+        it.web.visibility = View.GONE
+        middle.addView(it.web, FrameLayout.LayoutParams(-1, -1))
+    }
+
+    /** Its page was closed by Android; a new one is made. */
+    fun lucidGone() {
+        lucidTab?.close()
+        lucidTab = null
+        if (!isDestroyed) window.decorView.post { if (!isDestroyed) around() }
+    }
+
+    /** A picture over the whole screen: the tabs and the warning step aside. */
+    fun lucidStage(on: Boolean) {
+        strip.visibility = if (on) View.GONE else View.VISIBLE
+        if (on) banner.visibility = View.GONE else {
+            Theme.bars(window)
+            renderBanner()
+        }
+        page.requestApplyInsets()
+    }
+
+    /** Puts the page in front on its own tab and hides it on the others. */
+    private fun aroundLucid() {
+        val on = tab == LUCID
+        val page = if (on) lucid() else lucidTab ?: return
+        val was = page.web.visibility == View.VISIBLE
+        page.web.visibility = if (on) View.VISIBLE else View.GONE
+        scroll.visibility = if (on) View.GONE else View.VISIBLE
+        if (was && !on) page.quiet()
+        // The keyboard must not cover what he types there.
+        @Suppress("DEPRECATION")
+        window.setSoftInputMode(if (on) android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE else android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_UNSPECIFIED)
+        if (!on && was) (getSystemService(INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager).hideSoftInputFromWindow(page.web.windowToken, 0)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (intent.action != LucidTab.ACTION) return
+        show(LUCID)
+        lucid().arrive(intent)
     }
 
     /** An empty page that scrolls. */
@@ -410,6 +466,9 @@ class MainActivity : Activity() {
     override fun onStart() {
         super.onStart()
         showing = true
+        LucidTab.visible = true
+        Reopen.shown()
+        com.fatherman.lucidalarms.SleepRecService.quiet(10000)
         finger = false
         val rang = android.content.IntentFilter(AlarmService.ACTION_UPDATE)
         rang.addAction(android.bluetooth.BluetoothAdapter.ACTION_STATE_CHANGED)
@@ -424,6 +483,11 @@ class MainActivity : Activity() {
     override fun onStop() {
         super.onStop()
         showing = false
+        LucidTab.visible = false
+        if (!isChangingConfigurations) {
+            lucidTab?.quiet()
+            Reopen.hidden(this)
+        }
         try {
             unregisterReceiver(changed)
         } catch (_: Throwable) {
@@ -440,7 +504,7 @@ class MainActivity : Activity() {
         front = true
         openedOther = false
         problems = Health.problems(this)
-        Update.check(this) { runOnUiThread { if (!isDestroyed) renderSoon() } }
+        Update.check(this) { runOnUiThread { if (!isDestroyed) { renderSoon(); lucidTab?.versionChanged() } } }
         // However he gets here, a ringing alarm comes first.
         if (AlarmEngine.ringing(this).isNotEmpty()) startActivity(Intent(this, AlarmActivity::class.java))
         render()
@@ -477,6 +541,7 @@ class MainActivity : Activity() {
         // The round button and the warning strip are only made once.
         styleAdd(add as ImageView)
         styleBanner()
+        lucidTab?.restyle()
         render()
     }
 
@@ -574,6 +639,7 @@ class MainActivity : Activity() {
             render()
             return
         }
+        if (tab == LUCID && lucid().back()) return
         when (tab) {
             SETTINGS -> show(before)
             TONIGHT -> show(ALARMS)
@@ -678,6 +744,7 @@ class MainActivity : Activity() {
         renderBanner()
         add.visibility = if (tab == ALARMS && !picking) View.VISIBLE else View.GONE
         refreshActions()
+        aroundLucid()
         renderTabs()
         Fonts.dress(page)
     }
@@ -717,6 +784,8 @@ class MainActivity : Activity() {
 
     /** Fills [into] with the screen called [name]. */
     private fun draw(name: String, into: LinearLayout) {
+        // The Lucid tab is a page of its own over this one.
+        if (name == LUCID) return
         // Room below only where the round button would cover the last row.
         into.setPadding(into.paddingLeft, into.paddingTop, into.paddingRight, into.paddingLeft * if (name == ALARMS) 7 else 1)
         val ui = Ui(this, into, Theme.page)
@@ -736,7 +805,7 @@ class MainActivity : Activity() {
         tabs.removeAllViews()
         val bar = Ui(this, tabs, Theme.surface)
         val items = listOf(
-            ALARMS to R.drawable.ic_tab_alarm, CALENDAR to R.drawable.ic_tab_calendar,
+            LUCID to R.drawable.ic_tab_lucid, ALARMS to R.drawable.ic_tab_alarm, CALENDAR to R.drawable.ic_tab_calendar,
             TIMER to R.drawable.ic_tab_timer, STOPWATCH to R.drawable.ic_tab_stopwatch
         )
         // See-through, so the moving background shows between the tabs.
@@ -744,7 +813,7 @@ class MainActivity : Activity() {
         val rim = bar.dp(4) + (bar.dp(3) * Theme.thickBorder).toInt()
         strip.setPadding(rim, rim - bar.dp(2), rim, rim - bar.dp(2))
         val margin = (16 * resources.displayMetrics.density).toInt() / 2
-        val width = (resources.displayMetrics.widthPixels - 2 * margin - 2 * rim) / minOf(items.size, 4)
+        val width = (resources.displayMetrics.widthPixels - 2 * margin - 2 * rim) / items.size
         // Tonight is opened from the alarm list, so that tab stays lit on it.
         val lit = if (tab == TONIGHT) ALARMS else tab
         for ((name, picture) in items) {
@@ -849,6 +918,10 @@ class MainActivity : Activity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         @Suppress("DEPRECATION")
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode >= 4000) {
+            lucid().result(requestCode, resultCode, data)
+            return
+        }
         if (resultCode != RESULT_OK || data == null) return
         // Several come as a list, a single one mostly by itself.
         val list = data.clipData
@@ -858,7 +931,7 @@ class MainActivity : Activity() {
             val then = onSound
             if (then != null) then(key) else render()
         }
-        if (requestCode == REQ_SAVE_ALL) Backup.save(this, files[0])
+        if (requestCode == REQ_SAVE_ALL) withLucid { Backup.save(this, files[0], it) }
         if (requestCode == REQ_LOAD_ALL) Backup.open(this, files[0])
         if (requestCode == REQ_CLIP) importAll(files, "Adding", this::readClip) { m ->
             if (m.clip!!.to >= Clips.MAX_SECONDS * 1000) toast("Added the first 5 minutes of " + m.name)
@@ -866,6 +939,9 @@ class MainActivity : Activity() {
             if (then != null) then(m) else render()
         }
     }
+
+    /** Has the Lucid page gather its part of the backup first; [then] hears whether that worked. */
+    fun withLucid(then: (Boolean) -> Unit) = lucid().collect(then)
 
     /** What to do with the next file for "Play after dismiss". */
     private var onClip: ((Music) -> Unit)? = null
@@ -1000,6 +1076,8 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        lucidTab?.close()
+        lucidTab = null
         page.removeCallbacks(later)
         window.decorView.removeCallbacks(noteGone)
         closeNote()

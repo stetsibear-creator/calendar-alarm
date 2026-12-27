@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
+import com.fatherman.lucidalarms.Backup as LucidBackup
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.BufferedInputStream
@@ -36,6 +37,7 @@ object Backup {
     /** Storage that stays free whatever a file holds. */
     private const val SPARE = 100_000_000L
     private val parts = BackupData.folders + BackupData.OLD_SOUND
+    private const val LUCID_TMP = "lucid_backup.tmp"
 
     /** Something to tell him; everything else that goes wrong only says that the file can't be read. */
     class Refused(words: String) : Exception(words)
@@ -69,13 +71,13 @@ object Backup {
     }
 
     /** The number of alarms in it. */
-    internal fun write(ctx: Context, out: OutputStream) {
+    internal fun write(ctx: Context, out: OutputStream, lucid: File? = null) {
         val texts = AlarmEngine.alone { texts(ctx, false) }
         val dir = root(ctx)
         val sounds = BackupData.folders.flatMap { folder ->
             File(dir, folder).listFiles().orEmpty().filter { it.isFile && it.length() > 0 && !it.name.endsWith(".part") }.map { "$folder/${it.name}" to it }
         } + listOf(BackupData.OLD_SOUND to File(dir, BackupData.OLD_SOUND)).filter { it.second.length() > 0 }
-        val files = sounds.filter { BackupData.known(it.first) }
+        val files = sounds.filter { BackupData.known(it.first) } + listOfNotNull(lucid?.let { BackupData.LUCID to it })
         ZipOutputStream(BufferedOutputStream(out)).use { z ->
             // Sounds hardly get any smaller.
             z.setLevel(Deflater.BEST_SPEED)
@@ -285,10 +287,19 @@ object Backup {
         }.start()
     }
 
-    fun save(app: MainActivity, to: Uri) {
+    /** [gathered]: the Lucid tab has put its data together. */
+    fun save(app: MainActivity, to: Uri, gathered: Boolean) {
         app.toast("Saving...")
         work(app, "Not saved") {
-            write(app, app.contentResolver.openOutputStream(to, "wt") ?: throw IOException("No file"))
+            if (!gathered) throw Refused("Not saved: the Lucid tab did not answer")
+            val lucid = File(root(app), LUCID_TMP)
+            try {
+                LucidBackup.pack(app, lucid)
+                write(app, app.contentResolver.openOutputStream(to, "wt") ?: throw IOException("No file"), lucid)
+            } finally {
+                lucid.delete()
+                LucidBackup.outDir(app).deleteRecursively()
+            }
             AlarmLog.add(app, "BACKUP: saved to a file")
             return@work { app.toast(if (app.prefs.goveeKey.isEmpty()) "Saved" else "Saved, without the Govee key") }
         }
@@ -308,16 +319,43 @@ object Backup {
         var chosen = false
         Ui(app, android.widget.LinearLayout(app)).sheet("Restore the backup from " + ClockFormat("MMM d, yyyy, h:mm a").format(Date(held.date)) + "?") { d, _ ->
             text("It holds " + many(held.alarms, "alarm") + " and " + many(held.sounds, "imported sound"), Theme.text, 16f)
-            text("Everything now in Clock is replaced", Theme.bad, 16f, true)
+            text("Everything now in Clock is replaced" + if (File(root(app), "$NEW/${BackupData.LUCID}").exists()) ", the Lucid tab too" else "", Theme.bad, 16f, true)
             pictureRow(Choice(0, "Cancel") { d.dismiss() }, Choice(0, "Restore", main = true) {
                 chosen = true
                 d.dismiss()
-                change(app, "RESTORED the backup from " + SimpleDateFormat("MMM d, yyyy", Locale.US).format(Date(held.date)), "Restored") { restore(app) }
+                val log = "RESTORED the backup from " + SimpleDateFormat("MMM d, yyyy", Locale.US).format(Date(held.date))
+                val lucid = File(root(app), "$NEW/${BackupData.LUCID}")
+                if (!lucid.exists()) change(app, log, "Restored") { restore(app) }
+                else if (LucidBackup.busy()) app.toast("End the sleep session in the Lucid tab first")
+                // What the tab holds now is kept first, for Undo.
+                else app.withLucid { ok -> change(app, log, "Restored") {
+                    if (!ok) throw Refused("Nothing was changed: the Lucid tab did not answer")
+                    LucidBackup.keepUndo(app)
+                    LucidBackup.prepare(app, lucid, "restore")
+                    try {
+                        restore(app)
+                    } catch (t: Throwable) {
+                        LucidBackup.marker(app).delete()
+                        throw t
+                    }
+                } }
             }, high = 56)
         }.setOnDismissListener { if (!chosen && !busy) File(root(app), NEW).deleteRecursively() }
     }
 
-    fun undoRestore(app: MainActivity) = change(app, "UNDONE: restoring the backup", "Everything is as before") { undo(app) }
+    fun undoRestore(app: MainActivity) {
+        val lucid = LucidBackup.undo(app)
+        if (lucid.exists() && LucidBackup.busy()) return app.toast("End the sleep session in the Lucid tab first")
+        change(app, "UNDONE: restoring the backup", "Everything is as before") {
+            if (lucid.exists()) LucidBackup.prepare(app, lucid, "undo")
+            try {
+                undo(app)
+            } catch (t: Throwable) {
+                LucidBackup.marker(app).delete()
+                throw t
+            }
+        }
+    }
 
     private fun change(app: MainActivity, log: String, done: String, swap: () -> Unit) {
         Testing.stop(app)

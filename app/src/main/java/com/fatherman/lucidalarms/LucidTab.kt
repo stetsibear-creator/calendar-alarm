@@ -1,0 +1,209 @@
+package com.fatherman.lucidalarms
+
+import android.annotation.SuppressLint
+import android.app.Activity.RESULT_OK
+import android.content.Context
+import android.content.Intent
+import android.graphics.Color
+import android.net.Uri
+import android.webkit.ValueCallback
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import android.webkit.WebSettings
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import androidx.webkit.WebViewAssetLoader
+import com.fatherman.calendaralarm.Look
+import com.fatherman.calendaralarm.MainActivity
+import org.json.JSONObject
+
+/** What was the Lucid Alarms app: its page, kept running behind Clock's other tabs once it was opened. */
+@SuppressLint("SetJavaScriptEnabled")
+class LucidTab(val act: MainActivity) {
+    companion object {
+        @Volatile var visible = false
+        /** Its own action, so it is never mixed up with Clock's own ways in. */
+        const val ACTION = "com.fatherman.lucidalarms.OPEN"
+        private const val HOME = "https://appassets.androidplatform.net/assets/lucid/index.html"
+        private const val RESTORE = "https://appassets.androidplatform.net/assets/lucid/restore.html"
+        private const val CHOOSER = 4101
+
+        fun intent(c: Context): Intent = Intent(c, MainActivity::class.java).setAction(ACTION)
+            .putExtra(MainActivity.EXTRA_TAB, MainActivity.LUCID).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
+    }
+
+    private var chooser: ValueCallback<Array<Uri>>? = null
+    private var pageReady = false
+    private var wantNotes = false
+    private var dropHistory = false
+    @Volatile var look = Look.json(act)
+        private set
+    val web = WebView(act)
+
+    init {
+        val loader = WebViewAssetLoader.Builder()
+            .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(act))
+            .build()
+        web.settings.apply {
+            javaScriptEnabled = true
+            domStorageEnabled = true
+            mediaPlaybackRequiresUserGesture = false
+            allowFileAccess = false
+            cacheMode = WebSettings.LOAD_DEFAULT
+        }
+        // Clock's moving background shows between the cards.
+        web.setBackgroundColor(Color.TRANSPARENT)
+        web.webViewClient = object : WebViewClient() {
+            override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
+                loader.shouldInterceptRequest(request.url)
+
+            override fun onPageFinished(view: WebView, url: String) {
+                if (!url.contains("index.html")) return
+                pageReady = true
+                if (dropHistory) { dropHistory = false; view.clearHistory() }
+                if (wantNotes) { wantNotes = false; view.postDelayed({ openNotes() }, 1200) }
+                if (onCollected != null) view.postDelayed({ gather() }, 1500)
+            }
+
+            // Android took the page's memory back: without this the whole app would close.
+            override fun onRenderProcessGone(view: WebView, detail: android.webkit.RenderProcessGoneDetail): Boolean {
+                pageReady = false
+                collected(false)
+                act.lucidGone()
+                return true
+            }
+        }
+        // Without this, tapping a file input in the page does nothing.
+        web.webChromeClient = object : WebChromeClient() {
+            override fun onShowFileChooser(view: WebView, callback: ValueCallback<Array<Uri>>, params: FileChooserParams): Boolean {
+                chooser?.onReceiveValue(null)
+                chooser = callback
+                return try {
+                    val vid = params.acceptTypes.any { it.contains("video") }
+                    val img = params.acceptTypes.any { it.contains("image") }
+                    val aud = params.acceptTypes.any { it.contains("audio") }
+                    val intent = Intent(Intent.ACTION_GET_CONTENT).apply {
+                        addCategory(Intent.CATEGORY_OPENABLE)
+                        if (vid && !aud) type = "video/*" else if (vid) { type = "*/*"; putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("audio/*", "video/*")) } else type = if (img) "image/*" else "audio/*"
+                        putExtra(Intent.EXTRA_ALLOW_MULTIPLE, params.mode == FileChooserParams.MODE_OPEN_MULTIPLE)
+                    }
+                    Reopen.grace()
+                    @Suppress("DEPRECATION")
+                    act.startActivityForResult(Intent.createChooser(intent, if (vid && !aud) "Choose a video" else if (vid) "Choose audio or video" else if (img) "Choose a picture" else "Choose audio"), CHOOSER)
+                    true
+                } catch (e: Exception) {
+                    chooser = null
+                    callback.onReceiveValue(null)
+                    false
+                }
+            }
+        }
+        web.addJavascriptInterface(NativeBridge(this), "LucidNative")
+        web.addJavascriptInterface(BackupBridge(this), "LucidBackup")
+        web.loadUrl(if (Backup.pending(act)) RESTORE else HOME)
+    }
+
+    private fun js(code: String) = try { web.evaluateJavascript(code, null) } catch (e: Exception) { }
+
+    /** Clock's Appearance settings changed. */
+    fun restyle() {
+        look = Look.json(act)
+        js("window.clockLook&&window.clockLook()")
+    }
+
+    fun versionChanged() = js("window.permRepaint&&window.permRepaint()")
+
+    /** Tests started by hand end when he leaves the tab or the app; a night goes on. */
+    fun quiet() = js("window.lucidQuiet&&window.lucidQuiet()")
+
+    /** The cue training picture takes the whole screen, sideways. */
+    fun stage(on: Boolean) = act.lucidStage(on)
+
+    /** The notes reminder opens Notes; "Turn off alarm" of the WBTB notification stops the ringing. */
+    fun arrive(i: Intent) {
+        if (i.getBooleanExtra("notes", false)) {
+            i.removeExtra("notes")
+            if (pageReady) openNotes() else wantNotes = true
+        }
+        if (i.getBooleanExtra("turnoff", false)) {
+            i.removeExtra("turnoff")
+            if (AlarmService.ringing) try {
+                act.startService(Intent(act, AlarmService::class.java).setAction(AlarmService.ACTION_STOP).putExtra("how", "turnoff"))
+            } catch (e: Exception) { }
+        }
+    }
+
+    private fun openNotes() = js("window.lucidOpenNotes&&window.lucidOpenNotes()")
+
+    /** True if the page itself had somewhere to go back to. */
+    fun back(): Boolean {
+        if (Backup.pending(act)) return true
+        if (!web.canGoBack()) return false
+        web.goBack()
+        return true
+    }
+
+    // ---- files ----
+
+    fun pickFile(i: Intent, code: Int) = act.runOnUiThread {
+        Reopen.grace()
+        @Suppress("DEPRECATION")
+        try { act.startActivityForResult(i, code) } catch (e: Exception) { tell("picked", JSONObject().put("ok", false)) }
+    }
+
+    fun tell(what: String, r: JSONObject) = act.runOnUiThread { js("window.lucidBk&&window.lucidBk('$what',$r)") }
+
+    fun openRestore() = act.runOnUiThread { pageReady = false; web.loadUrl(RESTORE) }
+
+    fun restoreDone() = act.runOnUiThread { dropHistory = true }
+
+    /** True if the answer was for this tab. */
+    fun result(requestCode: Int, resultCode: Int, data: Intent?): Boolean {
+        if (requestCode == CHOOSER) {
+            var result: Array<Uri>? = null
+            if (resultCode == RESULT_OK && data != null) {
+                val clip = data.clipData
+                result = if (clip != null) Array(clip.itemCount) { clip.getItemAt(it).uri } else data.data?.let { arrayOf(it) }
+            }
+            chooser?.onReceiveValue(result)
+            chooser = null
+            return true
+        }
+        if (requestCode != Backup.OPEN) return false
+        val uri = if (resultCode == RESULT_OK) data?.data else null
+        if (uri == null) tell("picked", JSONObject().put("cancel", true))
+        else Thread { tell("picked", Backup.open(act, uri)) }.start()
+        return true
+    }
+
+    // ---- the page's part of Clock's backup ----
+
+    private var onCollected: ((Boolean) -> Unit)? = null
+    private val late = Runnable { collected(false) }
+
+    /** Gathers everything the page keeps, then says whether that worked. */
+    fun collect(then: (Boolean) -> Unit) {
+        if (onCollected != null) return then(false)
+        onCollected = then
+        web.postDelayed(late, 120_000L)
+        if (pageReady) gather()
+    }
+
+    private fun gather() = js("window.lucidCollect?window.lucidCollect():LucidBackup.collected(false)")
+
+    fun collected(ok: Boolean) = act.runOnUiThread {
+        web.removeCallbacks(late)
+        val then = onCollected
+        onCollected = null
+        then?.invoke(ok)
+    }
+
+    fun close() {
+        chooser?.onReceiveValue(null)
+        chooser = null
+        web.removeCallbacks(late)
+        (web.parent as? android.view.ViewGroup)?.removeView(web)
+        web.destroy()
+    }
+}

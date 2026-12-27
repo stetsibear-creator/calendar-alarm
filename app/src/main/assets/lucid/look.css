@@ -1,0 +1,47 @@
+/* Clock's Appearance settings on this page. look.js sets the values; html.ck is there once Clock's look is known. */
+html.ck,html.ck body{background:transparent}
+html.ck body{font-family:var(--ck-font,inherit);font-weight:var(--w4)}
+html.ck main>h1,html.ck #hdRow h1{align-self:center;background:var(--ck-plate);border-radius:12px;padding:0 14px 3px}
+html.ck #verLine:not(.hidden){align-self:center;background:var(--ck-plate);border-radius:8px;padding:1px 8px;opacity:1}
+html.ck main>p,html.ck #setup>p,html.ck #running>p{background:var(--ck-plate);border-radius:10px;padding:4px 10px}
+html.ck #hdRow{justify-content:center!important}
+html.ck .card{border:var(--ck-thin) solid var(--ck-line);padding:calc(18px - var(--ck-thin))}
+html.ck #howCard{padding:calc(12px - var(--ck-thin)) calc(16px - var(--ck-thin))}
+html.ck #alarmsCard{border:var(--ck-thick) solid var(--ck-line2);padding:calc(22px - var(--ck-thick));box-shadow:none}
+/* buttons */
+html.ck button:not(.star):not(.lnk){border:var(--ck-fine) solid var(--ck-line3)}
+html.ck button.ghost,html.ck .nbBtn:not([aria-pressed=true]),html.ck .chip:not([aria-pressed=true]),html.ck .seg button:not([aria-pressed=true]){background-color:var(--ck-btn);color:var(--ck-btnT)}
+html.ck .chip[aria-pressed=true]{color:var(--ink)}
+html.ck button.cueOnlyBtn{background-image:none;background-color:var(--accent);box-shadow:none}
+html.ck .awakeBtn{box-shadow:none}
+html.ck #cuePractice{color:#fff}
+/* what is typed in */
+html.ck input[type=number],html.ck input[type=time],html.ck input[type=text],html.ck input:not([type]),html.ck textarea,html.ck select{border-color:var(--ck-line3);border-width:var(--ck-fine);background-color:var(--ck-field)!important;color:var(--ck-fieldT)}
+html.ck select option{background-color:var(--surface)!important;color:var(--text)!important}
+html.ck input[type=time]{color-scheme:var(--ck-fieldS)}
+html.ck .seg{background:var(--ck-inside)}
+/* rows and opening titles inside a card */
+html.ck .snd,html.ck .loRow,html.ck .techRow,html.ck .nitem,html.ck .recbox,html.ck .qPanel,html.ck .cueSlot,html.ck .dcQr,html.ck .ckset,html.ck .cueRow,html.ck .cueMix,html.ck .qPin,html.ck #hnBox>summary,html.ck #loBox>summary,html.ck #running details:not(.src):not(.why)>summary,html.ck details details:not(.src):not(.why):not(.nts)>summary{border-width:var(--ck-fine)}
+html.ck #hnBox>summary,html.ck #loBox>summary,html.ck #running details:not(.src):not(.why):not(.nts)>summary,html.ck details details:not(.src):not(.why):not(.nts)>summary{border-color:var(--ck-line3);background-color:var(--ck-btn);color:var(--ck-btnT)}
+html.ck #queue{border-color:var(--ck-line)}
+/* the shapes, once the phone's browser can draw them */
+html.ckp .card,html.ckp button:not(.star):not(.lnk),html.ckp .chip,
+html.ckp #hnBox>summary,html.ckp #loBox>summary,html.ckp #running details:not(.src):not(.why):not(.nts)>summary,html.ckp details details:not(.src):not(.why):not(.nts):not(#secDrHow):not(#secCtHow)>summary,
+html.ckp input[type=number],html.ckp input[type=time],html.ckp input[type=text],html.ckp input:not([type]),html.ckp textarea,html.ckp select,
+html.ckp .snd,html.ckp .loRow,html.ckp .techRow,html.ckp .nitem,html.ckp .recbox,html.ckp .qPanel,html.ckp .cueSlot,html.ckp .dcQr,html.ckp #queue,html.ckp .ckset,html.ckp .cueRow,html.ckp .cueMix,html.ckp .qPin,html.ckp #bkAsk,html.ckp #extAsk .box{
+  background-image:paint(clock),none!important;background-origin:border-box!important;background-size:auto!important;background-position:0 0!important;background-repeat:no-repeat!important;background-clip:border-box,content-box!important;
+  border-image:linear-gradient(transparent,transparent) 1!important;border-radius:0!important;--ck-style:cut;--ck-cut:12}
+html.ckp .card{--ck-cut:22}
+html.ckp button:not(.star):not(.lnk),html.ckp .chip{--ck-style:pointed}
+html.ckp button.stepB{--ck-room:9;padding-left:4px;padding-right:4px;background-clip:border-box,text!important}
+html.ckp input,html.ckp select,html.ckp textarea{--ck-cut:8}
+html.ck .stripBtn::before{top:14px}
+/* words that touched or ran out in wide or large fonts */
+html.ck .acts{flex-wrap:wrap;gap:2px 12px}
+html.ck .acts .lnk{flex:none;white-space:nowrap}
+html.ck #lagRow>span:first-child,html.ck #relagRow>span:first-child{white-space:normal;flex:1 1 auto;min-width:0;line-height:1.25}
+html.ck textarea{font-family:inherit}
+html.ckp .cueRow,html.ckp .ckset{background-clip:border-box,text!important}
+/* a running night: words lie on the page itself, so the moving background steps back */
+html.ck #editGrp{background:var(--surface);color:var(--text);border:var(--ck-thin) solid var(--ck-line)}
+html.ck body:has(#running:not(.hidden)){background:color-mix(in srgb,var(--bg) 88%,transparent)}

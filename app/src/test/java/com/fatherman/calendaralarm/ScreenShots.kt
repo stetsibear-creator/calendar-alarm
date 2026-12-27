@@ -72,6 +72,32 @@ class ScreenShots {
         org.junit.Assert.assertEquals("fast", alarm.given(notice, true, false, false).strobe)
     }
 
+    /** Five tabs with Lucid first; the app opens on Alarms; Alarm log and Backup are small and by themselves; Lucid's look follows Clock's. */
+    @Test
+    @Config(sdk = [34], qualifiers = "w384dp-h832dp-xhdpi")
+    fun lucidTab() {
+        val c = Robolectric.buildActivity(MainActivity::class.java).setup()
+        val app = c.get()
+        fun root() = app.window.decorView
+        org.junit.Assert.assertNotNull(find(root()) { it.text.toString() == "Lucid" })
+        org.junit.Assert.assertNotNull(described(root(), "Add alarm"))
+        save(root(), "lt_alarms", 1664)
+        app.show(MainActivity.SETTINGS)
+        save(root(), "lt_settings", 2400)
+        val look = org.json.JSONObject(Look.json(app))
+        org.junit.Assert.assertEquals(String.format("#%06x", Theme.surface and 0xFFFFFF), look.getString("surface"))
+        app.show(MainActivity.LUCID)
+        save(root(), "lt_lucid", 1664)
+        c.newIntent(com.fatherman.lucidalarms.LucidTab.intent(app).putExtra("notes", true))
+        app.show(MainActivity.ALARMS)
+        org.junit.Assert.assertNotNull(described(root(), "Add alarm"))
+        // What the Lucid tab keeps travels in the same file.
+        val part = java.io.File(app.cacheDir, "l.zip").also { it.writeText("lucid") }
+        val file = java.io.ByteArrayOutputStream().also { Backup.write(app, it, part) }.toByteArray()
+        Backup.read(app, file.inputStream())
+        org.junit.Assert.assertEquals("lucid", java.io.File(Storage.ctx(app).filesDir, "backup_new/" + BackupData.LUCID).readText())
+    }
+
     /** One tick list for folder and notification; "What will be set" starts closed; no notification is offered to start from. */
     @Test
     @Config(sdk = [34], qualifiers = "w384dp-h832dp-xhdpi")

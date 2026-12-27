@@ -83,11 +83,12 @@ class SettingsScreen(private val app: MainActivity) {
         ui.fold(COLORS, COLORS, under, app.open, app::render) {
             appearance(app) { icons(this) }
         }
-        backup(ui)
+        // A little group of their own.
         log(ui)
+        backup(ui)
     }
 
-    private fun backup(ui: Ui) = ui.section(BACKUP, app.open, app::render) {
+    private fun backup(ui: Ui) = ui.lowFold(BACKUP, app.open, app::render) {
         button("Save to a file") { app.pickBackup(true) }
         button("Restore from a file") { app.pickBackup(false) }
         if (Backup.canUndo(app)) twice(button("Undo restore") {}, "Undo it?") { Backup.undoRestore(app) }
@@ -167,7 +168,7 @@ class SettingsScreen(private val app: MainActivity) {
     }
 
     /** By day, and inside a day by the set of alarms. */
-    private fun log(ui: Ui) = ui.section(LOG, app.open, app::render) {
+    private fun log(ui: Ui) = ui.lowFold(LOG, app.open, app::render, top = 32) {
         val lines = AlarmLog.read(app, 300).map { AlarmLog.parse(it) }
         if (lines.isEmpty()) note("Nothing yet")
         for ((day, ofDay) in lines.groupBy { it.day }) {
