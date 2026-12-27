@@ -50,6 +50,8 @@ object Reopen {
     private fun canPop(c: Context): Boolean {
         if (System.currentTimeMillis() < graceUntil) return false
         if (AlarmService.ringing) return false
+        // Nor over one of Clock's own alarms.
+        if (com.fatherman.calendaralarm.AlarmEngine.ringing(c).isNotEmpty()) return false
         try {
             val pm = c.getSystemService(Context.POWER_SERVICE) as PowerManager
             if (!pm.isInteractive) return false

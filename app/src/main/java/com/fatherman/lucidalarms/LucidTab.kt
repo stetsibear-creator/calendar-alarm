@@ -58,6 +58,8 @@ class LucidTab(val act: MainActivity) {
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
                 loader.shouldInterceptRequest(request.url)
 
+            override fun onPageCommitVisible(view: WebView, url: String) = act.lucidReady()
+
             override fun onPageFinished(view: WebView, url: String) {
                 if (!url.contains("index.html")) return
                 pageReady = true

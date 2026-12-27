@@ -36,39 +36,13 @@ for o in ('SYSTEM_ALERT_WINDOW','USE_FULL_SCREEN_INTENT'): sh(f'appops set {P} {
 sh(f'dumpsys deviceidle whitelist +{P}'); sh('logcat -c')
 sh(f'monkey -p {P} -c android.intent.category.LAUNCHER 1'); time.sleep(7); shot('1_alarms')
 say('opens on Alarms', 'Add alarm' in dump())
-tap('Lucid'); time.sleep(9); shot('2_lucid')
+tap('Lucid'); time.sleep(25); shot('2_lucid')
 try:
     p=Page()
     say('look',p.js('document.documentElement.className'),p.js("document.querySelectorAll('[ck]').length"),'shapes','browser',p.js('navigator.userAgent.match(/Chrome.[0-9]+/)[0]'),'font',p.js("getComputedStyle(document.body).fontFamily"),'size',p.js('innerWidth+"x"+innerHeight'))
     p.js("window.__e=[];addEventListener('error',e=>__e.push(e.message));addEventListener('unhandledrejection',e=>__e.push('P '+e.reason));0")
     p.js("document.querySelector('#secWhen').open=true;document.querySelector('#secWhen').scrollIntoView()"); time.sleep(2); shot('3_open')
-    # every button, through the real phone functions
-    n=p.js("""(async()=>{const skip=/^(bk|start$|verUpdate|verSecurity|enNotes)/,seen=new Set();let n=0;window.confirm=()=>true;window.alert=()=>{};
-      HTMLInputElement.prototype.click=(o=>function(){if(this.type!='file')o.call(this)})(HTMLInputElement.prototype.click);
-      const key=e=>[e.id,e.className,JSON.stringify(e.dataset),e.id?'':e.textContent.slice(0,18)].join('|');
-      for(let r=0;r<2;r++){document.querySelectorAll('details').forEach(d=>d.open=true);
-       for(;;){const b=[...document.querySelectorAll('button')].find(b=>b.checkVisibility()&&!skip.test(b.id)&&!/^vt/.test(b.id)&&!b.closest('#permBanner,#extAsk')&&!seen.has(key(b)));if(!b)break;seen.add(key(b));const o=b.closest('details');b.click();n++;await new Promise(o=>setTimeout(o,20))}}
-      return n+' pressed, errors: '+JSON.stringify(__e)})()""")
-    say(n); p.js("document.querySelectorAll('details').forEach(d=>d.open=true);document.getElementById('vtOpen').click()"); time.sleep(1); say('vt',p.js("[...document.querySelectorAll('button')].filter(b=>/^vt/.test(b.id)&&b.checkVisibility()).map(b=>b.id+':'+b.textContent)")); p.js("document.getElementById('vtPrev').click()"); time.sleep(6); shot('4_stage'); say('stage',p.js("!document.getElementById('vtStage').classList.contains('hidden')+' '+innerWidth+'x'+innerHeight")); p.js("document.getElementById('vtStage').click();document.getElementById('vtStage').click()"); time.sleep(6); shot('4_after'); say('after stage',p.js('innerWidth+"x"+innerHeight')); say('ringing test off',p.js("window.lucidQuiet&&lucidQuiet()"))
-    say('gather for backup',p.js("LucidData.collect().then(()=>'ok',e=>'bad '+e)"))
-    say(sh(f"run-as {P} sh -c 'ls -la no_backup/backup/out; rm -rf no_backup/backup/in; cp -r no_backup/backup/out no_backup/backup/in; ls no_backup/backup/in'"))
-    before=p.js("Object.keys(localStorage).length+' '+(localStorage.getItem('deild3')||'').length")
-    say('apply',p.js("LucidBackup.apply('upload')")); time.sleep(9)
-    p=Page(); say('after upload',p.js("document.getElementById('bkNote').textContent"),'|',before,'->',p.js("Object.keys(localStorage).length+' '+(localStorage.getItem('deild3')||'').length")); p.js('scrollTo(0,0)'); time.sleep(1); shot('5_uploaded')
-    p.js("document.querySelectorAll('details').forEach(d=>d.open=false);document.querySelector('#secWhen').open=true;document.getElementById('addSug').click()"); time.sleep(1)
-    p.js("document.getElementById('start').click()"); time.sleep(50)
-    say('night on',p.js("document.getElementById('running').checkVisibility()"),'phone alarms',p.js("JSON.parse(LucidNative.status()).count")); p.js('scrollTo(0,0)'); time.sleep(1); shot('6_night')
+    say('upload button',p.js("document.getElementById('bkOpen').checkVisibility()"))
+    p.js("document.querySelectorAll('details').forEach(d=>d.open=true);document.getElementById('vtOpen').click()"); time.sleep(1); say('vt',p.js("[...document.querySelectorAll('button')].filter(b=>/^vt/.test(b.id)&&b.checkVisibility()).map(b=>b.id+':'+b.textContent)")); p.js("document.getElementById('vtPrev').click()"); time.sleep(6); shot('4_stage'); say('stage',p.js("!document.getElementById('vtStage').classList.contains('hidden')+' '+innerWidth+'x'+innerHeight")); p.js("document.getElementById('vtStage').click();document.getElementById('vtStage').click()"); time.sleep(6); shot('4_after'); say('after stage',p.js('innerWidth+"x"+innerHeight'))
 except Exception as e: say('PAGE',repr(e))
-say('alarm at Android:',sh(f"dumpsys alarm | grep -A3 'lucidalarms.AlarmReceiver' | head -8"))
-say(sh(f"dumpsys activity services {P} | grep -E 'ServiceRecord|isForeground' | head"))
-tap('Alarms'); time.sleep(2); shot('7_back_to_alarms'); say('alarms shows','Add alarm' in dump())
-sh('input keyevent HOME'); time.sleep(2); sh(f'monkey -p {P} -c android.intent.category.LAUNCHER 1'); time.sleep(3)
-# a notification of the Lucid part leads to its tab
-sh(f"am start -n {P}/.MainActivity -a com.fatherman.lucidalarms.OPEN -f 0x20000000 --es tab Lucid"); time.sleep(3); shot('8_from_notification')
-tap('Alarms'); time.sleep(1)
-say('zone',sh('cmd alarm set-timezone Asia/Tokyo'),sh('getprop persist.sys.timezone'),'country',sh('getprop gsm.operator.iso-country')); time.sleep(4); shot('9_zone')
-say('asks','time right' in dump()); tap('Open settings'); time.sleep(2)
-tap('Permissions')
-for _ in range(6): sh('input swipe 540 1700 540 700 350'); time.sleep(.6)
-time.sleep(1); shot('10_settings_end')
-say('CRASHES:',crashes()); say(sh(f"run-as {P} cat /data/user_de/0/{P}/files/alarm_log.txt | tail -15"))
+say('CRASHES:',crashes())

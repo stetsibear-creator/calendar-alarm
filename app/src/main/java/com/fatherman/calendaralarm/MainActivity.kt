@@ -235,6 +235,7 @@ class MainActivity : Activity() {
     fun lucidStage(on: Boolean) {
         staged = on
         strip.visibility = if (on) View.GONE else View.VISIBLE
+        page.background = if (on) android.graphics.drawable.ColorDrawable(Color.BLACK) else Theme.background(resources.displayMetrics.density)
         if (on) banner.visibility = View.GONE else {
             Theme.bars(window)
             renderBanner()
