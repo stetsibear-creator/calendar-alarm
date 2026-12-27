@@ -109,6 +109,18 @@ class FolderTest {
         assertEquals("Get up", rung.label)
     }
 
+    @Test fun aFinishedNightStaysOneHour() {
+        val hour = AlarmLogic.NIGHT_STAYS
+        val night = listOf(plan("a", now - 2 * hour, on = false), plan("b", now - hour, on = false))
+        // Turned off ten minutes after its time: the hour counts from then.
+        val done = mapOf(night[1].id to now - hour + 600_000)
+        assertEquals(emptySet<String>(), AlarmLogic.goneNights(night, done, now))
+        assertEquals(now + 600_000, AlarmLogic.nextGone(night, done, now))
+        assertEquals(setOf("plan:x"), AlarmLogic.goneNights(night, done, now + 600_000))
+        assertEquals(setOf("plan:x"), AlarmLogic.goneNights(night, emptyMap(), now))
+        assertEquals(null, AlarmLogic.nextGone(night + plan("c", now + 9), done, now))
+    }
+
     private val folders = listOf(Folder("f", "F"), Folder("g", "G"))
 
     @Test fun alarmPickedAloneAndThroughItsFolderCountsOnce() {

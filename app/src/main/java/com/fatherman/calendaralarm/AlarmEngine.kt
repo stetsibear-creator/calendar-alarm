@@ -430,7 +430,7 @@ object AlarmEngine {
             val now = System.currentTimeMillis()
             followTimeZone(ctx, s)
             val all = s.load()
-            val finished = AlarmLogic.finishedNights(all, now)
+            val finished = AlarmLogic.goneNights(all, s.doneTimes(), now)
             val (stale, rest) = all.partition { it.source == Alarm.SOURCE_PLAN && it.group in finished }
             val live = UpCheck.ask(rest, now)
             asked = if (live == rest) emptyList() else UpCheck.asked(live)
@@ -467,6 +467,11 @@ object AlarmEngine {
 
             val guard = AlarmLogic.guardTime(keep, now)
             if (guard != null) clock(ctx, guard, guardPending(ctx)) else am(ctx).cancel(guardPending(ctx))
+
+            // Only to tidy the list, so it neither wakes the phone nor shows as an alarm.
+            val gone = AlarmLogic.nextGone(keep, s.doneTimes(), now)
+            val gonePending = PendingIntent.getBroadcast(ctx, 11, Intent(ctx, GuardReceiver::class.java), UPDATE)
+            if (gone != null) am(ctx).set(AlarmManager.RTC, gone, gonePending) else am(ctx).cancel(gonePending)
 
             val ask = UpCheck.nextAsk(keep)
             val askPending = UpCheck.pending(ctx, CheckReceiver.ASK)

@@ -77,6 +77,8 @@ object AlarmLogic {
 
     /** How long finished alarm ids are remembered, so a calendar re-read cannot ring them twice. */
     const val DONE_KEEP = 3 * 24 * HOUR
+    /** How long a finished night of wake-ups stays in the list. */
+    const val NIGHT_STAYS = HOUR
 
     /** A calendar alarm found this late (slow calendar sync) still rings. */
     const val CALENDAR_GRACE = 2 * MINUTE
@@ -213,9 +215,26 @@ object AlarmLogic {
     /** Rung, or switched off and past its time. */
     private fun over(a: Alarm, now: Long) = !a.enabled && !a.ringing && a.fireAt <= now
 
-    /** The nights of which every alarm has rung or was off at its time: they go as a whole, none of their alarms before. */
+    /** The nights of which every alarm has rung or was off at its time: they stay [NIGHT_STAYS], then go as a whole. */
     fun finishedNights(list: List<Alarm>, now: Long): Set<String> =
         list.filter { it.source == Alarm.SOURCE_PLAN }.groupBy { it.group }.filter { (_, l) -> l.all { over(it, now) } }.keys
+
+    /** When the last of a finished night was over: its time, or when it was turned off ([done]), whichever is later. */
+    private fun endedAt(night: List<Alarm>, done: Map<String, Long>) = night.maxOf { maxOf(it.fireAt, done[it.id] ?: 0L) }
+
+    private fun ends(list: List<Alarm>, done: Map<String, Long>, now: Long): Map<String, Long> {
+        val over = finishedNights(list, now)
+        return list.filter { it.source == Alarm.SOURCE_PLAN && it.group in over }.groupBy { it.group }
+            .mapValues { endedAt(it.value, done) + NIGHT_STAYS }
+    }
+
+    /** The finished nights that have stayed their hour, to be deleted. */
+    fun goneNights(list: List<Alarm>, done: Map<String, Long>, now: Long): Set<String> =
+        ends(list, done, now).filterValues { it <= now }.keys
+
+    /** When the next finished night goes, or null. */
+    fun nextGone(list: List<Alarm>, done: Map<String, Long>, now: Long): Long? =
+        ends(list, done, now).values.filter { it > now }.minOrNull()
 
     fun canStartRinging(a: Alarm?, now: Long): Boolean =
         a != null && a.enabled && !a.ringing && a.fireAt <= now + 2_000L

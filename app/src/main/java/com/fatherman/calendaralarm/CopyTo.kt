@@ -178,7 +178,8 @@ object CopyTargets {
             val loose = ListOrder.sorted(mine.filter { it.pinned == pinned && it.folder !in known && ListOrder.key(it) != but }, order) { ListOrder.key(it) }
             inFolders + loose.map { of(if (pinned) "Pinned alarms" else "Unpinned alarms", it) }
         }
-        val nights = all.filter { it.source == Alarm.SOURCE_PLAN }.groupBy { it.group }
+        val over = AlarmLogic.finishedNights(all, System.currentTimeMillis())
+        val nights = all.filter { it.source == Alarm.SOURCE_PLAN && it.group !in over }.groupBy { it.group }
         return own + nights.flatMap { (group, list) ->
             val name = Picking.night(app, group, list).name
             list.sortedBy { it.eventStart }.filter { ListOrder.key(it) != but }.map { of(name, it, "n:$group", true) }

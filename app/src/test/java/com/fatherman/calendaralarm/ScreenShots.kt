@@ -148,6 +148,27 @@ class ScreenShots {
         shot("p_custom_alarms")
     }
 
+    @Test
+    @Config(sdk = [34], qualifiers = "w384dp-h832dp-xhdpi")
+    fun finishedNight() {
+        Draft.clear()
+        val app = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        val now = System.currentTimeMillis()
+        fun rung(i: Int, name: String) = Alarm(
+            "plan:x:$i", Alarm.SOURCE_PLAN, name, "", now - i * 60_000L, now - i * 60_000L, group = "plan:x", enabled = false
+        )
+        AlarmStore(app).save(listOf(rung(9, "Get in bed"), rung(5, "WAKE UP NOW"), rung(2, "LEAVE NOW")))
+        AlarmEngine.sync(app)
+        org.junit.Assert.assertEquals(3, AlarmEngine.all(app).size)
+        app.render()
+        ShadowLooper.idleMainLooper()
+        save(app.window.decorView, "g_finished", 1400)
+        app.open.add("plan:x")
+        app.render()
+        ShadowLooper.idleMainLooper()
+        save(app.window.decorView, "g_finished_open", 2400)
+    }
+
     private fun save(v: View, name: String, high: Int = 3000) {
         v.measure(
             View.MeasureSpec.makeMeasureSpec(768, View.MeasureSpec.EXACTLY),

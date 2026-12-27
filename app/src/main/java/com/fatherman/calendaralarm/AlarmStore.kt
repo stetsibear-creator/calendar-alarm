@@ -46,6 +46,9 @@ class AlarmStore(context: Context) {
 
     fun doneIds(): Set<String> = done().keys
 
+    /** When each of them was turned off or missed. */
+    fun doneTimes(): Map<String, Long> = done()
+
     fun addDone(ids: Collection<String>, now: Long) {
         if (ids.isEmpty()) return
         val all = HashMap(done().filterValues { now - it < AlarmLogic.DONE_KEEP })

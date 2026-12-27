@@ -22,7 +22,9 @@ class AlarmsScreen(private val app: MainActivity) {
             if (prefs.showTonight) tonight(this, saved)
             if (prefs.showReminder) tomorrow(this, waiting)
             val nights = waiting.filter { it.source == Alarm.SOURCE_PLAN }.groupBy { it.group }
-            for ((group, list) in nights) wakeUps(this, group, list, nights.keys.count { Planner.sameDay(it, group) } > 1)
+            val over = AlarmLogic.finishedNights(saved, System.currentTimeMillis())
+            for ((group, list) in nights) wakeUps(this, group, list, group in over,
+                group !in over && nights.keys.count { it !in over && Planner.sameDay(it, group) } > 1)
         }
 
         val mine = Picking.mine(waiting)
@@ -207,7 +209,7 @@ class AlarmsScreen(private val app: MainActivity) {
     }
 
     /** One night's alarms from Tonight: a folder like any other, but always pinned right under Tonight and the reminder. */
-    private fun wakeUps(ui: Ui, key: String, all: List<Alarm>, twice: Boolean) {
+    private fun wakeUps(ui: Ui, key: String, all: List<Alarm>, over: Boolean, twice: Boolean) {
         val f = Picking.night(app, key, all)
         // Notifications are no alarms: the last alarm only mentions them.
         val list = all.filter { !it.quiet }
@@ -221,10 +223,11 @@ class AlarmsScreen(private val app: MainActivity) {
         val first = if (named.size > 1) named.first().fireAt else null
         val under = when {
             picked > 0 -> "$picked of ${list.size} selected"
+            over -> "Finished"
             !on -> "Off"
             else -> named.joinToString("\n") { it.title + " at " + time.format(Date(it.fireAt)) }
         }
-        val ahead = named.lastOrNull()?.fireAt ?: list.filter { it.enabled }.minOfOrNull { it.fireAt }
+        val ahead = if (over) null else named.lastOrNull()?.fireAt ?: list.filter { it.enabled }.minOfOrNull { it.fireAt }
         val ticked = app.picking && key in app.pickedFolders
         group(ui, true, key, f.name, under, list.size, list.count { it.enabled }, ahead, { Picking.toggleFolder(app, key) }, ticked, { r ->
             if (app.picking) {
@@ -236,7 +239,8 @@ class AlarmsScreen(private val app: MainActivity) {
             if (twice) r.addView(label2("\u26A0", 20f, Theme.bad).also {
                 it.contentDescription = "Two groups of wake-up alarms for this day"
             }, LinearLayout.LayoutParams(-2, -2).also { it.marginEnd = dp(8) })
-            r.addView(bareSwitch(on, f.name + " on or off") {
+            // Nothing left to switch on once every time has passed.
+            if (!over) r.addView(bareSwitch(on, f.name + " on or off") {
                 AlarmEngine.switchPlan(app, key, it)
                 app.render()
             })

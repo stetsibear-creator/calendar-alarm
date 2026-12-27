@@ -23,7 +23,8 @@ class TonightScreen(private val app: MainActivity) {
         if (c.get(java.util.Calendar.HOUR_OF_DAY) >= 12) c.add(java.util.Calendar.DAY_OF_MONTH, 1)
         val name = day.format(c.time)
         val morning = Planner.comingMorning(System.currentTimeMillis())
-        val set = saved.filter { Picking.isPlan(it) && Planner.sameDay(it.group, morning) && !it.ringing }
+        val over = AlarmLogic.finishedNights(saved, System.currentTimeMillis())
+        val set = saved.filter { Picking.isPlan(it) && it.group !in over && Planner.sameDay(it.group, morning) && !it.ringing }
         ui.switch("No wake-up alarm $name", prefs.skipMorning == morning) { on ->
             val running = set.filter { it.enabled }
             when {
@@ -167,7 +168,8 @@ class TonightScreen(private val app: MainActivity) {
 
         val group = Planner.group(Planner.dayOf(plan))
         // The groups this day already has, by name.
-        val there = saved.filter { Picking.isPlan(it) && Planner.sameDay(it.group, group) && !it.ringing }.groupBy { it.group }
+        val over = AlarmLogic.finishedNights(saved, System.currentTimeMillis())
+        val there = saved.filter { Picking.isPlan(it) && it.group !in over && Planner.sameDay(it.group, group) && !it.ringing }.groupBy { it.group }
         val names = there.map { (g, list) -> "\"" + Picking.night(app, g, list).name + "\"" }.joinToString(" and ")
         val clash = if (there.size == 1) "There's already a $names alarm group for this day" else "There are already $names alarm groups for this day"
         val rings = plan.filter { !it.quiet }
