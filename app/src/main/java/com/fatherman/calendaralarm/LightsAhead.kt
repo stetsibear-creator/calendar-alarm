@@ -37,9 +37,15 @@ object LightsAhead {
 
     private fun changeOf(ctx: Context, a: Alarm, r: Ring) = LightTimes.change(a, r, seconds(ctx, r))
 
+    /** A wake-up alarm of a group not ticked "Allow away from home". */
+    fun homeOnly(ctx: Context, a: Alarm?) = a != null && a.source == Alarm.SOURCE_PLAN && a.group !in Prefs(ctx).awayGroups
+
+    private fun homeOnly(ctx: Context, c: LightTimes.Change) =
+        homeOnly(ctx, AlarmEngine.all(ctx).firstOrNull { it.id == c.key.substringBeforeLast('@') })
+
     /** Started late, it is done in time all the same. */
     private fun begin(ctx: Context, c: LightTimes.Change, now: Long) =
-        LightService.start(ctx, c.scene, (minOf(c.end - now, c.end - c.start).coerceAtLeast(0L) / 1000).toInt(), by = true, why = "timed to end with the alarm")
+        LightService.start(ctx, c.scene, (minOf(c.end - now, c.end - c.start).coerceAtLeast(0L) / 1000).toInt(), by = true, why = "timed to end with the alarm", homeOnly = homeOnly(ctx, c))
 
     /** Begins what is due, stops a change whose alarm was switched off, deleted or moved, and has Android wake the app for the next. */
     @Synchronized
@@ -79,9 +85,9 @@ object LightsAhead {
         val first = LightTimes.fresh(a)
         val c = changeOf(ctx, a, r)
         // A snoozed alarm ringing again goes straight to the full scene.
-        if (c == null) return LightService.start(ctx, r.scene, if (a.snoozeCount == 0) r.lightFade else 0, why = if (a.snoozeCount == 0) "alarm " + a.title else "snoozed alarm again " + a.title)
+        if (c == null) return LightService.start(ctx, r.scene, if (a.snoozeCount == 0) r.lightFade else 0, why = if (a.snoozeCount == 0) "alarm " + a.title else "snoozed alarm again " + a.title, homeOnly = homeOnly(ctx, a))
         if (!first) {
-            if (r.lightWhen == Ring.LIGHTS_END) LightService.start(ctx, r.scene, 0, why = "alarm again " + a.title)
+            if (r.lightWhen == Ring.LIGHTS_END) LightService.start(ctx, r.scene, 0, why = "alarm again " + a.title, homeOnly = homeOnly(ctx, a))
             return
         }
         val notes = load(ctx)
@@ -91,7 +97,7 @@ object LightsAhead {
         save(ctx, notes.filter { it.change.key != c.key } + Note(c, a.fireAt, due))
         // Android woke the app too late for it: a short change is still better than a jump.
         if (due && c.end - now < 5_000L && c.end > c.start) LightService.start(
-            ctx, c.scene, (minOf(30_000L, c.end - c.start) / 1000).toInt(), why = "late, alarm " + a.title
+            ctx, c.scene, (minOf(30_000L, c.end - c.start) / 1000).toInt(), why = "late, alarm " + a.title, homeOnly = homeOnly(ctx, a)
         ) else if (due) begin(ctx, c, now)
     }
 
@@ -108,6 +114,6 @@ object LightsAhead {
         val a = done.filter { !it.quiet && Ring.of(it, usual).let { r -> r.scene.isNotEmpty() && r.lightWhen == Ring.LIGHTS_DISMISS } }
             .maxByOrNull { it.ringingSince } ?: return
         val r = Ring.of(a, usual)
-        LightService.start(ctx, r.scene, r.lightFade, why = "dismissed " + a.title)
+        LightService.start(ctx, r.scene, r.lightFade, why = "dismissed " + a.title, homeOnly = homeOnly(ctx, a))
     }
 }

@@ -150,6 +150,15 @@ class Prefs(context: Context) {
         sp.edit().putString("planNames", all.toString()).apply()
     }
 
+    /** The nights whose lights may change while he is away from home. */
+    val awayGroups: Set<String> get() = sp.getStringSet("awayGroups", null)?.toSet() ?: emptySet()
+
+    /** [alive] are the nights that still have alarms. */
+    fun allowAway(group: String, on: Boolean, alive: Set<String>) {
+        val all = awayGroups.filter { it in alive && it != group }.toSet()
+        sp.edit().putStringSet("awayGroups", if (on) all + group else all).apply()
+    }
+
     /** The order he dragged the sounds into. */
     var soundOrder: List<String>
         get() = ids("soundOrder")

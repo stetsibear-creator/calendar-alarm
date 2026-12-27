@@ -350,7 +350,7 @@ class AlarmService : Service() {
             if (left > 0) sound?.quiet(((left + 999) / 1000).toInt()) else buzzAgain.run()
             if (lights.isNotEmpty()) {
                 LightsAhead.took(this, a)
-                LightService.start(this, ring.scene, ring.lightFade, restart = true, why = "step two, alarm " + a.title)
+                LightService.start(this, ring.scene, ring.lightFade, restart = true, why = "step two, alarm " + a.title, homeOnly = LightsAhead.homeOnly(this, a))
             }
         } catch (t: Throwable) {
             AlarmLog.add(this, "Step two failed: " + t.javaClass.simpleName)

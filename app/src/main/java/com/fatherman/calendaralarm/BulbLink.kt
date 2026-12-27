@@ -56,6 +56,45 @@ class BulbLink private constructor(private val ctx: Context) : BluetoothGattCall
 
         fun on(ctx: Context) = ctx.getSystemService(BluetoothManager::class.java)?.adapter?.isEnabled == true
 
+        /** Whether any of [bulbs] can be heard right now. False too if Bluetooth can't be used. */
+        fun near(ctx: Context, bulbs: List<Bulb>): Boolean {
+            if (Build.VERSION.SDK_INT < 31 || !allowed(ctx) || !on(ctx)) return false
+            val prefs = Prefs(ctx)
+            val known = (bulbs.mapNotNull { BulbWire.address(it.device) } +
+                bulbs.mapNotNull { prefs.bulbLinks[it.device]?.substringAfter('@', "") } + prefs.bulbSeen.keys)
+                .map { it.uppercase() }.filter { android.bluetooth.BluetoothAdapter.checkBluetoothAddress(it) }.distinct()
+            val heard = java.util.concurrent.CountDownLatch(1)
+            val found = java.util.concurrent.atomic.AtomicBoolean()
+            val seen = object : ScanCallback() {
+                override fun onScanResult(type: Int, r: ScanResult) {
+                    val name = r.scanRecord?.deviceName ?: r.device.name ?: ""
+                    if (r.device.address.uppercase() in known || bulbs.any { name.contains(it.sku, true) }) {
+                        found.set(true)
+                        heard.countDown()
+                    }
+                }
+
+                override fun onScanFailed(code: Int) { heard.countDown() }
+            }
+            try {
+                val scanner = ctx.getSystemService(BluetoothManager::class.java)?.adapter?.bluetoothLeScanner ?: return false
+                val lit = ctx.getSystemService(android.os.PowerManager::class.java).isInteractive
+                // Without a filter Android stops looking while the screen is off.
+                val filters = if (lit) null else known.map { ScanFilter.Builder().setDeviceAddress(it).build() }
+                scanner.startScan(filters, ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build(), seen)
+                try {
+                    heard.await(10, TimeUnit.SECONDS)
+                } finally {
+                    scanner.stopScan(seen)
+                }
+            } catch (e: InterruptedException) {
+                throw e
+            } catch (e: Exception) {
+                return false
+            }
+            return found.get()
+        }
+
         /** A bulb [seek] found. [sure] is false where only the kind of bulb is known to be right. */
         data class Seen(val device: BluetoothDevice, val sure: Boolean)
 

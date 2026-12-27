@@ -56,10 +56,10 @@ object Picking {
 
     /** One night as a folder: his name for it, or the day of the wake-up. */
     fun night(app: MainActivity, group: String, list: List<Alarm>): Folder {
-        val wake = Planner.mainOf(list) ?: list.maxByOrNull { it.fireAt }
-        val day = java.text.SimpleDateFormat("EEE MMM d", java.util.Locale.getDefault()).format(java.util.Date(wake?.fireAt ?: 0L))
+        val last = list.maxByOrNull { it.eventStart }
+        val day = java.text.SimpleDateFormat("EEE MMM d", java.util.Locale.getDefault()).format(java.util.Date(last?.eventStart ?: 0L))
         return Folder(group, app.prefs.planName(group).ifEmpty {
-            "Wake-up $day" + if ('#' in group) " (" + group.substringAfter('#') + ")" else ""
+            day + if ('#' in group) " (" + group.substringAfter('#') + ")" else ""
         }, true)
     }
 

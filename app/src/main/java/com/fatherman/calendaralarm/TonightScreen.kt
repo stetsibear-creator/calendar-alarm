@@ -210,6 +210,8 @@ class TonightScreen(private val app: MainActivity) {
                     val alive = taken + free
                     // A deleted group of this day may have left its name behind.
                     prefs.namePlan(free, "", alive)
+                    // Each new group starts unticked.
+                    prefs.allowAway(free, false, alive)
                     prefs.noteNight(free, fresh.first().at, l.id, alive)
                     Planner.toAlarms(fresh, System.currentTimeMillis(), taken = taken)
                 }

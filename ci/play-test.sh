@@ -83,7 +83,7 @@ film half "" adb shell input swipe $((W*70/100)) $((H/2)) $((W*50/100)) $((H/2))
 tab Alarms
 film openfolder "fold:folder:work" adb shell input tap $(mid "Work days, folder")
 film closefolder "fold:folder:work" adb shell input tap $(mid "Work days, folder")
-G=$(dump | grep -oE 'content-desc="Wake-up [^"]*, folder' | head -1 | sed 's/content-desc="//')
+G=$(dump | grep -oE 'content-desc="(Mon|Tue|Wed|Thu|Fri|Sat|Sun) [^"]*, folder' | head -1 | sed 's/content-desc="//')
 film opennight "" adb shell input tap $(mid "$G")
 shot look_night
 NAME=${G%, folder}

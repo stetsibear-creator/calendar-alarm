@@ -29,13 +29,14 @@ class LightService : Service() {
         private const val EXTRA_RESTART = "restart"
         private const val EXTRA_BY = "by"
         private const val EXTRA_WHY = "why"
+        private const val EXTRA_HOME = "home"
         private const val ACTION_STOP = "com.fatherman.calendaralarm.LIGHTS_STOP"
         private const val CHANNEL = "lights_line"
         private const val NOTIF_ID = 49
 
         /** [fade] is in seconds; -1 uses the length once saved with the scene. [restart] is for the Try buttons: start over even if this scene is already fading.
          * [by]: it has to be done [fade] seconds from now; otherwise it takes [fade] seconds once the bulbs are ready. [why] is for the Alarm log. */
-        fun start(ctx: Context, scene: String, fade: Int, restart: Boolean = false, by: Boolean = false, why: String = "") {
+        fun start(ctx: Context, scene: String, fade: Int, restart: Boolean = false, by: Boolean = false, why: String = "", homeOnly: Boolean = false) {
             // A scene set at once is done in a moment and is never cut off half way.
             testing = restart && fade > 0
             testEnds = 0L
@@ -44,7 +45,7 @@ class LightService : Service() {
             try {
                 ctx.startForegroundService(
                     Intent(ctx, LightService::class.java).putExtra(EXTRA_SCENE, scene).putExtra(EXTRA_FADE, fade)
-                        .putExtra(EXTRA_RESTART, restart).putExtra(EXTRA_BY, by).putExtra(EXTRA_WHY, why)
+                        .putExtra(EXTRA_RESTART, restart).putExtra(EXTRA_BY, by).putExtra(EXTRA_WHY, why).putExtra(EXTRA_HOME, homeOnly)
                 )
             } catch (t: Throwable) {
                 testing = false
@@ -120,11 +121,12 @@ class LightService : Service() {
         val fade = intent?.getIntExtra(EXTRA_FADE, 0) ?: 0
         val by = intent?.getBooleanExtra(EXTRA_BY, false) == true
         val why = intent?.getStringExtra(EXTRA_WHY).orEmpty()
-        worker = Thread { run(id, fade, by, why) }.also { it.start() }
+        val homeOnly = intent?.getBooleanExtra(EXTRA_HOME, false) == true
+        worker = Thread { run(id, fade, by, why, homeOnly) }.also { it.start() }
         return START_NOT_STICKY
     }
 
-    private fun run(id: String, fade: Int, by: Boolean, reason: String) {
+    private fun run(id: String, fade: Int, by: Boolean, reason: String, homeOnly: Boolean) {
         val me = Thread.currentThread()
         // From here, so asking and preparing the bulbs does not make it end late.
         val begin = SystemClock.elapsedRealtime()
@@ -146,6 +148,11 @@ class LightService : Service() {
                 System.currentTimeMillis() - (last.getOrNull(1)?.toLongOrNull() ?: 0L) < 30 * 60_000L
             val seconds = if (fade < 0) s.fadeMinutes * 60 else fade
             lock.acquire(seconds * 1000L + 120_000L)
+            // A wake-up group not allowed away from home: no bulb in Bluetooth range counts as away.
+            if (homeOnly && !BulbLink.near(this, s.bulbs.filter { it.mode.isNotEmpty() })) {
+                AlarmLog.add(this, "LIGHTS skipped: " + s.name + ", no light in Bluetooth range (away from home)")
+                return
+            }
 
             AlarmLog.add(
                 this, "LIGHTS start: " + s.name + (if (seconds > 0) ", over " + Counting.countdown(seconds * 1000L) else ", at once, no change time") +
