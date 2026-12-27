@@ -52,7 +52,7 @@ class WheelTest {
             e.recycle()
         }
         repeat(40) {
-            ShadowLooper.idleMainLooper(Duration.ofMillis(16))
+            ShadowLooper.shadowMainLooper().idleFor(Duration.ofMillis(16))
             for (other in wheels(w.parent.parent as LinearLayout)) other.computeScroll()
         }
     }
@@ -64,7 +64,7 @@ class WheelTest {
         tap(hour, 1)
         assertEquals(12 * 60 + 30, picked)
         assertEquals(1, half.value)
-        ShadowLooper.idleMainLooper(Duration.ofMillis(300))
+        ShadowLooper.shadowMainLooper().idleFor(Duration.ofMillis(300))
         assert(half.glow() > 0.5f)
         if (System.getenv("SHOTS") != null) {
             val b = Bitmap.createBitmap(768, 360, Bitmap.Config.ARGB_8888)
@@ -75,7 +75,7 @@ class WheelTest {
         tap(hour, -1)
         assertEquals(11 * 60 + 30, picked)
         assertEquals(0, half.value)
-        ShadowLooper.idleMainLooper(Duration.ofMillis(2100))
+        ShadowLooper.shadowMainLooper().idleFor(Duration.ofMillis(2100))
         assertEquals(0f, half.glow(), 0f)
     }
 
