@@ -14,7 +14,7 @@
       '--accent':T,'--accT':far?T:t,'--ink':ink(T),
       '--ck-line':k.line,'--ck-line2':k.line2,'--ck-line3':k.line3,'--ck-btn':k.raised,'--ck-btnT':ink(k.raised),'--ck-field':k.field,'--ck-fieldT':ink(k.field),'--ck-fieldS':ink(k.field)==='#ffffff'?'dark':'light',
       '--ck-inside':k.inside,'--ck-plate':'color-mix(in srgb,'+ink(ink(P))+' '+k.solid+'%,transparent)',
-      '--ck-thin':k.thin+'px','--ck-fine':k.fine+'px','--ck-thick':k.thick+'px','--ck-shape':k.shape,'--ck-soft':k.soft,
+      '--ck-thin':k.thin+'px','--ck-fine':k.fine+'px','--ck-thick':k.thick+'px',
       '--w4':k.w,'--w5':Math.min(900,k.w+100),'--w6':k.wb,'--w7':Math.min(900,k.wb+100),'--w8':Math.min(900,k.wb+200),'--ck-font':k.font?'ClockFont,sans-serif':'system-ui,sans-serif'};
     Object.keys(V).forEach(function(n){D.style.setProperty(n,V[n])});
     D.style.setProperty('color-scheme',ink(S)==='#ffffff'?'dark':'light');
@@ -22,10 +22,8 @@
     var f=k.font?'@font-face{font-family:ClockFont;src:url(../fonts/'+k.font+'.ttf);font-weight:'+(k.from===k.to?'400':k.from+' '+k.to)+'}':'';
     if(st.textContent!==f)st.textContent=f;
     D.classList.add('ck');
+    if(window.clockShapes)clockShapes(k.shape,k.soft);
     return true;
   };
-  // the drawing code goes over as text: inside an app the browser does not find the file by itself
-  if(window.clockLook()&&window.CSS&&CSS.paintWorklet&&window.isSecureContext)fetch('shape.js').then(function(r){return r.text()}).then(function(t){
-    return CSS.paintWorklet.addModule(URL.createObjectURL(new Blob([t],{type:'text/javascript'})));
-  }).then(function(){D.classList.add('ckp')}).catch(function(e){window.ckErr=String(e)});
+  window.clockLook();
 })();

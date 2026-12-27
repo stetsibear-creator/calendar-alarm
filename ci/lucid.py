@@ -22,7 +22,7 @@ class Page:
     def __init__(s):
         pid=sh('pidof '+P); adb('forward','tcp:9222',f'localabstract:webview_devtools_remote_{pid}')
         l=json.load(urllib.request.urlopen('http://localhost:9222/json')); l=[x for x in l if 'lucid' in x['url']]
-        s.w=websocket.create_connection(l[0]['webSocketDebuggerUrl'],suppress_origin=True,timeout=60); s.n=0
+        s.w=websocket.create_connection(l[0]['webSocketDebuggerUrl'],suppress_origin=True,timeout=400); s.n=0
     def js(s,code):
         s.n+=1; s.w.send(json.dumps({'id':s.n,'method':'Runtime.evaluate','params':{'expression':code,'awaitPromise':True,'returnByValue':True,'userGesture':True}}))
         while True:
@@ -39,7 +39,7 @@ say('opens on Alarms', 'Add alarm' in dump())
 tap('Lucid'); time.sleep(9); shot('2_lucid')
 try:
     p=Page()
-    say('look',p.js('document.documentElement.className'),p.js('window.ckErr||0'),'browser',p.js('navigator.userAgent.match(/Chrome.[0-9]+/)[0]'),'font',p.js("getComputedStyle(document.body).fontFamily"),'size',p.js('innerWidth+"x"+innerHeight'))
+    say('look',p.js('document.documentElement.className'),p.js("document.querySelectorAll('[ck]').length"),'shapes','browser',p.js('navigator.userAgent.match(/Chrome.[0-9]+/)[0]'),'font',p.js("getComputedStyle(document.body).fontFamily"),'size',p.js('innerWidth+"x"+innerHeight'))
     p.js("window.__e=[];addEventListener('error',e=>__e.push(e.message));addEventListener('unhandledrejection',e=>__e.push('P '+e.reason));0")
     p.js("document.querySelector('#secWhen').open=true;document.querySelector('#secWhen').scrollIntoView()"); time.sleep(2); shot('3_open')
     # every button, through the real phone functions

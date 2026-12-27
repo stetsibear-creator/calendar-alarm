@@ -1,4 +1,7 @@
 // Clock's own outlines (Shapes.kt), drawn behind the boxes and buttons of the page.
+(function(){
+const N=v=>Math.round(v*100)/100;
+class Pen{constructor(){this.d=''}beginPath(){this.d=''}moveTo(x,y){this.d+='M'+N(x)+' '+N(y)}lineTo(x,y){this.d+='L'+N(x)+' '+N(y)}quadraticCurveTo(a,b,x,y){this.d+='Q'+N(a)+' '+N(b)+' '+N(x)+' '+N(y)}closePath(){this.d+='Z'}}
 const R=(v)=>{const n=parseFloat(String(v));return isNaN(n)?0:n};
 function close(c,p,soft,most,amp,wl){
   const n=p.length/2;
@@ -20,18 +23,16 @@ function close(c,p,soft,most,amp,wl){
 }
 // how much further in a border lies at a slanted end than on a straight side
 const SL={Square:[1,1],Wavy:[1.1,1.1],Long:[1.36,1.36],Diamond:[1.34,1.34],Cairo:[1.04,1.28],Floret:[1.33,1.06],Hex:[1.17,1.17]};
-class Shape{
-  static get inputProperties(){return['background-color','border-top-color','border-top-width','padding-left','padding-top','--ck-shape','--ck-soft','--ck-style','--ck-cut','--ck-room']}
-  paint(c,g,s){
-    const v=k=>String(s.get(k)||'').trim(),K=SL[v('--ck-shape')]?v('--ck-shape'):'Hex',soft=R(v('--ck-soft')),ended=v('--ck-style')==='pointed',cut=R(v('--ck-cut'))||14;
-    const W=g.width,H=g.height,bw=Math.min(R(s.get('border-top-width')),Math.min(W,H)*.15),e=bw/2;
+
+function outline(W,H,B,K,soft,ended,cut,padL,padT,own){
+    const c=new Pen(),bw=Math.min(B,Math.min(W,H)*.15),e=bw/2;
     let l=e*(ended?SL[K][0]:1),r=W-e*(ended?SL[K][1]:1),t=e,b=H-e;
     const sw=K==='Wavy'?Math.min((b-t)*.045,3.2):0;l+=sw;r-=sw;t+=sw;b-=sw;
     const w=r-l,h=b-t,y=(t+b)/2,wl=x=>Math.max(1,Math.floor(x/(ended?46:64)));
     const put=(m,...p)=>close(c,p,soft,m,sw,wl),square=K==='Square'||K==='Wavy';
     if(ended){
       // never so pointed that an end cuts into the words
-      const pt=R(s.get('padding-top'))+bw,th=Math.max(12,H-2*pt),own=R(v('--ck-room')),room=Math.min(w*.25,own||Math.max(2,(R(s.get('padding-left'))+bw-l-1)*H/th));
+      const pt=padT+bw,th=Math.max(12,H-2*pt),room=Math.min(w*.25,own||Math.max(2,(padL+bw-l-1)*H/th));
       if(square)put(h*.5,l,t,r,t,r,b,l,b);
       else if(K==='Long'){const d=Math.min(h*.46,room);put(h*.4,l,y,l+d,t,r-d,t,r,y,r-d,b,l+d,b)}
       else if(K==='Diamond'){const d=Math.min(h*.3,room);put(h*.42,l+d,t,r,t,r-d,b,l,b)}
@@ -47,8 +48,56 @@ class Shape{
       else if(K==='Floret'){const d=q*.8;put(q,l,t,r-d,t,r,t+d,r,b-d,r-d,b,l+d,b,l,b-d)}
       else put(q,l+q,t,r,t,r,b-q,r-q,b,l,b,l,t+q);
     }
-    c.fillStyle=String(s.get('background-color'));c.fill();
-    if(bw>0){c.lineWidth=bw;c.lineJoin='round';c.strokeStyle=String(s.get('border-top-color'));c.stroke()}
-  }
+    return[c.d,bw];
 }
-registerPaint('clock',Shape);
+// ---- which parts of the page get a shape: pointed ends for buttons, cut corners for boxes ----
+const BTN='button:not(.star):not(.lnk),.chip';
+const CARD='.card';
+const BOX='#hnBox>summary,#loBox>summary,#running details:not(.src):not(.why):not(.nts)>summary,details details:not(.src):not(.why):not(.nts):not(#secDrHow):not(#secCtHow)>summary,.snd,.loRow,.techRow,.nitem,.recbox,.qPanel,.cueSlot,.dcQr,#queue,.ckset,.cueRow,.cueMix,.qPin,#bkAsk,#extAsk .box';
+const FIELD='input[type=number],input[type=time],input[type=text],input:not([type]),textarea,select';
+const ALL=[BTN,CARD,BOX,FIELD].join(',');
+const D=document.documentElement,made=new Map();
+let kind='Hex',soft=.5,on=false;
+function paint(e){
+  const W=e.offsetWidth,H=e.offsetHeight;
+  if(!W||!H)return;
+  if(!e.hasAttribute('ck'))e.setAttribute('ck','');
+  const s=getComputedStyle(e),btn=e.matches(BTN),bw=R(s.borderTopWidth),step=e.classList.contains('stepB');
+  const key=[W,H,bw,kind,soft,btn?'b':e.matches(CARD)?'c':e.matches(FIELD)?'f':'x',btn&&!step?s.paddingLeft+s.paddingTop:step,s.backgroundColor,s.borderTopColor].join();
+  if(e._ck===key)return;
+  e._ck=key;
+  let u=made.get(key);
+  if(!u){
+    const[d,w]=outline(W,H,bw,kind,soft,btn,btn?0:e.matches(CARD)?22:e.matches(FIELD)?8:12,R(s.paddingLeft),R(s.paddingTop),step?9:0);
+    u='url("data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="'+W+'" height="'+H+'"><path d="'+d+'" fill="'+s.backgroundColor+'" stroke="'+s.borderTopColor+'" stroke-width="'+N(w)+'" stroke-linejoin="round"/></svg>')+'")';
+    if(made.size>1500)made.clear();
+    made.set(key,u);
+  }
+  e.style.setProperty('--ckb',u);
+}
+const near=e=>{const r=e.getBoundingClientRect();return r.bottom>-900&&r.top<innerHeight+900};
+let io,ro,mo;
+function meet(e){if(e._cko)return;e._cko=1;io.observe(e);ro.observe(e);if(near(e))paint(e)}
+function again(e){if(e._cko&&near(e))paint(e)}
+function each(root,f){if(root.nodeType!==1)return;if(root.matches(ALL))f(root);root.querySelectorAll(ALL).forEach(f)}
+function start(){
+  on=true;D.classList.add('ckp');
+  io=new IntersectionObserver(l=>{l.forEach(x=>{if(x.isIntersecting)paint(x.target)});mo.takeRecords()},{rootMargin:'900px 0px'});
+  ro=new ResizeObserver(l=>{l.forEach(x=>again(x.target));mo.takeRecords()});
+  mo=new MutationObserver(l=>{
+    const seen=new Set();
+    l.forEach(r=>{
+      if(r.type==='childList')r.addedNodes.forEach(n=>each(n,meet));
+      else if(!seen.has(r.target)){seen.add(r.target);if(r.target===D||r.target===document.body)return;each(r.target,again)}
+    });
+    mo.takeRecords();
+  });
+  mo.observe(D,{subtree:true,childList:true,attributes:true,attributeFilter:['class','style','aria-pressed','aria-expanded','disabled','open']});
+  each(document.body,meet);mo.takeRecords();
+}
+window.clockShapes=function(k,s){
+  kind=SL[k]?k:'Hex';soft=s;
+  if(!on){if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>{if(!on)start()});else start();return}
+  document.querySelectorAll(ALL).forEach(again);mo.takeRecords();
+};
+})();
