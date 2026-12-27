@@ -1,8 +1,6 @@
 package com.fatherman.lucidalarms
 
 import android.content.Context
-import android.content.Intent
-import android.net.Uri
 import android.util.Base64
 import android.webkit.JavascriptInterface
 import org.json.JSONObject
@@ -12,7 +10,6 @@ import java.io.RandomAccessFile
 
 // Where a backup is put together and unpacked. Not part of Android's own cloud backup.
 object Backup {
-    const val OPEN = 4202
 
     private fun root(c: Context) = File(c.noBackupFilesDir, "backup").apply { mkdirs() }
     fun outDir(c: Context) = File(root(c), "out")
@@ -21,10 +18,6 @@ object Backup {
     fun marker(c: Context) = File(root(c), "apply")
 
     fun busy() = NightService.running || AlarmService.ringing || SleepRecService.running
-
-    /** The old app's data has been uploaded, so the button for it is gone. */
-    fun moved(c: Context) = Store.prefs(c).getBoolean("moved", false)
-    fun setMoved(c: Context) { Store.prefs(c).edit().putBoolean("moved", true).apply() }
 
     // ---- the part this tab has in Clock's own backup ----
 
@@ -62,30 +55,13 @@ object Backup {
         check(fresh.renameTo(target))
     }
 
-    fun open(c: Context, uri: Uri?): JSONObject = try {
-        marker(c).delete()   // a newly unpacked file is never applied without being confirmed
-        val input = if (uri == null) undo(c).inputStream() else c.contentResolver.openInputStream(uri)!!
-        val list = input.use { BackupFile.read(it, inDir(c)) }
-        JSONObject().put("ok", true).put("made", list.getLong("made")).put("undo", uri == null)
-    } catch (e: Exception) { JSONObject().put("ok", false) }
-
 }
 
-// The page calls these as window.LucidBackup.*; long jobs answer through window.lucidBk(what, result).
+// The page calls these as window.LucidBackup.*
 class BackupBridge(private val tab: LucidTab) {
     private val act = tab.act
-    private fun busyNow() = Backup.busy()
-
-    private fun job(what: String, work: () -> JSONObject) {
-        Thread {
-            val r = try { work() } catch (e: Throwable) { JSONObject().put("ok", false) }
-            tab.tell(what, r)
-        }.start()
-    }
-
     @JavascriptInterface
-    fun state(): String = JSONObject().put("busy", busyNow()).put("moved", Backup.moved(act)).put("undo", Backup.undo(act).exists())
-        .put("pending", if (Backup.pending(act)) Backup.marker(act).readText() else "").toString()
+    fun state(): String = JSONObject().put("pending", if (Backup.pending(act)) Backup.marker(act).readText() else "").toString()
 
     @JavascriptInterface
     fun begin() { Backup.outDir(act).deleteRecursively(); File(Backup.outDir(act), "blobs").mkdirs() }
@@ -100,22 +76,7 @@ class BackupBridge(private val tab: LucidTab) {
     fun page(json: String): Boolean = try { File(Backup.outDir(act), "page.json").writeText(json); true } catch (e: Exception) { false }
 
     @JavascriptInterface
-    fun pick() = tab.pickFile(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), Backup.OPEN)
-
-    @JavascriptInterface
     fun collected(ok: Boolean) = tab.collected(ok)
-
-    @JavascriptInterface
-    fun keepUndo() = job("kept") { Backup.keepUndo(act); JSONObject().put("ok", true) }
-
-    // from here on the restore page does the work, with the app's own page closed
-    @JavascriptInterface
-    fun apply(kind: String): Boolean {
-        if (busyNow() || !File(Backup.inDir(act), "page.json").exists()) return false
-        Backup.marker(act).writeText("upload")
-        tab.openRestore()
-        return true
-    }
 
     @JavascriptInterface
     fun text(): String = File(Backup.inDir(act), "page.json").readText()
@@ -139,9 +100,8 @@ class BackupBridge(private val tab: LucidTab) {
     // the restore failed part way: put back what was there before
     @JavascriptInterface
     fun rollback(): Boolean {
-        if (!Backup.undo(act).exists() || !Backup.open(act, null).optBoolean("ok")) return false
-        Backup.marker(act).writeText("rollback")
-        return true
+        if (!Backup.undo(act).exists()) return false
+        return try { Backup.prepare(act, Backup.undo(act), "rollback"); true } catch (e: Exception) { false }
     }
 
     @JavascriptInterface
@@ -150,7 +110,7 @@ class BackupBridge(private val tab: LucidTab) {
         Backup.marker(act).delete()
         // after an undo (or a roll back) the app is back to what the undo file holds
         if (kind != "restore") Backup.undo(act).delete()
-        if (kind == "upload" || kind == "restore") Backup.setMoved(act)
+        if (kind == "rollback") act.runOnUiThread { act.toast("The Lucid tab could not be restored. It is as before.") }
         // alarms and day cues that the old settings had planned; the page plans its own again
         try { DayCue.set(act, "{}") } catch (e: Exception) { }
         Backup.inDir(act).deleteRecursively()

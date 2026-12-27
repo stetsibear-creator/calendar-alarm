@@ -16,7 +16,6 @@ import android.webkit.WebViewClient
 import androidx.webkit.WebViewAssetLoader
 import com.fatherman.calendaralarm.PageLook
 import com.fatherman.calendaralarm.MainActivity
-import org.json.JSONObject
 
 /** What was the Lucid Alarms app: its page, kept running behind Clock's other tabs once it was opened. */
 @SuppressLint("SetJavaScriptEnabled")
@@ -149,34 +148,18 @@ class LucidTab(val act: MainActivity) {
 
     // ---- files ----
 
-    fun pickFile(i: Intent, code: Int) = act.runOnUiThread {
-        Reopen.grace()
-        @Suppress("DEPRECATION")
-        try { act.startActivityForResult(i, code) } catch (e: Exception) { tell("picked", JSONObject().put("ok", false)) }
-    }
-
-    fun tell(what: String, r: JSONObject) = act.runOnUiThread { js("window.lucidBk&&window.lucidBk('$what',$r)") }
-
-    fun openRestore() = act.runOnUiThread { pageReady = false; web.loadUrl(RESTORE) }
-
     fun restoreDone() = act.runOnUiThread { dropHistory = true }
 
     /** True if the answer was for this tab. */
     fun result(requestCode: Int, resultCode: Int, data: Intent?): Boolean {
-        if (requestCode == CHOOSER) {
-            var result: Array<Uri>? = null
-            if (resultCode == RESULT_OK && data != null) {
-                val clip = data.clipData
-                result = if (clip != null) Array(clip.itemCount) { clip.getItemAt(it).uri } else data.data?.let { arrayOf(it) }
-            }
-            chooser?.onReceiveValue(result)
-            chooser = null
-            return true
+        if (requestCode != CHOOSER) return false
+        var result: Array<Uri>? = null
+        if (resultCode == RESULT_OK && data != null) {
+            val clip = data.clipData
+            result = if (clip != null) Array(clip.itemCount) { clip.getItemAt(it).uri } else data.data?.let { arrayOf(it) }
         }
-        if (requestCode != Backup.OPEN) return false
-        val uri = if (resultCode == RESULT_OK) data?.data else null
-        if (uri == null) tell("picked", JSONObject().put("cancel", true))
-        else Thread { tell("picked", Backup.open(act, uri)) }.start()
+        chooser?.onReceiveValue(result)
+        chooser = null
         return true
     }
 

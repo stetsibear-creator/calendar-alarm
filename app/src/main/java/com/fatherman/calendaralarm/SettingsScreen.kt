@@ -53,7 +53,7 @@ class SettingsScreen(private val app: MainActivity) {
             good = if (problems.isEmpty()) "All Good" else "") {
             for (item in Health.Item.entries) {
                 // Not a permission: only there while it is off.
-                if ((item == Health.Item.BLUETOOTH || item == Health.Item.CAMERA || item == Health.Item.ZONE) && item !in problems) continue
+                if (item in Health.rare && item !in problems) continue
                 if (item !in problems) {
                     text("", Theme.good).text = pictured(R.drawable.ic_check, item.label, Theme.fit(Theme.good, back), 18)
                 } else {
@@ -400,6 +400,28 @@ class SettingsScreen(private val app: MainActivity) {
                 }
             Health.Item.CAMERA -> app.withCamera { app.render() }
             Health.Item.ZONE -> askZone()
+            Health.Item.MIC ->
+                // After two refusals Android ignores the question, so only the settings page helps.
+                if (prefs.askedMic && !app.shouldShowRequestPermissionRationale(Manifest.permission.RECORD_AUDIO)) {
+                    open(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkg))
+                    app.toast("Tap Permissions, then Microphone, then Allow")
+                } else {
+                    prefs.askedMic = true
+                    app.requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), MainActivity.REQ_MIC)
+                }
+            Health.Item.LISTEN ->
+                // Greyed out in the same way as for OVERLAY below.
+                if (!prefs.askedListen) {
+                    prefs.askedListen = true
+                    open(if (Build.VERSION.SDK_INT >= 30) Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS)
+                        .putExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME, com.fatherman.lucidalarms.NotifListener.comp(app).flattenToString())
+                    else Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+                    app.toast("Allow Clock. If it is grey, come back and tap Fix again.")
+                } else {
+                    prefs.askedListen = false
+                    open(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkg))
+                    app.toast("Tap the 3 dots at the top right, then \"Allow restricted settings\". Then come back and tap Fix again.")
+                }
             Health.Item.SYNC -> open(Intent(Settings.ACTION_SYNC_SETTINGS))
             Health.Item.NOTIFICATIONS ->
                 if (Build.VERSION.SDK_INT >= 33 &&

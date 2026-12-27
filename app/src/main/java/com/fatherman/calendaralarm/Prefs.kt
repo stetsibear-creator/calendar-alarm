@@ -92,6 +92,14 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("askedCalendar", false)
         set(v) { sp.edit().putBoolean("askedCalendar", v).apply() }
 
+    var askedMic: Boolean
+        get() = sp.getBoolean("askedMic", false)
+        set(v) { sp.edit().putBoolean("askedMic", v).apply() }
+
+    var askedListen: Boolean
+        get() = sp.getBoolean("askedListen", false)
+        set(v) { sp.edit().putBoolean("askedListen", v).apply() }
+
     var askedCamera: Boolean
         get() = sp.getBoolean("askedCamera", false)
         set(v) { sp.edit().putBoolean("askedCamera", v).apply() }

@@ -86,6 +86,15 @@ class ScreenShots {
         save(root(), "lt_settings", 2400)
         val look = org.json.JSONObject(PageLook.json(app))
         org.junit.Assert.assertEquals(String.format("#%06x", Theme.surface and 0xFFFFFF), look.getString("surface"))
+        // The two permissions of Sleep sounds stand in the same banner, on every tab.
+        SleepSounds.set(app, true)
+        for ((i, name) in listOf(MainActivity.LUCID, MainActivity.ALARMS, MainActivity.CALENDAR, MainActivity.TIMER, MainActivity.STOPWATCH, MainActivity.SETTINGS).withIndex()) {
+            app.problems = Health.sleep.toList()
+            app.show(name)
+            org.junit.Assert.assertNotNull(name, find(root()) { it.text.toString() == Health.Item.MIC.problem })
+            org.junit.Assert.assertNotNull(name, find(root()) { it.text.toString() == Health.Item.LISTEN.problem })
+            if (i < 2) save(root(), "lt_sleep$i", 1664)
+        }
         app.show(MainActivity.LUCID)
         save(root(), "lt_lucid", 1664)
         c.newIntent(com.fatherman.lucidalarms.LucidTab.intent(app).putExtra("notes", true))

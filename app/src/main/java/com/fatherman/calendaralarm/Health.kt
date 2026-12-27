@@ -27,14 +27,32 @@ object Health {
         NEARBY("Nearby devices, for smooth light changes", "Smooth light changes are off"),
         BLUETOOTH("Bluetooth, for smooth light changes", "Bluetooth is off, so lights can't fade"),
         CAMERA("Camera, for scanning codes", "Camera is off, so codes can't be scanned"),
-        ZONE("Time zone", "Is the phone's time right?")
+        ZONE("Time zone", "Is the phone's time right?"),
+        MIC("Microphone, for Sleep sounds", "Microphone is off (needed for Sleep sounds)"),
+        LISTEN("Notification access, for Sleep sounds", "Notification access is off (Sleep sounds needs it to skip phone sounds)")
     }
 
     /** These only spoil the lights; no alarm depends on them. */
     val lights = setOf(Item.NEARBY, Item.BLUETOOTH)
 
+    /** Only asked for while Sleep sounds in the Lucid tab is on. */
+    val sleep = setOf(Item.MIC, Item.LISTEN)
+
     /** No alarm stays silent because of these. */
-    val extras = lights + Item.CAMERA + Item.ZONE
+    val extras = lights + sleep + Item.CAMERA + Item.ZONE
+
+    /** Shown under Permissions only while they are off. */
+    val rare = sleep + Item.BLUETOOTH + Item.CAMERA + Item.ZONE
+
+    /** What the banner says over [problems]. */
+    fun title(problems: List<Item>): String {
+        return when {
+            lights.containsAll(problems) -> "Lights"
+            sleep.containsAll(problems) -> "Sleep sounds"
+            (lights + sleep).containsAll(problems) -> "Lights and Sleep sounds"
+            else -> "Alarms"
+        } + " may not work right"
+    }
 
     private fun hasBulbs(ctx: Context) = Prefs(ctx).goveeKey.isNotEmpty() && Govee.bulbs(ctx).isNotEmpty()
 
@@ -62,6 +80,8 @@ object Health {
                 ctx.checkSelfPermission(Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED
             Item.CALENDAR_FOUND -> calendarFound(ctx)
             Item.SYNC -> ContentResolver.getMasterSyncAutomatically()
+            Item.MIC -> !SleepSounds.on(ctx) || com.fatherman.lucidalarms.SleepRecService.micOk(ctx)
+            Item.LISTEN -> !SleepSounds.on(ctx) || com.fatherman.lucidalarms.NotifListener.ok(ctx)
             Item.ZONE -> ZoneCheck.ok(ctx)
             Item.CAMERA -> Codes.allowed(ctx) || Codes.all(ctx).isEmpty()
             Item.NEARBY -> BulbLink.allowed(ctx) || !hasBulbs(ctx)

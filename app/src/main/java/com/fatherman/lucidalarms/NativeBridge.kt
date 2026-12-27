@@ -14,6 +14,7 @@ import android.util.Base64
 import android.view.View
 import android.view.WindowManager
 import android.webkit.JavascriptInterface
+import com.fatherman.calendaralarm.SleepSounds
 import com.fatherman.calendaralarm.Update
 import org.json.JSONArray
 import org.json.JSONObject
@@ -40,6 +41,14 @@ class NativeBridge(private val tab: LucidTab) {
             try { act.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(Update.download(Update.newest(act))))) }
             catch (e: Exception) { android.widget.Toast.makeText(act, "No browser found to download with", android.widget.Toast.LENGTH_LONG).show() }
         }
+    }
+
+    /** Whether Sleep sounds is on, for the red banner over every tab. */
+    @JavascriptInterface
+    fun sleepSounds(on: Boolean) {
+        if (!SleepSounds.unknown(act) && SleepSounds.on(act) == on) return
+        SleepSounds.set(act, on)
+        act.runOnUiThread { tab.act.recheck() }
     }
 
     /** Clock's Appearance settings for the page (look.js). */

@@ -38,6 +38,7 @@ class MainActivity : Activity() {
         const val REQ_CAL = 1
         const val REQ_NOTIF = 2
         const val REQ_NEARBY = 7
+        const val REQ_MIC = 9
         private const val REQ_CAMERA = 8
         private const val REQ_PICK = 3
         private const val REQ_CLIP = 5
@@ -193,7 +194,7 @@ class MainActivity : Activity() {
         CalendarJobService.arm(this)
         if (intent.action == LucidTab.ACTION) lucid().arrive(intent)
         // A restore that is waiting for its page is finished at once, whatever tab shows.
-        else if (com.fatherman.lucidalarms.Backup.pending(this)) lucid()
+        else if (com.fatherman.lucidalarms.Backup.pending(this) || SleepSounds.unknown(this)) lucid()
     }
 
     // ---------- the Lucid tab ----------
@@ -215,6 +216,14 @@ class MainActivity : Activity() {
 
     /** Turns while the page is not there yet. */
     private var wait: View? = null
+
+    /** Sleep sounds was switched on or off there: the banner may need its two permissions, or no longer. */
+    fun recheck() {
+        val found = Health.problems(this)
+        if (found == problems) return
+        problems = found
+        freshen()
+    }
 
     fun lucidReady() {
         wait?.let { middle.removeView(it) }
@@ -882,7 +891,7 @@ class MainActivity : Activity() {
         banner.visibility = if (problems.isEmpty() || staged) View.GONE else View.VISIBLE
         if (problems.isEmpty() || staged) return
         val ui = Ui(this, banner, Theme.alert)
-        ui.text(if (Health.lights.containsAll(problems)) "Lights may not work right" else "Alarms may not work right", Color.WHITE, 17f, true)
+        ui.text(Health.title(problems), Color.WHITE, 17f, true)
         // The rest move up as these are fixed, so the banner never covers the whole screen.
         for (item in problems.take(3)) ui.fixRow(item.problem) { SettingsScreen(this).fix(item) }
         if (problems.size > 3) ui.text("${problems.size - 3} more after these", Theme.alertText, 13f)

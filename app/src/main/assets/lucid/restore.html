@@ -22,9 +22,9 @@ button{font:inherit;font-weight:600;font-size:17px;padding:14px 24px;border-radi
   document.getElementById('again').onclick=function(){location.reload()};
   window.LucidData.restore().then(function(){
     B.finish();
-    home(kind==='upload'?'#uploaded':kind==='rollback'?'#failed':'');
+    home('');
   }).catch(function(){
-    if((kind==='upload'||kind==='restore')&&B.rollback()){location.reload();return}
+    if(kind==='restore'&&B.rollback()){location.reload();return}
     document.getElementById('msg').textContent='The restore did not finish. Free some space on the phone, then try again.';
     document.getElementById('again').classList.remove('hidden');
   });

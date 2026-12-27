@@ -202,9 +202,6 @@ select#cueTune option,select#cueMixMain option,select#cueMixRare option,select#r
 #techSum{font-weight:var(--w7,700);color:var(--accT)}
 #verUpdate,#verSecurity{display:inline-block;width:auto;min-height:0;margin:0 0 0 8px;padding:2px 10px;font:inherit;line-height:inherit;color:inherit;background:transparent;border:1px solid currentColor;border-radius:8px}
 #verLine{text-align:center;font-size:11px;color:var(--muted,#9aa3c7);opacity:.7;margin:0 0 6px}
-#permBanner{border:1px solid rgba(255,184,107,.55);background:rgba(255,184,107,.09);color:#ffd9ad;border-radius:14px;padding:10px 12px;margin:0 0 12px;display:flex;flex-direction:column;gap:6px;font-size:14px}
-#permBanner .pRow{display:flex;align-items:center;justify-content:space-between;gap:8px}
-#permBanner button{flex:none}
 .endBtn{width:100%;font-size:19px;padding:18px;border-radius:16px;background:#ff7a59;color:#1a0d08;font-weight:var(--w7,700)}
 .awakeBtn{font-size:19px;padding:18px;width:100%;border-radius:16px;box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 35%,transparent),0 8px 22px rgba(0,0,0,.45)}
 .rndBox{display:flex;flex-direction:column;gap:6px;margin:4px 0 10px 28px;padding:8px 10px;border-left:2px solid var(--line)}
@@ -320,10 +317,6 @@ button:disabled{opacity:.5;cursor:default}
 #trimOv{position:fixed;inset:0;z-index:265;background:var(--bg);color:var(--textB);overflow-y:auto;padding:calc(18px + env(safe-area-inset-top,0px)) 18px 28px}#trimOv .in{max-width:460px;margin:0 auto;display:flex;flex-direction:column;gap:14px}#trimWave{width:100%;height:110px;border-radius:12px;background:var(--surface);touch-action:pan-y}#trimOv .trimN{min-width:0;padding:6px 10px}
 button.dcD{min-width:0;flex:1 1 0;padding:9px 0;font-size:14px}.dcD[aria-pressed=true]{background:var(--accent);color:var(--ink)}.dcQr{display:flex;flex-direction:column;gap:8px;border:1px solid var(--line);border-radius:12px;padding:10px}#dayCard input[type=time]{padding:10px;border-radius:10px;border:1px solid var(--line);background-color:var(--bg);color:var(--text);font-size:16px;min-width:0;flex:1}.cueSnd{display:flex;flex-direction:column;gap:10px}.cueSlot.rc{border-color:#2bb8a6}.cueSlot.rc select{color:#5fe0cf;border-color:#2bb8a6}.cueSlot option.rc,#cueRndList label.rc span,.ownRow.rc span{color:#5fe0cf}button.rcBtn{color:#5fe0cf;border-color:#2bb8a6}#cueSlots{display:flex;flex-direction:column;gap:10px}.cueSlot{display:flex;flex-direction:column;gap:6px;border:1px solid var(--line);border-radius:12px;padding:10px}.cueSlot select{padding:10px;border-radius:10px;border:1px solid var(--line);background-color:var(--bg);color:var(--text);font-size:16px;min-width:0;flex:1}.cueSlot .csX{min-width:0}#cueRndList,#ownCueList{display:flex;flex-direction:column;gap:6px;margin-top:6px}.ownRow{display:flex;gap:8px;align-items:center}.ownRow span{flex:1;min-width:0;overflow-wrap:anywhere}
 main>p,main>h1{color:var(--textB)}
-#bkCard button.bkYes{background:#34c77b;color:#06210f;border:1px solid #06210f}
-#bkCard button.bkBtn{background:var(--surf2);color:var(--textB)}
-#bkAsk{display:flex;flex-direction:column;gap:10px;border:1px solid var(--line);border-radius:12px;padding:12px}
-#bkAsk button{flex:1;min-width:0}#bkWarn{color:#ff5a6a;font-weight:var(--w6,600);font-size:15px}
 #signCard{margin-top:7px}#sndCard,#grCard,#noteCard{margin-top:-8px}
 #silSetBox>summary,#recBox>summary{padding:16px 14px;font-size:17px}#secShake>.secin{gap:18px}
 </style>
@@ -335,14 +328,12 @@ main>p,main>h1{color:var(--textB)}
 <main>
   <div id="verLine" class="hidden"></div>
   <div id="extAsk" class="hidden" role="dialog" aria-modal="true"><div class="box"><span id="extMsg"></span><div class="row" style="gap:10px"><button id="extYes">Confirm</button><button id="extNo" class="ghost">Deny</button></div></div></div>
-  <div id="permBanner" class="hidden"><b>Fix these so your alarms work:</b><div id="permList"></div></div>
   <div id="nightBar" class="hidden" aria-live="polite">
     <div id="nbGraph"></div>
     <div class="nbBtns"><button id="nbLock" class="nbBtn" aria-pressed="false" aria-label="Unlock to move the time marker">&#128274;</button><button id="nbUndo" class="nbBtn" disabled aria-label="Undo the last time change">&#8630;</button></div>
   </div>
   </div>
   <div class="row" id="hdRow" style="justify-content:center;align-items:center"><h1>Dream alarm</h1></div>
-  <section class="card hidden" id="bkCard"><button type="button" id="bkOpen">Upload data from Lucid Alarms</button><div id="bkAsk" class="hidden"><b id="bkFrom"></b><span id="bkWarn"></span><div class="row"><button type="button" id="bkGo" class="bkYes">Upload</button><button type="button" id="bkNo" class="ghost bkBtn">Cancel</button></div></div><p class="note hidden" id="bkNote"></p></section>
   <div id="trimOv" class="hidden" role="dialog" aria-modal="true" aria-label="Cut your cue"><div class="in">
     <h2>Cut your cue</h2>
     <p id="trimInfo"></p>
@@ -5739,18 +5730,12 @@ main>p,main>h1{color:var(--textB)}
   (function(){
     var N=window.LucidNative;if(!N)return;
     if(N.setSchedule){var vn=$('volNote');if(vn)vn.classList.add('hidden')}
-    var CH=[['notif','Notifications on'],['full','Full-screen alarm allowed'],['exact','Exact alarms allowed'],['battery','Battery: Unrestricted'],['overlay','Appear on top allowed']];
     function st(){try{return JSON.parse(N.status())}catch(e){return {}}}
-    // banner at the top: shows whenever a needed phone setting is off (an update can switch Full-screen off)
-    var BAD={mic:'Microphone is off (needed for Sleep sounds)',listen:'Notification access is off (Sleep sounds needs it to skip phone sounds)',notif:'Notifications are off',full:'Full-screen alarm is off',exact:'Exact alarms are off',battery:'Battery is not set to Unrestricted',overlay:'Appear on top is off (needed to reopen the app)'};
-    var micTried=false;
+    // the version line; Clock's red banner over the tabs shows phone settings that are off
     function paintBanner(){
-      var o=st(),bad=CH.filter(function(c){return o[c[0]]===false}),L=$('permList');if(S.recOn&&o.listen===false)bad.unshift(['listen']);if(S.recOn&&o.mic===false)bad.unshift(['mic']);
+      var o=st();if(N.sleepSounds)N.sleepSounds(!!S.recOn);
       if(o.verLabel){var v=$('verLine');v.textContent=o.verLabel;v.classList.remove('hidden');if(o.verOld){var u=document.createElement('button');u.id='verUpdate';u.textContent='Update';u.onclick=function(){N.openUpdate()};v.appendChild(u);var s=document.createElement('button');s.id='verSecurity';s.textContent='Security';s.onclick=function(){N.openSecurity()};v.appendChild(s)}}
-      $('permBanner').classList.toggle('hidden',!bad.length);L.innerHTML='';
-      bad.forEach(function(c){var r=document.createElement('div');r.className='pRow';var sp=document.createElement('span');sp.textContent=BAD[c[0]];r.appendChild(sp);var b=document.createElement('button');b.className='ghost small';b.textContent='Fix';b.setAttribute('data-nat',c[0]);r.appendChild(b);L.appendChild(r)});
     }
-    $('permList').addEventListener('click',function(e){var w=e.target.getAttribute&&e.target.getAttribute('data-nat');if(!w)return;if(w==='mic'){if(!micTried){micTried=true;try{N.recAsk()}catch(x){}setTimeout(paintBanner,3000)}else N.openSetting('app')}else N.openSetting(w)});
     window.permRepaint=paintBanner;paintBanner();setInterval(paintBanner,15000);
     document.addEventListener('visibilitychange',function(){if(!document.hidden)setTimeout(paintBanner,300)});
     window.addEventListener('focus',function(){setTimeout(paintBanner,300)});

@@ -48,4 +48,17 @@ class ZoneCheckTest {
         assertEquals(7, there.get(Calendar.HOUR_OF_DAY))
         assertEquals(0, there.get(Calendar.MINUTE))
     }
+
+    /** Sleep sounds asks for its two permissions in the one red banner, only while it is on, and never counts as a silent alarm. */
+    @Test
+    fun sleepSoundsInTheBanner() {
+        val app = RuntimeEnvironment.getApplication()
+        SleepSounds.set(app, false)
+        assertTrue(Health.sleep.none { it in Health.problems(app) })
+        SleepSounds.set(app, true)
+        assertTrue(Health.problems(app).containsAll(Health.sleep))
+        assertTrue(Health.extras.containsAll(Health.sleep))
+        assertEquals("Sleep sounds may not work right", Health.title(Health.sleep.toList()))
+        assertEquals("Alarms may not work right", Health.title(listOf(Health.Item.EXACT, Health.Item.MIC)))
+    }
 }
