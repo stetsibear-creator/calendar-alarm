@@ -107,7 +107,14 @@ class RingChecksTest {
         pass(2 * hour)
         AlarmStore(app).save(list().map { if (it.id == leave.id) AlarmLogic.spent(it) else it })
         AlarmEngine.sync(app)
-        assertTrue(list().isEmpty())
+        assertNightGoesInAnHour(2)
+    }
+
+    /** Over, so all off, still listed, and deleted an hour on. */
+    private fun assertNightGoesInAnHour(count: Int) {
+        assertEquals(List(count) { false }, list().map { it.enabled })
+        val later = System.currentTimeMillis() + AlarmLogic.NIGHT_STAYS
+        assertEquals(setOf(night), AlarmLogic.goneNights(list(), AlarmStore(app).doneTimes(), later))
     }
 
     @Test fun theOnlyAlarmOfANightStaysUntilHeIsUp() {
@@ -116,7 +123,7 @@ class RingChecksTest {
         pass(5 * min)
         AlarmEngine.sync(app)
         AlarmEngine.imUp(app)
-        assertTrue(list().isEmpty())
+        assertNightGoesInAnHour(1)
     }
 
     @Test fun anAnswerTooEarlyOrTooLateChangesNothing() {

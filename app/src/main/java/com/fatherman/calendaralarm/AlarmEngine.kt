@@ -435,6 +435,8 @@ object AlarmEngine {
             val live = UpCheck.ask(rest, now)
             asked = if (live == rest) emptyList() else UpCheck.asked(live)
             if (stale.isNotEmpty() || asked.isNotEmpty()) s.save(live)
+            // A list on screen is drawn again without them.
+            if (stale.isNotEmpty()) ctx.sendBroadcast(Intent(AlarmService.ACTION_UPDATE).setPackage(ctx.packageName))
             val split = AlarmLogic.splitMissed(live, now, AlarmService.running)
             missed = split.missed
             var keep = split.keep

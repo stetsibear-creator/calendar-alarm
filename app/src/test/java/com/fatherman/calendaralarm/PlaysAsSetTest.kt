@@ -171,8 +171,9 @@ class PlaysAsSetTest {
         check("$w what stays", when (name) {
             "own" -> listOf(false)
             "every day" -> listOf(true)
-            // The night is over with its only alarm.
-            "wake-up warning", "WAKE UP NOW", "own one of Tonight", "calendar", "timer" -> emptyList()
+            // The finished night stays in the list for an hour, switched off.
+            "wake-up warning", "WAKE UP NOW", "own one of Tonight" -> listOf(false)
+            "calendar", "timer" -> emptyList()
             // It asks again until it is answered.
             else -> listOf(true)
         }, rest.map { it.enabled })
