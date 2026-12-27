@@ -291,7 +291,7 @@ class TonightScreen(private val app: MainActivity) {
         val from = l.step(l.from)
         fun choose() {
             sheet("Start now from") { d, _ ->
-                for (s in l.steps.dropLast(1)) setting(l.nameOf(s), hoursText(l.toEnd(s.id)), "") {
+                for (s in l.steps) setting(l.nameOf(s), hoursText(l.toEnd(s.id)), "") {
                     d.dismiss()
                     Draft.stopNow()
                     pick { it.copy(from = s.id) }
@@ -420,7 +420,7 @@ class TonightScreen(private val app: MainActivity) {
             }
             setting("Start now from", l.step(l.from)?.let { l.nameOf(it) } ?: "Not picked") {
                 sheet("Start now from") { d, _ ->
-                    for (s in l.steps.dropLast(1)) setting(l.nameOf(s), hoursText(l.toEnd(s.id)), "") {
+                    for (s in l.steps) setting(l.nameOf(s), hoursText(l.toEnd(s.id)), "") {
                         d.dismiss()
                         changed { it.copy(from = s.id) }
                     }

@@ -52,7 +52,7 @@ class LookTest {
         assertEquals("A wake-up alarm has no Not done yet", from.copy(again = 0), all(from).ring(mine, false, true))
         assertEquals("The reminder knows nothing of Are you up", from.copy(again = 0, up = 5), all(from, again = false, up = false).ring(mine, true, true))
         val soft = all(from, chime = true, puzzle = false)
-        assertEquals("A notification only gives sound and vibration", mine.copy(sound = "sunrise_bells", loudness = 40, vibrate = "rapid"), soft.ring(mine, true, true))
+        assertEquals("A notification only gives its sound", mine.copy(sound = "sunrise_bells", loudness = 40), soft.ring(mine, true, true))
         assertEquals("tiles", soft.puzzle("tiles"))
         // Through the saved list, to one that wakes and one of his own.
         val at = System.currentTimeMillis() + AlarmLogic.HOUR

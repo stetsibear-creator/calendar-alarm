@@ -175,7 +175,9 @@ object Planner {
 
     /** The time to put at the top so that [Loadout.from] is now: nothing between it and the last alarm gets shorter. */
     fun readyFrom(now: Long, l: Loadout): Long =
-        now - now % AlarmLogic.MINUTE + (l.toEnd(l.from) + l.lead) * AlarmLogic.MINUTE
+        (now - now % AlarmLogic.MINUTE + (l.toEnd(l.from) + l.lead) * AlarmLogic.MINUTE)
+            // Started from the last one itself, it is for the coming minute, not for tomorrow.
+            .let { if (it > now) it else it + AlarmLogic.MINUTE }
 
     /** The alarm a night is about: WAKE UP NOW, or the last one that rings. */
     fun mainOf(list: List<Alarm>): Alarm? =

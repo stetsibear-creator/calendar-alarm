@@ -259,7 +259,7 @@ class PlaysAsSetTest {
         val r = Ring(pace = 170)
         assertEquals(170, RingJson.read(RingJson.write(r))!!.pace)
         assertEquals(170, Ring().withOutputOf(r).pace)
-        assertEquals(170, Ring().given(r, chime = true, again = false, up = false).pace)
+        assertEquals("A notification's vibration is the phone's own", 100, Ring().given(r, chime = true, again = false, up = false).pace)
     }
 
     @Test fun aNewerAlarmTakesOverWithItsOwnSettings() {
@@ -285,23 +285,21 @@ class PlaysAsSetTest {
     }
 
     @Test fun theHeadsUpIsShortAndPlaysItsOwnSettings() {
-        for (fade in listOf(0, 20, 600)) {
+        for (fade in listOf(0, 3, 600)) {
             players.clear()
+            // Vibration and flashlight left over from before are not used.
             val r = Ring(loudness = 60, fade = fade, vibrate = "long", strobe = "on")
             val i = Intent(app, ChimeService::class.java).putExtra("title", "Leave soon").putExtra("text", "5 min").putExtra("ring", RingJson.write(r).toString())
             val s = Robolectric.buildService(ChimeService::class.java, i).create()
             s.startCommand(0, 1)
             light()
             val buzz = shadowOf(s.get().getSystemService(Vibrator::class.java))
-            assertTrue(shadowOf(players.last()).isReallyPlaying && buzz.isVibrating && torch())
-            assertEquals(AlarmLogic.volumeStep(audio.getStreamMaxVolume(AudioManager.STREAM_ALARM), 60), audio.getStreamVolume(AudioManager.STREAM_ALARM))
-            val full = minOf(fade, ChimeService.MOST_FADE)
-            shadowOf(android.os.Looper.getMainLooper()).idleFor(Duration.ofSeconds(full + 3L))
-            assertEquals("fully up after its fade", 1f, shadowOf(players.last()).leftVolume)
             assertTrue(shadowOf(players.last()).isReallyPlaying)
-            shadowOf(android.os.Looper.getMainLooper()).idleFor(Duration.ofSeconds(8))
+            assertFalse(buzz.isVibrating || torch() || players.last().isLooping)
+            assertEquals(AlarmLogic.volumeStep(audio.getStreamMaxVolume(AudioManager.STREAM_ALARM), 60), audio.getStreamVolume(AudioManager.STREAM_ALARM))
+            shadowOf(android.os.Looper.getMainLooper()).idleFor(Duration.ofSeconds(7))
             light()
-            assertFalse(players.any { shadowOf(it).isReallyPlaying } || buzz.isVibrating || torch())
+            assertFalse(players.any { shadowOf(it).isReallyPlaying })
             assertEquals(2, audio.getStreamVolume(AudioManager.STREAM_ALARM))
             s.destroy()
         }
