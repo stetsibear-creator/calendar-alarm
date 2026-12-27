@@ -99,12 +99,12 @@ class AlarmsScreen(private val app: MainActivity) {
     )
 
     /** The small line under a title, with the time left after it. */
-    private fun Ui.status(col: LinearLayout, under: String, next: Long?, count: Int = -1, lines: List<Pair<String, Long>> = emptyList(), moon: Boolean = false, on: Int = 0) {
+    private fun Ui.status(col: LinearLayout, under: String, next: Long?, count: Int = -1, lines: List<Pair<String, Long>> = emptyList(), moon: Boolean = false, on: Int = 0, eye: Boolean = false) {
         val r = if (count >= 0) SnugRow(act) else LinearLayout(act)
         r.gravity = android.view.Gravity.CENTER_VERTICAL
         if (count >= 0) {
             // Tonight's groups carry its moon.
-            if (moon) r.addView(ImageView(act).also { it.setImageResource(R.drawable.ic_moon_full) },
+            if (moon || eye) r.addView(ImageView(act).also { it.setImageResource(if (eye) R.drawable.ic_eye_full else R.drawable.ic_moon_full) },
                 LinearLayout.LayoutParams(dp(26), dp(26)).also { it.marginEnd = dp(7) })
             val icon = ImageView(act)
             icon.setImageResource(R.drawable.ic_folder)
@@ -215,7 +215,7 @@ class AlarmsScreen(private val app: MainActivity) {
                 titles.add(words to emptyList())
             }
             col.addView(words)
-            status(col, under, next, count, lines, auto && key != DAY, active)
+            status(col, under, next, count, lines, auto && key != DAY, active, key == DAY)
             end(r)
         }
         whole.tag = "fold:$key"
@@ -257,6 +257,9 @@ class AlarmsScreen(private val app: MainActivity) {
             ui.box.addView(card, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = ui.dp(12) })
             with(Ui(ui.act, card, Theme.blend(Theme.accent, Theme.surface, 0.17f))) {
                 val words = label2(title, 16.4f, Theme.dim)
+                val eye = ImageView(act)
+                eye.setImageResource(R.drawable.ic_eye_full)
+                card.addView(eye, LinearLayout.LayoutParams(dp(30), dp(30)).also { it.marginStart = dp(4) })
                 card.addView(words, LinearLayout.LayoutParams(-2, -2))
                 titles.add(words to emptyList())
                 card.addView(View(act), LinearLayout.LayoutParams(0, 1, 1f))
