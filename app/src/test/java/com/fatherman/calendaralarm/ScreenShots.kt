@@ -96,7 +96,7 @@ class ScreenShots {
             }
             return x
         }
-        val group = find(app.window.decorView) { Regex("[A-Z][a-z]{2} [A-Z][a-z]{2} \\d+").matches(it.text.toString()) }!!.text.toString()
+        val group = find(app.window.decorView) { Regex("[A-Z][a-z]{2} [A-Z][a-z]{2} \\d+").matches(it.text.toString()) }.let { it as android.widget.TextView }.text.toString()
         org.junit.Assert.assertEquals(middle("Set alarm reminder"), middle("Tonight"), 1.5f)
         org.junit.Assert.assertEquals(middle("Set alarm reminder"), middle(group), 1.5f)
     }
