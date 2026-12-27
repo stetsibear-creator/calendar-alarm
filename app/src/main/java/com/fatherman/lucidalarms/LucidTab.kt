@@ -35,6 +35,7 @@ class LucidTab(val act: MainActivity) {
     private var chooser: ValueCallback<Array<Uri>>? = null
     private var pageReady = false
     private var wantNotes = false
+    private var wantDay = false
     private var dropHistory = false
     @Volatile var look = PageLook.json(act)
         private set
@@ -63,6 +64,7 @@ class LucidTab(val act: MainActivity) {
                 if (!url.contains("index.html")) return
                 pageReady = true
                 act.lucidReady()
+                if (wantDay) { wantDay = false; view.postDelayed({ openDay() }, 1200) }
                 if (dropHistory) { dropHistory = false; view.clearHistory() }
                 if (wantNotes) { wantNotes = false; view.postDelayed({ openNotes() }, 1200) }
                 if (onCollected != null) view.postDelayed({ gather() }, 1500)
@@ -135,6 +137,13 @@ class LucidTab(val act: MainActivity) {
             } catch (e: Exception) { }
         }
     }
+
+    /** Opens "Daytime reality checks" and brings it into view. */
+    fun openDay() {
+        if (pageReady) js("window.lucidOpenDay&&window.lucidOpenDay()") else wantDay = true
+    }
+
+    fun dayCheck() = js("window.lucidDayCheck&&window.lucidDayCheck()")
 
     private fun openNotes() = js("window.lucidOpenNotes&&window.lucidOpenNotes()")
 

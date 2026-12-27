@@ -81,6 +81,8 @@ class NativeBridge(private val tab: LucidTab) {
             put("nextAt", Store.prefs(act).getLong("nextAt", 0L))
             put("dayNext", Store.prefs(act).getLong("dayNext", 0L))
             put("dayHold", DayCue.held(act))
+            put("dayLive", DayCue.live(act))
+            put("dayPaused", DayCue.paused(act))
             put("ringing", AlarmService.ringing)
             put("ringId", AlarmService.curId ?: "")
             put("count", Store.nightCount(act))

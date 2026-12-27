@@ -18,6 +18,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Calendar
 
@@ -99,34 +100,96 @@ object DayCue {
         }
     }
 
-    // the page sent new settings. Same settings as before: keep the planned time (opening the app never delays a cue)
-    fun set(c: Context, json: String): String {
-        val old = Store.prefs(c).getString("dayCfg", "") ?: ""
-        val j = JSONObject(json)
-        Store.prefs(c).edit().putString("dayCfg", json).apply()
-        val am = c.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-        if (!j.optBoolean("on", false)) { am.cancel(pi(c)); Store.prefs(c).edit().putLong("dayNext", 0L).apply(); return "off" }
+    // ---------- one day's list of checks: made when he switches them on, gone when the active hours end ----------
+    class Check(val at: Long, val on: Boolean)
+
+    fun checks(c: Context): List<Check> {
+        val a = try { JSONArray(Store.prefs(c).getString("dayList", "[]") ?: "[]") } catch (e: Exception) { JSONArray() }
+        return (0 until a.length()).mapNotNull { a.optJSONObject(it) }.map { Check(it.optLong("at"), it.optBoolean("on", true)) }
+    }
+
+    fun until(c: Context): Long = Store.prefs(c).getLong("dayUntil", 0L)
+    fun live(c: Context, now: Long = System.currentTimeMillis()): Boolean = now < until(c)
+    fun paused(c: Context): Boolean = Store.prefs(c).getBoolean("dayPaused", false)
+
+    private fun keep(c: Context, list: List<Check>) {
+        val a = JSONArray()
+        for (k in list) a.put(JSONObject().put("at", k.at).put("on", k.on))
+        Store.prefs(c).edit().putString("dayList", a.toString()).apply()
+    }
+
+    /** When the active hours that are running, or come next, are over. */
+    fun windowEnd(cfg: JSONObject, from: Long): Long {
+        val s = cfg.optInt("start", 540); val e = cfg.optInt("end", 1260)
+        if (s == e) return from + 24 * 3600000L
+        val k = Calendar.getInstance(); k.timeInMillis = from
+        k.set(Calendar.HOUR_OF_DAY, e / 60); k.set(Calendar.MINUTE, e % 60); k.set(Calendar.SECOND, 0); k.set(Calendar.MILLISECOND, 0)
+        if (k.timeInMillis <= from) k.add(Calendar.DAY_OF_MONTH, 1)
+        return k.timeInMillis
+    }
+
+    fun times(cfg: JSONObject, from: Long, until: Long): List<Long> {
+        val out = ArrayList<Long>()
+        var t = nextTime(cfg, from)
+        while (t > 0L && t < until && out.size < 1500) { out.add(t); t = nextTime(cfg, t) }
+        return out
+    }
+
+    private fun schedule(j: JSONObject) = listOf("start", "end", "lo", "hi", "quiet").joinToString("|") { j.opt(it).toString() }
+
+    private fun armNext(c: Context): String {
         val now = System.currentTimeMillis()
-        val keep = Store.prefs(c).getLong("dayNext", 0L)
-        if (old == json && keep > now && allowed(j, keep)) return arm(c, keep)
-        return arm(c, nextTime(j, now))
+        val next = if (paused(c) || !live(c, now)) 0L else checks(c).firstOrNull { it.on && it.at > now }?.at ?: 0L
+        return arm(c, next)
+    }
+
+    // the page sent its settings. "day" is when he switched the checks on: only a new one makes a new list
+    fun set(c: Context, json: String): String {
+        val j = JSONObject(json)
+        val p = Store.prefs(c)
+        p.edit().putString("dayCfg", json).apply()
+        val stamp = j.optLong("day", 0L)
+        if (!j.optBoolean("on", false) || stamp <= 0L) { clear(c); return "off" }
+        val now = System.currentTimeMillis()
+        val fresh = stamp != p.getLong("dayStamp", 0L)
+        if (!fresh && !live(c, now)) { clear(c); return "off" }
+        val sig = schedule(j)
+        if (fresh || sig != p.getString("daySig", "")) {
+            val end = windowEnd(j, now)
+            val past = if (fresh) emptyList() else checks(c).filter { it.at <= now }
+            keep(c, past + times(j, now, end).map { Check(it, true) })
+            p.edit().putLong("dayStamp", stamp).putLong("dayUntil", end).putString("daySig", sig).apply()
+            if (fresh) p.edit().putBoolean("dayPaused", false).apply()
+        }
+        return armNext(c)
+    }
+
+    fun setCheck(c: Context, at: Long, on: Boolean) {
+        keep(c, checks(c).map { if (it.at == at) Check(at, on) else it })
+        armNext(c)
+    }
+
+    fun pause(c: Context, paused: Boolean) {
+        Store.prefs(c).edit().putBoolean("dayPaused", paused).apply()
+        armNext(c)
+    }
+
+    /** No checks today. The stamp stays, so the page sending the same settings again does not bring them back. */
+    fun clear(c: Context) {
+        keep(c, emptyList())
+        Store.prefs(c).edit().putLong("dayUntil", 0L).apply()
+        arm(c, 0L)
     }
 
     // after a restart or app update Android forgets the alarm: set it again
-    fun restore(c: Context) {
-        val j = cfg(c)
-        if (!j.optBoolean("on", false)) return
-        val now = System.currentTimeMillis()
-        val keep = Store.prefs(c).getLong("dayNext", 0L)
-        arm(c, if (keep > now && allowed(j, keep)) keep else nextTime(j, now))
-    }
+    fun restore(c: Context) { armNext(c) }
 
     fun fired(c: Context) {
         val j = cfg(c)
-        if (!j.optBoolean("on", false)) { arm(c, 0L); return }
         val now = System.currentTimeMillis()
-        arm(c, nextTime(j, now))
-        if (!allowed(j, now) || held(c) || AlarmService.ringing) return
+        val due = live(c, now) && !paused(c)
+        armNext(c)
+        if (!due || !allowed(j, now) || held(c) || AlarmService.ringing) return
         try {
             val i = Intent(c, DayCueService::class.java)
             if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(i) else c.startService(i)

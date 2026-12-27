@@ -165,6 +165,31 @@ class ScreenShots {
         org.junit.Assert.assertEquals("lucid", java.io.File(Storage.ctx(app).filesDir, "backup_new/" + BackupData.LUCID).readText())
     }
 
+    /** The reality checks group: thin until switched on, then its times; deleting stays deleted. */
+    @Test
+    @Config(sdk = [34], qualifiers = "w384dp-h832dp-xhdpi")
+    fun realityChecks() {
+        val app = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        fun root() = app.window.decorView
+        app.show(MainActivity.ALARMS)
+        org.junit.Assert.assertNotNull(described(root(), "Set up today's reality checks"))
+        save(root(), "rc_off", 1664)
+        val day = com.fatherman.lucidalarms.DayCue
+        val cfg = """{"on":true,"day":5,"start":0,"end":0,"lo":60,"hi":60,"vol":40,"quiet":[]}"""
+        day.set(app, cfg)
+        val all = day.checks(app)
+        org.junit.Assert.assertTrue(all.size in 20..24)
+        day.setCheck(app, all[1].at, false)
+        day.set(app, cfg)
+        org.junit.Assert.assertFalse(day.checks(app)[1].on)
+        app.open.add("day:checks")
+        app.render()
+        save(root(), "rc_on", 1664)
+        day.clear(app)
+        org.junit.Assert.assertEquals("off", day.set(app, cfg))
+        org.junit.Assert.assertFalse(day.live(app))
+    }
+
     /** One tick list for folder and notification; "What will be set" starts closed; no notification is offered to start from. */
     @Test
     @Config(sdk = [34], qualifiers = "w384dp-h832dp-xhdpi")

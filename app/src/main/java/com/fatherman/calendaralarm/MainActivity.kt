@@ -654,10 +654,17 @@ class MainActivity : Activity() {
         if (name == SETTINGS && tab != SETTINGS) before = tab
         tab = name
         entering(name)
+        if (name == LUCID) lucidTab?.dayCheck()
         Picking.stop(this)
         // Before drawing, which keeps the place it finds.
         scroll.scrollTo(0, 0)
         render()
+    }
+
+    /** The Lucid tab, at its daytime reality checks. */
+    fun dayChecks() {
+        show(LUCID)
+        lucid().openDay()
     }
 
     /** Settings, opened at one panel. */

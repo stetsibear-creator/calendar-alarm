@@ -1,5 +1,6 @@
 package com.fatherman.calendaralarm
 
+import com.fatherman.lucidalarms.DayCue
 import android.view.View
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -22,6 +23,7 @@ class AlarmsScreen(private val app: MainActivity) {
         cluster(ui, 12, NEAR) {
             if (prefs.showTonight) tonight(this, saved)
             if (prefs.showReminder) tomorrow(this, waiting)
+            dayGroup(this)
             val nights = waiting.filter { it.source == Alarm.SOURCE_PLAN }.groupBy { it.group }
             val over = AlarmLogic.finishedNights(saved, System.currentTimeMillis())
             for ((group, list) in nights) wakeUps(this, group, list, group in over,
@@ -235,6 +237,81 @@ class AlarmsScreen(private val app: MainActivity) {
     private fun Ui.small(into: LinearLayout, picture: Int, what: String, act: () -> Unit) {
         into.addView(iconButton(picture, what, size = 42, onClick = act),
             LinearLayout.LayoutParams(dp(52), dp(42)).also { it.marginEnd = dp(8) })
+    }
+
+    private val DAY = "day:checks"
+
+    /** Today's reality checks: a group like Tonight's own when switched on, else a thin card that leads to where that is done. */
+    private fun dayGroup(ui: Ui) {
+        val c: android.content.Context = app
+        val now = System.currentTimeMillis()
+        val title = "Reality checks"
+        if (!DayCue.live(c, now)) {
+            val card = LinearLayout(ui.act)
+            card.gravity = android.view.Gravity.CENTER_VERTICAL
+            card.background = ui.rounded(Theme.surface, 24, Hex.CUT).apply {
+                gradient(Theme.blend(Theme.accent, Theme.surface, 0.3f), Theme.surface)
+                setStroke(ui.dp(2), Theme.line)
+            }
+            card.setPadding(ui.dp(12), ui.dp(4), ui.dp(10), ui.dp(4))
+            ui.box.addView(card, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = ui.dp(12) })
+            with(Ui(ui.act, card, Theme.blend(Theme.accent, Theme.surface, 0.17f))) {
+                val words = label2(title, 16.4f, Theme.dim)
+                card.addView(words, LinearLayout.LayoutParams(-2, -2))
+                titles.add(words to emptyList())
+                card.addView(View(act), LinearLayout.LayoutParams(0, 1, 1f))
+                val b = plainButton("Set up", false)
+                b.setOnClickListener { app.dayChecks() }
+                b.contentDescription = "Set up today's reality checks"
+                card.addView(b, LinearLayout.LayoutParams(-2, ui.dp(36)))
+            }
+            return
+        }
+        val all = DayCue.checks(c)
+        val ahead = all.filter { it.at > now }
+        val paused = DayCue.paused(c)
+        val on = if (paused) 0 else ahead.count { it.on }
+        val next = if (paused) null else ahead.firstOrNull { it.on }?.at
+        val under = when {
+            paused -> "Off"
+            next != null -> "Next at " + time.format(Date(next))
+            else -> "No more today"
+        }
+        group(ui, true, DAY, title, under, ahead.size, on, next, null, false, { r ->
+            if (!app.picking) r.addView(bareSwitch(!paused, "$title on or off") {
+                DayCue.pause(c, !it)
+                app.render()
+            })
+        }, {
+            if (!app.picking) {
+                val r = hrow(6)
+                small(r, R.drawable.ic_edit, "Reality check settings") { app.dayChecks() }
+                small(r, R.drawable.ic_trash, "Delete today's reality checks") {
+                    confirm("Delete today's reality checks? Your settings stay.", "Delete") {
+                        DayCue.clear(c)
+                        app.render()
+                    }
+                }
+            }
+        }, {
+            for (k in ahead) {
+                val card = LinearLayout(act)
+                card.gravity = android.view.Gravity.CENTER_VERTICAL
+                card.background = rounded(Theme.surface, 18).apply { setStroke(dp(1), Theme.line) }
+                card.setPadding(dp(16), dp(6), dp(10), dp(6))
+                box.addView(card, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = dp(8) })
+                val live = k.on && !paused
+                val at = time.format(Date(k.at))
+                card.addView(label2(at, 24f, if (live) Theme.text else Theme.dim), LinearLayout.LayoutParams(0, -2, 1f))
+                card.addView(bareSwitch(k.on, "Reality check at $at on or off") {
+                    DayCue.setCheck(c, k.at, it)
+                    app.render()
+                })
+            }
+        })
+        // Each time that passes leaves the list.
+        val soon = ahead.firstOrNull()?.at ?: DayCue.until(c)
+        ui.box.postDelayed({ if (ui.box.isAttachedToWindow && !app.sorting && !app.picking) app.render() }, soon - now + 500L)
     }
 
     /** One night's alarms from Tonight: a folder like any other, but always pinned right under Tonight and the reminder. */
