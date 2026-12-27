@@ -42,9 +42,9 @@ object Sounds {
     /** A notification is never heard for longer than this. */
     const val NOTICE_MS = 6_000L
 
-    /** What a notification set to [key] plays: one of [notices], or a file of his own; an alarm's sound is none of the two. */
+    /** What a notification set to [key] plays: one of [notices] or a file imported for notifications, never an alarm's sound. */
     fun notice(context: Context, key: String): String =
-        if (notices.any { it.key == key } || fileFor(context, key) != null) key else notices[0].key
+        if (notices.any { it.key == key } || key.startsWith(NOTE) && fileFor(context, key) != null) key else notices[0].key
 
     /** Where the sound imported with builds 1-6 lives. Still works as key "custom". */
     fun customFile(context: Context): File = File(Storage.ctx(context).filesDir, "custom_sound")
@@ -53,6 +53,13 @@ object Sounds {
 
     /** Imported sounds. Files are named "<time>~<original name>". */
     fun dir(context: Context): File = File(Storage.ctx(context).filesDir, "sounds").apply { mkdirs() }
+
+    /** Sounds imported for notifications, kept apart from the alarm ones. */
+    const val NOTE = "note:"
+    fun noticeDir(context: Context): File = File(Storage.ctx(context).filesDir, "notice_sounds").apply { mkdirs() }
+
+    fun noticeImports(context: Context): List<String> =
+        noticeDir(context).listFiles()?.filter { it.length() > 0 }?.map { NOTE + it.name }?.sorted() ?: emptyList()
 
     fun imported(context: Context): List<String> =
         (if (hasCustom(context)) listOf("custom") else emptyList()) +
@@ -64,12 +71,13 @@ object Sounds {
         val stars = prefs.favoriteSounds
         val order = prefs.soundOrder
         fun place(key: String) = order.indexOf(key).let { if (it < 0) Int.MAX_VALUE else it }
-        return ((if (chime) notices else builtins).map { it.key } + imported(context)).sortedWith(compareBy({ it !in stars }, { place(it) }))
+        return (if (chime) notices.map { it.key } + noticeImports(context) else builtins.map { it.key } + imported(context)).sortedWith(compareBy({ it !in stars }, { place(it) }))
     }
 
     fun fileFor(context: Context, key: String): File? = when {
         key == "custom" -> customFile(context)
         key.startsWith("file:") -> File(dir(context), key.removePrefix("file:"))
+        key.startsWith(NOTE) -> File(noticeDir(context), key.removePrefix(NOTE))
         else -> null
     }?.takeIf { it.exists() && it.length() > 0 }
 
@@ -86,7 +94,7 @@ object Sounds {
     fun label(context: Context, prefs: Prefs, key: String): String = when {
         prefs.soundName(key).isNotEmpty() -> prefs.soundName(key)
         key == "custom" -> plain(prefs.customSoundName ?: "my sound")
-        key.startsWith("file:") -> plain(key.substringAfter('~'))
+        key.startsWith("file:") || key.startsWith(NOTE) -> plain(key.substringAfter('~'))
         else -> builtinFor(key).label
     }
 }

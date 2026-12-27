@@ -46,6 +46,9 @@ class ScreenShots {
         app.show(MainActivity.ALARMS)
         app.render()
         save(app.window.decorView, "ns_folder", 2400)
+        // A song imported for alarms stays out; one imported for notifications shows.
+        java.io.File(Sounds.dir(app), "1~Alarm Song.mp3").writeText("x")
+        java.io.File(Sounds.noticeDir(app), "2~My Ping.mp3").writeText("x")
         val ring = Ring(loudness = 80, fade = 3)
         fun last() = org.robolectric.shadows.ShadowDialog.getLatestDialog().window!!.decorView
         Ui(app, android.widget.LinearLayout(app)).sheet("Heads-up") { _, redraw -> ringRows(ring, hashSetOf("sound", "credits"), redraw, chime = true) {} }
@@ -53,6 +56,10 @@ class ScreenShots {
         dialog("ns_sounds", 4200)
         org.junit.Assert.assertNotNull(find(last()) { it.text.toString().contains("Singing Bowl, big low") })
         org.junit.Assert.assertNull(find(last()) { it.text.toString() == "Flashlight" || it.text.toString() == "Vibration" })
+        org.junit.Assert.assertNull(find(last()) { it.text.toString() == "Alarm Song" })
+        org.junit.Assert.assertNotNull(find(last()) { it.text.toString() == "My Ping" })
+        org.junit.Assert.assertEquals("n_chime", Sounds.notice(app, "file:1~Alarm Song.mp3"))
+        org.junit.Assert.assertFalse("note:2~My Ping.mp3" in Sounds.ordered(app))
         // Every one of them is there to play and over within six seconds.
         for (b in Sounds.notices) app.resources.openRawResourceFd(b.resId).use { org.junit.Assert.assertTrue(b.key, it.length > 0) }
         // Copying between the two kinds keeps each one's own list of sounds.

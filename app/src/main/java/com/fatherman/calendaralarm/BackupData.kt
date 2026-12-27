@@ -11,7 +11,7 @@ object BackupData {
     const val ALARMS = "alarms"
     /** The app's settings files. */
     val files = listOf("settings", ALARMS, "alexa", "timers", "stopwatch")
-    val folders = listOf("sounds", "clips")
+    val folders = listOf("sounds", "clips", "notice_sounds")
     /** The sound imported with builds 1-6. */
     const val OLD_SOUND = "custom_sound"
     private val texts = files.map { textOf(it) } + MANIFEST

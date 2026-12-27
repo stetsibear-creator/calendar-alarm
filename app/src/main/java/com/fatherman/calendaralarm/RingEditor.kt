@@ -529,7 +529,9 @@ fun Ui.soundList(
     }
 
     fun Ui.part(list: List<String>, all: (List<String>) -> List<String>) = dragList(list, {
-        prefs.soundOrder = all(it)
+        // Dragging in one list keeps the order of the other.
+        val moved = all(it)
+        prefs.soundOrder = moved + prefs.soundOrder.filter { key -> key !in moved }
         redraw()
     }, SmallCell().high, small = SmallCell()) { key, r -> fill(key, r) }
 
@@ -542,7 +544,7 @@ fun Ui.soundList(
         if (others.isNotEmpty()) part(others) { starred + it }
     }
     button("Import sounds") {
-        app.pickSound({ key -> onPick(key) }, redraw)
+        app.pickSound({ key -> onPick(key) }, redraw, chime)
     }
 }
 

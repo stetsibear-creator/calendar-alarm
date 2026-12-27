@@ -125,7 +125,7 @@ object Backup {
             if (alarms.size != JSONArray(list).length()) throw Refused("That file can't be read")
             return Held(
                 manifest.getLong("date"), alarms.count { it.source != Alarm.SOURCE_CALENDAR },
-                seen.count { it.startsWith("sounds/") || it == BackupData.OLD_SOUND }
+                seen.count { it.startsWith("sounds/") || it.startsWith("notice_sounds/") || it == BackupData.OLD_SOUND }
             )
         } catch (t: Throwable) {
             dir.deleteRecursively()

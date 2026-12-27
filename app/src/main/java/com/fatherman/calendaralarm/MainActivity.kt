@@ -146,6 +146,7 @@ class MainActivity : Activity() {
         Theme.load(this)
         Theme.bars(window)
         savedInstanceState?.getStringArrayList("open")?.let { open.addAll(it) }
+        forNotice = savedInstanceState?.getBoolean("forNotice") ?: false
         tab = savedInstanceState?.getString(EXTRA_TAB) ?: intent.getStringExtra(EXTRA_TAB) ?: ALARMS
         savedInstanceState?.let {
             colorKey = it.getString("colorKey") ?: ""
@@ -390,6 +391,7 @@ class MainActivity : Activity() {
 
     override fun onSaveInstanceState(outState: Bundle) {
         outState.putString(EXTRA_TAB, tab)
+        outState.putBoolean("forNotice", forNotice)
         outState.putStringArrayList("open", ArrayList(open))
         outState.putString("colorKey", colorKey)
         outState.putString("before", before)
@@ -817,9 +819,12 @@ class MainActivity : Activity() {
     /** What to do with the next imported sound; without it, it becomes the usual one. */
     private var onSound: ((String) -> Unit)? = null
     private var onSeveral: (() -> Unit)? = null
+    /** The files being picked are for the notification list. */
+    private var forNotice = false
 
     /** One file goes to [then]; with several at once nothing is chosen and [redraw] shows them. */
-    fun pickSound(then: ((String) -> Unit)? = null, redraw: () -> Unit = this::render) {
+    fun pickSound(then: ((String) -> Unit)? = null, redraw: () -> Unit = this::render, notice: Boolean = false) {
+        forNotice = notice
         onSound = then
         onSeveral = redraw
         val i = Intent(Intent.ACTION_OPEN_DOCUMENT)
@@ -950,11 +955,12 @@ class MainActivity : Activity() {
                 mp.release()
             }
             val safe = nameOf(uri, "my sound").replace(Regex("[^\\p{L}\\p{N} ._-]"), "_").replace('~', '_').take(60)
+            val folder = if (forNotice) Sounds.noticeDir(applicationContext) else Sounds.dir(applicationContext)
             var at = System.currentTimeMillis()
             // Two files may be done within the same moment.
-            while (File(Sounds.dir(applicationContext), "$at~$safe").exists()) at++
-            val dest = File(Sounds.dir(applicationContext), "$at~$safe")
-            if (plays && part.renameTo(dest)) "file:" + dest.name else null
+            while (File(folder, "$at~$safe").exists()) at++
+            val dest = File(folder, "$at~$safe")
+            if (plays && part.renameTo(dest)) (if (forNotice) Sounds.NOTE else "file:") + dest.name else null
         } catch (_: Throwable) {
             null
         } finally {
