@@ -434,12 +434,29 @@ class TimerScreen(private val app: MainActivity) {
     }
 
     private fun picker(ui: Ui) = ui.card {
+        // When it would go off if started now. It sits in the card's top edge, so nothing gets taller.
+        val ends = label2("", 12f, Theme.dim)
+        ends.gravity = Gravity.CENTER
+        ends.includeFontPadding = false
+        box.addView(ends, LinearLayout.LayoutParams(-1, dp(15)).also { it.topMargin = -dp(11); it.bottomMargin = -dp(4) })
+        fun told() {
+            val s = app.timerSeconds
+            ends.text = if (s > 0) ClockFormat("h:mm a").format(java.util.Date(System.currentTimeMillis() + s * 1000L)) else ""
+        }
+        val tick = object : Runnable {
+            override fun run() {
+                told()
+                if (ends.parent != null) ends.postDelayed(this, 1000L)
+            }
+        }
+        tick.run()
         val wheels = LinearLayout(act)
         wheels.orientation = LinearLayout.VERTICAL
         box.addView(wheels, LinearLayout.LayoutParams(-1, -2))
         fun turn() {
             wheels.removeAllViews()
-            durationWheels(Ui(act, wheels, back), app.timerSeconds) { app.timerSeconds = it }
+            durationWheels(Ui(act, wheels, back), app.timerSeconds) { app.timerSeconds = it; told() }
+            told()
         }
         turn()
         var name: android.widget.EditText? = null

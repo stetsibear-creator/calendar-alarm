@@ -45,6 +45,10 @@ class AlarmService : Service() {
 
         private var live: AlarmService? = null
 
+        /** When step two takes over (System.currentTimeMillis), 0 while none is coming. */
+        var stepTwoAt = 0L
+            private set
+
         /** When the current quiet spell ends (elapsedRealtime), or a time already past. */
         var quietUntil = 0L
             private set
@@ -93,6 +97,8 @@ class AlarmService : Service() {
             Strobe.start(this, ring.strobe, ring.flash)
         }
     }
+
+    private val stepper = android.os.Handler(android.os.Looper.getMainLooper())
 
     /** Separate from [handler], which is emptied whenever the sound changes. */
     private val screen = android.os.Handler(android.os.Looper.getMainLooper())
@@ -309,15 +315,46 @@ class AlarmService : Service() {
             }
             // Only the very first start fades in, not one that goes on after Android had closed the app.
             val fresh = first && System.currentTimeMillis() - a.ringingSince < 10_000L
+            // Its time runs from when it began to ring, also over a restart of the app.
+            val at = if (ring.twoAfter > 0 && ring.stepTwo != null) a.ringingSince + ring.twoAfter * 1000L else 0L
+            val past = at > 0 && at <= System.currentTimeMillis()
+            if (past) {
+                ring = ring.stepped().let { it.copy(sound = RandomSound.pick(this, it.sound)) }
+            }
             sound = AlarmSound(this, if (fresh) ring else ring.copy(fade = 0)).also { it.start() }
             buzzAgain.run()
             watchPower(true)
             LightsAhead.rang(this, a, ring)
+            stepTwoAt = if (past) 0L else at
+            if (stepTwoAt > 0) stepper.postDelayed({ stepTwo(a) }, stepTwoAt - System.currentTimeMillis())
         }
         AlarmEngine.startHeartbeat(this)
         announce()
         val app = applicationContext
         Thread { AlarmEngine.syncSafely(app) }.start()
+    }
+
+    /** Nothing was done about [a] for long enough: step two's sound, flashlight and lights take over. */
+    private fun stepTwo(a: Alarm) {
+        stepTwoAt = 0L
+        if (!running || playing != a.id) return
+        try {
+            val lights = ring.stepTwo?.scene.orEmpty()
+            ring = ring.stepped().let { it.copy(sound = RandomSound.pick(this, it.sound)) }
+            AlarmLog.add(this, "STEP TWO " + a.title)
+            sound?.stop()
+            sound = AlarmSound(this, ring).also { it.start() }
+            Strobe.stop(this)
+            // A quiet spell goes on; what follows it is step two.
+            val left = quietUntil - android.os.SystemClock.elapsedRealtime()
+            if (left > 0) sound?.quiet(((left + 999) / 1000).toInt()) else buzzAgain.run()
+            if (lights.isNotEmpty()) {
+                LightsAhead.took(this, a)
+                LightService.start(this, ring.scene, ring.lightFade, restart = true, why = "step two, alarm " + a.title)
+            }
+        } catch (t: Throwable) {
+            AlarmLog.add(this, "Step two failed: " + t.javaClass.simpleName)
+        }
     }
 
     private fun finish(startId: Int) {
@@ -345,6 +382,8 @@ class AlarmService : Service() {
 
     private fun hushOutput() {
         handler.removeCallbacksAndMessages(null)
+        stepper.removeCallbacksAndMessages(null)
+        stepTwoAt = 0L
         quietUntil = 0L
         noteUntil = 0L
         sound?.stop()

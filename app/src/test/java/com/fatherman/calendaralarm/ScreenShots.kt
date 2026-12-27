@@ -29,6 +29,39 @@ class ScreenShots {
     }
 
     /** The app's own look, then his old settings brought back. */
+    /** Step two: its rows in an alarm, its count on the ringing screen, and the end time on the timer. */
+    @Test
+    @Config(sdk = [34], qualifiers = "w384dp-h832dp-xhdpi")
+    fun stepTwo() {
+        val now = System.currentTimeMillis()
+        val app = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        val two = Ring(loudness = 100, fade = 30, strobe = "fast")
+        val ring = Ring(loudness = 40, twoAfter = 120, stepTwo = two)
+        org.junit.Assert.assertEquals(ring, RingJson.read(RingJson.write(ring)))
+        org.junit.Assert.assertEquals(100, ring.stepped().loudness)
+        org.junit.Assert.assertEquals(0, ring.stepped().twoAfter)
+        AlarmStore(app).save(listOf(Alarm("rem:s@$now", Alarm.SOURCE_REMINDER, "Laundry", "Reminder", now + 3_600_000L, now + 3_600_000L, ring = ring)))
+        app.alarmRows.addAll(listOf("two", "twoSound", "twoFlash"))
+        AlarmsScreen(app).edit(Ui(app, android.widget.LinearLayout(app)), AlarmEngine.all(app).single())
+        dialog("s2_edit", 4200)
+        app.alarmRows.clear()
+        app.timerSeconds = 754
+        app.show(MainActivity.TIMER)
+        ShadowLooper.idleMainLooper()
+        save(app.window.decorView, "s2_timer", 1660)
+        AlarmStore(app).save(listOf(Alarm("rem:t@$now", Alarm.SOURCE_REMINDER, "Laundry", "Reminder", now, now, ringing = true, ringingSince = now, ring = ring)))
+        val service = Robolectric.buildService(AlarmService::class.java).create()
+        service.startCommand(0, 1)
+        val screen = Robolectric.buildActivity(AlarmActivity::class.java).setup().get()
+        ShadowLooper.idleMainLooper()
+        org.junit.Assert.assertNotNull(find(screen.window.decorView) { it.text.toString().startsWith("Step 2 alarm in ") })
+        save(screen.window.decorView, "s2_ringing", 1660)
+        ShadowLooper.idleMainLooper(130, java.util.concurrent.TimeUnit.SECONDS)
+        AlarmStore(app).save(emptyList())
+        screen.finish()
+        service.destroy()
+    }
+
     @Test
     @Config(sdk = [34], qualifiers = "w384dp-h832dp-xhdpi")
     fun plainLook() {

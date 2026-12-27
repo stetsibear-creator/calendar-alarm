@@ -129,9 +129,11 @@ fun Ui.ringRows(
         if (again && off) RingTest.stop()
         if (again && !off) test(part) else redraw()
     }
+    if (RingTest.what == null) testingTwo = null
     fun Ui.testButton(part: String, name: String) = countingButton(
-        name, { if (RingTest.what == part) Counting.countdown(RingTest.left) else null }, { test(part) }, { RingTest.stop() }
-    ).also { if (RingTest.what == part) Testing.mark(it) }
+        name, { if (testingTwo == null && RingTest.what == part) Counting.countdown(RingTest.left) else null },
+        { testingTwo = null; test(part) }, { RingTest.stop() }
+    ).also { if (testingTwo == null && RingTest.what == part) Testing.mark(it) }
     fun soundText() = soundWords(r)
 
     expander("sound", if (usual) "Usual sound" else "Sound", soundText(), open, redraw) { shown ->
@@ -227,6 +229,8 @@ fun Ui.ringRows(
         }
     }
 
+    if (!timer) stepTwoRow(r, open, redraw) { set(it) }
+
     // How it is stopped comes after what it does.
     testButton(RingTest.ALL, "Test sound, vibration, flashlight together")
 
@@ -256,6 +260,82 @@ fun Ui.ringRows(
     // The extras.
     if (notes && !timer) notesRow(r, open, redraw, usual, preview, { save(it) }) { set(it) }
     echoRow(r, open, redraw) { set(r.copy(echo = it)) }
+}
+
+/** Which part of step two is being tested, so that step one's button of the same kind does not count too. */
+private var testingTwo: Ring? = null
+
+/** A second set of sound, flashlight and lights, for when nothing is done about the alarm. */
+private fun Ui.stepTwoRow(r: Ring, open: MutableSet<String>, redraw: () -> Unit, set: (Ring) -> Unit) {
+    val on = r.twoAfter > 0 && r.stepTwo != null
+    expander("two", "Step two", if (on) "After ${fadeText(r.twoAfter)}" else "Off", open, redraw) {
+        // It starts as a copy of step one, so only what should differ has to be changed.
+        switch("Switch if I don't dismiss or snooze", on) {
+            set(r.copy(twoAfter = if (it) 120 else 0, stepTwo = r.stepTwo ?: r.copy(twoAfter = 0, stepTwo = null)))
+        }
+        val t = r.stepTwo
+        if (!on || t == null) return@expander
+        setting("Switches after", fadeText(r.twoAfter)) {
+            askLength("Switches after", r.twoAfter, 60) { set(r.copy(twoAfter = maxOf(it, 5))) }
+        }
+        var two: Ring = t
+        fun change(new: Ring) {
+            two = new
+            if (testingTwo != null) RingTest.stop()
+            testingTwo = null
+            set(r.copy(stepTwo = new))
+        }
+        fun Ui.test(part: String, name: String) {
+            fun mine() = testingTwo != null && RingTest.what == part
+            countingButton(name, { if (mine()) Counting.countdown(RingTest.left) else null }, {
+                testingTwo = two
+                RingTest.start(act, two, part) { redraw() }
+                redraw()
+            }, { RingTest.stop() }).also { if (mine()) Testing.mark(it) }
+        }
+        fun words() = soundWords(two)
+        expander("twoSound", "Sound", words(), open, redraw) { shown ->
+            slider("Volume", two.loudness, 10, 100, { set(r.copy(stepTwo = two)) }) {
+                two = two.copy(loudness = it)
+                shown.text = words()
+                if (testingTwo != null) RingTest.volume(it)
+            }
+            setting("Sound fade in", fadeText(two.fade)) { askLength("Sound fade in", two.fade, 30) { change(two.copy(fade = it)) } }
+            test(RingTest.SOUND, "Test sound")
+            soundList(two.sound, true, open, { two.copy(sound = it) }, redraw) { change(two.copy(sound = it)) }
+        }
+        val dims = two.strobe.isNotEmpty() && Strobe.canDim(act)
+        fun flash() = Ring.name(Ring.strobes, two.strobe) + if (dims) " \u00B7 ${two.flash}%" else ""
+        expander("twoFlash", "Flashlight", flash(), open, redraw) { shown ->
+            chips(Ring.strobes, two.strobe) { change(two.copy(strobe = it)) }
+            if (dims) slider("Brightness", two.flash, 1, 100, { change(two) }) {
+                two = two.copy(flash = it)
+                shown.text = flash()
+            }
+            if (two.strobe.isNotEmpty()) test(RingTest.FLASH, "Test flashlight")
+        }
+        val scenes = Govee.scenes(act)
+        val scene = scenes.firstOrNull { it.id == two.scene }
+        val fade = if (two.lightFade >= 0) two.lightFade else (scene?.fadeMinutes ?: 0) * 60
+        val lights = if (scene == null) "Off" else scene.name + (if (fade > 0) " \u00B7 over ${fadeText(fade)}" else " \u00B7 at once")
+        expander("twoLights", "Govee lights", lights, open, redraw) {
+            if (scenes.isEmpty()) note("No scenes yet (Settings, When an alarm rings, Govee lights)")
+            else {
+                chips(listOf("" to "Off") + scenes.map { it.id to it.name }, scene?.id ?: "") { change(two.copy(scene = it, lightFade = fade)) }
+                if (scene != null) {
+                    setting("Light change time", fadeText(fade)) { askLength("Light change time", fade, 60) { change(two.copy(lightFade = it)) } }
+                    countingButton("Test lights", {
+                        if (!LightService.testing) null
+                        else if (LightService.testEnds == 0L) "calling lights"
+                        else Counting.countdown(LightService.testEnds - SystemClock.elapsedRealtime())
+                    }, {
+                        Prefs(act).lightsLast = ""
+                        LightService.start(act, scene.id, fade, restart = true, why = "Test lights, step two")
+                    }, { LightService.stopTest(act) }).let { Testing.mark(it) }
+                }
+            }
+        }
+    }
 }
 
 /** The phone shows a flashlight sign in its top row, which would jump in and out with every flash. */

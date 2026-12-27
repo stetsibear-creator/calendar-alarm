@@ -95,6 +95,13 @@ object LightsAhead {
         ) else if (due) begin(ctx, c, now)
     }
 
+    /** Step two has the lights now: a change of [a] still to come by the clock is dropped. */
+    @Synchronized
+    fun took(ctx: Context, a: Alarm) {
+        val c = changeOf(ctx, a, Ring.of(a, Prefs(ctx).usualRing())) ?: return
+        save(ctx, load(ctx).filter { it.change.key != c.key } + Note(c, a.fireAt, true))
+    }
+
     /** These were turned off: the lights of the last one that waited for it. */
     fun dismissed(ctx: Context, done: List<Alarm>) {
         val usual = Prefs(ctx).usualRing()

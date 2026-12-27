@@ -705,6 +705,7 @@ class AlarmActivity : Activity() {
             quietBox = c
             countdown.run()
         }
+        if (sample == null) stepCount(ui)
         val choosing = asksTomorrow && !locked
         val again = list.map { Ring.of(it, usual).again }.filter { it > 0 }.minOrNull()
         if (choosing) {
@@ -749,6 +750,23 @@ class AlarmActivity : Activity() {
             } else turnOff(askAgain = choosing && wait > 0)
         }
         besideQuiet(last)
+    }
+
+    /** Small digits saying how soon step two begins; gone when none is coming. */
+    private fun stepCount(ui: Ui) {
+        val t = ui.text("", Theme.ink(Theme.alarmBottom), 14f)
+        t.gravity = Gravity.CENTER
+        t.visibility = android.view.View.GONE
+        val tick = object : Runnable {
+            override fun run() {
+                val left = AlarmService.stepTwoAt - System.currentTimeMillis()
+                val coming = AlarmService.stepTwoAt > 0 && left > 0
+                t.visibility = if (coming) android.view.View.VISIBLE else android.view.View.GONE
+                if (coming) t.text = "Step 2 alarm in " + Counting.countdown(left + 999)
+                if (t.parent != null) t.postDelayed(this, 500L)
+            }
+        }
+        tick.run()
     }
 
     // ---------- puzzle ----------

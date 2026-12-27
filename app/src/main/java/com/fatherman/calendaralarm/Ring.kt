@@ -70,8 +70,21 @@ data class Ring(
     /** How long that button keeps it quiet; 0 is what the default alarm settings say. */
     val notesSec: Int = 0,
     /** How large the notes are written. */
-    val notesSize: Int = Notes.SIZE
+    val notesSize: Int = Notes.SIZE,
+    /** Seconds of ringing without Dismiss or Snooze after which [stepTwo] takes over; 0 is off. */
+    val twoAfter: Int = 0,
+    /** Step two. Only its sound, loudness, fade in, flashlight and lights count. */
+    val stepTwo: Ring? = null
 ) {
+    /** What plays once step two has begun: these settings with step two's sound, light and lights. */
+    fun stepped(): Ring {
+        val t = stepTwo ?: return this
+        return copy(
+            sound = t.sound, loudness = t.loudness, fade = t.fade, strobe = t.strobe, flash = t.flash,
+            scene = t.scene, lightFade = t.lightFade, lightWhen = "", twoAfter = 0, stepTwo = null
+        )
+    }
+
     companion object {
         const val PULSE = "pulse"
         const val LIGHTS_END = "end"
@@ -142,6 +155,7 @@ data class Ring(
     /** Everything that is heard, felt or seen from [o]; snoozing stays as it is here. */
     fun withOutputOf(o: Ring) = copy(
         sound = o.sound, loudness = o.loudness, fade = o.fade, vibrate = o.vibrate, power = o.power, pace = o.pace,
-        strobe = o.strobe, flash = o.flash, scene = o.scene, lightFade = o.lightFade, lightWhen = o.lightWhen, lightEnd = o.lightEnd
+        strobe = o.strobe, flash = o.flash, scene = o.scene, lightFade = o.lightFade, lightWhen = o.lightWhen, lightEnd = o.lightEnd,
+        twoAfter = o.twoAfter, stepTwo = o.stepTwo
     )
 }
