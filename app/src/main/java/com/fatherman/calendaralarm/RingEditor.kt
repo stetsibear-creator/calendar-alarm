@@ -49,8 +49,6 @@ fun Ui.expander(
     })
     v.text = android.text.SpannableStringBuilder(v.text)
     v.gravity = Gravity.END
-    v.maxLines = 2
-    v.ellipsize = android.text.TextUtils.TruncateAt.END
     r.addView(v, LinearLayout.LayoutParams(0, -2, 1f).also { it.marginStart = dp(12) })
     r.addView(arrow(isOpen))
     r.contentDescription = "$title, $value" + if (warn.isEmpty()) "" else ", $warn"
@@ -432,8 +430,6 @@ fun Ui.soundCells(
     val words = label2("", 14f)
     // Plain words: "AM" in a song's name is not a time.
     words.text = name
-    words.maxLines = 2
-    words.ellipsize = android.text.TextUtils.TruncateAt.END
     words.gravity = Gravity.CENTER
     words.includeFontPadding = false
     words.setPadding(dp(10), 0, dp(10), 0)

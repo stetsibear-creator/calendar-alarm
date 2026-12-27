@@ -233,9 +233,9 @@ class TimerScreen(private val app: MainActivity) {
         time.typeface = Fonts.bold
         val name = if (t.name.isEmpty()) null else ui.label2(t.name, 14f)
         for (line in listOfNotNull(name, time, ui.label2(ui.soundWords(t.ring), 12f, Theme.dim))) {
-            line.maxLines = 1
+            // The time stays on one line; names and songs show in full.
+            if (line === time) line.maxLines = 1
             line.includeFontPadding = false
-            line.ellipsize = android.text.TextUtils.TruncateAt.END
             col.addView(line)
         }
         into.setOnClickListener { ask(t) }

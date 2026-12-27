@@ -101,6 +101,9 @@ class Ui(val act: Activity, val box: LinearLayout, val back: Int = Theme.bg) {
         val b = Button(act)
         b.text = s
         b.isAllCaps = false
+        // Phones cut a button's words off after two lines; all of them must show.
+        b.maxLines = Int.MAX_VALUE
+        b.ellipsize = null
         b.typeface = Fonts.medium
         b.textSize = if (main) 18f else 15f
         b.setTextColor(if (main) Theme.onGo else Theme.ink(Theme.raised))
@@ -205,6 +208,8 @@ class Ui(val act: Activity, val box: LinearLayout, val back: Int = Theme.bg) {
         w.setTextColor(Theme.fit(Theme.text, back))
         w.textSize = 15f
         w.background = frame()
+        w.maxLines = Int.MAX_VALUE
+        w.ellipsize = null
         w.isChecked = checked
         w.setPadding(dp(14), dp(10), dp(14), dp(10))
         w.setOnCheckedChangeListener { _, v -> onChange(v) }
@@ -214,6 +219,8 @@ class Ui(val act: Activity, val box: LinearLayout, val back: Int = Theme.bg) {
     fun check(s: String, checked: Boolean, onChange: (Boolean) -> Unit): CheckBox {
         val w = CheckBox(act)
         w.text = s
+        w.maxLines = Int.MAX_VALUE
+        w.ellipsize = null
         w.setTextColor(Theme.fit(Theme.text, back))
         val size = dp(28)
         val states = android.graphics.drawable.StateListDrawable()

@@ -181,8 +181,6 @@ class AlarmsScreen(private val app: MainActivity) {
                 // Only the name is in the middle; the lines under it start at the left.
                 words.gravity = android.view.Gravity.CENTER
             }
-            words.maxLines = 2
-            words.ellipsize = android.text.TextUtils.TruncateAt.END
             col.addView(words)
             status(col, under, next, count, bed, auto, active)
             end(r)
@@ -274,8 +272,6 @@ class AlarmsScreen(private val app: MainActivity) {
     private fun tag(ui: Ui, name: String, a: Alarm) {
         val r = ui.hrow()
         val t = ui.label2(name, 10.8f, Theme.blend(Theme.dim, Theme.surface, 0.7f))
-        t.maxLines = 1
-        t.ellipsize = android.text.TextUtils.TruncateAt.END
         t.gravity = android.view.Gravity.CENTER
         // The handle has moved the left edge.
         if (!app.picking && !Picking.isPlan(a)) r.setPadding(ui.dp(10), 0, 0, 0)
@@ -396,12 +392,9 @@ class AlarmsScreen(private val app: MainActivity) {
         val col = vcolumn(r)
         // White like the time, or faded with it. On its own the name stands above the time; in a folder that place is taken.
         val ink = if (a.enabled) Theme.text else Theme.dim
-        fun words(s: String, lines: Int) = col.addView(label2(s, 14.3f, ink).also {
-            it.maxLines = lines
-            it.ellipsize = android.text.TextUtils.TruncateAt.END
-        })
+        fun words(s: String) = col.addView(label2(s, 14.3f, ink))
         val day = if (AlarmLogic.again(a)) "Again at " + time.format(Date(a.fireAt)) else if (a.repeatDays > 0 || !a.enabled && !Picking.isPlan(a)) AlarmLogic.shortRepeat(a) else dayText(a.fireAt)
-        if (folder.isEmpty()) words(a.title, 1)
+        if (folder.isEmpty()) words(a.title)
         clockLine(this, col, AlarmLogic.clockMinutes(a), a.enabled)
         // The day is quieter than the name.
         val quiet = Theme.fit(Theme.dim, back)
@@ -413,7 +406,7 @@ class AlarmsScreen(private val app: MainActivity) {
             line.textSize = 14.3f
             line.setTextColor(ink)
             line.typeface = Fonts.regular
-            line.maxLines = 2
+            line.maxLines = 4
             line.ellipsize = android.text.TextUtils.TruncateAt.END
             line.full = both(day)
             if (',' in day) line.short = both(AlarmLogic.brief(day, day))
@@ -477,10 +470,7 @@ class AlarmsScreen(private val app: MainActivity) {
         bell.setPadding(dp(14), 0, dp(10), 0)
         r.addView(bell, LinearLayout.LayoutParams(dp(58), dp(56)))
         val col = vcolumn(r)
-        col.addView(label2(prefs.reminderName, 16.4f, if (on) Theme.text else Theme.dim).also {
-            it.maxLines = 1
-            it.ellipsize = android.text.TextUtils.TruncateAt.END
-        })
+        col.addView(label2(prefs.reminderName, 16.4f, if (on) Theme.text else Theme.dim))
         clockLine(this, col, if (on) prefs.tomorrowAt else prefs.tomorrowLast, on)
         dayLine(this, col, if (on && again != null) "Again at " + time.format(Date(again.fireAt)) else AlarmLogic.shortDays(prefs.tomorrowDays), if (on) next else null)
         r.addView(bareSwitch(on, prefs.reminderName + " on or off") { switchReminder(it) })

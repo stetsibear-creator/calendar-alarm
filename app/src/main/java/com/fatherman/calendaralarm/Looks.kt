@@ -47,8 +47,6 @@ fun Ui.lookLoadouts(app: MainActivity) = subfold("look:loadouts", "Loadouts", ap
             val color = Theme.fit(if (used) Theme.good else Theme.bad, Theme.buttonFill(back))
             it.setSpan(ForegroundColorSpan(color), it.length - state.length, it.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         }
-        b.maxLines = 3
-        b.ellipsize = android.text.TextUtils.TruncateAt.END
         // Nothing to load when it is how the app looks already.
         if (there && !used) twice(b, "Load \"$name\"?", load) else b.isClickable = false
         r.addView(b, LinearLayout.LayoutParams(0, -2, 1f))

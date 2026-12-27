@@ -601,8 +601,6 @@ class AlarmActivity : Activity() {
         r.addView(clock("h:mm a", 24f, false))
         val t = ui.label2(name, 20f)
         if (part.isNotEmpty()) r.addView(ui.label2(part, 20f), LinearLayout.LayoutParams(-2, -2).also { it.marginStart = dp(12) })
-        t.maxLines = 1
-        t.ellipsize = android.text.TextUtils.TruncateAt.END
         t.gravity = Gravity.END
         r.addView(t, LinearLayout.LayoutParams(0, -2, 1f).also { it.marginStart = dp(16) })
         return panel

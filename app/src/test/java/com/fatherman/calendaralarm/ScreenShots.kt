@@ -60,6 +60,17 @@ class ScreenShots {
         val made = Loadouts.fresh(app).let { it.copy(steps = it.steps.map { s -> s.copy(gap = 25) }) }
         Loadouts.keepFresh(app, made)
         org.junit.Assert.assertEquals(made, Loadouts.fresh(app))
+        // A group for this day is there already, so setting it again asks with a long sentence.
+        app.show(MainActivity.TONIGHT)
+        app.editingLoadout = null
+        app.render()
+        fun press(start: String) {
+            find(app.window.decorView) { it is android.widget.Button && it.text.startsWith(start) }!!.performClick()
+        }
+        press("Set these")
+        press("Confirm")
+        press("Set these")
+        save(app.window.decorView, "s2_clash", 4200)
         app.timerSeconds = 754
         app.show(MainActivity.TIMER)
         ShadowLooper.idleMainLooper()

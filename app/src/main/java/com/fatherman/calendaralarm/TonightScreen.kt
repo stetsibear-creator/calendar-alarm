@@ -448,8 +448,8 @@ class TonightScreen(private val app: MainActivity) {
                             }
                         }
                     }
-                    // Always on one line, a little smaller when the name is long.
-                    b.maxLines = 1
+                    // A little smaller when the name is long, on two lines if it has to be.
+                    b.maxLines = 2
                     b.setPadding(dp(14), 0, dp(14), 0)
                     b.setAutoSizeTextTypeUniformWithConfiguration(10, 16, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
                     b.layoutParams = b.layoutParams.also { it.height = dp(52) }
