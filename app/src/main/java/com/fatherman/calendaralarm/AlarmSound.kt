@@ -16,7 +16,12 @@ import android.os.SystemClock
  * Plays the alarm and keeps it playing. Every 2 seconds it checks that sound is really moving and
  * that the phone's alarm volume is still high enough. If a sound fails, it moves on to the next one.
  */
-class AlarmSound(private val ctx: Context, private val ring: Ring, private val chime: Boolean = false) {
+class AlarmSound(
+    private val ctx: Context, private val ring: Ring, private val chime: Boolean = false,
+    /** A test heard on the connected Bluetooth device, at the phone's media volume as it is: it may be in his ears. */
+    private val bluetooth: Boolean = false
+) {
+    private val usage = if (bluetooth) AudioAttributes.USAGE_MEDIA else AudioAttributes.USAGE_ALARM
     /** A notification's sound is heard once, from its own list. */
     private val key = if (chime) Sounds.notice(ctx, ring.sound) else Sounds.played(ctx, Prefs(ctx), RandomSound.pick(ctx, ring.sound))
     private val store = AlarmStore(ctx)
@@ -143,7 +148,7 @@ class AlarmSound(private val ctx: Context, private val ring: Ring, private val c
     private fun pauseOthers() {
         try {
             val f = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
-                .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build())
+                .setAudioAttributes(AudioAttributes.Builder().setUsage(usage).build())
                 .setOnAudioFocusChangeListener { }
                 .build()
             audio.requestAudioFocus(f)
@@ -165,14 +170,14 @@ class AlarmSound(private val ctx: Context, private val ring: Ring, private val c
             try {
                 mp.setAudioAttributes(
                     AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_ALARM)
+                        .setUsage(usage)
                         .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
                         .build()
                 )
                 sources[sourceIndex](mp)
                 mp.isLooping = !chime
                 mp.prepare()
-                preferSpeaker(mp)
+                if (bluetooth) preferBluetooth(mp) else preferSpeaker(mp)
                 mp.setOnErrorListener { _, what, extra ->
                     AlarmLog.add(ctx, "Sound error $what/$extra, switching sound")
                     if (active) next()
@@ -204,6 +209,10 @@ class AlarmSound(private val ctx: Context, private val ring: Ring, private val c
         }
     }
 
+    private fun preferBluetooth(mp: MediaPlayer) {
+        if (Build.VERSION.SDK_INT >= 28) bluetoothOutput(audio)?.let { mp.setPreferredDevice(it) }
+    }
+
     /** Full volume belongs in the room, not in someone's ears: use the phone's speaker, not earbuds. */
     private fun preferSpeaker(mp: MediaPlayer) {
         if (Build.VERSION.SDK_INT < 28) return
@@ -232,6 +241,7 @@ class AlarmSound(private val ctx: Context, private val ring: Ring, private val c
     }
 
     private fun keepVolumeUp() {
+        if (bluetooth) return
         try {
             val target = AlarmLogic.volumeStep(audio.getStreamMaxVolume(AudioManager.STREAM_ALARM), loudness)
             val now = audio.getStreamVolume(AudioManager.STREAM_ALARM)
@@ -251,5 +261,14 @@ class AlarmSound(private val ctx: Context, private val ring: Ring, private val c
         } catch (_: Throwable) {
         }
         store.savedVolume = -1
+    }
+
+    companion object {
+        /** The Bluetooth speaker or headphones connected now, or null. */
+        fun bluetoothOutput(audio: AudioManager): AudioDeviceInfo? {
+            // The kinds by number: some are newer than the oldest Android this runs on. A2DP, hearing aid, LE headset, LE speaker.
+            val kinds = setOf(AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, 23, 26, 27)
+            return audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS).firstOrNull { it.type in kinds }
+        }
     }
 }
