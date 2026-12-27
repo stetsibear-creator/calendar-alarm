@@ -205,7 +205,9 @@ class MainActivity : Activity() {
     private fun lucid(): LucidTab = lucidTab ?: LucidTab(this).also {
         lucidTab = it
         it.web.visibility = View.GONE
-        middle.addView(it.web, FrameLayout.LayoutParams(-1, -1))
+        val soft = SoftFrame(this, it.web)
+        it.web.setOnScrollChangeListener { _, _, _, _, _ -> soft.invalidate() }
+        middle.addView(soft, FrameLayout.LayoutParams(-1, -1))
         val side = (56 * resources.displayMetrics.density).toInt()
         wait = android.widget.ProgressBar(this).also { w ->
             w.indeterminateTintList = android.content.res.ColorStateList.valueOf(Theme.accent)
@@ -233,6 +235,7 @@ class MainActivity : Activity() {
     /** Its page was closed by Android; a new one is made. */
     fun lucidGone() {
         lucidReady()
+        (lucidTab?.web?.parent as? View)?.let { middle.removeView(it) }
         lucidTab?.close()
         lucidTab = null
         if (!isDestroyed) window.decorView.post { if (!isDestroyed) around() }

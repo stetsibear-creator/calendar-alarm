@@ -101,6 +101,35 @@ class ScreenShots {
         org.junit.Assert.assertEquals(middle("Set alarm reminder"), middle(group), 1.5f)
     }
 
+    /** The fade around the Lucid page: only where there is more to scroll to. */
+    @Test
+    @Config(sdk = [34], qualifiers = "w384dp-h832dp-xhdpi")
+    fun softFrame() {
+        val app = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        val list = android.widget.ScrollView(app)
+        val words = android.widget.TextView(app)
+        words.text = (1..60).joinToString("\n") { "Line $it of a long page" }
+        words.textSize = 20f
+        words.setTextColor(android.graphics.Color.BLACK)
+        list.addView(words)
+        val soft = SoftFrame(app, list)
+        fun draw(): android.graphics.Bitmap {
+            soft.measure(View.MeasureSpec.makeMeasureSpec(768, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(600, View.MeasureSpec.EXACTLY))
+            soft.layout(0, 0, 768, 600)
+            val b = android.graphics.Bitmap.createBitmap(768, 600, android.graphics.Bitmap.Config.ARGB_8888)
+            soft.draw(android.graphics.Canvas(b))
+            return b
+        }
+        list.setBackgroundColor(android.graphics.Color.WHITE)
+        val start = draw()
+        org.junit.Assert.assertEquals(255, android.graphics.Color.alpha(start.getPixel(700, 0)))
+        org.junit.Assert.assertTrue(android.graphics.Color.alpha(start.getPixel(700, 598)) < 40)
+        list.scrollTo(0, 200)
+        val on = draw()
+        org.junit.Assert.assertTrue(android.graphics.Color.alpha(on.getPixel(700, 1)) < 40)
+        org.junit.Assert.assertEquals(255, android.graphics.Color.alpha(on.getPixel(700, 300)))
+    }
+
     /** Five tabs with Lucid first; the app opens on Alarms; Alarm log and Backup are small and by themselves; Lucid's look follows Clock's. */
     @Test
     @Config(sdk = [34], qualifiers = "w384dp-h832dp-xhdpi")
