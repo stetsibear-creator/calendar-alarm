@@ -390,7 +390,7 @@ main>p,main>h1{color:var(--textB)}
         <summary id="signSum">Dream signs</summary>
         <p class="note" style="margin-top:10px">Things that usually or only happen in your dreams. Read them before you sleep.</p>
         <div class="signList" style="margin-top:10px"></div>
-        <div class="signAddRow"><input type="text" class="signNew" maxlength="120" placeholder="Add a dream sign" aria-label="New dream sign"><button class="small signAdd">Add</button></div>
+        <div class="signAddRow"><input type="text" class="signNew signBox" maxlength="120" placeholder="Add a dream sign" aria-label="New dream sign"><button class="small signAdd">Add</button></div>
       </details>
     </section>
     <section class="card" id="sndCard">
@@ -824,7 +824,7 @@ main>p,main>h1{color:var(--textB)}
     <details id="runSign" style="margin-top:6px">
       <summary id="runSignSum">Dream signs</summary>
       <div class="signList" style="margin-top:10px"></div>
-      <div class="signAddRow"><input type="text" class="signNew" maxlength="120" placeholder="Add a dream sign" aria-label="New dream sign"><button class="small signAdd">Add</button></div>
+      <div class="signAddRow"><input type="text" class="signNew signBox" maxlength="120" placeholder="Add a dream sign" aria-label="New dream sign"><button class="small signAdd">Add</button></div>
     </details>
     <p class="note" id="runInt" style="display:none"></p>
     <div id="editGrp">
@@ -4398,7 +4398,7 @@ main>p,main>h1{color:var(--textB)}
   document.addEventListener('click',function(e){
     var t=e.target;if(!t||!t.closest)return;
     var add=t.closest('.signAdd');
-    if(add){var row=add.closest('.signAddRow');if(row)addSignFrom(row.querySelector('.signNew'));return}
+    if(add){var row=add.closest('.signAddRow');if(row)addSignFrom(row.querySelector('.signBox'));return}
     var del=t.closest('.signDel');
     if(del){
       var i=+del.getAttribute('data-si');
@@ -4407,7 +4407,9 @@ main>p,main>h1{color:var(--textB)}
     }
   });
   document.addEventListener('keydown',function(e){
-    if(e.key==='Enter'&&e.target&&e.target.classList&&e.target.classList.contains('signNew')){e.preventDefault();addSignFrom(e.target)}
+    // Page-wide handlers go by a name only they use (signBox), never by a look (signNew): every text box shares the look.
+    if(e.key==='Enter'&&e.target&&e.target.classList&&e.target.classList.contains('signBox')){e.preventDefault();addSignFrom(e.target)}
+    if(e.key==='Enter'&&e.target&&(e.target.id==='trimName'||(e.target.hasAttribute&&e.target.hasAttribute('data-rnote')))){e.preventDefault();e.target.blur()}
     if(e.key==='Enter'&&e.target&&e.target.classList&&e.target.classList.contains('signEdit')){e.preventDefault();e.target.blur()}
   });
   document.addEventListener('change',function(e){
