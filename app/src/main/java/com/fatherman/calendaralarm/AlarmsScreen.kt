@@ -94,7 +94,7 @@ class AlarmsScreen(private val app: MainActivity) {
 
     /** The pin at the left of a card. */
     private fun Ui.pin(into: LinearLayout, on: Boolean, name: String, act: () -> Unit) = into.addView(
-        iconButton(if (on) R.drawable.ic_pin_on else R.drawable.ic_pin, (if (on) "Unpin " else "Pin ") + name, if (on) Theme.accent else Theme.dim, 36, act),
+        iconButton(if (on) R.drawable.ic_pin_on else R.drawable.ic_pin, (if (on) "Unpin " else "Pin ") + name, if (on) Theme.accent else Theme.dim, 36, onClick = act),
         LinearLayout.LayoutParams(dp(32), dp(40)).also { it.marginEnd = dp(8) }
     )
 

@@ -47,3 +47,6 @@ html.ck body:has(#running:not(.hidden)){background:color-mix(in srgb,var(--bg) 8
 
 /* The title stands left, like on Clock's other tabs, leaving the right for the gear. */
 html.ck #hdRow{justify-content:flex-start!important;min-height:56px}
+
+/* A save waiting for its second tap: the green of Clock's own buttons. */
+html.ck button[data-saving],html.ck button.ghost[data-saving]{background-color:#1f8a4c;color:#fff}
