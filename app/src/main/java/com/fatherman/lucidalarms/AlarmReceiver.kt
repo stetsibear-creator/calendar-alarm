@@ -30,7 +30,8 @@ class AlarmReceiver : BroadcastReceiver() {
             return
         }
         // a DEILD alarm never interrupts a ringing WBTB alarm (same rule as the page)
-        if (AlarmService.ringing && AlarmService.curKind == "wbtb" && kind == "deild") {
+        // nor one of Clock's own: "stay still" makes no sense under an alarm that gets me up
+        if (kind == "deild" && (AlarmService.ringing && AlarmService.curKind == "wbtb" || com.fatherman.calendaralarm.AlarmService.running)) {
             Store.event(context, pick.optString("id"), "skip", now, "held")
             return
         }

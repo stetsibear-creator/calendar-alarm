@@ -32,7 +32,7 @@ class LucidTab(val act: MainActivity) {
         private const val CHOOSER = 4101
 
         fun intent(c: Context): Intent = Intent(c, MainActivity::class.java).setAction(ACTION)
-            .putExtra(MainActivity.EXTRA_TAB, MainActivity.LUCID).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            .putExtra(MainActivity.EXTRA_TAB, MainActivity.LUCID).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
     }
 
     private var chooser: ValueCallback<Array<Uri>>? = null

@@ -52,6 +52,25 @@ class MainActivity : Activity() {
         var showing = false
             private set
 
+        /** The one that is on screen: another one may still be on its way out. */
+        private var shown: MainActivity? = null
+
+        /**
+         * Opens the app where it already is. A second one beside it would mean a second Lucid page too, both looking after
+         * the same night. With [tab] it goes there, else it stays where he left it.
+         */
+        fun open(ctx: android.content.Context, tab: String = "", panel: String = ""): Intent = Intent(ctx, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP).also {
+                if (tab.isNotEmpty()) it.putExtra(EXTRA_TAB, tab)
+                if (panel.isNotEmpty()) it.putExtra(EXTRA_PANEL, panel)
+            }
+
+        /** The same for a notification; each place in the app has a [code] of its own. */
+        fun opening(ctx: android.content.Context, code: Int = 60, tab: String = "", panel: String = ""): android.app.PendingIntent =
+            android.app.PendingIntent.getActivity(
+                ctx, code, open(ctx, tab, panel), android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT
+            )
+
         /** The same, but false already once anything else comes over it. */
         @Volatile
         var front = false
@@ -306,7 +325,12 @@ class MainActivity : Activity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        if (intent.action != LucidTab.ACTION) return
+        if (intent.action != LucidTab.ACTION) {
+            val to = intent.getStringExtra(EXTRA_TAB) ?: return
+            intent.getStringExtra(EXTRA_PANEL)?.let { SettingsScreen.uncover(open, it) }
+            show(to)
+            return
+        }
         show(LUCID)
         lucid().arrive(intent)
     }
@@ -530,6 +554,7 @@ class MainActivity : Activity() {
 
     override fun onStart() {
         super.onStart()
+        shown = this
         showing = true
         LucidTab.visible = true
         Reopen.shown()
@@ -549,11 +574,12 @@ class MainActivity : Activity() {
 
     override fun onStop() {
         super.onStop()
-        showing = false
-        LucidTab.visible = false
-        if (!isChangingConfigurations) {
-            lucidTab?.quiet()
-            Reopen.hidden(this)
+        if (!isChangingConfigurations) lucidTab?.quiet()
+        if (shown === this) {
+            shown = null
+            showing = false
+            LucidTab.visible = false
+            if (!isChangingConfigurations) Reopen.hidden(this)
         }
         try {
             unregisterReceiver(changed)

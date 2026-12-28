@@ -67,11 +67,7 @@ object Notices {
                     .putExtra(TimerNoticeReceiver.EXTRA_ID, id),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
             )
-            val open = PendingIntent.getActivity(
-                ctx, 5, Intent(ctx, MainActivity::class.java).putExtra(MainActivity.EXTRA_TAB, MainActivity.TIMER)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
-                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-            )
+            val open = MainActivity.opening(ctx, 61, MainActivity.TIMER)
             val title = TimerScreen.titleOf(ctx, id, name)
             // Its own layout: what was set, under it, large, the time left, and the two buttons beside them.
             fun press(action: String) = PendingIntent.getBroadcast(
@@ -189,10 +185,7 @@ object Notices {
     private fun post(ctx: Context, id: Int, title: String, text: String, channel: String = CHANNEL_NOTICE, alertOnce: Boolean = true) {
         try {
             createChannels(ctx)
-            val open = PendingIntent.getActivity(
-                ctx, 0, Intent(ctx, MainActivity::class.java),
-                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-            )
+            val open = MainActivity.opening(ctx)
             ctx.getSystemService(NotificationManager::class.java).notify(
                 id, Notification.Builder(ctx, channel)
                     .appIcon(ctx)

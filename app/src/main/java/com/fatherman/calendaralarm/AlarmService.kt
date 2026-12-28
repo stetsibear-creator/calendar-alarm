@@ -304,6 +304,7 @@ class AlarmService : Service() {
             if (first) {
                 RingTest.stop()
                 ChimeService.hush()
+                quietDream()
             }
             hushOutput()
             playing = a.id
@@ -332,6 +333,17 @@ class AlarmService : Service() {
         announce()
         val app = applicationContext
         Thread { AlarmEngine.syncSafely(app) }.start()
+    }
+
+    /** The soft dream alarm of the Lucid tab wants him to sleep on: it ends where a real alarm begins. */
+    private fun quietDream() {
+        if (!com.fatherman.lucidalarms.AlarmService.ringing || com.fatherman.lucidalarms.AlarmService.curKind != "deild") return
+        try {
+            startService(Intent(this, com.fatherman.lucidalarms.AlarmService::class.java)
+                .setAction(com.fatherman.lucidalarms.AlarmService.ACTION_STOP).putExtra("how", "cut"))
+        } catch (t: Throwable) {
+            AlarmLog.add(this, "Dream alarm not ended: " + t.javaClass.simpleName)
+        }
     }
 
     /** Nothing was done about [a] for long enough: step two's sound, flashlight and lights take over. */

@@ -246,7 +246,7 @@ class AlarmSound(
             val target = AlarmLogic.volumeStep(audio.getStreamMaxVolume(AudioManager.STREAM_ALARM), loudness)
             val now = audio.getStreamVolume(AudioManager.STREAM_ALARM)
             if (now == target) return
-            if (store.savedVolume < 0) store.savedVolume = now
+            if (store.savedVolume < 0) store.savedVolume = com.fatherman.lucidalarms.AlarmVolume.before(ctx, now)
             audio.setStreamVolume(AudioManager.STREAM_ALARM, target, 0)
         } catch (_: Throwable) {
             // Do Not Disturb can block volume changes; the sound still plays at the current volume.
@@ -257,7 +257,9 @@ class AlarmSound(
         val v = store.savedVolume
         if (v < 0) return
         try {
-            audio.setStreamVolume(AudioManager.STREAM_ALARM, v, 0)
+            // An alarm of the Lucid tab that still rings needs it at the top, and puts it back afterwards.
+            val to = if (com.fatherman.lucidalarms.AlarmService.ringing) audio.getStreamMaxVolume(AudioManager.STREAM_ALARM) else v
+            audio.setStreamVolume(AudioManager.STREAM_ALARM, to, 0)
         } catch (_: Throwable) {
         }
         store.savedVolume = -1

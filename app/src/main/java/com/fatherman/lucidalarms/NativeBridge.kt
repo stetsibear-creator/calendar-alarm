@@ -239,7 +239,7 @@ class NativeBridge(private val tab: LucidTab) {
         val p = Store.prefs(act)
         val sv = p.getInt("savedVolT", -1)
         if (sv >= 0) {
-            try { (act.getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager).setStreamVolume(android.media.AudioManager.STREAM_ALARM, sv, 0) } catch (e: Exception) { }
+            if (!AlarmVolume.clockHolds(act)) try { (act.getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager).setStreamVolume(android.media.AudioManager.STREAM_ALARM, sv, 0) } catch (e: Exception) { }
             p.edit().putInt("savedVolT", -1).apply()
         }
     }
@@ -254,7 +254,7 @@ class NativeBridge(private val tab: LucidTab) {
                 endAlarmTest()
                 val am = act.getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager
                 val p = Store.prefs(act)
-                if (p.getInt("savedVolT", -1) < 0) p.edit().putInt("savedVolT", am.getStreamVolume(android.media.AudioManager.STREAM_ALARM)).apply()
+                if (p.getInt("savedVolT", -1) < 0) p.edit().putInt("savedVolT", AlarmVolume.before(act, am.getStreamVolume(android.media.AudioManager.STREAM_ALARM))).apply()
                 am.setStreamVolume(android.media.AudioManager.STREAM_ALARM, am.getStreamMaxVolume(android.media.AudioManager.STREAM_ALARM), 0)
                 alarmTest = android.media.MediaPlayer().apply {
                     setAudioAttributes(android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_ALARM).setContentType(android.media.AudioAttributes.CONTENT_TYPE_MUSIC).build())

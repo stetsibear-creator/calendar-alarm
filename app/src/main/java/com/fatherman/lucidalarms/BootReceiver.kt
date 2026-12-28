@@ -11,7 +11,7 @@ class BootReceiver : BroadcastReceiver() {
         val a = intent.action ?: return
         // Daytime cues go by the clock, so they are planned anew; the night's alarms go by how long he slept and stay.
         if (a == Intent.ACTION_TIMEZONE_CHANGED || a == Intent.ACTION_TIME_CHANGED) {
-            try { DayCue.restore(context) } catch (e: Exception) { NightService.err(context, "zone", e) }
+            try { if (a == Intent.ACTION_TIMEZONE_CHANGED) DayCue.moved(context) else DayCue.restore(context) } catch (e: Exception) { NightService.err(context, "zone", e) }
             return
         }
         if (a != Intent.ACTION_BOOT_COMPLETED && a != Intent.ACTION_LOCKED_BOOT_COMPLETED && a != Intent.ACTION_MY_PACKAGE_REPLACED && a != "android.intent.action.QUICKBOOT_POWERON") return

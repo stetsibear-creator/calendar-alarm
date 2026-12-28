@@ -20,6 +20,7 @@ class App : Application() {
         Storage.migrate(this)
         try {
             Hours.zero = Prefs(this).zeroHour
+            com.fatherman.lucidalarms.AlarmVolume.afterCutOff(this)
         } catch (_: Throwable) {
         }
     }

@@ -216,9 +216,9 @@ class TonightScreen(private val app: MainActivity) {
                     prefs.noteNight(free, fresh.first().at, l.id, alive)
                     Planner.toAlarms(fresh, System.currentTimeMillis(), taken = taken)
                 }
-                // Tomorrow is now set, so it stops asking.
-                AlarmEngine.answeredTomorrow(app)
-                if (prefs.skipMorning.isNotEmpty()) prefs.skipMorning = ""
+                if (prefs.skipMorning.isNotEmpty() && Planner.sameDay(group, prefs.skipMorning)) prefs.skipMorning = ""
+                // It only stops asking if this was for the coming morning, not for a nap this evening.
+                if (AlarmEngine.covered(app, AlarmEngine.all(app), System.currentTimeMillis())) AlarmEngine.answeredTomorrow(app)
                 AlarmEngine.ensureTomorrow(app)
                 prefs.awayNext = ""
                 prefs.lastLoadout = l.id

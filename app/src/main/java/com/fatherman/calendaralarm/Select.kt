@@ -225,7 +225,8 @@ object Picking {
         for (f in picked.folders) {
             val new = f.copy(id = UUID.randomUUID().toString().take(8), name = f.name + " copy", pinned = f.pinned && !isPlan(f))
             Folders.save(app, new)
-            for (a in picked.inside.filter { it.folder == f.id }) AlarmEngine.put(app, twin(a, new.id))
+            // One that only notifies would look like an alarm among his own.
+            for (a in picked.inside.filter { it.folder == f.id && !(isPlan(it) && it.quiet) }) AlarmEngine.put(app, twin(a, new.id))
         }
         // Only the rows he ticked, not every snoozed copy of them.
         for (a in picked.loose.filter { it.id in app.picked }) AlarmEngine.put(app, twin(a, if (isPlan(a)) "" else a.folder))

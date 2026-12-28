@@ -149,7 +149,7 @@ class AlarmService : Service() {
         val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
         val p = Store.prefs(this)
         try {
-            if (p.getInt("savedVol", -1) < 0) p.edit().putInt("savedVol", am.getStreamVolume(AudioManager.STREAM_ALARM)).apply()
+            if (p.getInt("savedVol", -1) < 0) p.edit().putInt("savedVol", AlarmVolume.before(this, am.getStreamVolume(AudioManager.STREAM_ALARM))).apply()
             am.setStreamVolume(AudioManager.STREAM_ALARM, am.getStreamMaxVolume(AudioManager.STREAM_ALARM), 0)
         } catch (e: Exception) { }
         loopMs = loop
@@ -256,7 +256,7 @@ class AlarmService : Service() {
         val p = Store.prefs(this)
         val sv = p.getInt("savedVol", -1)
         if (sv >= 0) {
-            try { am.setStreamVolume(AudioManager.STREAM_ALARM, sv, 0) } catch (e: Exception) { }
+            if (!AlarmVolume.clockHolds(this)) try { am.setStreamVolume(AudioManager.STREAM_ALARM, sv, 0) } catch (e: Exception) { }
             p.edit().putInt("savedVol", -1).apply()
         }
         try { if (wake?.isHeld == true) wake?.release() } catch (e: Exception) { }

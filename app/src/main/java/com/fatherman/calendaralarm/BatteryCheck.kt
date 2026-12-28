@@ -128,9 +128,7 @@ object BatteryCheck {
         AlarmLog.add(ctx, "Battery at bedtime $level%" + if (plugged) ", charging" else ", needs $need%", AlarmLog.group(night[0]))
         if (plugged || level >= need) return
         UpCheck.loudChannel(ctx, CHANNEL, "Low battery at bedtime")
-        val open = PendingIntent.getActivity(
-            ctx, 0, Intent(ctx, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-        )
+        val open = MainActivity.opening(ctx)
         ctx.getSystemService(NotificationManager::class.java).notify(
             NOTIF_ID, Notification.Builder(ctx, CHANNEL).appIcon(ctx)
                 .setContentTitle("Battery $level%")

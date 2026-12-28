@@ -35,7 +35,7 @@ object AlarmEngine {
     )
 
     private fun clock(ctx: Context, at: Long, pi: PendingIntent) {
-        val show = PendingIntent.getActivity(ctx, 0, Intent(ctx, MainActivity::class.java), UPDATE)
+        val show = MainActivity.opening(ctx)
         try {
             am(ctx).setAlarmClock(AlarmManager.AlarmClockInfo(at, show), pi)
         } catch (t: Throwable) {

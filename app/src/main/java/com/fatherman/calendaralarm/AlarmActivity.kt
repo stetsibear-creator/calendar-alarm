@@ -741,8 +741,7 @@ class AlarmActivity : Activity() {
         val again = list.map { Ring.of(it, usual).again }.filter { it > 0 }.minOrNull()
         if (choosing && !unread) {
             big(ui, "Set alarm", true) {
-                val open = Intent(this, MainActivity::class.java).putExtra(MainActivity.EXTRA_TAB, MainActivity.TONIGHT)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+                val open = MainActivity.open(this, MainActivity.TONIGHT)
                 turnOff()
                 startActivity(open)
             }

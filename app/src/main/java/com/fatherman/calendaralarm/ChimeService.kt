@@ -86,9 +86,7 @@ class ChimeService : Service() {
 
     private fun build(title: String, text: String): Notification {
         Notices.createChannels(this)
-        val open = PendingIntent.getActivity(
-            this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-        )
+        val open = MainActivity.opening(this)
         // Swiping it away also ends the sound.
         val stop = PendingIntent.getService(
             this, 8, Intent(this, ChimeService::class.java).setAction(ACTION_STOP),

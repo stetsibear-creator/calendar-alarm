@@ -100,9 +100,7 @@ object Countdown {
         // Its turn is over then, whether or not the alarm itself comes through here.
         am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next.fireAt + 1_500L, again)
         channel(ctx)
-        val open = PendingIntent.getActivity(
-            ctx, 0, Intent(ctx, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-        )
+        val open = MainActivity.opening(ctx)
         // Without the service nobody else sends it again each minute, and its time would stand still.
         if (!colored) am.set(AlarmManager.RTC, now + 60_200L - now % 60_000L, PendingIntent.getBroadcast(
             ctx, 46, Intent(ctx, CountdownReceiver::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT

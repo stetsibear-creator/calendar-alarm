@@ -158,7 +158,7 @@ object DayCue {
             val end = windowEnd(j, now)
             val past = if (fresh) emptyList() else checks(c).filter { it.at <= now }
             keep(c, past + times(j, now, end).map { Check(it, true) })
-            p.edit().putLong("dayStamp", stamp).putLong("dayUntil", end).putString("daySig", sig).apply()
+            p.edit().putLong("dayStamp", stamp).putLong("dayUntil", end).putString("daySig", sig).putString("dayZone", java.util.TimeZone.getDefault().id).apply()
             if (fresh) p.edit().putBoolean("dayPaused", false).apply()
         }
         return armNext(c)
@@ -181,6 +181,21 @@ object DayCue {
         arm(c, 0L)
     }
 
+    /** Another time zone: the rest of today's checks go by the clock there. */
+    fun moved(c: Context, now: Long = System.currentTimeMillis()) {
+        val p = Store.prefs(c)
+        val end = until(c)
+        val here = java.util.TimeZone.getDefault()
+        val was = p.getString("dayZone", null)?.let { java.util.TimeZone.getTimeZone(it) } ?: here
+        if (end <= 0L || was.getOffset(now) == here.getOffset(now)) { armNext(c); return }
+        val j = cfg(c)
+        val to = if (j.optInt("start", 540) == j.optInt("end", 1260)) end else end + was.getOffset(end) - here.getOffset(end)
+        if (to <= now) { clear(c); return }
+        keep(c, checks(c).filter { it.at <= now } + times(j, now, to).map { Check(it, true) })
+        p.edit().putLong("dayUntil", to).putString("dayZone", here.id).apply()
+        armNext(c)
+    }
+
     // after a restart or app update Android forgets the alarm: set it again
     fun restore(c: Context) { armNext(c) }
 
@@ -189,7 +204,7 @@ object DayCue {
         val now = System.currentTimeMillis()
         val due = live(c, now) && !paused(c)
         armNext(c)
-        if (!due || !allowed(j, now) || held(c) || AlarmService.ringing) return
+        if (!due || !allowed(j, now) || held(c) || AlarmService.ringing || com.fatherman.calendaralarm.AlarmService.running) return
         try {
             val i = Intent(c, DayCueService::class.java)
             if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(i) else c.startService(i)
@@ -237,8 +252,8 @@ class DayCueService : Service() {
             .setContentText("Do a reality check now")
             .setOngoing(true)
             .build()
-        if (Build.VERSION.SDK_INT >= 29) startForeground(9, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
-        else startForeground(9, n)
+        if (Build.VERSION.SDK_INT >= 29) startForeground(17, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
+        else startForeground(17, n)
     }
 
     private fun play() {

@@ -241,7 +241,8 @@ class NightService : Service(), SensorEventListener {
     private fun step(now: Long) {
         val p = cfg
         val vol = p.optDouble("vol", .3)
-        val ring = AlarmService.ringing
+        // one of Clock's own alarms counts too: no cue plays into it
+        val ring = AlarmService.ringing || com.fatherman.calendaralarm.AlarmService.running
         val awake = Store.prefs(this).getBoolean("nAwake", false)
         val cueOff = p.optBoolean("cueOff", false)
         // WBTB: the stay-up time is over
@@ -432,7 +433,7 @@ class NightService : Service(), SensorEventListener {
 
     // ---- notes reminder: soft chime, gentle buzz, a notification that opens Notes ----
     private fun onRemind(now: Long) {
-        if (now < ignoreUntil || now - lastCatch < 180000 || now - lastRemind < (cfg.optDouble("rGap", 5.0).coerceIn(1.0, 60.0) * 60000).toLong() || AlarmService.ringing) return
+        if (now < ignoreUntil || now - lastCatch < 180000 || now - lastRemind < (cfg.optDouble("rGap", 5.0).coerceIn(1.0, 60.0) * 60000).toLong() || AlarmService.ringing || com.fatherman.calendaralarm.AlarmService.running) return
         lastRemind = now
         h.post {
             try { remindNow() } catch (e: Exception) { err(this, "remind", e) }

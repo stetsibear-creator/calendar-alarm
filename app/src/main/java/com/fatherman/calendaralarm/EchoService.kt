@@ -57,12 +57,7 @@ class EchoService : Service() {
             try {
                 val nm = ctx.getSystemService(NotificationManager::class.java)
                 nm.createNotificationChannel(NotificationChannel("echo_problem", "Play after dismiss problems", NotificationManager.IMPORTANCE_DEFAULT))
-                val open = PendingIntent.getActivity(
-                    ctx, 13, Intent(ctx, MainActivity::class.java).putExtra(MainActivity.EXTRA_TAB, MainActivity.SETTINGS)
-                        .putExtra(MainActivity.EXTRA_PANEL, SettingsScreen.ECHO)
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
-                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-                )
+                val open = MainActivity.opening(ctx, 62, MainActivity.SETTINGS, SettingsScreen.ECHO)
                 nm.notify(NOTIF_FAILED, Notification.Builder(ctx, "echo_problem").appIcon(ctx)
                     .setContentTitle("Play after dismiss").setContentText(words).setStyle(Notification.BigTextStyle().bigText(words))
                     .setContentIntent(open).setAutoCancel(true).build())
