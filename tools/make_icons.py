@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Writes every home screen icon (picture x colors). Run from the repo root: python3 tools/make_icons.py [sheet.png]"""
-import os, re, sys
+import math, os, re, sys
 
 RES = "app/src/main/res"
 # name, background top, bottom, main, dark, accent, second accent.  The first five keep their old order.
@@ -150,15 +150,47 @@ def cuckoo_clock():
         p("M38,86 h8 l-4,8 Z M62,82 h8 l-4,8 Z", "A"),
     ]
 
-def sundial():
+def plate(cx, cy, rx, ry, th=7):
+    """A thick round dial seen at a slant."""
     return [
-        c(73, 32, 9, "A"),
-        p("M73,18 L73,20 M87,32 L85,32 M83,22 L81,24", stroke="A", w=3),
-        p("M16,70 C16,58 92,58 92,70 C92,84 16,84 16,70 Z", "M"),
-        p("M52,70 L52,34 L74,70 Z", "B", "D", 2),
-        p("M52,70 L30,76", stroke="D", w=4),
-        p("M24,68 L29,69 M38,63 L41,65 M40,78 L43,76 M70,78 L67,76 M84,69 L79,70", stroke="D", w=2.4),
+        p(f"M{cx - rx},{cy} L{cx - rx},{cy + th} C{cx - rx},{cy + th + ry * 1.33:.2f} {cx + rx},{cy + th + ry * 1.33:.2f} {cx + rx},{cy + th} L{cx + rx},{cy} Z", "B"),
+        p(f"M{cx - rx},{cy} a{rx},{ry} 0 1,0 {2 * rx},0 a{rx},{ry} 0 1,0 {-2 * rx},0 Z", "M"),
     ]
+
+def beam(x, y, r0, r1, angles, color="A", w=4):
+    """Short lines out from a point, at the given angles (0 is right, 90 is up)."""
+    out = []
+    for a in angles:
+        co, si = math.cos(math.radians(a)), math.sin(math.radians(a))
+        out.append(f"M{x + r0 * co:.2f},{y - r0 * si:.2f} L{x + r1 * co:.2f},{y - r1 * si:.2f}")
+    return p(" ".join(out), stroke=color, w=w)
+
+def marks(cx, cy, rx, ry, angles, a, b, w, color="D"):
+    """Hour marks on a slanted dial (angles clockwise from the right)."""
+    out = []
+    for t in angles:
+        co, si = math.cos(math.radians(t)), math.sin(math.radians(t))
+        out.append(f"M{cx + a * rx * co:.2f},{cy + a * ry * si:.2f} L{cx + b * rx * co:.2f},{cy + b * ry * si:.2f}")
+    return p(" ".join(out), stroke=color, w=w)
+
+def sundial():
+    """Seen from above: a round face with hour lines, the pointer and its shadow away from the sun."""
+    face = [
+        c(54, 56, 35, "B"),
+        c(54, 53, 35, "M"),
+        c(54, 53, 28, None, "D", 1.6),
+        marks(54, 53, 35, 35, range(0, 360, 30), 0.8, 0.93, 2.6),
+        marks(54, 62, 25, 25, [], 0, 1, 1),
+    ][:-1]
+    lines = " ".join(f"M54,62 L{54 + 25 * math.cos(math.radians(t)):.2f},{53 + 25 * math.sin(math.radians(t)):.2f}" for t in [200, 230, 310, 340, 20, 160])
+    face.append(p(lines, stroke="B", w=1.6))
+    top = [
+        c(31, 29, 7, "A"),
+        beam(31, 29, 10, 14, [90, 135, 180, 225, 45]),
+        p("M54,40 L54,66 L76,68 Z", "S"),
+        p("M54,40 L54,66 L44,56 Z", "B", "D", 2),
+    ]
+    return fit(fit(face, 0.88, 3, 4) + top, 0.94, 0, -0.9)
 
 def owl():
     return [
@@ -224,30 +256,36 @@ def star(x, y, r, fill="A"):
     return p(f"M{x},{y - r} Q{x + k},{y - k} {x + r},{y} Q{x + k},{y + k} {x},{y + r} Q{x - k},{y + k} {x - r},{y} Q{x - k},{y - k} {x},{y - r} Z", fill)
 
 def sundial_sunrise():
-    """The sundial with a big sun coming up behind it."""
-    return [
-        c(54, 47, 21, "A"),
-        p("M54,20 L54,15 M35,28 L31,24 M73,28 L77,24 M27,46 L21,45 M81,46 L87,45", stroke="A", w=4),
-        p("M16,68 L16,75 C16,91 92,91 92,75 L92,68 Z", "B"),
-        p("M16,68 C16,53 92,53 92,68 C92,83 16,83 16,68 Z", "M"),
-        p("M47,68 L59,33 L71,68 Z", "D"),
-        p("M53,68 L59,46 L65,68 Z", "B"),
-        p("M47,68 L33,76", stroke="D", w=4),
-        p("M23,67 L28,67.5 M36,61 L40,63 M54,79 L54,76 M75,76 L71,74 M85,67 L80,67.5", stroke="D", w=2.6),
-    ]
+    """A low sun at the upper right, the shadow falling to the front left."""
+    return fit([
+        c(74, 37, 11, "A"),
+        beam(74, 37, 15, 20, [90, 135, 45, 0, 315]),
+        *plate(54, 68, 38, 16),
+        marks(54, 68, 38, 16, [0, 35, 60, 90, 120, 150, 180], 0.74, 0.92, 2.6),
+        p("M62,61 L58,73 L25,76 Z", "S"),
+        p("M58,73 L62,61 L62,32 Z", "M", "D", 2.4),
+    ], 0.94, 0, -0.9)
 
 def sundial_stone():
-    """A thick stone dial, tilted toward you, with a tall pointer and its shadow."""
-    return [
-        c(30, 31, 9, "A"),
-        p("M30,16 L30,18 M15,31 L17,31 M19.5,20.5 L21,22 M40.5,20.5 L39,22 M19.5,41.5 L21,40", stroke="A", w=3),
-        p("M18,64 L18,71 C18,92 90,92 90,71 L90,64 Z", "B"),
-        p("M18,64 C18,43 90,43 90,64 C90,85 18,85 18,64 Z", "M"),
-        p("M26,64 C26,49 82,49 82,64 C82,79 26,79 26,64 Z", stroke="D", w=2),
-        p("M32,64 L36,64 M41,55 L43,57 M54,52.7 L54,55.5 M46,75 L47,72.5 M72,58 L69,59.5", stroke="D", w=2.6),
-        p("M58,66 L76,72", stroke="D", w=4),
-        p("M58,66 L58,28 L36,66 Z", "A", "D", 2.4),
-    ]
+    """A stone plate with Roman hour numbers, drawn as strokes."""
+    numbers = " ".join([
+        "M18,59.5 L18,64.5 M20.5,59.5 L25.5,64.5 M25.5,59.5 L20.5,64.5",
+        "M27.5,47.5 L32.5,52.5 M32.5,47.5 L27.5,52.5 M35,47.5 L35,52.5",
+        "M43,42.5 L48,47.5 M48,42.5 L43,47.5 M50.5,42.5 L50.5,47.5 M53.5,42.5 L53.5,47.5",
+        "M75,47.5 L75,52.5",
+        "M83,59.5 L83,64.5 M86,59.5 L86,64.5 M89,59.5 L89,64.5",
+        "M73,74.5 L73,79.5 M75.5,74.5 L78,79.5 L80.5,74.5",
+        "M24,74.5 L26.5,79.5 L29,74.5 M31.5,74.5 L31.5,79.5 M34.5,74.5 L34.5,79.5 M37.5,74.5 L37.5,79.5",
+    ])
+    return fit([
+        c(33, 32, 8, "A"),
+        beam(33, 32, 12, 16, [90, 135, 180, 225, 45]),
+        *plate(54, 62, 38, 22),
+        p("M27,62 a27,15 0 1,0 54,0 a27,15 0 1,0 -54,0 Z", stroke="D", w=1.6),
+        p(numbers, stroke="D", w=1.7),
+        p("M46,70 L76,69 L63,58 Z", "S"),
+        p("M46,70 L63,58 L63,30 Z", "B", "D", 2.2),
+    ], 0.94, 0, -0.9)
 
 def ringing_clock():
     """An alarm clock tilted by its own ringing."""
@@ -317,14 +355,16 @@ def sleepy_clock():
 PICTURES = [("Owl", owl), ("Alarm clock", alarm_clock), ("Rooster", rooster), ("Sunrise", sunrise), ("Hourglass", hourglass),
             ("Stopwatch", stopwatch), ("Pocket watch", pocket_watch), ("Hex clock", hex_clock), ("Digital clock", digital_clock),
             ("Bell", bell), ("Cuckoo clock", cuckoo_clock), ("Sundial", sundial),
-            ("Sundial sunrise", lambda: fit(sundial_sunrise(), 0.88, 0, 1)), ("Stone sundial", lambda: fit(sundial_stone(), 0.88, 0, 1)), ("Ringing clock", lambda: fit(ringing_clock(), 0.84, 0, 0)), ("Coffee", lambda: fit(coffee(), 0.88, -2, 2)),
+            ("Sundial sunrise", sundial_sunrise), ("Stone sundial", sundial_stone), ("Ringing clock", lambda: fit(ringing_clock(), 0.84, 0, 0)), ("Coffee", lambda: fit(coffee(), 0.88, -2, 2)),
             ("Moon and stars", lambda: fit(moon_stars(), 0.92, 0, 0)), ("Night hills", night_hills), ("Moon clock", lambda: fit(moon_clock(), 0.86, -1, 1)), ("Sleepy clock", lambda: fit(sleepy_clock(), 0.84, 1, 1))]
 SCALE = 0.86
 HEAD = '<?xml version="1.0" encoding="utf-8"?>\n'
 NS = 'xmlns:android="http://schemas.android.com/apk/res/android"'
 
 def colors(s):
-    return {"M": s[3], "D": s[4], "A": s[5], "B": s[6]}
+    # S is a shadow: always darker than the main color, whichever way round the scheme is.
+    dark = "#" + "".join(f"{int(s[3][i:i + 2], 16) * 3 // 10:02X}" for i in (1, 3, 5))
+    return {"M": s[3], "D": s[4], "A": s[5], "B": s[6], "S": dark}
 
 def vector(shapes, s):
     col = colors(s)
@@ -348,7 +388,7 @@ def stat(shapes, out):
     """The picture in white alone, as Android wants it for the status bar: dark parts become holes, the second accent half see-through."""
     import io, cairosvg
     from PIL import Image
-    col = {"M": "#fff", "A": "#fff", "B": "#8c8c8c", "D": "#000"}
+    col = {"M": "#fff", "A": "#fff", "B": "#8c8c8c", "D": "#000", "S": "#000"}
     paths = "".join(f'<path d="{d}" fill="{col[f] if f else "none"}" stroke="{col[st] if st else "none"}" stroke-width="{w}" stroke-linecap="round" stroke-linejoin="round"/>' for d, f, st, w in shapes)
     svg = f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108"><rect width="108" height="108" fill="#000"/>{paths}</svg>'
     a = Image.open(io.BytesIO(cairosvg.svg2png(bytestring=svg.encode(), output_width=864))).convert("L")
