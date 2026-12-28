@@ -471,14 +471,15 @@ class TonightScreen(private val app: MainActivity) {
             app.render()
         }
         wideButton(R.drawable.ic_copy, "Save as new", "Save as a new loadout") { saveAsNew(this, l) }
-        wideButton(R.drawable.ic_trash, "Delete loadout") {
-            if (count == 1) app.toast("Keep at least one loadout")
-            else confirm("Delete the loadout \"${l.name}\"? Alarms already set stay.", "Delete") {
-                Draft.clear()
-                Loadouts.delete(app, l.id)
-                app.editingLoadout = null
-                app.render()
-            }
+        val delete = wideButton(R.drawable.ic_trash, "Delete loadout") {
+            Draft.clear()
+            Loadouts.delete(app, l.id)
+            app.editingLoadout = null
+            app.render()
+        }
+        if (count == 1) {
+            delete.twice(false)
+            delete.setOnClickListener { app.toast("Keep at least one loadout") }
         }
         button("Save loadout", true) {
             saveDraft()
@@ -609,10 +610,8 @@ class TonightScreen(private val app: MainActivity) {
             }
             val buttons = ArrayList<Choice>()
             if (l.steps.size > 1) buttons.add(Choice(R.drawable.ic_trash, "", "Delete this alarm") {
-                confirm("Delete \"${l.nameOf(s)}\" from this loadout?", "Delete") {
-                    d.dismiss()
-                    changed { it.gone(id) }
-                }
+                d.dismiss()
+                changed { it.gone(id) }
             })
             buttons.add(Choice(0, "Done", main = true) { d.dismiss() })
             pictureRow(*buttons.toTypedArray(), high = 56)

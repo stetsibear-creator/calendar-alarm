@@ -67,12 +67,10 @@ fun Ui.editClip(app: MainActivity, old: Music, changed: () -> Unit) {
         slider("Volume", clip.volume, 10, 300, { ClipPlayer.stopTest() }) { clip = clip.copy(volume = it) }
         pictureRow(
             Choice(R.drawable.ic_close, "", "Cancel") { d.dismiss() },
-            Choice(R.drawable.ic_trash, "", "Delete ${old.name}") {
-                confirm("Delete \"${old.name}\"? Alarms that use it will not play it any more.", "Delete") {
-                    d.dismiss()
-                    Alexa.delete(app, old.id)
-                    changed()
-                }
+            Choice(R.drawable.ic_trash, "", "Delete ${old.name}", told = "Alarms that use it stop playing it") {
+                d.dismiss()
+                Alexa.delete(app, old.id)
+                changed()
             },
             Choice(0, "Save", main = true) {
                 val saved = try {

@@ -893,13 +893,13 @@ class ScreenShots {
         val sheet = org.robolectric.shadows.ShadowDialog.getLatestDialog()
         save(sheet.window!!.decorView, "b_night_edit", 2600)
         (find(sheet.window!!.decorView) { it.hint?.toString() == "Alarm title..." } as android.widget.EditText).setText("Up")
-        find(sheet.window!!.decorView) { it.text.toString() == "Save" }!!.performClick()
+        val once = find(sheet.window!!.decorView) { it.text.toString() == "Save" }!!
+        once.performClick()
         ShadowLooper.idleMainLooper()
+        org.junit.Assert.assertEquals("Confirm", once.text.toString())
         org.junit.Assert.assertEquals(one.title, AlarmEngine.all(app).single { it.id == one.id }.title)
-        val sure = org.robolectric.shadows.ShadowDialog.getLatestDialog()
-        org.junit.Assert.assertNotSame(sheet, sure)
-        save(sure.window!!.decorView, "b_night_sure", 700)
-        find(sure.window!!.decorView) { it.text.toString() == "Save" }!!.performClick()
+        save(sheet.window!!.decorView, "b_night_sure", 2600)
+        once.performClick()
         ShadowLooper.idleMainLooper()
         AlarmEngine.all(app).single { it.id == one.id }.let {
             org.junit.Assert.assertEquals("Up", it.title)
@@ -960,8 +960,15 @@ class ScreenShots {
         save(top().window!!.decorView, "b_step", 2600)
         fun trash(v: android.view.View): android.view.View? = if (v.contentDescription == "Delete this alarm") v else
             (v as? android.view.ViewGroup)?.let { g -> (0 until g.childCount).firstNotNullOfOrNull { trash(g.getChildAt(it)) } }
-        trash(top().window!!.decorView)!!.performClick()
-        find(top().window!!.decorView) { it.text.toString() == "Delete" }!!.performClick()
+        val bin = trash(top().window!!.decorView)!!
+        val steps = Loadouts.current(app).steps.size
+        bin.performClick()
+        ShadowLooper.idleMainLooper()
+        // One tap only asks.
+        org.junit.Assert.assertTrue(top().isShowing)
+        org.junit.Assert.assertEquals(steps, Loadouts.current(app).steps.size)
+        save(top().window!!.decorView, "b_step_trash", 2600)
+        bin.performClick()
         ShadowLooper.idleMainLooper()
         app.render()
         shot("b_gap_lost", 5600)
@@ -1029,7 +1036,7 @@ class ScreenShots {
             ShadowLooper.idleMainLooper()
             val sheet = org.robolectric.shadows.ShadowDialog.getLatestDialog()
             if (picture.isNotEmpty()) save(sheet.window!!.decorView, picture, 1200)
-            find(sheet.window!!.decorView) { it.text.toString() == "Save" }!!.performClick()
+            find(sheet.window!!.decorView) { it.text.toString() == "Save" }!!.let { it.performClick(); it.performClick() }
             ShadowLooper.idleMainLooper()
         }
         saveLoadout("Add to loadouts")
@@ -1282,6 +1289,7 @@ class ScreenShots {
         save(org.robolectric.shadows.ShadowDialog.getLatestDialog().window!!.decorView, "n_name", 1660)
         org.junit.Assert.assertNotNull(find(org.robolectric.shadows.ShadowDialog.getLatestDialog().window!!.decorView) { it.text.toString() == "Stonks 2" })
         tap("Save")
+        tap("Confirm")
         val all = AlarmEngine.all(app).filter { it.title.startsWith("Stonks") }
         val new = all.single { it.title == "Stonks 2" }
         org.junit.Assert.assertEquals(2, all.size)
@@ -1780,7 +1788,7 @@ class ScreenShots {
         wait()
         words(page, "+ Save as a new loadout")!!.performClick()
         words(top(), "Loadout 1")!!.let { (it as android.widget.EditText).setText("Purple") }
-        words(top(), "Save")!!.performClick()
+        words(top(), "Save")!!.let { it.performClick(); it.performClick() }
         wait()
         org.junit.Assert.assertNotNull(words(page, "Default\nStatus: not in use"))
         org.junit.Assert.assertNotNull(words(page, "Purple\nStatus: in use"))

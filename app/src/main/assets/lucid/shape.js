@@ -61,12 +61,31 @@ const D=document.documentElement,made=new Map();
 let kind='Hex',soft=.5,on=false;
 // What takes a second tap gets a second, thinner border inside the first, as on Clock's other tabs (Hex.twice). Once it is asking,
 // one tap is enough and the second border goes. data-two says so for those that only sometimes ask.
-const TWO='#loList button[data-lo=upd],#loList button[data-lo=del],[data-rkdel],[data-rkres],#pracEnd,#histClear,#clearNotes,#recDelAll,[data-rdel],[data-rdelday],[data-rm],.signDel,.dcDel,.intDel,[data-ndel],[data-hdel],[data-rmreg],[data-rmdr],#cancel,#enClear,#trimExt';
+const TWO='#loList button[data-lo=upd],#loList button[data-lo=del],[data-rkdel],[data-rkres],#pracEnd,#histClear,#clearNotes,#recDelAll,[data-rdel],[data-rdelday],[data-rm],.signDel,.dcDel,.intDel,[data-ndel],[data-hdel],[data-rmreg],[data-rmdr],#cancel,#enClear,#trimExt,[data-del],[data-od],[data-ctdel]';
+// Whatever saves takes two taps, as in Clock. It goes by the button's words, so a new one is never left out; "Save anyway" is a second tap itself.
+const saves=e=>e.tagName==='BUTTON'&&/^(Save( cue| name| as default)?|Load default)$/.test(e.textContent.trim());
+let asking=null;
+function rest(){
+  const a=asking;asking=null;if(!a)return;
+  clearTimeout(a.t);
+  a.b.removeAttribute('data-saving');
+  if(a.b.textContent==='Confirm')a.b.textContent=a.w;
+}
+addEventListener('click',v=>{
+  const b=v.target.closest&&v.target.closest('button');
+  if(asking&&b===asking.b&&b.textContent==='Confirm'){rest();return}
+  if(!b||b.disabled||!saves(b))return;
+  v.stopImmediatePropagation();v.preventDefault();
+  rest();
+  asking={b,w:b.textContent,t:setTimeout(rest,2500)};
+  b.setAttribute('data-saving','');
+  b.textContent='Confirm';
+},true);
 function two(e){
   const d=e.getAttribute('data-two');
   if(d!==null)return d==='1';
   if(e.matches(PRE))return true;
-  return e.matches(TWO)&&!/^(Tap again|Sure|Back to)|\?$/.test(e.textContent);
+  return(e.matches(TWO)||saves(e))&&!/^(Tap again|Sure|Back to)|\?$/.test(e.textContent);
 }
 const rgb=c=>{const m=String(c).match(/[\d.]+/g);if(m)return m.slice(0,3).map(Number);const h=String(c).trim().replace('#','');return[0,2,4].map(i=>parseInt(h.substr(i,2),16))};
 const apart=(a,b)=>Math.abs(a[0]-b[0])+Math.abs(a[1]-b[1])+Math.abs(a[2]-b[2]);

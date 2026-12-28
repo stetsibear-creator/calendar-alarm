@@ -92,7 +92,7 @@ class Ui(val act: Activity, val box: LinearLayout, val back: Int = Theme.bg) {
 
     fun button(s: CharSequence, main: Boolean = false, onClick: () -> Unit): Button {
         val b = plainButton(s, main)
-        b.setOnClickListener { onClick() }
+        tapped(b, s.toString(), onClick)
         box.addView(b, full(8))
         return b
     }
@@ -123,7 +123,7 @@ class Ui(val act: Activity, val box: LinearLayout, val back: Int = Theme.bg) {
         r.orientation = LinearLayout.HORIZONTAL
         items.forEachIndexed { i, (s, click) ->
             val b = plainButton(s, false)
-            b.setOnClickListener { click() }
+            tapped(b, s, click)
             r.addView(b, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).also {
                 if (i > 0) it.marginStart = dp(8)
             })

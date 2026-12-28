@@ -234,8 +234,13 @@ class AlarmsScreen(private val app: MainActivity) {
     }
 
     /** The small picture buttons of an open group. */
-    private fun Ui.small(into: LinearLayout, picture: Int, what: String, act: () -> Unit) {
-        into.addView(iconButton(picture, what, size = 42, onClick = act),
+    private fun Ui.small(into: LinearLayout, picture: Int, what: String, told: String = "", asks: Boolean = false, act: () -> Unit) {
+        val b = iconButton(picture, what, size = 42, told = told, onClick = act)
+        if (asks) {
+            b.twice(false)
+            b.setOnClickListener { act() }
+        }
+        into.addView(b,
             LinearLayout.LayoutParams(dp(52), dp(42)).also { it.marginEnd = dp(8) })
     }
 
@@ -290,11 +295,9 @@ class AlarmsScreen(private val app: MainActivity) {
             if (!app.picking) {
                 val r = hrow(6)
                 small(r, R.drawable.ic_gear, "Reality check settings") { app.dayChecks() }
-                small(r, R.drawable.ic_trash, "Delete today's reality checks") {
-                    confirm("Delete today's reality checks? Your settings stay.", "Delete") {
-                        DayCue.clear(c)
-                        app.render()
-                    }
+                small(r, R.drawable.ic_trash, "Delete today's reality checks", "Your settings stay") {
+                    DayCue.clear(c)
+                    app.render()
                 }
             }
         }, {
@@ -363,10 +366,8 @@ class AlarmsScreen(private val app: MainActivity) {
                         app.render()
                     }
                 }
-                small(r, R.drawable.ic_trash, "Delete folder") {
-                    confirm("Delete the ${list.size} alarms of this wake-up? Your saved loadout stays.", "Delete") {
-                        Picking.delete(app, Picking.Chosen(listOf(f), all.map { it.copy(folder = key) }, emptyList()), false)
-                    }
+                small(r, R.drawable.ic_trash, "Delete folder", "Deletes its ${list.size} alarms. Your loadout stays.") {
+                    Picking.delete(app, Picking.Chosen(listOf(f), all.map { it.copy(folder = key) }, emptyList()), false)
                 }
                 val away = check("Away from home", key in prefs.awayGroups) {
                     prefs.allowAway(key, it, AlarmEngine.all(app).map { a -> a.group }.toSet())
@@ -447,7 +448,8 @@ class AlarmsScreen(private val app: MainActivity) {
                         app.render()
                     }
                 }
-                small(r, R.drawable.ic_trash, "Delete folder") { deleteFolder(this, f, inside) }
+                // With alarms in it, the first tap asks what goes; there each answer that deletes takes two.
+                small(r, R.drawable.ic_trash, "Delete folder", "", inside.isNotEmpty()) { deleteFolder(this, f, inside) }
             }
         }, {
             for (pinned in listOf(true, false)) section(this, if (pinned) NEAR else 2 * NEAR, inside.filter { it.pinned == pinned }) { into, a -> row(into, a as Alarm, f.name) }
@@ -461,7 +463,7 @@ class AlarmsScreen(private val app: MainActivity) {
 
     private fun deleteFolder(ui: Ui, f: Folder, inside: List<Alarm>) {
         val picked = Picking.Chosen(listOf(f), inside, emptyList())
-        if (inside.isEmpty()) ui.confirm("Delete the folder \"${f.name}\"?", "Delete") { Picking.delete(app, picked, false) }
+        if (inside.isEmpty()) Picking.delete(app, picked, false)
         else Picking.askDelete(app, ui, picked)
     }
 
@@ -671,12 +673,6 @@ class AlarmsScreen(private val app: MainActivity) {
         }
     }
 
-    private fun askDelete(ui: Ui, a: Alarm) =
-        ui.confirm("Delete \"${a.title}\" at ${time.format(Date(a.fireAt))}?", "Delete") {
-            AlarmEngine.remove(app, setOf(a.id))
-            app.render()
-        }
-
     /** The one pop-up for a new or changed alarm. */
     fun edit(ui: Ui, tapped: Alarm?) {
         // Snoozed, a repeating alarm has a copy of its own in the list; what is changed is always the alarm itself.
@@ -768,17 +764,15 @@ class AlarmsScreen(private val app: MainActivity) {
             }
             fun save() {
                 if (plan) {
-                    confirm("Are you sure? Changing \"${old!!.title}\" changes the steps of \"$night\". Your saved loadout stays the same.", "Save") {
-                        val at = AlarmLogic.ringsAt(System.currentTimeMillis(), minutes, date)
-                        d.dismiss()
-                        // The same alarm of the same night, only changed.
-                        AlarmEngine.put(app, old.copy(
-                            title = name.ifBlank { old.title }, fireAt = at, eventStart = at, puzzle = puzzle, read = read, ring = ring,
-                            folder = "", enabled = true, held = false, snoozeCount = 0
-                        ))
-                        app.toast("Alarm set for " + dayText(at) + " " + time.format(Date(at)))
-                        app.render()
-                    }
+                    val at = AlarmLogic.ringsAt(System.currentTimeMillis(), minutes, date)
+                    d.dismiss()
+                    // The same alarm of the same night, only changed.
+                    AlarmEngine.put(app, old!!.copy(
+                        title = name.ifBlank { old.title }, fireAt = at, eventStart = at, puzzle = puzzle, read = read, ring = ring,
+                        folder = "", enabled = true, held = false, snoozeCount = 0
+                    ))
+                    app.toast("Alarm set for " + dayText(at) + " " + time.format(Date(at)))
+                    app.render()
                     return
                 }
                 val alarm = make(name.ifBlank { "Alarm" }, minutes, date, pick.repeat, pick.days, puzzle, read)
@@ -794,12 +788,10 @@ class AlarmsScreen(private val app: MainActivity) {
                 }
             }
             val buttons = arrayListOf(Choice(R.drawable.ic_close, "", "Cancel") { d.dismiss() })
-            if (old != null) buttons.add(Choice(R.drawable.ic_trash, "", "Delete alarm") {
-                confirm("Delete \"${old.title}\"?" + if (old.repeatDays > 0) " This also stops the repeats." else "", "Delete") {
-                    d.dismiss()
-                    AlarmEngine.remove(app, all)
-                    app.render()
-                }
+            if (old != null) buttons.add(Choice(R.drawable.ic_trash, "", "Delete alarm", told = if (old.repeatDays > 0) "Its repeats stop too" else "") {
+                d.dismiss()
+                AlarmEngine.remove(app, all)
+                app.render()
             })
             buttons.add(Choice(0, "Save", main = true) { save() })
             pictureRow(*buttons.toTypedArray(), high = 56)

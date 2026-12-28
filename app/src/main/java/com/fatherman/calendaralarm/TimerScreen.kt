@@ -283,7 +283,7 @@ class TimerScreen(private val app: MainActivity) {
                 change(rest.filter { it.pinned } + t.copy(pinned = !t.pinned) + rest.filter { !it.pinned })
             }, cell())
             r.addView(iconButton(R.drawable.ic_trash, "Delete " + title(t), Theme.dim, 38) {
-                confirm("Delete the loadout \"${title(t)}\"?", "Delete") { change(savedOnes("loadouts").filter { it.id != t.id }) }
+                change(savedOnes("loadouts").filter { it.id != t.id })
             }, cell())
         }
         val (pinned, loose) = all.partition { it.pinned }

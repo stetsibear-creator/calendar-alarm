@@ -121,7 +121,7 @@ object Picking {
         /** A picture over its word, all the same size. Without a word the picture is larger. Faded, it does nothing. */
         fun tile(
             into: LinearLayout, picture: Int, words: String, what: String = words, on: Boolean = true,
-            beside: Boolean = true, main: Boolean = false, act: () -> Unit
+            beside: Boolean = true, main: Boolean = false, told: String? = null, act: () -> Unit
         ) {
             val fill = if (main) Theme.accent else Theme.buttonFill(Theme.surface)
             val ink = Theme.ink(fill)
@@ -145,7 +145,7 @@ object Picking {
             t.contentDescription = what
             t.isEnabled = on
             t.alpha = if (on) 1f else 0.35f
-            if (on) t.setOnClickListener { act() }
+            if (on && told != null) ui.twiceTrash(t, told, act) else if (on) t.setOnClickListener { act() }
             into.addView(t, LinearLayout.LayoutParams(0, ui.dp(if (into.childCount > 0 && into.getChildAt(0) is android.widget.ImageButton) 38 else 40), 1f).also {
                 it.marginStart = ui.dp(3)
                 it.marginEnd = ui.dp(3)
@@ -204,13 +204,11 @@ object Picking {
         tile(second, R.drawable.ic_copy, "Copy", on = some) { copy(app, picked) }
         // A folder cannot go into a folder.
         tile(second, R.drawable.ic_folder, "Folder", "Move to folder", on = some && app.pickedFolders.isEmpty() && picked.loose.none { isPlan(it) }) { move(app, ui) }
-        tile(second, R.drawable.ic_trash, "", "Delete", on = some) {
-            val nights = picked.inside.count { isPlan(it) }
-            when {
-                picked.inside.isEmpty() -> delete(app, picked, false)
-                nights == picked.inside.size -> ui.confirm("Delete ${count(nights, "wake-up alarm")}? Your saved loadout stays.", "Delete") { delete(app, picked, false) }
-                else -> askDelete(app, ui, picked)
-            }
+        // Folders with his own alarms in them: the first tap asks what goes, so there it takes only one.
+        val nights = picked.inside.count { isPlan(it) }
+        val asks = nights != picked.inside.size
+        tile(second, R.drawable.ic_trash, "", "Delete", on = some, told = if (asks) null else if (nights > 0) "Your loadout stays" else "") {
+            if (asks) askDelete(app, ui, picked) else delete(app, picked, false)
         }
         Fonts.dress(panel)
     }
@@ -247,13 +245,14 @@ object Picking {
             }
             // Red: this one takes alarms away.
             val ink = Theme.ink(Theme.bad)
-            val all = button(pictured(R.drawable.ic_trash, "Delete $its too", ink, 20)) {
-                d.dismiss()
-                delete(app, picked, false)
-            }
+            val all = button(pictured(R.drawable.ic_trash, "Delete $its too", ink, 20)) {}
             all.contentDescription = "Delete $what and $its"
             all.background = pressable(outlined(Theme.bad, 16, style = Hex.POINTED), ink)
             all.setTextColor(ink)
+            twice(all, "Confirm", Theme.bad) {
+                d.dismiss()
+                delete(app, picked, false)
+            }
             closeButton(d)
         }
     }

@@ -130,8 +130,63 @@ fun Ui.pictureButton(res: Int, words: String, what: String = words, main: Boolea
 /** How long any button that asks for a second tap waits for it before it is itself again. */
 const val ASKS = 2_500L
 
+/** The words of a button that saves or deletes. Those always take two taps, wherever they are. */
+internal val DELETES = Regex("^(Delete|Remove)\\b.*")
+private val SAVES = Regex("^Save( loadout| for later| key.*)?$")
+
+/** Taps on [b] do [run]: at once, or, if [words] say it saves or deletes, only at the second tap. */
+fun Ui.tapped(b: Button, words: String, run: () -> Unit) {
+    if (SAVES.matches(words)) twice(b, "Confirm", run)
+    else if (DELETES.matches(words)) twice(b, "Confirm", Theme.bad, run)
+    else b.setOnClickListener { run() }
+}
+
+/**
+ * A trash can: the first tap only makes it red and [told] says what else goes, a second one within [ASKS] deletes.
+ * Give [v] its background before this.
+ */
+fun Ui.twiceTrash(v: View, told: String = "", run: () -> Unit) {
+    val icon = v as? ImageView ?: (v as? android.view.ViewGroup)?.getChildAt(0) as? ImageView
+    var asked = false
+    var look: Drawable? = null
+    var tint: android.graphics.ColorFilter? = null
+    var words: CharSequence = ""
+    val undo = Runnable {
+        asked = false
+        v.background = look
+        icon?.colorFilter = tint
+        (v as? Button)?.text = words
+    }
+    v.setOnClickListener {
+        if (asked) {
+            v.removeCallbacks(undo)
+            undo.run()
+            run()
+        } else {
+            asked = true
+            look = v.background
+            tint = icon?.colorFilter
+            val ink = Theme.ink(Theme.bad)
+            v.background = pressable(
+                if (v is ImageView) outlined(Theme.bad, 10, style = Hex.REGULAR) else outlined(Theme.bad, 16, style = if (v is Button) Hex.POINTED else Hex.CUT), ink
+            )
+            icon?.setColorFilter(ink)
+            if (v is Button) {
+                words = v.text
+                v.text = pictured(R.drawable.ic_trash, "", ink, 26)
+            }
+            if (told.isNotEmpty()) (act as? MainActivity)?.toast(told)
+            v.postDelayed(undo, ASKS)
+        }
+    }
+    v.twice(true)
+}
+
 /** The first tap only turns [b] into a question; a second one within [ASKS] does it. Give [b] its background before this. */
-fun Ui.twice(b: Button, ask: String, run: () -> Unit) {
+fun Ui.twice(b: Button, ask: String, run: () -> Unit) = twice(b, ask, Theme.go, run)
+
+/** The same with a question in the color [fill], red for what deletes. */
+fun Ui.twice(b: Button, ask: String, fill: Int, run: () -> Unit) {
     var asked = false
     var words: CharSequence = ""
     var look: Drawable? = null
@@ -153,8 +208,9 @@ fun Ui.twice(b: Button, ask: String, run: () -> Unit) {
             look = b.background
             ink = b.currentTextColor
             b.text = ask
-            b.background = pressable(outlined(Theme.go, 16, style = Hex.POINTED), Theme.onGo)
-            b.setTextColor(Theme.onGo)
+            val new = if (fill == Theme.go) Theme.onGo else Theme.ink(fill)
+            b.background = pressable(outlined(fill, 16, style = Hex.POINTED), new)
+            b.setTextColor(new)
             b.postDelayed(undo, ASKS)
         }
     }
@@ -165,6 +221,7 @@ fun Ui.twice(b: Button, ask: String, run: () -> Unit) {
 /** A [pictureButton] across the whole width. */
 fun Ui.wideButton(res: Int, words: String, what: String = words, main: Boolean = false, onClick: () -> Unit): Button {
     val b = pictureButton(res, words, what, main, onClick)
+    if (res == R.drawable.ic_trash) tapped(b, what, onClick)
     box.addView(b, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = dp(8) })
     return b
 }
@@ -209,7 +266,7 @@ fun Ui.countingButton(name: String, left: () -> String?, start: () -> Unit, stop
 }
 
 /** One of the buttons of [pictureRow]. With no [icon] it is just its words. */
-class Choice(val icon: Int, val words: String, val what: String = words, val main: Boolean = false, val run: () -> Unit)
+class Choice(val icon: Int, val words: String, val what: String = words, val main: Boolean = false, val told: String = "", val run: () -> Unit)
 
 /** Buttons side by side. A lone picture stays narrow beside buttons that have words. */
 fun Ui.pictureRow(vararg items: Choice, high: Int = 0): LinearLayout {
@@ -217,7 +274,8 @@ fun Ui.pictureRow(vararg items: Choice, high: Int = 0): LinearLayout {
     val worded = items.any { it.words.isNotEmpty() }
     items.forEachIndexed { i, c ->
         val b = if (c.icon != 0) pictureButton(c.icon, c.words, c.what, c.main, c.run)
-        else plainButton(c.words, c.main).also { it.setOnClickListener { c.run() } }
+        else plainButton(c.words, c.main).also { tapped(it, c.words, c.run) }
+        if (c.icon == R.drawable.ic_trash) twiceTrash(b, c.told, c.run)
         if (high > 0) {
             b.minHeight = dp(high)
             b.minimumHeight = dp(high)
@@ -282,8 +340,8 @@ fun Ui.vcolumn(into: LinearLayout): LinearLayout {
     return c
 }
 
-/** A tinted picture that can be tapped. */
-fun Ui.iconButton(res: Int, what: String, color: Int = Theme.text, size: Int = 44, onClick: () -> Unit): ImageView {
+/** A tinted picture that can be tapped; a trash can always takes two taps, and [told] says what else goes. */
+fun Ui.iconButton(res: Int, what: String, color: Int = Theme.text, size: Int = 44, told: String = "", onClick: () -> Unit): ImageView {
     val i = ImageView(act)
     i.setImageResource(res)
     i.setColorFilter(Theme.fit(color, back))
@@ -291,7 +349,7 @@ fun Ui.iconButton(res: Int, what: String, color: Int = Theme.text, size: Int = 4
     val pad = dp((size - 24) / 2)
     i.setPadding(pad, pad, pad, pad)
     i.background = pressable(frame(10, Hex.REGULAR), Theme.ink(back))
-    i.setOnClickListener { onClick() }
+    if (res == R.drawable.ic_trash) twiceTrash(i, told, onClick) else i.setOnClickListener { onClick() }
     return i
 }
 

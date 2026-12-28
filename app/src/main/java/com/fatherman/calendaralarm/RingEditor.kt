@@ -530,14 +530,12 @@ fun Ui.soundList(
         pictureRow(
             Choice(R.drawable.ic_close, "", "Cancel") { d.dismiss() },
             Choice(R.drawable.ic_trash, "", "Delete $name") {
-                confirm("Delete the sound \"$name\"?", "Delete") {
-                    d.dismiss()
-                    RingTest.stop()
-                    Sounds.fileFor(app, key)?.delete()
-                    prefs.nameSound(key, "")
-                    if (prefs.soundKey == key) prefs.soundKey = Sounds.builtins[0].key
-                    if (key == chosen) onPick(if (usual || chime) "" else Sounds.builtins[0].key) else redraw()
-                }
+                d.dismiss()
+                RingTest.stop()
+                Sounds.fileFor(app, key)?.delete()
+                prefs.nameSound(key, "")
+                if (prefs.soundKey == key) prefs.soundKey = Sounds.builtins[0].key
+                if (key == chosen) onPick(if (usual || chime) "" else Sounds.builtins[0].key) else redraw()
             },
             Choice(0, "Save", main = true) {
                 prefs.nameSound(key, typed.trim())

@@ -163,7 +163,7 @@ private fun Ui.scanOptions(spec: String, redraw: () -> Unit, set: (String) -> Un
             } else set(Puzzles.scanSpec(now, wait, backup))
         }
         r.addView(name, LinearLayout.LayoutParams(0, -2, 1f))
-        fun icon(res: Int, what: String, run: () -> Unit) = r.addView(iconButton(res, what + c.name, onClick = run),
+        fun icon(res: Int, what: String, told: String = "", run: () -> Unit) = r.addView(iconButton(res, what + c.name, told = told, onClick = run),
             LinearLayout.LayoutParams(dp(44), dp(44)).also { it.marginStart = dp(4); it.topMargin = dp(3) })
         icon(R.drawable.ic_edit, "Rename ") {
             askText("Name", c.name) { new ->
@@ -171,11 +171,9 @@ private fun Ui.scanOptions(spec: String, redraw: () -> Unit, set: (String) -> Un
                 redraw()
             }
         }
-        icon(R.drawable.ic_trash, "Delete ") {
-            confirm("Delete the code \"${c.name}\"? It goes from every alarm that uses it.", "Delete") {
-                Codes.save(act, Codes.all(act).filter { it.id != c.id })
-                redraw()
-            }
+        icon(R.drawable.ic_trash, "Delete ", "It goes from every alarm that uses it") {
+            Codes.save(act, Codes.all(act).filter { it.id != c.id })
+            redraw()
         }
     }
     wideButton(R.drawable.ic_add, "Add a code") {

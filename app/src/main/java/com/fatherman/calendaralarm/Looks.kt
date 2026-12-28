@@ -84,7 +84,7 @@ fun Ui.lookLoadouts(app: MainActivity) = subfold("look:loadouts", "Loadouts", ap
             }
         }, cell())
         r.addView(iconButton(R.drawable.ic_trash, "Delete " + l.name, Theme.dim, 42) {
-            confirm("Delete the loadout \"${l.name}\"?", "Delete") { change(Looks.all(act).filter { it.id != l.id }) }
+            change(Looks.all(act).filter { it.id != l.id })
         }, cell())
     }
     button("+ Save as a new loadout") {
