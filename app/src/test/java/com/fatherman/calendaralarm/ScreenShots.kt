@@ -896,7 +896,7 @@ class ScreenShots {
         val once = find(sheet.window!!.decorView) { it.text.toString() == "Save" }!!
         once.performClick()
         ShadowLooper.idleMainLooper()
-        org.junit.Assert.assertEquals("Confirm", once.text.toString())
+        org.junit.Assert.assertEquals("Confirm", (once as android.widget.TextView).text.toString())
         org.junit.Assert.assertEquals(one.title, AlarmEngine.all(app).single { it.id == one.id }.title)
         save(sheet.window!!.decorView, "b_night_sure", 2600)
         once.performClick()
