@@ -370,7 +370,7 @@ class MainActivity : Activity() {
     }
 
     /** The view that moves for the open tab. */
-    private val front: View get() = (if (tab == LUCID) lucidTab?.web?.parent as? View else null) ?: scroll
+    private val sliding: View get() = (if (tab == LUCID) lucidTab?.web?.parent as? View else null) ?: scroll
 
     /**
      * The screens move with the finger, like the pages of a home screen: let go past a third of the way, or with a
@@ -429,7 +429,7 @@ class MainActivity : Activity() {
         return true
     }
 
-    private fun View.translationOfPage() = front.translationX
+    private fun View.translationOfPage() = sliding.translationX
 
     /** Moves both screens [dx] from where they rest. */
     private fun drag(dx: Float) {
@@ -464,7 +464,7 @@ class MainActivity : Activity() {
     }
 
     private fun place(x: Float) {
-        front.translationX = x
+        sliding.translationX = x
         beside?.translationX = x + side * middle.width
         // The gear and the waiting circle belong to the Lucid page.
         val lucidAt = if (tab == LUCID) x else x + side * middle.width
@@ -478,7 +478,7 @@ class MainActivity : Activity() {
     }
 
     private fun glide(on: Boolean) {
-        val from = front.translationX
+        val from = sliding.translationX
         val to = if (on) -side * middle.width.toFloat() else 0f
         val a = android.animation.ValueAnimator.ofFloat(from, to)
         gliding = a
@@ -499,7 +499,7 @@ class MainActivity : Activity() {
         mayswipe = false
         if (isDestroyed) return
         val p = beside
-        front.translationX = 0f
+        sliding.translationX = 0f
         if (on && p != null) {
             if (p is ScrollView) {
                 middle.removeView(scroll)

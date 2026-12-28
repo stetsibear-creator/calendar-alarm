@@ -163,8 +163,9 @@ class PuzzleViews(
         question.gravity = Gravity.CENTER
         val answer = inside.text("", Theme.accent, 34f, true)
         answer.gravity = Gravity.CENTER
+        var missed = false
         fun draw() {
-            head.text = "Math ${done + 1} of $total"
+            head.text = if (missed) "Wrong, new one" else "Math ${done + 1} of $total"
             question.text = q.text + " = ?"
             answer.text = typed.ifEmpty { "_" }
         }
@@ -181,7 +182,8 @@ class PuzzleViews(
                 when (key) {
                     "DEL" -> typed = typed.dropLast(1)
                     "OK" -> {
-                        if (typed.toIntOrNull() == q.answer) done++ else head.text = "Wrong, new one"
+                        missed = typed.toIntOrNull() != q.answer
+                        if (!missed) done++
                         typed = ""
                         q = Puzzles.math(spec)
                         if (done == total) {
@@ -189,7 +191,10 @@ class PuzzleViews(
                             return@setOnClickListener
                         }
                     }
-                    else -> if (typed.length < 5) typed += key
+                    else -> {
+                        missed = false
+                        if (typed.length < 5) typed += key
+                    }
                 }
                 draw()
             }
