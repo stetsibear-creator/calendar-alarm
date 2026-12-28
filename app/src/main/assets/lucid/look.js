@@ -1,3 +1,12 @@
+// Clock's switch that writes the hour 12 as 00 counts for every time on this page too.
+(function(){
+  var plain=Date.prototype.toLocaleTimeString,zero=false,at=0;
+  Date.prototype.toLocaleTimeString=function(l,o){
+    var now=Date.now(),s=plain.call(this,l,o);
+    if(!(now-at<3000&&now>=at)){at=now;try{zero=!!(window.LucidNative&&LucidNative.zeroHour&&LucidNative.zeroHour())}catch(e){zero=false}}
+    return zero?s.replace(/^12:/,'00:'):s;
+  };
+})();
 // Takes over Clock's Appearance settings: colors, font, shapes and borders. Clock calls clockLook() again when they change.
 (function(){
   var N=window.LucidNative,D=document.documentElement,st=null;

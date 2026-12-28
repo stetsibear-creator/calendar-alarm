@@ -15,13 +15,11 @@ import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
 import java.lang.ref.WeakReference
-import java.text.DateFormat
 import java.util.Date
 
 // Full-screen alarm shown over the lock screen.
 class RingActivity : Activity() {
     private val tickH = Handler(Looper.getMainLooper())
-    private var ticker: Runnable? = null
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (Build.VERSION.SDK_INT >= 27) { setShowWhenLocked(true); setTurnScreenOn(true) }
@@ -38,15 +36,15 @@ class RingActivity : Activity() {
         }
         val moon = TextView(this).apply { text = "☾"; textSize = 72f; setTextColor(Color.parseColor("#F4E7B0")); gravity = Gravity.CENTER }
         val time = TextView(this).apply {
-            text = DateFormat.getTimeInstance(DateFormat.SHORT).format(Date())
+            text = com.fatherman.calendaralarm.ClockFormat("h:mm a").format(Date())
             textSize = 56f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
         }
         val recall = AlarmService.curRecall
-        val title = when (AlarmService.curKind) { "wbtb" -> if (recall) "Note prompt alarm" else "WBTB alarm"; "deild" -> "DEILD alarm"; else -> "Lucid Alarms" }
+        val title = when (AlarmService.curKind) { "wbtb" -> if (recall) "Note prompt alarm" else "WBTB alarm"; "deild" -> "DEILD alarm"; else -> "Test alarm" }
         val msg = when (AlarmService.curKind) {
             "wbtb" -> if (recall) "Tap the button and write your dream." else "Time to wake up. Tap the button when you are awake."
             "deild" -> "Stay still. Go back to sleep."
-            else -> "Test alarm"
+            else -> "Tap Stop to end it."
         }
         val label = TextView(this).apply { text = title; textSize = 20f; setTextColor(Color.parseColor("#C9D0F0")); gravity = Gravity.CENTER; setPadding(0, 10, 0, 10) }
         val note = TextView(this).apply { text = msg; textSize = 17f; setTextColor(Color.parseColor("#C9D0F0")); gravity = Gravity.CENTER; setPadding(0, 0, 0, 80) }
@@ -57,6 +55,14 @@ class RingActivity : Activity() {
             setOnClickListener { if (wbtb) turnOff() else { stopRing(null); finish() } }
         }
         col.addView(moon); col.addView(time); col.addView(label)
+        // it can ring for many minutes, so the clock goes on
+        val clock = object : Runnable {
+            override fun run() {
+                time.text = com.fatherman.calendaralarm.ClockFormat("h:mm a").format(Date())
+                tickH.postDelayed(this, 1000)
+            }
+        }
+        tickH.post(clock)
         if (wbtb) {
             // how long it has been ringing, and how much of that was the slow rise
             val rt = TextView(this).apply { textSize = 20f; setTextColor(Color.WHITE); gravity = Gravity.CENTER; setPadding(0, 6, 0, 0) }
@@ -71,7 +77,7 @@ class RingActivity : Activity() {
                     tickH.postDelayed(this, 1000)
                 }
             }
-            ticker = tick; tickH.post(tick)
+            tickH.post(tick)
         }
         col.addView(note)
         col.addView(stop, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
@@ -104,7 +110,7 @@ class RingActivity : Activity() {
     }
 
     override fun onDestroy() {
-        ticker?.let { tickH.removeCallbacks(it) }
+        tickH.removeCallbacksAndMessages(null)
         if (AlarmService.ringScreen?.get() === this) AlarmService.ringScreen = null
         super.onDestroy()
     }

@@ -255,10 +255,11 @@ fun Ui.ringRows(
                     askNumber("Lights done this long after the alarm (minutes)", r.lightEnd, 1, 120, listOf(2, 5, 10, 15, 30)) { set(r.copy(lightEnd = it)) }
                 }
                 countingButton("Test lights", {
-                    if (!LightService.testing) null
+                    if (!LightService.testing || lightsTwo) null
                     else if (LightService.testEnds == 0L) "calling lights"
                     else Counting.countdown(LightService.testEnds - SystemClock.elapsedRealtime())
                 }, {
+                    lightsTwo = false
                     Prefs(act).lightsLast = ""
                     LightService.start(act, scene.id, lightFade, restart = true, why = "Test lights")
                 }, { LightService.stopTest(act) }).let { Testing.mark(it) }
@@ -301,6 +302,8 @@ fun Ui.ringRows(
 
 /** Which part of step two is being tested, so that step one's button of the same kind does not count too. */
 private var testingTwo: Ring? = null
+/** The light test that runs is the one of step two. */
+private var lightsTwo = false
 
 /** A second set of sound, flashlight and lights, for when nothing is done about the alarm. */
 private fun Ui.stepTwoRow(r: Ring, open: MutableSet<String>, redraw: () -> Unit, set: (Ring) -> Unit) {
@@ -370,10 +373,11 @@ private fun Ui.stepTwoRow(r: Ring, open: MutableSet<String>, redraw: () -> Unit,
                 if (scene != null) {
                     setting("Light change time", fadeText(fade)) { askLength("Light change time", fade, 60) { change(two.copy(lightFade = it)) } }
                     countingButton("Test lights", {
-                        if (!LightService.testing) null
+                        if (!LightService.testing || !lightsTwo) null
                         else if (LightService.testEnds == 0L) "calling lights"
                         else Counting.countdown(LightService.testEnds - SystemClock.elapsedRealtime())
                     }, {
+                        lightsTwo = true
                         Prefs(act).lightsLast = ""
                         LightService.start(act, scene.id, fade, restart = true, why = "Test lights, step two")
                     }, { LightService.stopTest(act) }).let { Testing.mark(it) }

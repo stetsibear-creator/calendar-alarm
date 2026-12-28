@@ -122,10 +122,10 @@ class AlarmService : Service() {
             this, 4, Intent(this, AlarmService::class.java).setAction(ACTION_STOP),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        val text = when (curKind) { "wbtb" -> if (curRecall) "Note prompt: write your dream" else "WBTB alarm: time to wake up"; "deild" -> "Dream alarm: stay still, go back to sleep"; else -> "Test alarm ringing" }
+        val text = when (curKind) { "wbtb" -> if (curRecall) "Write your dream" else "Time to wake up"; "deild" -> "Stay still, go back to sleep"; else -> "It is ringing" }
         val n = Notification.Builder(this, CH)
             .setSmallIcon(com.fatherman.calendaralarm.R.drawable.ic_lucid)
-            .setContentTitle("Lucid Alarms")
+            .setContentTitle(when (curKind) { "wbtb" -> if (curRecall) "Note prompt alarm" else "WBTB alarm"; "deild" -> "DEILD alarm"; else -> "Test alarm" })
             .setContentText(text)
             .setCategory(Notification.CATEGORY_ALARM)
             .setVisibility(Notification.VISIBILITY_PUBLIC)
