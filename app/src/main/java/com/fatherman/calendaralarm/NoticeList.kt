@@ -234,9 +234,12 @@ fun Ui.noticeList(selected: String, open: MutableSet<String>, ringOf: (String) -
         // The name and its lock on one line, the share below, as on the Lucid tab.
         val line = hrow(8)
         line.addView(label2(name(x.key), 15f), LinearLayout.LayoutParams(0, -2, 1f))
-        Ui(act, line, back).button(if (x.locked) "\uD83D\uDD12" else "\uD83D\uDD13") {
-            put(ticked.mapIndexed { n, e -> if (n == i) e.copy(locked = !e.locked) else e })
-        }.contentDescription = (if (x.locked) "Unlock " else "Lock ") + name(x.key)
+        val lock = plainButton(if (x.locked) "\uD83D\uDD12" else "\uD83D\uDD13", false)
+        lock.contentDescription = (if (x.locked) "Unlock " else "Lock ") + name(x.key)
+        tapped(lock, lock.text.toString()) { put(ticked.mapIndexed { n, e -> if (n == i) e.copy(locked = !e.locked) else e }) }
+        lock.minWidth = dp(64)
+        lock.minimumWidth = dp(64)
+        line.addView(lock, LinearLayout.LayoutParams(dp(64), -2))
         if (x.locked) text("Share: $share% (locked)")
         else slider("Share", share, 1, 100, {
             put(SoundShare.shares(ticked.mapIndexed { n, e -> if (n == i) e.copy(share = share) else e }, i))
