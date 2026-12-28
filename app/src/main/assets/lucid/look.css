@@ -12,6 +12,10 @@ html.ck #alarmsCard{border:var(--ck-thick) solid var(--ck-line2);padding:calc(22
 html.ck button:not(.star):not(.lnk){border:var(--ck-fine) solid var(--ck-line3)}
 html.ck button.ghost,html.ck .nbBtn:not([aria-pressed=true]),html.ck .chip:not([aria-pressed=true]),html.ck .seg button:not([aria-pressed=true]){background-color:var(--ck-btn);color:var(--ck-btnT)}
 html.ck .chip[aria-pressed=true]{color:var(--ink)}
+/* what is picked stands out from the other buttons */
+html.ck button.ghost.dcD[aria-pressed=true]{background-color:var(--accent);color:var(--ink)}
+html.ck button.ghost.intPick.on{color:#7ee08a}
+html.ck button.ghost.rcBtn{color:#5fe0cf}
 html.ck button.cueOnlyBtn{background-image:none;background-color:var(--accent);box-shadow:none}
 html.ck .awakeBtn{box-shadow:none}
 html.ck #cuePractice{color:#fff}

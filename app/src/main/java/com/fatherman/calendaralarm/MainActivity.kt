@@ -739,7 +739,8 @@ class MainActivity : Activity() {
             render()
             return
         }
-        if (tab == LUCID && lucid().back()) return
+        @Suppress("DEPRECATION")
+        if (tab == LUCID) return lucid().back { if (!isDestroyed) super@MainActivity.onBackPressed() }
         when (tab) {
             SETTINGS -> show(before)
             TONIGHT -> show(ALARMS)

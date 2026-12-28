@@ -48,7 +48,7 @@ button.star[aria-pressed=true]{color:#ffd166}
 .recbox ul{margin:0 0 0 18px;padding:0;display:flex;flex-direction:column;gap:6px}
 .cset{display:flex;flex-direction:column;gap:2px}
 .signList{display:flex;flex-direction:column;gap:8px}.signItem{display:flex;gap:8px;align-items:center}.signGrip{touch-action:none;cursor:grab;flex:none;padding:8px 2px}.signItem.moving{opacity:.6}.signDel{flex:none;display:flex;align-items:center;justify-content:center;min-width:44px;min-height:42px}.signDel svg{width:20px;height:20px}
-.dcTop{display:flex;flex-direction:column;gap:8px}.dcBox{display:flex;flex-direction:column;gap:8px;border:1px solid var(--line);border-radius:12px;padding:10px 12px}details.dcBox>summary{font-size:16px}details.dcBox>.secin{gap:12px!important;margin-top:12px}.dcDays{display:flex;flex-direction:column;gap:8px}.dcDays .defStat{margin:0}button.dcTime{min-width:0;width:100%;padding:12px 6px;font-size:17px}.dcQr button.dcTime{flex:1}.dcHrs{display:flex;gap:10px}.dcHrs label{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}.dcHrs input{width:100%;box-sizing:border-box}#dcList{display:flex;flex-direction:column;gap:8px}.dcRow{display:flex;align-items:center;gap:8px;margin:0}.dcRow button{flex:none;min-width:44px}.dcRow input{flex:none}#dcList .mixRow input[type=checkbox]{width:22px;flex:none}#dcList .mixRow .nm{min-width:0;overflow-wrap:break-word}#dcList .mixLk{flex:none;min-width:0;width:44px;padding:6px 0}#dayCard .dcHrs input[type=time]{padding:10px 4px 10px 8px;font-size:15px}#dayCard .dcHrs input::-webkit-calendar-picker-indicator{margin:0;padding:0;width:14px}
+.dcTop{display:flex;flex-direction:column;gap:8px}.dcBox{display:flex;flex-direction:column;gap:8px;border:1px solid var(--line);border-radius:12px;padding:10px 12px}details.dcBox>summary{font-size:16px}details.dcBox>.secin{gap:12px!important;margin-top:12px}.dcDays{display:flex;flex-direction:column;gap:8px}.dcDays .defStat{margin:0}.dcDel{flex:none;width:76px;height:48px;padding:0;display:flex;align-items:center;justify-content:center}button.dcTime{min-width:0;width:100%;padding:12px 6px;font-size:17px}.dcQr button.dcTime{flex:1}.dcHrs{display:flex;gap:10px}.dcHrs label{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}.dcHrs input{width:100%;box-sizing:border-box}#dcList{display:flex;flex-direction:column;gap:8px}.dcRow{display:flex;align-items:center;gap:8px;margin:0}.dcRow button{flex:none;min-width:44px}.dcRow input{flex:none}#dcList .mixRow input[type=checkbox]{width:22px;flex:none}#dcList .mixRow .nm{min-width:0;overflow-wrap:break-word}#dcList .mixLk{flex:none;min-width:0;width:44px;padding:6px 0}#dayCard .dcHrs input[type=time]{padding:10px 4px 10px 8px;font-size:15px}#dayCard .dcHrs input::-webkit-calendar-picker-indicator{margin:0;padding:0;width:14px}
 .signItem textarea{resize:none;overflow:hidden;line-height:1.35;align-self:stretch}
 .signItem input,.signItem textarea,.signNew{flex:1;min-width:0;width:auto;font-size:16px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--text);font-family:inherit}
 .signAddRow{display:flex;gap:8px;align-items:center;margin-top:10px}
@@ -2434,6 +2434,15 @@ main>p,main>h1{color:var(--textB)}
     pushPrefs();$('notesNote').textContent='Cleared.';
   };
 
+  // the phone's Back closes what lies over the page; false = nothing was open, so Back leaves as always
+  window.lucidBack=function(){
+    var open=function(id){var e=$(id);return e&&!e.classList.contains('hidden')};
+    if(open('extAsk')){$('extNo').click();return true}
+    if(open('trimOv')){$('trimCancel').click();return true}
+    if(open('recTestOv')){$('rtDone').click();return true}
+    if(open('vtStage')){try{vtStop()}catch(e){}return true}
+    return false;
+  };
   // leaving the app stops every sound I started by hand (Play, Hear, clips); alarms and night cues keep going
   window.lucidQuiet=function(){
     try{if(cueHearId)cueHearStop()}catch(e){}
@@ -5741,6 +5750,7 @@ main>p,main>h1{color:var(--textB)}
     if(key==='start')S.dcStart=m;else if(key==='end')S.dcEnd=m;else if(r)r[q[1]==='f'?'from':'to']=m;else return;
     dcChanged(true);
   };
+  var dcDel=-1;
   function dcRows(){
     var box=$('dcQ');box.innerHTML='';
     S.dcQuiet.forEach(function(r,i){
@@ -5751,8 +5761,8 @@ main>p,main>h1{color:var(--textB)}
       function trow(lbl,inp){var q=document.createElement('div');q.className='row';q.style.cssText='gap:8px;align-items:center';var l=document.createElement('span');l.className='note';l.style.cssText='width:52px;flex:none';l.textContent=lbl;q.appendChild(l);q.appendChild(inp);return q}
       var a=dcBtn(r.from);a.setAttribute('data-qf',String(i));a.setAttribute('aria-label','Quiet time starts');
       var c=dcBtn(r.to);c.setAttribute('data-qt',String(i));c.setAttribute('aria-label','Quiet time ends');
-      var x=document.createElement('button');x.className='ghost small';x.textContent='Remove this quiet time';x.setAttribute('data-qx',String(i));
-      d.appendChild(trow('From',a));d.appendChild(trow('Until',c));d.appendChild(x);
+      var x=document.createElement('button');x.className='ghost small dcDel';if(dcDel===i){x.textContent='Sure?';x.setAttribute('data-armed','1')}else x.innerHTML=ICO.bin;x.setAttribute('aria-label','Delete this quiet time');x.setAttribute('data-qx',String(i));
+      d.appendChild(trow('From',a));var last=trow('Until',c);last.style.flexWrap='nowrap';last.appendChild(x);d.appendChild(last);
       if(!r.days.length){var w=document.createElement('p');w.className='note warnLine';w.style.margin='0';w.textContent='Pick at least one day, or this quiet time does nothing.';d.appendChild(w)}
       box.appendChild(d);
     });
@@ -5837,7 +5847,9 @@ main>p,main>h1{color:var(--textB)}
   $('dcQAdd').onclick=function(){if(S.dcQuiet.length>=10)return;S.dcQuiet.push({days:[1,2,3,4,5],from:480,to:960});dcChanged(true)};
   $('dcQ').addEventListener('click',function(e){
     var t=e.target,g=function(k){return t.getAttribute&&t.getAttribute(k)};
-    var x=g('data-qx');if(x!==null){S.dcQuiet.splice(+x,1);dcChanged(true);return}
+    var bin=t.closest&&t.closest('[data-qx]');if(bin){var x=+bin.getAttribute('data-qx');
+      if(dcDel!==x){dcDel=x;dcRows();setTimeout(function(){if(dcDel===x){dcDel=-1;dcRows()}},2500);return}
+      dcDel=-1;S.dcQuiet.splice(x,1);dcChanged(true);return}
     var f=g('data-qf'),u=g('data-qt');if(f!==null&&S.dcQuiet[+f]){dcAsk('f'+f,S.dcQuiet[+f].from,'Quiet time starts');return}
     if(u!==null&&S.dcQuiet[+u]){dcAsk('t'+u,S.dcQuiet[+u].to,'Quiet time ends');return}
     var k=g('data-dk');if(k!==null){var r=S.dcQuiet[+g('data-qi')];if(!r)return;var n=+k,ix=r.days.indexOf(n);if(ix>=0)r.days.splice(ix,1);else r.days.push(n);dcChanged(true)}

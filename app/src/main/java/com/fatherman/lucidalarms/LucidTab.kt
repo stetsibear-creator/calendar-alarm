@@ -158,12 +158,13 @@ class LucidTab(val act: MainActivity) {
 
     private fun openNotes() = js("window.lucidOpenNotes&&window.lucidOpenNotes()")
 
-    /** True if the page itself had somewhere to go back to. */
-    fun back(): Boolean {
-        if (Backup.pending(act)) return true
-        if (!web.canGoBack()) return false
-        web.goBack()
-        return true
+    /** Back closes what is open on the page, and with nothing open does what it does everywhere: [leave]. */
+    fun back(leave: () -> Unit) {
+        if (Backup.pending(act)) return
+        if (!pageReady) return leave()
+        web.evaluateJavascript("!!(window.lucidBack&&window.lucidBack())") {
+            if (it != "true") if (web.canGoBack()) web.goBack() else leave()
+        }
     }
 
     // ---- files ----

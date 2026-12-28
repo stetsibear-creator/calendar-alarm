@@ -61,7 +61,7 @@ const D=document.documentElement,made=new Map();
 let kind='Hex',soft=.5,on=false;
 // What takes a second tap gets a second, thinner border inside the first, as on Clock's other tabs (Hex.twice). Once it is asking,
 // one tap is enough and the second border goes. data-two says so for those that only sometimes ask.
-const TWO='#loList button[data-lo=upd],#loList button[data-lo=del],[data-rkdel],[data-rkres],#pracEnd,#histClear,#clearNotes,#recDelAll,[data-rdel],[data-rdelday],[data-rm],.signDel,[data-rmreg],[data-rmdr],#cancel,#enClear,#trimExt';
+const TWO='#loList button[data-lo=upd],#loList button[data-lo=del],[data-rkdel],[data-rkres],#pracEnd,#histClear,#clearNotes,#recDelAll,[data-rdel],[data-rdelday],[data-rm],.signDel,.dcDel,[data-rmreg],[data-rmdr],#cancel,#enClear,#trimExt';
 function two(e){
   const d=e.getAttribute('data-two');
   if(d!==null)return d==='1';
