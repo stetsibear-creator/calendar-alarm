@@ -1,5 +1,6 @@
 package com.fatherman.lucidalarms
 
+import com.fatherman.calendaralarm.appIcon
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Notification
@@ -350,7 +351,7 @@ class SleepRecService : Service() {
         }
         val open = PendingIntent.getActivity(this, 12, LucidTab.intent(this).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val n = Notification.Builder(this, CH)
-            .setSmallIcon(com.fatherman.calendaralarm.R.drawable.ic_lucid)
+            .appIcon(this)
             .setContentTitle("Listening for sleep sounds")
             .setContentText("Loud sounds are saved as short clips on this phone.")
             .setOngoing(true)

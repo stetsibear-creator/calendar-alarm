@@ -168,6 +168,7 @@ class MainActivity : Activity() {
         prefs = Prefs(this)
         Theme.load(this)
         Theme.bars(window)
+        AppIcon.inRecents(this)
         savedInstanceState?.getStringArrayList("open")?.let { open.addAll(it) }
         forNotice = savedInstanceState?.getBoolean("forNotice") ?: false
         tab = savedInstanceState?.getString(EXTRA_TAB) ?: intent.getStringExtra(EXTRA_TAB) ?: ALARMS

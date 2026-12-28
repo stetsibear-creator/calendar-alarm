@@ -1,5 +1,6 @@
 package com.fatherman.lucidalarms
 
+import com.fatherman.calendaralarm.appIcon
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -135,7 +136,7 @@ class NightService : Service(), SensorEventListener {
     private fun note(): Notification {
         val open = PendingIntent.getActivity(this, 6, LucidTab.intent(this).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         return Notification.Builder(this, CH)
-            .setSmallIcon(com.fatherman.calendaralarm.R.drawable.ic_lucid)
+            .appIcon(this)
             .setContentTitle("Sleep session is on")
             .setContentText("Tap to go back to it.")
             .setOngoing(true)
@@ -457,7 +458,7 @@ class NightService : Service(), SensorEventListener {
         }
         val open = PendingIntent.getActivity(this, 10, LucidTab.intent(this).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val n = Notification.Builder(this, "awakeover")
-            .setSmallIcon(com.fatherman.calendaralarm.R.drawable.ic_lucid)
+            .appIcon(this)
             .setContentTitle("Stay-up time is over")
             .setContentText("Time to go back to bed. Tap to open the app.")
             .setAutoCancel(true)
@@ -501,7 +502,7 @@ class NightService : Service(), SensorEventListener {
         }
         val open = PendingIntent.getActivity(this, 9, LucidTab.intent(this).putExtra("notes", true).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val n = Notification.Builder(this, "remind")
-            .setSmallIcon(com.fatherman.calendaralarm.R.drawable.ic_lucid)
+            .appIcon(this)
             .setContentTitle("Write down your dream")
             .setContentText("Tap to open Notes")
             .setAutoCancel(true)

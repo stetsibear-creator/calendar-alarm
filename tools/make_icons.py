@@ -64,8 +64,8 @@ def number(i, j):
         return LATER + (i - EARLY) * len(SCHEMES) + j
     return i * FIRST + j if j < FIRST else EARLY * FIRST + i * (len(SCHEMES) - FIRST) + j - FIRST
 
-# The icon a new install shows: the alarm clock in Black.
-DEFAULT = 17
+# The icon a new install shows, and the app's own fixed one in the manifest: the alarm clock in Midnight, his pick.
+DEFAULT = 22
 
 def p(d, fill=None, stroke=None, w=0):
     return (d, fill, stroke, w)

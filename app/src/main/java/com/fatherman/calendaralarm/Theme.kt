@@ -331,6 +331,13 @@ object Theme {
 /** The home screen icon. Android only allows ready-made icons, so each color is its own entry point. */
 object AppIcon {
 
+    /** The phone's list of open apps shows his pick too; without this it may show the fixed icon. */
+    fun inRecents(act: android.app.Activity) {
+        if (android.os.Build.VERSION.SDK_INT < 33) return
+        val index = Prefs(act).iconIndex.coerceIn(0, IconList.images.size - 1)
+        act.setTaskDescription(android.app.ActivityManager.TaskDescription.Builder().setIcon(IconList.images[index]).build())
+    }
+
     /**
      * Android closes the app when the entry it was opened from is switched off, so this is only
      * called once he has left the app.

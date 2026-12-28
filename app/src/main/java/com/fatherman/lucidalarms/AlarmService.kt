@@ -1,5 +1,6 @@
 package com.fatherman.lucidalarms
 
+import com.fatherman.calendaralarm.appIcon
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -124,7 +125,7 @@ class AlarmService : Service() {
         )
         val text = when (curKind) { "wbtb" -> if (curRecall) "Write your dream" else "Time to wake up"; "deild" -> "Stay still, go back to sleep"; else -> "It is ringing" }
         val n = Notification.Builder(this, CH)
-            .setSmallIcon(com.fatherman.calendaralarm.R.drawable.ic_lucid)
+            .appIcon(this)
             .setContentTitle(when (curKind) { "wbtb" -> if (curRecall) "Note prompt alarm" else "WBTB alarm"; "deild" -> "DEILD alarm"; else -> "Test alarm" })
             .setContentText(text)
             .setCategory(Notification.CATEGORY_ALARM)

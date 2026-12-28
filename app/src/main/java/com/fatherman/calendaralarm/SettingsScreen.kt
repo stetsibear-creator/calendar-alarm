@@ -188,6 +188,7 @@ class SettingsScreen(private val app: MainActivity) {
         val color = IconList.color(prefs.iconIndex)
         fun choose(p: Int, c: Int) {
             prefs.iconIndex = IconList.number(p, c)
+            AppIcon.inRecents(app)
             app.toast("Icon will change after you leave the app.")
             Countdown.update(app)
             app.render()

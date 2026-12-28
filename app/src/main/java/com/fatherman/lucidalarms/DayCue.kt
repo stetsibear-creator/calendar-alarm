@@ -1,5 +1,6 @@
 package com.fatherman.lucidalarms
 
+import com.fatherman.calendaralarm.appIcon
 import android.app.AlarmManager
 import android.app.Notification
 import android.app.NotificationChannel
@@ -247,7 +248,7 @@ class DayCueService : Service() {
             nm.createNotificationChannel(ch)
         }
         val n = Notification.Builder(this, "daycue")
-            .setSmallIcon(com.fatherman.calendaralarm.R.drawable.ic_lucid)
+            .appIcon(this)
             .setContentTitle("Reality check")
             .setContentText("Do a reality check now")
             .setOngoing(true)

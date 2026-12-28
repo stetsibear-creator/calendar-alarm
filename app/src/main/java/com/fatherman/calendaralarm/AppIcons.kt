@@ -2,7 +2,7 @@ package com.fatherman.calendaralarm
 
 /** Written by tools/make_icons.py. Icon numbers never change: colors added later come after all older icons. */
 object IconList {
-    const val DEFAULT = 17
+    const val DEFAULT = 22
     val pictures = listOf("Owl", "Alarm clock", "Rooster", "Sunrise", "Hourglass", "Stopwatch", "Pocket watch", "Hex clock", "Digital clock", "Bell", "Cuckoo clock", "Sundial", "Sundial sunrise", "Stone sundial", "Ringing clock", "Coffee", "Moon and stars", "Night hills", "Moon clock", "Sleepy clock")
     val colors = listOf("Indigo", "Black", "Forest", "Ember", "Plum", "Ocean", "Midnight", "Rose", "Snow", "Gold", "Red", "Sky", "Teal", "Neon", "Sand", "Slate", "Pink", "Hot pink", "Lavender", "Violet", "Royal", "Navy", "Ice", "Turquoise", "Mint", "Lime", "Olive", "Yellow", "Amber", "Orange", "Coral", "Peach", "Wine", "Chocolate", "Copper", "Silver", "White gold", "Blood", "Toxic", "Sunset", "Aurora", "Cotton candy", "Fire", "Deep sea")
     val images = intArrayOf(

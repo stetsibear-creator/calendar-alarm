@@ -1,5 +1,6 @@
 package com.fatherman.lucidalarms
 
+import com.fatherman.calendaralarm.appIcon
 import android.app.AlarmManager
 import android.app.Notification
 import android.app.NotificationChannel
@@ -70,7 +71,7 @@ class TimerService : Service() {
             val open = PendingIntent.getActivity(this, 15, LucidTab.intent(this).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
             val stop = PendingIntent.getService(this, 16, Intent(this, TimerService::class.java).setAction(STOP), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
             val b = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, CH) else @Suppress("DEPRECATION") Notification.Builder(this)
-            val n = b.setSmallIcon(com.fatherman.calendaralarm.R.drawable.ic_lucid)
+            val n = b.appIcon(this)
                 .setContentTitle("Writing time is up")
                 .setOngoing(true)
                 .setContentIntent(open)
