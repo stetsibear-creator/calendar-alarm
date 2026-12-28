@@ -23,7 +23,7 @@ class AlarmSound(
 ) {
     private val usage = if (bluetooth) AudioAttributes.USAGE_MEDIA else AudioAttributes.USAGE_ALARM
     /** A notification's sound is heard once, from its own list. */
-    private val key = if (chime) Sounds.notice(ctx, ring.sound) else Sounds.played(ctx, Prefs(ctx), RandomSound.pick(ctx, ring.sound))
+    private val key = if (chime) Sounds.notice(ctx, RandomSound.pick(ctx, ring.sound)) else Sounds.played(ctx, Prefs(ctx), RandomSound.pick(ctx, ring.sound))
     private val store = AlarmStore(ctx)
     private val audio = ctx.getSystemService(AudioManager::class.java)
     private val handler = Handler(Looper.getMainLooper())

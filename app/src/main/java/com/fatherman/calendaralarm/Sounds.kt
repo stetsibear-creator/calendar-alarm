@@ -28,6 +28,8 @@ object Sounds {
         Builtin("n_wood", "Wood Block", R.raw.n_wood),
         Builtin("n_rise", "Rising", R.raw.n_rise),
         Builtin("n_fall", "Falling", R.raw.n_fall),
+        Builtin("n_cue_a", "Harp tune, up and down", R.raw.n_cue_a),
+        Builtin("n_cue_b", "Harp tune, falling", R.raw.n_cue_b),
         Builtin("n_bowl_low", "Singing Bowl, big low", R.raw.n_bowl_low),
         Builtin("n_bowl_mid", "Singing Bowl, Nepalese", R.raw.n_bowl_mid),
         Builtin("n_bowl_high", "Singing Bowl, small high", R.raw.n_bowl_high),
@@ -36,7 +38,21 @@ object Sounds {
         Builtin("n_bowl_deep", "Singing Bowl, deep", R.raw.n_bowl_deep),
         Builtin("n_bowl_deeper", "Singing Bowl, deepest", R.raw.n_bowl_deeper),
         Builtin("n_bowl_ring", "Singing Bowl, clear ring", R.raw.n_bowl_ring),
-        Builtin("n_bowl_ring2", "Singing Bowl, side strike", R.raw.n_bowl_ring2)
+        Builtin("n_bowl_ring2", "Singing Bowl, side strike", R.raw.n_bowl_ring2),
+        Builtin("n_rc1", "Bright chime", R.raw.n_rc1),
+        Builtin("n_rc2", "Glass ping", R.raw.n_rc2),
+        Builtin("n_rc3", "Soft double tap", R.raw.n_rc3),
+        Builtin("n_rc4", "Sparkle", R.raw.n_rc4),
+        Builtin("n_rc5", "Coming closer", R.raw.n_rc5),
+        Builtin("n_rc6", "Rising hum", R.raw.n_rc6),
+        Builtin("n_rc7", "Uneven taps", R.raw.n_rc7),
+        Builtin("n_rc8", "Question", R.raw.n_rc8),
+        Builtin("n_rc9", "Far bird", R.raw.n_rc9),
+        Builtin("n_rc10", "Uneven drops", R.raw.n_rc10),
+        Builtin("n_rc11", "Bending bell", R.raw.n_rc11),
+        Builtin("n_rc12", "Unfinished tune", R.raw.n_rc12),
+        Builtin("n_rc13", "Whoosh and ping", R.raw.n_rc13),
+        Builtin("n_rc14", "Slow wobble", R.raw.n_rc14)
     )
 
     /** A notification is never heard for longer than this. */

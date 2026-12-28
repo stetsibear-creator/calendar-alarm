@@ -1,5 +1,6 @@
 package com.fatherman.lucidalarms
 
+import com.fatherman.calendaralarm.SoundShare
 import android.app.Activity
 import android.app.AlarmManager
 import android.app.NotificationManager
@@ -153,6 +154,22 @@ class NativeBridge(private val tab: LucidTab) {
         f.delete()
         return if (p.renameTo(f)) f.length() else -1L
     }
+
+    // the sound list shared with Clock's notifications
+    @JavascriptInterface
+    fun cueShareGet(): String = try { SoundShare.get(act) } catch (e: Exception) { NightService.err(act, "cueShareGet", e); "" }
+
+    @JavascriptInterface
+    fun cueShareSet(json: String) { try { SoundShare.set(act, json) } catch (e: Exception) { NightService.err(act, "cueShareSet", e) } }
+
+    @JavascriptInterface
+    fun cueOwnPut(id: String, name: String, b64: String): Boolean = SoundShare.ownPut(act, id, name, b64)
+
+    @JavascriptInterface
+    fun cueOwnGet(id: String): String = SoundShare.ownGet(act, id)
+
+    @JavascriptInterface
+    fun cueOwnDel(id: String) { try { SoundShare.ownDelete(act, id) } catch (e: Exception) { NightService.err(act, "cueOwnDel", e) } }
 
     // every DEILD/WBTB alarm still waiting: [{id, at, kind, fade, loop}]
     @JavascriptInterface

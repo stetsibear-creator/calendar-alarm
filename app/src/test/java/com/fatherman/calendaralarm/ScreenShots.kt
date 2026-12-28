@@ -54,6 +54,26 @@ class ScreenShots {
         Ui(app, android.widget.LinearLayout(app)).sheet("Heads-up") { _, redraw -> ringRows(ring, hashSetOf("sound", "credits"), redraw, chime = true) {} }
         ShadowLooper.idleMainLooper()
         dialog("ns_sounds", 4200)
+        for (words in listOf("Notification noises", "Reality check noises", "Dream cue noises", "Same as the dream cues"))
+            org.junit.Assert.assertNotNull(words, find(last()) { it.text.toString().startsWith(words) })
+        // The other two titles hold the bowls and the reality checks; open, all with several ticked.
+        val mixed = Ring(loudness = 80, fade = 3, sound = "random:n_chime*60/n_bowl_low*40")
+        Ui(app, android.widget.LinearLayout(app)).sheet("Heads-up") { _, redraw -> ringRows(mixed, hashSetOf("sound", "nts_cue", "nts_rc"), redraw, chime = true) {} }
+        ShadowLooper.idleMainLooper()
+        dialog("ns_mixed", 9000)
+        org.junit.Assert.assertEquals(listOf("n_chime", "n_bowl_low"), RandomSound.left(app, mixed.sound))
+        org.junit.Assert.assertTrue(RandomSound.pick(app, mixed.sound) in listOf("n_chime", "n_bowl_low"))
+        org.junit.Assert.assertEquals("n_cue_a", RandomSound.pick(app, RandomSound.of(listOf(SoundShare.DREAM))))
+        // What the page sends is what Clock shows, and the other way round.
+        SoundShare.set(app, """{"order":["rc5","A"],"pin":["rc5"],"names":{"rc5":"Closer","A":"Harp tune, up and down"},"titles":{"rc5":"note","A":"cue"},"mix":[{"id":"rc5","p":100}]}""")
+        org.junit.Assert.assertEquals("Closer", Sounds.label(app, Prefs(app), "n_rc5"))
+        org.junit.Assert.assertEquals("note", SoundShare.title(Prefs(app), "n_rc5"))
+        org.junit.Assert.assertEquals("n_rc5", RandomSound.pick(app, RandomSound.of(listOf(SoundShare.DREAM))))
+        val back = org.json.JSONObject(SoundShare.get(app))
+        org.junit.Assert.assertEquals("rc5", back.getJSONArray("pin").getString(0))
+        org.junit.Assert.assertFalse(back.getBoolean("set"))
+        org.junit.Assert.assertEquals(listOf(60, 40), SoundShare.shares(listOf(RandomSound.Entry("a", 60), RandomSound.Entry("b", 40)), -1).map { it.share })
+        org.junit.Assert.assertEquals(100, SoundShare.shares(listOf(RandomSound.Entry("a", 70), RandomSound.Entry("b", 50), RandomSound.Entry("c", 50)), 0).sumOf { it.share })
         org.junit.Assert.assertNotNull(find(last()) { it.text.toString().contains("Test Bluetooth") })
         org.junit.Assert.assertNotNull(find(last()) { it.text.toString().contains("Singing Bowl, big low") })
         org.junit.Assert.assertNull(find(last()) { it.text.toString() == "Flashlight" || it.text.toString() == "Vibration" })

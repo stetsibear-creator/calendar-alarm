@@ -56,6 +56,20 @@ class Prefs(context: Context) {
         set(v) { sp.edit().putString("soundKey", v).apply() }
 
     /** What each set of random sounds played last (see RandomSound). */
+    /** For [SoundShare]: a sound's title, the dream cues' shares, the page's own ids, and a change not yet taken over. */
+    var soundTitles: String
+        get() = sp.getString("soundTitles", "{}") ?: "{}"
+        set(v) { sp.edit().putString("soundTitles", v).apply() }
+    var cueMix: String
+        get() = sp.getString("cueMix", "[]") ?: "[]"
+        set(v) { sp.edit().putString("cueMix", v).apply() }
+    var cueOwnIds: String
+        get() = sp.getString("cueOwnIds", "{}") ?: "{}"
+        set(v) { sp.edit().putString("cueOwnIds", v).apply() }
+    var shareChanged: Boolean
+        get() = sp.getBoolean("shareChanged", false)
+        set(v) { sp.edit().putBoolean("shareChanged", v).apply() }
+
     var randomLast: String
         get() = sp.getString("randomLast", "") ?: ""
         set(v) { sp.edit().putString("randomLast", v).apply() }

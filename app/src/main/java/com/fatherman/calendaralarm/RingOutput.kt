@@ -253,7 +253,7 @@ object RingTest {
         bluetooth = onBluetooth
         val heard = part == ALL || part == SOUND
         // One of the random ones is picked here, so its row in the list shows that it plays.
-        key = if (chime) Sounds.notice(c, r.sound) else if (heard) RandomSound.pick(c, r.sound) else r.sound
+        key = if (chime) Sounds.notice(c, RandomSound.pick(c, r.sound)) else if (heard) RandomSound.pick(c, r.sound) else r.sound
         if (heard) sound = AlarmSound(c, r.copy(sound = key, fade = if (part == ALL) r.fade else 0), chime, onBluetooth).also { it.start() }
         if (chime && part == ALL) Buzz.notice(c)
         if (!chime && (part == ALL || part == VIBRATION)) Buzz.start(c, r.vibrate, r.power, r.pace)

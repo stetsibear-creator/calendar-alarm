@@ -111,7 +111,10 @@ fun soundName(ui: Ui, key: String): String {
 
 /** Fade, volume, and as much of the song's name as fits. */
 fun Ui.soundWords(r: Ring, chime: Boolean = false) = "fade ${fadeText(r.fade)} \u00B7 ${r.loudness}% \u00B7 " +
-    if (chime) Sounds.label(act, Prefs(act), Sounds.notice(act, r.sound)) else soundName(this, r.sound)
+    if (!chime) soundName(this, r.sound)
+    else if (RandomSound.ticked(r.sound) == listOf(SoundShare.DREAM)) "Same as the dream cues"
+    else if (RandomSound.on(r.sound)) "Random (${RandomSound.ticked(r.sound).size})"
+    else Sounds.label(act, Prefs(act), Sounds.notice(act, r.sound))
 
 private fun flashWords(r: Ring, dims: Boolean) = Ring.name(Ring.strobes, r.strobe) + (if (dims) " \u00B7 ${r.flash}%" else "") +
     (if (r.strobe.isNotEmpty() && r.strobe != "on" && minOf(r.blink, Ring.fastest(r.strobe)) != 100) " \u00B7 speed ${minOf(r.blink, Ring.fastest(r.strobe))}%" else "")
@@ -515,6 +518,7 @@ fun Ui.soundList(
     selected: String, usual: Boolean, open: MutableSet<String>, ringOf: (String) -> Ring, redraw: () -> Unit, chime: Boolean = false,
     onPick: (String) -> Unit
 ) {
+    if (chime) return noticeList(selected, open, ringOf, redraw, onPick)
     val app = act as MainActivity
     val prefs = app.prefs
     val stars = prefs.favoriteSounds

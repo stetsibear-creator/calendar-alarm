@@ -15,7 +15,28 @@ object RandomSound {
 
     fun on(key: String) = key.startsWith(MARK)
     fun of(ticked: List<String>) = MARK + ticked.joinToString("/")
-    fun ticked(key: String): List<String> = if (on(key)) key.removePrefix(MARK).split('/').filter { it.isNotEmpty() } else emptyList()
+    fun ticked(key: String): List<String> = entries(key).map { it.key }
+
+    /** A ticked sound of a notification, with how often it plays. A share of 0 is none given. */
+    data class Entry(val key: String, val share: Int, val locked: Boolean = false)
+
+    /** "key*share", and "!" after it when the share is locked; no file's name holds either mark. */
+    fun entries(key: String): List<Entry> = if (!on(key)) emptyList() else key.removePrefix(MARK).split('/').filter { it.isNotEmpty() }.map {
+        Entry(it.substringBefore('*'), it.substringAfter('*', "").removeSuffix("!").toIntOrNull() ?: 0, it.endsWith("!"))
+    }
+
+    fun shared(list: List<Entry>) = of(list.map { it.key + "*" + it.share + if (it.locked) "!" else "" })
+
+    /** One of [list] by its share. */
+    fun weighted(list: List<Pair<String, Int>>, r: Random = Random.Default): String {
+        val total = list.sumOf { maxOf(1, it.second) }
+        var n = if (total > 0) r.nextInt(total) else return ""
+        for ((key, share) in list) {
+            n -= maxOf(1, share)
+            if (n < 0) return key
+        }
+        return ""
+    }
 
     /** One of [ticked] that is still [there], and not [last] if there is another; "" is the usual sound. */
     fun choose(ticked: List<String>, last: String, r: Random = Random.Default, there: (String) -> Boolean): String {
@@ -23,7 +44,7 @@ object RandomSound {
         return left.filter { it != last }.ifEmpty { left }.randomOrNull(r) ?: ""
     }
 
-    private fun there(ctx: Context, key: String) = Sounds.builtins.any { it.key == key } || Sounds.fileFor(ctx, key) != null
+    private fun there(ctx: Context, key: String) = (Sounds.builtins + Sounds.notices).any { it.key == key } || Sounds.fileFor(ctx, key) != null
 
     /** The ticked sounds that can still be played. */
     fun left(ctx: Context, key: String): List<String> = ticked(key).filter { there(ctx, it) }
@@ -33,6 +54,8 @@ object RandomSound {
         if (!on(key)) return key
         return try {
             val prefs = Prefs(ctx)
+            val list = if (ticked(key) == listOf(SoundShare.DREAM)) SoundShare.dream(prefs) else entries(key).map { it.key to it.share }
+            if (ticked(key) == listOf(SoundShare.DREAM) || list.any { it.second > 0 }) return weighted(list.filter { there(ctx, it.first) })
             val played = try {
                 JSONObject(prefs.randomLast)
             } catch (_: Throwable) {
