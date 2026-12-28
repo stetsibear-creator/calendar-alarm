@@ -5733,7 +5733,7 @@ main>p,main>h1{color:var(--textB)}
   }
   function dcPick(){var f=dcSounds(),t=0;f.forEach(function(x){t+=x.w});var r=Math.random()*t;for(var i=0;i<f.length;i++){r-=f[i].w;if(r<=0)return f[i].id}return f[f.length-1].id}
   // times are picked on the same scroll wheels as the Timer and the alarms
-  function dcSay(m){var h=Math.floor(m/60);return (h%12||12)+':'+String(m%60).padStart(2,'0')+(h<12?' AM':' PM')}
+  function dcSay(m){var h=Math.floor(m/60),z=!!(NAT&&NAT.zeroHour&&NAT.zeroHour());return (h%12||(z?'00':12))+':'+String(m%60).padStart(2,'0')+(h<12?' AM':' PM')}
   function dcBtn(m){var b=document.createElement('button');b.type='button';b.className='ghost dcTime';b.textContent=dcSay(m);return b}
   function dcAsk(key,m,title){if(NAT&&NAT.pickTime)NAT.pickTime(key,m,title)}
   window.lucidTime=function(key,m){
@@ -5777,7 +5777,7 @@ main>p,main>h1{color:var(--textB)}
       var st={};try{st=JSON.parse(NAT.status())}catch(e){}
       if(st.dayPaused)t='Switched off in the Alarms tab.';
       else if(st.dayHold)t='Paused while a night is running. It starts again after you end the sleep session.';
-      else if(st.dayNext>Date.now()){var d=new Date(st.dayNext),td=new Date(),same=d.toDateString()===td.toDateString();t='Next cue about '+(same?'':d.toLocaleDateString([],{weekday:'short'})+' ')+d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})+'.'}
+      else if(st.dayNext>Date.now()){var d=new Date(st.dayNext),td=new Date(),same=d.toDateString()===td.toDateString();t='Next cue about '+(same?'':d.toLocaleDateString([],{weekday:'short'})+' ')+dcSay(d.getHours()*60+d.getMinutes())+'.'}
       else t='No more cues today.';
     }
     el.textContent=t;
@@ -5845,7 +5845,7 @@ main>p,main>h1{color:var(--textB)}
   try{if(localStorage.getItem('deild_sec_secDay')==='1')$('secDay').open=true}catch(e){}
   $('secDay').addEventListener('toggle',function(){try{localStorage.setItem('deild_sec_secDay',$('secDay').open?'1':'0')}catch(e){}if($('secDay').open)dcStat()});
   setInterval(dcStat,20000);
-  window.lucidDayCheck=dcStat;
+  window.lucidDayCheck=function(){dcPaint(true)};
   window.lucidOpenDay=function(){try{dcStat();var d=$('secDay');d.open=true;d.scrollIntoView({block:'start'})}catch(e){}};
   dcPaint();
   setTimeout(dcSync,3500);

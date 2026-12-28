@@ -25,6 +25,10 @@ import java.io.FileOutputStream
 class NativeBridge(private val tab: LucidTab) {
     private val act: Activity = tab.act
 
+    /** Whether he has Clock write the hour 12 as 00. */
+    @JavascriptInterface
+    fun zeroHour(): Boolean = com.fatherman.calendaralarm.Hours.zero
+
     /** Clock's scroll wheels for one of the page's times. */
     @JavascriptInterface
     fun pickTime(key: String, minutes: Int, title: String) = tab.pickTime(key, minutes, title)
