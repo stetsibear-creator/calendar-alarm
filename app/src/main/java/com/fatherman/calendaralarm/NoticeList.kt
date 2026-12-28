@@ -22,6 +22,20 @@ object SoundShare {
     /** The rate of the page's own recordings. */
     private const val RATE = 22050
 
+    /** How long each built-in one lasts, in ms (from the files in res/raw). */
+    private val lengths = mapOf("n_bowl_crystal" to 5700, "n_bowl_deep" to 3600, "n_bowl_deeper" to 4200, "n_bowl_high" to 5700, "n_bowl_low" to 5700, "n_bowl_mid" to 5700, "n_bowl_ring" to 4500, "n_bowl_ring2" to 4500, "n_bowl_stick" to 3600, "n_chime" to 2000, "n_cue_a" to 3200, "n_cue_b" to 3200, "n_ding" to 2000, "n_double_ding" to 1800, "n_drop" to 450, "n_fall" to 1500, "n_glass" to 1800, "n_harp" to 2200, "n_kalimba" to 1700, "n_marimba" to 1400, "n_pop" to 300, "n_rc1" to 1900, "n_rc10" to 2600, "n_rc11" to 3200, "n_rc12" to 3000, "n_rc13" to 3000, "n_rc14" to 3000, "n_rc2" to 1900, "n_rc3" to 1000, "n_rc4" to 1200, "n_rc5" to 3200, "n_rc6" to 2800, "n_rc7" to 2600, "n_rc8" to 3000, "n_rc9" to 2800, "n_rise" to 1500, "n_wood" to 600)
+
+    /** "1.9 s", as the page shows it; "" if it cannot be told. A notification is cut off at [Sounds.NOTICE_MS]. */
+    fun length(ctx: Context, key: String): String {
+        val ms = lengths[key] ?: Sounds.fileFor(ctx, key)?.let { f ->
+            try {
+                val r = android.media.MediaMetadataRetriever()
+                try { r.setDataSource(f.absolutePath); r.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)?.toInt() } finally { r.release() }
+            } catch (_: Throwable) { null }
+        } ?: return ""
+        return String.format(java.util.Locale.US, "%.1f s", ms / 1000f)
+    }
+
     private val bowls = mapOf("bl" to "low", "bm" to "mid", "bh" to "high", "bc" to "crystal", "bs" to "stick", "bd" to "deep", "bx" to "deeper", "br" to "ring", "bq" to "ring2")
 
     private fun map(s: String) = try { JSONObject(s) } catch (_: Throwable) { JSONObject() }
@@ -217,13 +231,16 @@ fun Ui.noticeList(selected: String, open: MutableSet<String>, ringOf: (String) -
     for ((i, x) in ticked.withIndex()) {
         if (ticked.size == 1 || same) { text(name(x.key) + ": " + x.share + "%"); continue }
         var share = x.share
-        if (x.locked) text(name(x.key) + ": " + share + "% (locked)")
-        else slider(name(x.key), share, 1, 100, {
+        // The name and its lock on one line, the share below, as on the Lucid tab.
+        val line = hrow(8)
+        line.addView(label2(name(x.key), 15f), LinearLayout.LayoutParams(0, -2, 1f))
+        Ui(act, line, back).button(if (x.locked) "\uD83D\uDD12" else "\uD83D\uDD13") {
+            put(ticked.mapIndexed { n, e -> if (n == i) e.copy(locked = !e.locked) else e })
+        }.contentDescription = (if (x.locked) "Unlock " else "Lock ") + name(x.key)
+        if (x.locked) text("Share: $share% (locked)")
+        else slider("Share", share, 1, 100, {
             put(SoundShare.shares(ticked.mapIndexed { n, e -> if (n == i) e.copy(share = share) else e }, i))
         }) { share = it }
-        button((if (x.locked) "Unlock " else "Lock ") + name(x.key)) {
-            put(ticked.mapIndexed { n, e -> if (n == i) e.copy(locked = !e.locked) else e })
-        }
     }
     check("Same as the dream cues", same) { on -> onPick(if (on) RandomSound.of(listOf(SoundShare.DREAM)) else RandomSound.shared(ticked)) }
 
@@ -272,7 +289,7 @@ fun Ui.noticeList(selected: String, open: MutableSet<String>, ringOf: (String) -
     fun Ui.fill(key: String, r: LinearLayout) {
         val playing = RingTest.what == RingTest.SOUND && RingTest.key == key
         val stars = prefs.favoriteSounds
-        soundCells(r, name(key), ticked.any { it.key == key }, key in stars, {
+        soundCells(r, listOf(name(key), SoundShare.length(app, key)).filter { it.isNotEmpty() }.joinToString(" \u00B7 "), ticked.any { it.key == key }, key in stars, {
             prefs.favoriteSounds = if (key in stars) stars - key else stars + key
             SoundShare.changed(prefs)
             redraw()

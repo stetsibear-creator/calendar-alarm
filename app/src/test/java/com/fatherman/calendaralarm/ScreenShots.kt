@@ -75,10 +75,10 @@ class ScreenShots {
         org.junit.Assert.assertEquals(listOf(60, 40), SoundShare.shares(listOf(RandomSound.Entry("a", 60), RandomSound.Entry("b", 40)), -1).map { it.share })
         org.junit.Assert.assertEquals(100, SoundShare.shares(listOf(RandomSound.Entry("a", 70), RandomSound.Entry("b", 50), RandomSound.Entry("c", 50)), 0).sumOf { it.share })
         org.junit.Assert.assertNotNull(find(last()) { it.text.toString().contains("Test Bluetooth") })
-        org.junit.Assert.assertNotNull(find(last()) { it.text.toString().contains("Singing Bowl, big low") })
+        org.junit.Assert.assertNotNull(find(last()) { it.text.toString().startsWith("Double Ding \u00B7 ") })
         org.junit.Assert.assertNull(find(last()) { it.text.toString() == "Flashlight" || it.text.toString() == "Vibration" })
         org.junit.Assert.assertNull(find(last()) { it.text.toString() == "Alarm Song" })
-        org.junit.Assert.assertNotNull(find(last()) { it.text.toString() == "My Ping" })
+        org.junit.Assert.assertNotNull(find(last()) { it.text.toString().startsWith("My Ping") })
         org.junit.Assert.assertEquals("n_chime", Sounds.notice(app, "file:1~Alarm Song.mp3"))
         org.junit.Assert.assertFalse("note:2~My Ping.mp3" in Sounds.ordered(app))
         // Every one of them is there to play and over within six seconds.
