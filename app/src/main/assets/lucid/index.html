@@ -3424,13 +3424,15 @@ main>p,main>h1{color:var(--textB)}
     ws.forEach(function(w){
       var wn=S.tcOn?tcWarn(w):'',r=document.createElement('div');r.className='q'+(wn?' warn':'');
       var sp=document.createElement('span');sp.textContent=tcLabel(w)+(wn?' \u26a0 '+wn:'');r.appendChild(sp);
-      var b=document.createElement('button');b.className='ghost small';b.textContent='Remove';b.setAttribute('data-tcx',w.k);r.appendChild(b);cl.appendChild(r);
+      var b=document.createElement('button');b.className='ghost small dcDel';b.innerHTML=ICO.bin;b.setAttribute('aria-label','Remove this time');b.setAttribute('data-tcx',w.k);r.appendChild(b);cl.appendChild(r);
     });
     if(!ws.length){var p0=document.createElement('p');p0.className='note';p0.style.margin='0';p0.textContent='None yet.';cl.appendChild(p0)}
     $('tcSum').textContent='Set-time cues'+(ws.length?' ('+ws.length+' set)':'');
     tcHilite();
   }
-  $('tcCusList').addEventListener('click',function(e){var k=e.target.getAttribute&&e.target.getAttribute('data-tcx');if(!k)return;tcNorm();var v=+k.slice(1);if(k[0]==='u')S.tcUntil=S.tcUntil.filter(function(x){return x!==v});else S.tcCus=S.tcCus.filter(function(x){return x!==v});cueSave()});
+  $('tcCusList').addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-tcx]');if(!b)return;var k=b.getAttribute('data-tcx');
+    if(!b.getAttribute('data-armed')){b.setAttribute('data-armed','1');b.textContent='Sure?';setTimeout(function(){if(b.isConnected){b.removeAttribute('data-armed');b.innerHTML=ICO.bin}},2500);return}
+    tcNorm();var v=+k.slice(1);if(k[0]==='u')S.tcUntil=S.tcUntil.filter(function(x){return x!==v});else S.tcCus=S.tcCus.filter(function(x){return x!==v});cueSave()});
   function tcAddOne(t,until){
     tcNorm();
     if(t<10){$('tcMsg').textContent='Pick a time at least 10 min after you fall asleep.';return false}
