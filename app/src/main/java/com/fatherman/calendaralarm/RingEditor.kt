@@ -110,7 +110,8 @@ fun soundName(ui: Ui, key: String): String {
 }
 
 /** Fade, volume, and as much of the song's name as fits. */
-fun Ui.soundWords(r: Ring, chime: Boolean = false) = "fade ${fadeText(r.fade)} \u00B7 ${r.loudness}% \u00B7 " +
+fun Ui.soundWords(r: Ring, chime: Boolean = false, fade: Boolean = true) =
+    (if (fade) "fade ${fadeText(r.fade)} \u00B7 " else "") + "${r.loudness}% \u00B7 " +
     if (!chime) soundName(this, r.sound)
     else if (RandomSound.ticked(r.sound) == listOf(SoundShare.DREAM)) "Same as the dream cues"
     else if (RandomSound.on(r.sound)) "Random (${RandomSound.ticked(r.sound).size})"
@@ -164,19 +165,13 @@ fun Ui.ringRows(
         name, { if (testingTwo == null && RingTest.what == part) Counting.countdown(RingTest.left) else null },
         { testingTwo = null; test(part) }, { RingTest.stop() }
     ).also { if (testingTwo == null && RingTest.what == part) Testing.mark(it) }
-    fun soundText() = soundWords(r, chime)
+    fun soundText() = soundWords(r, chime, fade = false)
 
     expander("sound", if (usual) "Usual sound" else "Sound", soundText(), open, redraw) { shown ->
         slider("Volume", r.loudness, 10, 100, { save(r) }) {
             r = r.copy(loudness = it)
             shown.text = soundText()
             RingTest.volume(it)
-        }
-        // A notification is over soon, so it has a minute at most to get loud.
-        if (chime) setting("Sound fade in", fadeText(r.fade)) {
-            askSeconds("Sound fade in", r.fade, ChimeService.MOST_FADE) { set(r.copy(fade = minOf(it, ChimeService.MOST_FADE))) }
-        } else setting("Sound fade in", fadeText(r.fade)) {
-            askLength("Sound fade in", r.fade, 30) { set(r.copy(fade = it)) }
         }
         testButtons(RingTest.SOUND, "Test phone", "Test Bluetooth")
         if (usual) {
@@ -197,7 +192,12 @@ fun Ui.ringRows(
     }
 
     // A notification vibrates like any app's and has no flashlight.
+    // One fade in for the sound, the vibration and the flashlight; what is off stays off.
+    // A notification is only its sound, and over soon, so it has a few seconds at most to get loud.
     if (chime) {
+        setting("Fade in", fadeText(r.fade)) {
+            askSeconds("Fade in", r.fade, ChimeService.MOST_FADE) { set(r.copy(fade = minOf(it, ChimeService.MOST_FADE))) }
+        }
         testButtons(RingTest.ALL, "Test phone", "Test Bluetooth")
         return
     }
@@ -233,6 +233,10 @@ fun Ui.ringRows(
             shown.text = flashText()
         }
         if (r.strobe.isNotEmpty()) testButton(RingTest.FLASH, "Test flashlight")
+    }
+
+    setting("Fade in", fadeText(r.fade)) {
+        askLength("Fade in", r.fade, 30) { set(r.copy(fade = it)) }
     }
 
     val scenes = Govee.scenes(act)
@@ -336,14 +340,13 @@ private fun Ui.stepTwoRow(r: Ring, open: MutableSet<String>, redraw: () -> Unit,
                 redraw()
             }, { RingTest.stop() }).also { if (mine()) Testing.mark(it) }
         }
-        fun words() = soundWords(two)
+        fun words() = soundWords(two, fade = false)
         expander("twoSound", "Sound", words(), open, redraw) { shown ->
             slider("Volume", two.loudness, 10, 100, { set(r.copy(stepTwo = two)) }) {
                 two = two.copy(loudness = it)
                 shown.text = words()
                 if (testingTwo != null) RingTest.volume(it)
             }
-            setting("Sound fade in", fadeText(two.fade)) { askLength("Sound fade in", two.fade, 30) { change(two.copy(fade = it)) } }
             outputs("Test phone", "Test Bluetooth", { bt -> testingTwo != null && RingTest.what == RingTest.SOUND && RingTest.bluetooth == bt }) { bt ->
                 testingTwo = two
                 RingTest.start(act, two, RingTest.SOUND, onBluetooth = bt) { redraw() }
@@ -365,6 +368,7 @@ private fun Ui.stepTwoRow(r: Ring, open: MutableSet<String>, redraw: () -> Unit,
             }
             if (two.strobe.isNotEmpty()) test(RingTest.FLASH, "Test flashlight")
         }
+        setting("Fade in", fadeText(two.fade)) { askLength("Fade in", two.fade, 30) { change(two.copy(fade = it)) } }
         val scenes = Govee.scenes(act)
         val scene = scenes.firstOrNull { it.id == two.scene }
         val fade = if (two.lightFade >= 0) two.lightFade else (scene?.fadeMinutes ?: 0) * 60

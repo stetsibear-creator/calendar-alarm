@@ -87,14 +87,16 @@ class AlarmService : Service() {
     /** The alarm whose settings are playing, and those settings. */
     private var playing = ""
     private var ring = Ring()
+    /** When the fade in of [ring] began; a quiet spell does not start it over. */
+    private var fadeFrom = 0L
     /** The sound of each alarm that rings, so a random one stays the same when another alarm rang in between. */
     private val picked = HashMap<String, String>()
     /** What an alarm that just began to ring starts with it. */
     private var music: Echo? = null
     private val buzzAgain = Runnable {
         if (running) {
-            Buzz.start(this, ring.vibrate, ring.power, ring.pace)
-            Strobe.start(this, ring.strobe, ring.flash, ring.blink)
+            Buzz.start(this, ring.vibrate, ring.power, ring.pace, ring.fade, fadeFrom)
+            Strobe.start(this, ring.strobe, ring.flash, ring.blink, ring.fade, fadeFrom)
         }
     }
 
@@ -322,7 +324,9 @@ class AlarmService : Service() {
             if (past) {
                 ring = ring.stepped().let { it.copy(sound = RandomSound.pick(this, it.sound)) }
             }
-            sound = AlarmSound(this, if (fresh) ring else ring.copy(fade = 0)).also { it.start() }
+            if (!fresh) ring = ring.copy(fade = 0)
+            fadeFrom = android.os.SystemClock.elapsedRealtime()
+            sound = AlarmSound(this, ring).also { it.start() }
             buzzAgain.run()
             watchPower(true)
             LightsAhead.rang(this, a, ring)
@@ -356,6 +360,7 @@ class AlarmService : Service() {
             AlarmLog.add(this, "STEP TWO " + a.title)
             sound?.stop()
             sound = AlarmSound(this, ring).also { it.start() }
+            fadeFrom = android.os.SystemClock.elapsedRealtime()
             Strobe.stop(this)
             // A quiet spell goes on; what follows it is step two.
             val left = quietUntil - android.os.SystemClock.elapsedRealtime()

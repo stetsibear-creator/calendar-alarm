@@ -63,6 +63,10 @@ object RingJson {
     }
 }
 
+/** The fade in that sound, vibration and flashlight follow: a tenth at the start, all of it after [seconds]. */
+internal fun fadeShare(sinceMs: Long, seconds: Int): Float =
+    if (seconds <= 0) 1f else (0.1f + 0.9f * sinceMs / (seconds * 1000f)).coerceIn(0.1f, 1f)
+
 /** Vibration of a ringing alarm; repeats until stopped. */
 object Buzz {
     private fun pattern(type: String): LongArray? = when (type) {
@@ -83,20 +87,37 @@ object Buzz {
     const val SLOWEST = 30
     const val FASTEST = 300
 
-    /** [power] is a percent; 100 is Android's own upper limit, so it cannot be pushed past what is safe. */
-    fun start(ctx: Context, type: String, power: Int = 100, pace: Int = 100) {
+    private val ramp by lazy { Handler(android.os.Looper.getMainLooper()) }
+
+    /**
+     * [power] is a percent; 100 is Android's own upper limit, so it cannot be pushed past what is safe.
+     * With a [fade] in seconds it grows from a tenth of that, counted from [since].
+     */
+    fun start(ctx: Context, type: String, power: Int = 100, pace: Int = 100, fade: Int = 0, since: Long = SystemClock.elapsedRealtime()) {
+        ramp.removeCallbacksAndMessages(null)
         try {
-            val p = timed(type, pace) ?: return
+            var p = timed(type, pace) ?: return
             val attrs = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM)
                 .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
-            val v = ctx.getSystemService(Vibrator::class.java) ?: return
+            val app = ctx.applicationContext
+            val v = app.getSystemService(Vibrator::class.java) ?: return
+            val dims = v.hasAmplitudeControl()
+            val share = if (dims) fadeShare(SystemClock.elapsedRealtime() - since, fade) else 1f
+            // One without pauses is cut short while it grows, so that each step can be stronger.
+            if (share < 1f && type == "nonstop") p = longArrayOf(0, 1000)
             // Every second length is a pause.
-            val strength = (255 * power.coerceIn(10, 100) / 100).coerceIn(1, 255)
-            val effect = if (v.hasAmplitudeControl())
+            val strength = (255 * power.coerceIn(10, 100) / 100f * share).toInt().coerceIn(1, 255)
+            val effect = if (dims)
                 VibrationEffect.createWaveform(p, IntArray(p.size) { if (it % 2 == 0) 0 else strength }, 0)
             else VibrationEffect.createWaveform(p, 0)
             @Suppress("DEPRECATION")
             v.vibrate(effect, attrs)
+            // Stronger again where the pattern comes round, so it is not cut in the middle.
+            if (share < 1f) {
+                var next = p.sum()
+                while (next < 1000L) next += p.sum()
+                ramp.postDelayed({ start(app, type, power, pace, fade, since) }, next)
+            }
         } catch (_: Throwable) {
         }
     }
@@ -112,6 +133,7 @@ object Buzz {
     }
 
     fun stop(ctx: Context) {
+        ramp.removeCallbacksAndMessages(null)
         try {
             ctx.getSystemService(Vibrator::class.java)?.cancel()
         } catch (_: Throwable) {
@@ -127,8 +149,11 @@ object Strobe {
     /** Goes up with every start and stop, so a blinking that is just busy cannot carry on beside the new one. */
     @Volatile private var turn = 0
 
-    /** [percent] is how bright, where the phone can dim its light. */
-    fun start(ctx: Context, type: String, percent: Int = 100, speed: Int = 100) {
+    /**
+     * [percent] is how bright, where the phone can dim its light. There a [fade] in seconds makes it grow
+     * from a tenth of that, counted from [since].
+     */
+    fun start(ctx: Context, type: String, percent: Int = 100, speed: Int = 100, fade: Int = 0, since: Long = SystemClock.elapsedRealtime()) {
         if (type.isEmpty()) return
         used = true
         val app = ctx.applicationContext
@@ -138,12 +163,16 @@ object Strobe {
             private var beats = Ring.beats(type, speed)
             private var at = 0
             private var shown = -1f
+            private var shownAt = -1
 
             override fun run() {
                 if (mine != turn) return
+                val share = fadeShare(SystemClock.elapsedRealtime() - since, fade)
+                val now = Math.round(percent * share).coerceAtLeast(1)
                 if (beats.isEmpty()) {
                     // Another app may be using the camera; it is tried again until the alarm is off.
-                    if (!light(app, 1f, percent, blinking = false)) worker.postDelayed(this, 2_000L)
+                    if (!light(app, 1f, now, blinking = false)) worker.postDelayed(this, 2_000L)
+                    else if (share < 1f) worker.postDelayed(this, 500L)
                     return
                 }
                 if (at >= beats.size) {
@@ -152,9 +181,10 @@ object Strobe {
                 }
                 val b = beats[at]
                 // Two dark steps in a row need only one command.
-                val ok = b.level == shown || light(app, b.level, percent, blinking = true)
+                val ok = (b.level == shown && now == shownAt) || light(app, b.level, now, blinking = true)
                 if (ok) {
                     shown = b.level
+                    shownAt = now
                     at++
                 }
                 worker.postDelayed(this, if (ok) b.ms else 2_000L)
@@ -256,8 +286,8 @@ object RingTest {
         key = if (chime) Sounds.notice(c, RandomSound.pick(c, r.sound)) else if (heard) RandomSound.pick(c, r.sound) else r.sound
         if (heard) sound = AlarmSound(c, r.copy(sound = key, fade = if (part == ALL) r.fade else 0), chime, onBluetooth).also { it.start() }
         if (chime && part == ALL) Buzz.notice(c)
-        if (!chime && (part == ALL || part == VIBRATION)) Buzz.start(c, r.vibrate, r.power, r.pace)
-        if (!chime && (part == ALL || part == FLASH)) Strobe.start(c, r.strobe, r.flash, r.blink)
+        if (!chime && (part == ALL || part == VIBRATION)) Buzz.start(c, r.vibrate, r.power, r.pace, if (part == ALL) r.fade else 0)
+        if (!chime && (part == ALL || part == FLASH)) Strobe.start(c, r.strobe, r.flash, r.blink, if (part == ALL) r.fade else 0)
         // Long enough to listen through a song, and all together at least until it is as loud as it gets.
         val lasts = if (chime) Sounds.NOTICE_MS else when (part) {
             SOUND -> 600_000L

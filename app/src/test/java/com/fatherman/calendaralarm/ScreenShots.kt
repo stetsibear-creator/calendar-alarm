@@ -254,7 +254,7 @@ class ScreenShots {
         org.junit.Assert.assertEquals(0, ring.stepped().twoAfter)
         AlarmStore(app).save(listOf(Alarm("rem:s@$now", Alarm.SOURCE_REMINDER, "Laundry", "Reminder", now + 3_600_000L, now + 3_600_000L, ring = ring)))
         AlarmsScreen(app).edit(Ui(app, android.widget.LinearLayout(app)), AlarmEngine.all(app).single())
-        for (row in listOf("Step two,", "Flashlight, Fast", "Sound, fade 0:30")) {
+        for (row in listOf("Step two,", "Flashlight, Fast", "Sound, 100%", "Fade in, 0:30")) {
             ShadowLooper.idleMainLooper(1, java.util.concurrent.TimeUnit.SECONDS)
             described(org.robolectric.shadows.ShadowDialog.getLatestDialog().window!!.decorView, row)?.performClick()
         }
