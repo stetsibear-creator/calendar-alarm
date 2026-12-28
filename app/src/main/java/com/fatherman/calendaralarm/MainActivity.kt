@@ -400,7 +400,9 @@ class MainActivity : Activity() {
         seen.setLocation(e.rawX, e.rawY)
         speed?.addMovement(seen)
         seen.recycle()
-        if (!dragging && mayswipe && !sorting && (tab != LUCID || lucidFree) && e.actionMasked == android.view.MotionEvent.ACTION_MOVE) {
+        if (!dragging && mayswipe && !sorting &&
+            // Held first, he is marking words on the page.
+            (tab != LUCID || lucidFree && e.eventTime - e.downTime < 450) && e.actionMasked == android.view.MotionEvent.ACTION_MOVE) {
             if (kotlin.math.abs(dy) > 14 * dp && kotlin.math.abs(dy) >= kotlin.math.abs(dx) * 0.8f) mayswipe = false
             else if (kotlin.math.abs(dx) > 14 * dp && kotlin.math.abs(dx) > kotlin.math.abs(dy) * 1.4f) {
                 dragging = true
