@@ -45,7 +45,7 @@ class MainActivity : Activity() {
         private const val REQ_SAVE_ALL = 21
         private const val REQ_LOAD_ALL = 22
         /** The bottom tabs, in the order they are shown and swiped through. */
-        private val SWIPED = listOf(ALARMS, CALENDAR, TIMER, STOPWATCH)
+        private val SWIPED = listOf(LUCID, ALARMS, CALENDAR, TIMER, STOPWATCH)
 
         /** True while the app is in front, when it may open the alarm screen itself. */
         @Volatile
@@ -256,7 +256,7 @@ class MainActivity : Activity() {
     private fun lucidButtons() {
         val top = lucidTop ?: return
         top.removeAllViews()
-        top.visibility = if (tab == LUCID && lucidTopOk && !staged) View.VISIBLE else View.GONE
+        top.visibility = if ((tab == LUCID || besideTab == LUCID) && lucidTopOk && !staged) View.VISIBLE else View.GONE
         if (top.visibility != View.VISIBLE) return
         val ui = Ui(this, top, Theme.page)
         warnKnob(ui, top)
@@ -356,11 +356,21 @@ class MainActivity : Activity() {
     private var speed: android.view.VelocityTracker? = null
     private lateinit var middle: FrameLayout
     /** The screen being dragged in beside this one, its tab, and the side it comes from (1 is the right). */
-    private var beside: ScrollView? = null
+    private var beside: View? = null
     private var besideTab = ""
     private var side = 0
     private var dragging = false
     private var gliding: android.animation.ValueAnimator? = null
+    /** The Lucid page has said that this touch lies on nothing that is dragged sideways itself. */
+    private var lucidFree = false
+
+    /** The page answers a moment after the touch; until then nothing is dragged. */
+    fun lucidSide(free: Boolean) {
+        lucidFree = free
+    }
+
+    /** The view that moves for the open tab. */
+    private val front: View get() = (if (tab == LUCID) lucidTab?.web?.parent as? View else null) ?: scroll
 
     /**
      * The screens move with the finger, like the pages of a home screen: let go past a third of the way, or with a
@@ -377,7 +387,9 @@ class MainActivity : Activity() {
                 downY = e.rawY
                 speed?.recycle()
                 speed = android.view.VelocityTracker.obtain()
-                mayswipe = tab in SWIPED && !picking && !slidesSideways(window.decorView, e.rawX.toInt(), e.rawY.toInt())
+                lucidFree = false
+                // During a night or under a full-screen question the Lucid page stays put.
+                mayswipe = tab in SWIPED && !picking && !staged && (tab != LUCID || lucidTopOk) && !slidesSideways(window.decorView, e.rawX.toInt(), e.rawY.toInt())
             }
             android.view.MotionEvent.ACTION_POINTER_DOWN -> if (!dragging) mayswipe = false
         }
@@ -388,7 +400,7 @@ class MainActivity : Activity() {
         seen.setLocation(e.rawX, e.rawY)
         speed?.addMovement(seen)
         seen.recycle()
-        if (!dragging && mayswipe && !sorting && e.actionMasked == android.view.MotionEvent.ACTION_MOVE) {
+        if (!dragging && mayswipe && !sorting && (tab != LUCID || lucidFree) && e.actionMasked == android.view.MotionEvent.ACTION_MOVE) {
             if (kotlin.math.abs(dy) > 14 * dp && kotlin.math.abs(dy) >= kotlin.math.abs(dx) * 0.8f) mayswipe = false
             else if (kotlin.math.abs(dx) > 14 * dp && kotlin.math.abs(dx) > kotlin.math.abs(dy) * 1.4f) {
                 dragging = true
@@ -417,7 +429,7 @@ class MainActivity : Activity() {
         return true
     }
 
-    private fun View.translationOfPage() = scroll.translationX
+    private fun View.translationOfPage() = front.translationX
 
     /** Moves both screens [dx] from where they rest. */
     private fun drag(dx: Float) {
@@ -427,14 +439,24 @@ class MainActivity : Activity() {
             side = to
             val next = SWIPED.getOrNull(SWIPED.indexOf(tab) + to)
             if (next != null) {
-                val p = newPage()
                 besideTab = next
-                beside = p
-                // Under the round add button.
-                middle.addView(p, 0)
                 entering(next)
-                draw(next, p.getChildAt(0) as LinearLayout)
-                Fonts.dress(p)
+                if (next == LUCID) {
+                    // Its page is kept running, so it only has to be shown.
+                    val web = lucid().web
+                    beside = web.parent as View
+                    web.visibility = View.VISIBLE
+                    wait?.visibility = View.VISIBLE
+                    lucidButtons()
+                    lucidTab?.dayCheck()
+                } else {
+                    val p = newPage()
+                    beside = p
+                    // Under the round add button.
+                    middle.addView(p, 0)
+                    draw(next, p.getChildAt(0) as LinearLayout)
+                    Fonts.dress(p)
+                }
             }
         }
         // At either end it only gives a little.
@@ -442,8 +464,12 @@ class MainActivity : Activity() {
     }
 
     private fun place(x: Float) {
-        scroll.translationX = x
+        front.translationX = x
         beside?.translationX = x + side * middle.width
+        // The gear and the waiting circle belong to the Lucid page.
+        val lucidAt = if (tab == LUCID) x else x + side * middle.width
+        lucidTop?.translationX = lucidAt
+        wait?.translationX = lucidAt
         // The add button belongs to the alarm list and travels with it.
         if (besideTab == ALARMS && beside != null) {
             add.visibility = View.VISIBLE
@@ -452,7 +478,7 @@ class MainActivity : Activity() {
     }
 
     private fun glide(on: Boolean) {
-        val from = scroll.translationX
+        val from = front.translationX
         val to = if (on) -side * middle.width.toFloat() else 0f
         val a = android.animation.ValueAnimator.ofFloat(from, to)
         gliding = a
@@ -473,25 +499,38 @@ class MainActivity : Activity() {
         mayswipe = false
         if (isDestroyed) return
         val p = beside
+        front.translationX = 0f
         if (on && p != null) {
-            middle.removeView(scroll)
-            scroll = p
-            content = p.getChildAt(0) as LinearLayout
-            pushed = 0
+            if (p is ScrollView) {
+                middle.removeView(scroll)
+                scroll = p
+                content = p.getChildAt(0) as LinearLayout
+                pushed = 0
+            }
             tab = besideTab
             beside = null
+            p.translationX = 0f
         }
         dropBeside()
         scroll.translationX = 0f
+        lucidTop?.translationX = 0f
+        wait?.translationX = 0f
         add.translationX = 0f
         // The screen itself was drawn when it came in; drawing it again here would make the landing stutter.
         around()
     }
 
     private fun dropBeside() {
-        beside?.let { middle.removeView(it) }
+        beside?.let {
+            if (it is ScrollView) middle.removeView(it) else {
+                it.translationX = 0f
+                lucidTab?.web?.visibility = View.GONE
+                wait?.visibility = View.GONE
+            }
+        }
         beside = null
         besideTab = ""
+        if (tab != LUCID) lucidTop?.visibility = View.GONE
         side = 0
         add.translationX = 0f
         if (tab != ALARMS) add.visibility = View.GONE

@@ -38,6 +38,11 @@ class NativeBridge(private val tab: LucidTab) {
     fun gear(show: Boolean) {
         act.runOnUiThread { (act as? com.fatherman.calendaralarm.MainActivity)?.lucidGear(show) }
     }
+    /** Whether the touch that just began may drag the next tab in. */
+    @JavascriptInterface
+    fun side(free: Boolean) {
+        act.runOnUiThread { (act as? com.fatherman.calendaralarm.MainActivity)?.lucidSide(free) }
+    }
     // the Sleep graph: this session's movement and sound, one number a minute
     @JavascriptInterface
     fun graphTake(from: Double, to: Double): String = GraphLog.take(act, from.toLong(), to.toLong())

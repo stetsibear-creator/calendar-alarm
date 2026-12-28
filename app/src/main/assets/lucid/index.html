@@ -6017,6 +6017,27 @@ main>p,main>h1{color:var(--textB)}
 </script>
 <script>
 (function(){
+  // the phone drags the next tab in, but not from a spot that is itself dragged sideways, nor out of a full-screen question
+  function free(e){
+    var l=document.querySelectorAll('input[type=range]');
+    for(var i=0;i<l.length;i++){var r=l[i].getBoundingClientRect();
+      if(r.width&&e.clientY>r.top-12&&e.clientY<r.bottom+12&&e.clientX>r.left-26&&e.clientX<r.right+26)return false}
+    for(var n=e.target;n&&n.nodeType===1&&n!==document.body;n=n.parentElement){
+      if(/^(TEXTAREA|SELECT|AUDIO|VIDEO)$/.test(n.tagName)||(n.tagName==='INPUT'&&!/^(checkbox|radio|button)$/.test(n.type)))return false;
+      var c=getComputedStyle(n);
+      if(c.position==='fixed'||!/^(auto|manipulation)$/.test(c.touchAction))return false;
+      if(n.scrollWidth>n.clientWidth+1&&/auto|scroll/.test(c.overflowX))return false}
+    return true;
+  }
+  window.addEventListener('pointerdown',function(e){
+    var N=window.LucidNative;if(!N||!N.side||!e.isPrimary)return;
+    var ok=false;try{ok=free(e)}catch(x){}
+    N.side(ok);
+  },true);
+})();
+</script>
+<script>
+(function(){
   // a touch that only stops a moving page must not count as a tap on whatever is under the finger
   var lastSc=0,downT=0,block=false;
   window.addEventListener('scroll',function(){lastSc=Date.now()},{passive:true,capture:true});

@@ -2046,6 +2046,7 @@ class ScreenShots {
         save(app.window.decorView, "s_before", 1660)
         val wide = app.window.decorView.width.toFloat()
         val y = app.window.decorView.height * 0.6f
+        var freed = false
         fun swipe(from: Float, to: Float, picture: String = "") {
             val start = android.os.SystemClock.uptimeMillis()
             var now = start
@@ -2055,6 +2056,7 @@ class ScreenShots {
                 e.recycle()
             }
             send(android.view.MotionEvent.ACTION_DOWN, from)
+            if (freed) app.lucidSide(true)
             for (i in 1..10) {
                 now += 80
                 send(android.view.MotionEvent.ACTION_MOVE, from + (to - from) * i / 10)
@@ -2077,8 +2079,27 @@ class ScreenShots {
         org.junit.Assert.assertEquals(MainActivity.CALENDAR, tab())
         swipe(wide * 0.1f, wide * 0.8f)
         org.junit.Assert.assertEquals(MainActivity.ALARMS, tab())
-        swipe(wide * 0.1f, wide * 0.9f)
+        swipe(wide * 0.1f, wide * 0.2f)
         org.junit.Assert.assertEquals(MainActivity.ALARMS, tab())
+        // Lucid is the first tab, left of Alarms.
+        swipe(wide * 0.1f, wide * 0.9f, "s_lucid")
+        org.junit.Assert.assertEquals(MainActivity.LUCID, tab())
+        // A spot that the page drags itself, like a slider, keeps the tab; without an answer too.
+        swipe(wide * 0.9f, wide * 0.1f)
+        org.junit.Assert.assertEquals(MainActivity.LUCID, tab())
+        freed = true
+        swipe(wide * 0.1f, wide * 0.9f)
+        org.junit.Assert.assertEquals(MainActivity.LUCID, tab())
+        swipe(wide * 0.9f, wide * 0.1f, "s_lucid_back")
+        org.junit.Assert.assertEquals(MainActivity.ALARMS, tab())
+        save(app.window.decorView, "s_lucid_after", 1660)
+        // The one kept page can come again and again.
+        swipe(wide * 0.1f, wide * 0.9f)
+        org.junit.Assert.assertEquals(MainActivity.LUCID, tab())
+        // A night is on: the page stays.
+        app.lucidGear(false)
+        swipe(wide * 0.9f, wide * 0.1f)
+        org.junit.Assert.assertEquals(MainActivity.LUCID, tab())
     }
 
     /** Play after dismiss, its settings and the flashlight. */
