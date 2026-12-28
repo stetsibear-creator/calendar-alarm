@@ -604,6 +604,6 @@ class Prefs(context: Context) {
         set(v) { sp.edit().putBoolean("zeroHour", v).apply() }
 
     var iconIndex: Int
-        get() = sp.getInt("iconIndex", IconList.DEFAULT)
-        set(v) { sp.edit().putInt("iconIndex", v).apply() }
+        get() = IconList.today(sp.getInt("iconIndex", IconList.DEFAULT), sp.getInt("iconSet", 1))
+        set(v) { sp.edit().putInt("iconIndex", v).putInt("iconSet", IconList.SET).apply() }
 }

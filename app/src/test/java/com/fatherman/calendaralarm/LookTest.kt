@@ -153,4 +153,16 @@ class LookTest {
         assertEquals(android.graphics.Color.parseColor("#292739"), Theme.surface)
         assertEquals(stored + ("customLook" to false), HashMap(sp.all))
     }
+
+    @Test
+    fun removedSundialsBecomeTheFirstOne() {
+        assertEquals("Sundial", IconList.pictures[11])
+        for (picture in 12..15) for (color in listOf(0, 20, 43)) {
+            val now = IconList.today(IconList.number(picture, color), 1)
+            assertEquals(11, IconList.picture(now))
+            assertEquals(color, IconList.color(now))
+        }
+        for (n in IconList.images.indices) assertEquals(n, IconList.today(n, IconList.SET))
+        assertEquals(17, IconList.today(17, 1))
+    }
 }

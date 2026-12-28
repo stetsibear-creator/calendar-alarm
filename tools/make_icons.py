@@ -195,52 +195,130 @@ def sunrise():
         p("M14,86 C30,70 46,78 56,82 C68,74 82,72 94,80 L94,94 L14,94 Z", "M"),
     ]
 
-def sun(x, y, r):
-    return [c(x, y, r, "A"), p(f"M{x},{y - r - 5} L{x},{y - r - 3} M{x + r + 5},{y} L{x + r + 3},{y} M{x - r - 5},{y} L{x - r - 3},{y}", stroke="A", w=3)]
+def fit(shapes, k, dx=0, dy=0):
+    """The shapes at [k] of their size around the middle, then moved."""
+    def path(d):
+        out, cmd, n = [], "", 0
+        for t in re.findall(r"[A-Za-z]|-?\d*\.?\d+", d):
+            if t.isalpha():
+                cmd, n = t, 0
+                out.append(t)
+                continue
+            v, big = float(t), cmd.isupper()
+            i = n % 7 if cmd in "aA" else n
+            n += 1
+            if cmd in "aA" and i in (2, 3, 4):
+                out.append(t)
+                continue
+            if cmd in "aA" and i < 2:
+                out.append("%.2f" % (v * k))
+                continue
+            x = (i == 5) if cmd in "aA" else i % 2 == 0
+            out.append("%.2f" % ((54 + (v - 54) * k + (dx if x else dy)) if big else v * k))
+        return " ".join(out)
+    return [(path(d), f, st, round(w * k, 2)) for d, f, st, w in shapes]
 
-def sundial_face():
-    """Seen from above: a round stone face, its hour marks and the long shadow."""
+def star(x, y, r, fill="A"):
+    """A star with four points."""
+    k = r * 0.2
+    return p(f"M{x},{y - r} Q{x + k},{y - k} {x + r},{y} Q{x + k},{y + k} {x},{y + r} Q{x - k},{y + k} {x - r},{y} Q{x - k},{y - k} {x},{y - r} Z", fill)
+
+def sundial_sunrise():
+    """The sundial with a big sun coming up behind it."""
     return [
-        c(54, 54, 34, "M", "A", 3),
-        p("M54,54 L80,70 L72,76 Z", "D"),
-        p("M54,24 L54,30 M69,28 L66,33 M80,39 L75,42 M84,54 L78,54 M24,54 L30,54 M28,39 L33,42 M39,28 L42,33 M28,69 L33,66", stroke="D", w=3),
-        p("M54,54 L54,32 L66,54 Z", "B", "D", 2),
-        c(54, 54, 3.4, "A"),
+        c(54, 47, 21, "A"),
+        p("M54,20 L54,15 M35,28 L31,24 M73,28 L77,24 M27,46 L21,45 M81,46 L87,45", stroke="A", w=4),
+        p("M16,68 L16,75 C16,91 92,91 92,75 L92,68 Z", "B"),
+        p("M16,68 C16,53 92,53 92,68 C92,83 16,83 16,68 Z", "M"),
+        p("M47,68 L59,33 L71,68 Z", "D"),
+        p("M53,68 L59,46 L65,68 Z", "B"),
+        p("M47,68 L33,76", stroke="D", w=4),
+        p("M23,67 L28,67.5 M36,61 L40,63 M54,79 L54,76 M75,76 L71,74 M85,67 L80,67.5", stroke="D", w=2.6),
     ]
 
-def sundial_pillar():
-    return sun(30, 30, 8) + [
-        p("M44,86 L68,86 M48,82 L60,82", stroke="M", w=6),
-        p("M50,58 L62,58 L60,80 L52,80 Z", "M"),
-        p("M26,52 C26,44 86,44 86,52 C86,62 26,62 26,52 Z", "M", "D", 2),
-        p("M54,52 L74,30 L74,52 Z", "B", "D", 2),
-        p("M54,52 L36,55", stroke="D", w=3),
-    ]
-
-def sundial_wall():
-    return sun(54, 27, 9) + [
-        p("M22,48 L86,48 C86,68 72,84 54,84 C36,84 22,68 22,48 Z", "M", "A", 3),
-        p("M26,60 L32,58 M35,72 L40,68 M54,80 L54,74 M73,72 L68,68 M82,60 L76,58", stroke="D", w=3),
-        p("M54,48 L68,76", stroke="D", w=5),
-        p("M54,48 L54,68", stroke="B", w=4),
-        c(54, 48, 4, "A"),
-    ]
-
-def sundial_rings():
-    """A globe of rings with an arrow through it."""
+def sundial_stone():
+    """A thick stone dial, tilted toward you, with a tall pointer and its shadow."""
     return [
-        c(54, 50, 28, None, "M", 5),
-        p("M54,22 C38,30 38,70 54,78 C70,70 70,30 54,22 Z", stroke="M", w=3),
-        p("M27,56 C34,66 74,66 81,56", stroke="B", w=6),
-        p("M28,76 L78,26", stroke="A", w=4.4),
-        p("M82,22 L80,34 L70,24 Z", "A"),
-        p("M44,88 L64,88 M54,80 L54,87", stroke="M", w=5),
+        c(30, 31, 9, "A"),
+        p("M30,16 L30,18 M15,31 L17,31 M19.5,20.5 L21,22 M40.5,20.5 L39,22 M19.5,41.5 L21,40", stroke="A", w=3),
+        p("M18,64 L18,71 C18,92 90,92 90,71 L90,64 Z", "B"),
+        p("M18,64 C18,43 90,43 90,64 C90,85 18,85 18,64 Z", "M"),
+        p("M26,64 C26,49 82,49 82,64 C82,79 26,79 26,64 Z", stroke="D", w=2),
+        p("M32,64 L36,64 M41,55 L43,57 M54,52.7 L54,55.5 M46,75 L47,72.5 M72,58 L69,59.5", stroke="D", w=2.6),
+        p("M58,66 L76,72", stroke="D", w=4),
+        p("M58,66 L58,28 L36,66 Z", "A", "D", 2.4),
+    ]
+
+def ringing_clock():
+    """An alarm clock tilted by its own ringing."""
+    return [
+        p("M37,81 L31,88 M66,85 L70,92", stroke="M", w=6),
+        p("M24,45 C18,33 29,23 40,28 Z M72,24 C81,18 93,27 89,40 Z", "A"),
+        p("M57,30 L59,19", stroke="M", w=4), c(59.5, 17, 4, "A"),
+        c(54, 58, 28, "M", "D", 3),
+        p("M54,37 L54,42 M54,79 L54,74 M33,58 L38,58 M75,58 L70,58", stroke="D", w=3),
+        p("M54,58 L54,45 M54,58 L64,64", stroke="D", w=4.4), c(54, 58, 3.4, "A"),
+        p("M18,52 C16,58 16,64 18,70 M90,48 C93,55 93,63 91,70", stroke="A", w=3.6),
+    ]
+
+def coffee():
+    """A mug with a clock on it and steam above."""
+    return [
+        p("M42,34 C36,28 48,24 42,16 M55,34 C49,28 61,24 55,16 M68,34 C62,28 74,24 68,16", stroke="B", w=4),
+        p("M76,50 C94,46 94,74 74,71", stroke="M", w=6.4),
+        p("M28,40 L80,40 L78,74 C77,83 72,87 65,87 L43,87 C36,87 31,83 30,74 Z", "M"),
+        p("M28,40 L80,40 L79.6,46 L28.4,46 Z", "A"),
+        c(54, 65, 14, "D"),
+        p("M54,56 L54,65 L61,69", stroke="A", w=3.2),
+    ]
+
+def moon_stars():
+    """A crescent moon over a cloud, with stars."""
+    return [
+        p("M60,19 A30,30 0 1,0 84,60 A25,25 0 0,1 60,19 Z", "A"),
+        star(74, 34, 10, "M"), star(88, 50, 5, "M"), star(27, 27, 5, "M"),
+        p("M34,88 C20,88 19,72 32,71 C34,59 52,58 56,68 C66,63 76,70 74,77 C82,78 81,88 73,88 Z", "M"),
+    ]
+
+def night_hills():
+    """The moon over mountains and pine trees."""
+    return [
+        c(66, 37, 15, "A"), c(61, 33, 3, "B"), c(70, 42, 2.4, "B"), c(71, 32, 1.8, "B"),
+        star(32, 28, 7, "M"), star(45, 41, 4, "M"), star(24, 46, 4, "M"),
+        p("M0,94 L36,50 L52,68 L64,56 L108,96 L108,108 L0,108 Z", "B"),
+        p("M36,50 L44.9,60 L39,59 L35.5,64 L28,60 Z", "M"),
+        p("M0,86 C30,74 60,78 108,82 L108,108 L0,108 Z", "D"),
+        p("M28,62 L36,74 L32,74 L39,85 L17,85 L24,74 L20,74 Z M76,58 L85,72 L81,72 L89,85 L63,85 L71,72 L67,72 Z", "D"),
+    ]
+
+def moon_clock():
+    """A crescent moon holding a clock."""
+    return [
+        p("M62,17 A37,37 0 1,0 90,66 A31,31 0 0,1 62,17 Z", "A"),
+        c(63, 51, 20, "M", "D", 3),
+        p("M63,37 L63,40 M63,65 L63,62 M49,51 L52,51 M77,51 L74,51", stroke="D", w=2.6),
+        p("M63,51 L63,42 M63,51 L70,55", stroke="D", w=3.6), c(63, 51, 2.8, "A"),
+        star(83, 28, 7, "M"), star(92, 44, 3.6, "M"),
+    ]
+
+def sleepy_clock():
+    """An alarm clock asleep, in a nightcap."""
+    return [
+        p("M36,82 L30,89 M68,82 L74,89", stroke="M", w=6),
+        c(52, 62, 27, "M", "D", 3),
+        p("M38,60 q5,5 10,0 M56,60 q5,5 10,0", stroke="D", w=3.2),
+        p("M48,72 q4,4 8,0", stroke="D", w=3),
+        p("M28,46 C32,26 54,16 70,24 C80,28 86,38 86,50 C80,42 76,40 71,41 L76,46 Z", "A"),
+        p("M27,47 C40,38 62,37 77,46", stroke="B", w=8),
+        c(86, 53, 5.4, "B"),
+        p("M20,20 h9 l-9,10 h9 M36,14 h6 l-6,7 h6", stroke="M", w=3),
     ]
 
 PICTURES = [("Owl", owl), ("Alarm clock", alarm_clock), ("Rooster", rooster), ("Sunrise", sunrise), ("Hourglass", hourglass),
             ("Stopwatch", stopwatch), ("Pocket watch", pocket_watch), ("Hex clock", hex_clock), ("Digital clock", digital_clock),
             ("Bell", bell), ("Cuckoo clock", cuckoo_clock), ("Sundial", sundial),
-            ("Sundial face", sundial_face), ("Sundial pillar", sundial_pillar), ("Sundial wall", sundial_wall), ("Sundial rings", sundial_rings)]
+            ("Sundial sunrise", lambda: fit(sundial_sunrise(), 0.88, 0, 1)), ("Stone sundial", lambda: fit(sundial_stone(), 0.88, 0, 1)), ("Ringing clock", lambda: fit(ringing_clock(), 0.84, 0, 0)), ("Coffee", lambda: fit(coffee(), 0.88, -2, 2)),
+            ("Moon and stars", lambda: fit(moon_stars(), 0.92, 0, 0)), ("Night hills", night_hills), ("Moon clock", lambda: fit(moon_clock(), 0.86, -1, 1)), ("Sleepy clock", lambda: fit(sleepy_clock(), 0.84, 1, 1))]
 SCALE = 0.86
 HEAD = '<?xml version="1.0" encoding="utf-8"?>\n'
 NS = 'xmlns:android="http://schemas.android.com/apk/res/android"'
@@ -348,6 +426,13 @@ object IconList {{
     private const val LATER = {LATER}
     private const val old = EARLY * FIRST
     private val added = colors.size - FIRST
+
+    /** Which list of pictures a pick was made from. In list 1, pictures 12 to 15 were sundials that are gone. */
+    const val SET = 2
+
+    /** A pick made from an older list: a sundial that is gone becomes the one that stayed, in the same color. */
+    fun today(number: Int, set: Int) =
+        if (set < 2 && number in LATER until LATER + 4 * colors.size) number(EARLY - 1, color(number)) else number
 
     fun number(picture: Int, color: Int) = when {{
         picture >= EARLY -> LATER + (picture - EARLY) * colors.size + color
