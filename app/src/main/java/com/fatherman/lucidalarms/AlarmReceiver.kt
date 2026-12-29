@@ -8,6 +8,8 @@ import android.os.Build
 // Android wakes the app here at alarm time, even with the screen off.
 class AlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        // The phone stays awake until the service holds its own lock.
+        try { context.getSystemService(android.os.PowerManager::class.java)?.newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "lucid:due")?.acquire(20_000L) } catch (e: Exception) { }
         val now = System.currentTimeMillis()
         SleepRecService.quiet(5000)
         val due = Store.takeDue(context, now)

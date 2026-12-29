@@ -523,6 +523,7 @@ fun <T> Ui.dragList(items: List<T>, onMove: (List<T>) -> Unit, height: Int = 52,
 
         var startY = 0f
         var target = from
+        var whole = {}
         handle.setOnTouchListener { _, e ->
             when (e.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
@@ -531,10 +532,13 @@ fun <T> Ui.dragList(items: List<T>, onMove: (List<T>) -> Unit, height: Int = 52,
                     target = from
                     r.elevation = dp(6).toFloat()
                     r.background = rounded(Theme.raised, 14)
+                    whole()
+                    whole = uncut(list)
                 }
                 MotionEvent.ACTION_MOVE -> {
                     val dy = e.rawY - startY
                     r.translationY = dy
+                    r.alpha = fadeOutside(r.top + dy, r.bottom + dy, list.height)
                     val middle = r.top + r.height / 2f + dy
                     target = from
                     for (i in 0 until list.childCount) {
@@ -552,6 +556,9 @@ fun <T> Ui.dragList(items: List<T>, onMove: (List<T>) -> Unit, height: Int = 52,
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                     for (i in 0 until list.childCount) list.getChildAt(i).translationY = 0f
                     r.elevation = 0f
+                    r.alpha = 1f
+                    whole()
+                    whole = {}
                     r.background = edge?.invoke(item)
                     if (e.actionMasked == MotionEvent.ACTION_UP && target != from) {
                         val new = items.toMutableList()

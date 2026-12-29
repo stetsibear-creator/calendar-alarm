@@ -327,6 +327,8 @@ object DayCue {
 
 class DayCueReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        // The phone stays awake until the service holds its own lock.
+        try { context.getSystemService(android.os.PowerManager::class.java)?.newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "lucid:day")?.acquire(10_000L) } catch (e: Exception) { }
         try { DayCue.fired(context) } catch (e: Exception) { NightService.err(context, "dayFired", e) }
     }
 }
@@ -339,6 +341,7 @@ class DayCueService : Service() {
     private var mp: MediaPlayer? = null
     private var focus: AudioFocusRequest? = null
     private var raised = false
+    private var wake: android.os.PowerManager.WakeLock? = null
     private var busy = false
     private var done = false
 
@@ -348,6 +351,8 @@ class DayCueService : Service() {
         goForeground()
         if (busy) return START_NOT_STICKY
         busy = true
+        // With the screen off the phone would fall asleep before or during the cue.
+        try { wake = getSystemService(android.os.PowerManager::class.java).newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "lucid:daycue").also { it.acquire(45_000L) } } catch (e: Exception) { }
         try { play(intent) } catch (e: Exception) { NightService.err(this, "dayCue", e); finish() }
         return START_NOT_STICKY
     }
@@ -432,6 +437,7 @@ class DayCueService : Service() {
     }
 
     override fun onDestroy() {
+        try { if (wake?.isHeld == true) wake?.release() } catch (e: Exception) { }
         if (!done) { done = true; h.removeCallbacksAndMessages(null); try { mp?.release() } catch (e: Exception) { }; if (raised) { try { MediaVol.restore(this) } catch (e: Exception) { } } }
         super.onDestroy()
     }

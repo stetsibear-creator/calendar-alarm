@@ -69,10 +69,14 @@ object AlarmEngine {
 
     // ---------- changing ----------
 
-    fun put(ctx: Context, alarm: Alarm) {
+    /** Saves [alarm] in the place of the waiting ones in [old], in one step: a crash in between can't lose it. */
+    fun put(ctx: Context, alarm: Alarm, old: Set<String> = emptySet()) {
         synchronized(lock) {
             val s = AlarmStore(ctx)
-            s.save(s.load().filter { it.id != alarm.id } + alarm)
+            val (gone, keep) = s.load().partition { it.id == alarm.id || it.id in old && !it.ringing }
+            s.save(keep + alarm)
+            s.addDone(gone.map { it.id } - alarm.id, System.currentTimeMillis())
+            if (old.isNotEmpty()) AlarmLog.add(ctx, "CHANGED: " + alarm.title, AlarmLog.group(alarm))
         }
         sync(ctx)
     }

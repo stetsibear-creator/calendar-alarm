@@ -35,6 +35,13 @@ tap() {
   set -- $xy
   adb shell input tap $(( ($1+$3)/2 )) $(( ($2+$4)/2 ))
 }
+# taps it twice, for buttons that ask "Confirm"
+taptwice() {
+  local xy=$(dump | grep -E "text=\"$1\"" | head -1 | sed -n 's/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p')
+  [ -n "$xy" ] || return 1
+  set -- $xy
+  adb shell "input tap $(( ($1+$3)/2 )) $(( ($2+$4)/2 )); sleep 0.5; input tap $(( ($1+$3)/2 )) $(( ($2+$4)/2 ))"
+}
 # taps the item whose description matches the regex $1
 tapdesc() {
   local xy=$(dump | grep -E "content-desc=\"$1\"" | head -1 | sed -n 's/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p')

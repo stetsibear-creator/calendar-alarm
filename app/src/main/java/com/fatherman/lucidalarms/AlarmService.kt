@@ -97,7 +97,8 @@ class AlarmService : Service() {
         curRecall = intent?.getBooleanExtra("recall", false) ?: false
         goForeground()
         startRinging(intent?.getIntExtra("fade", 30) ?: 30, intent?.getLongExtra("loop", 0L) ?: 0L)
-        return START_NOT_STICKY
+        // The ones that get him up ring again if the phone ends the app in the middle of it.
+        return if (kind == "wbtb") START_REDELIVER_INTENT else START_NOT_STICKY
     }
 
     private fun goForeground() {
@@ -160,46 +161,72 @@ class AlarmService : Service() {
         // the song file already has its rise baked in; only the default sound gets a fade here
         fadeMs = if (useFile) 0L else fadeSec.coerceIn(0, 300) * 1000L
         Store.event(this, curId, "ring", System.currentTimeMillis(), if (useFile) "song" else "default")
-        try {
-            player = MediaPlayer().apply {
-                setAudioAttributes(
-                    AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_ALARM)
-                        .setContentType(if (useFile) AudioAttributes.CONTENT_TYPE_MUSIC else AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                        .build()
-                )
-                if (useFile) setDataSource(f!!.absolutePath)
-                else {
-                    val uri = RingtoneManager.getActualDefaultRingtoneUri(this@AlarmService, RingtoneManager.TYPE_ALARM)
-                        ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
-                        ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
-                    setDataSource(this@AlarmService, uri)
-                }
-                // DEILD plays once; WBTB repeats from just after its rise; the default sound loops
-                isLooping = !useFile
-                if (useFile) setOnCompletionListener { mp ->
-                    if (curKind == "wbtb") {
-                        if (!muted) try { mp.seekTo(loopMs.toInt()); mp.start() } catch (e: Exception) { }
-                    } else stopAll("done")
-                }
-                prepare()
-                val v0 = if (fadeMs > 0) 0.02f else 1f
-                val k = nightK()
-                night = minOf(1f, k * k)
-                // above "as set": the player cannot pass 100%, so add gain (in millibels)
-                if (k > 1f) try {
-                    boost = LoudnessEnhancer(audioSessionId).apply { setTargetGain((2000 * kotlin.math.log10(k * k)).toInt()); enabled = true }
-                } catch (e: Exception) { }
-                setVolume(v0 * night, v0 * night)
-                start()
-            }
-        } catch (e: Exception) { }
+        val k = nightK()
+        night = minOf(1f, k * k)
+        // A song that can't be played, or stops with an error, must not leave a silent alarm.
+        if (!useFile || !play(0, k)) fallback(fadeSec, k)
         started = System.currentTimeMillis(); startedAt = started; mutedUntil = 0L
         h.post(fadeStep)
         // DEILD and test never ring longer than 10 min; WBTB rings until it is turned off,
         // or stops after 12 min without "I'm awake and ready" and counts as missed (the night goes on)
         if (!wbtb) h.postDelayed({ stopAll("done") }, 10 * 60 * 1000L)
         else { val s0 = startedAt; h.postDelayed({ if (ringing && curKind == "wbtb" && startedAt == s0) stopAll("unanswered") }, WBTB_GIVEUP_MS) }
+    }
+
+    // 0 = this alarm's own song, 1 = the phone's alarm sound, 2 = the app's own
+    private fun play(source: Int, k: Float): Boolean {
+        val f = curId?.let { Store.fileOf(this, it) }
+        val mp = MediaPlayer()
+        return try {
+            mp.setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_ALARM)
+                    .setContentType(if (source == 0) AudioAttributes.CONTENT_TYPE_MUSIC else AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .build()
+            )
+            when (source) {
+                0 -> mp.setDataSource(f!!.absolutePath)
+                1 -> mp.setDataSource(this, RingtoneManager.getActualDefaultRingtoneUri(this, RingtoneManager.TYPE_ALARM)
+                    ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+                    ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE))
+                else -> resources.openRawResourceFd(com.fatherman.calendaralarm.R.raw.soft_chimes).use { mp.setDataSource(it.fileDescriptor, it.startOffset, it.length) }
+            }
+            // DEILD plays once; WBTB repeats from just after its rise; the default sound loops
+            mp.isLooping = source != 0
+            if (source == 0) mp.setOnCompletionListener { p ->
+                if (curKind == "wbtb") {
+                    if (!muted) try { p.seekTo(loopMs.toInt()); p.start() } catch (e: Exception) { failed(p, k) }
+                } else stopAll("done")
+            }
+            mp.setOnErrorListener { p, _, _ -> failed(p, k); true }
+            mp.prepare()
+            // above "as set": the player cannot pass 100%, so add gain (in millibels)
+            if (k > 1f) try {
+                boost = LoudnessEnhancer(mp.audioSessionId).apply { setTargetGain((2000 * kotlin.math.log10(k * k)).toInt()); enabled = true }
+            } catch (e: Exception) { }
+            val v0 = if (fadeMs > 0) 0.02f else 1f
+            mp.setVolume(v0 * night, v0 * night)
+            mp.start()
+            player = mp
+            true
+        } catch (e: Exception) {
+            NightService.err(this, "ring$source", e)
+            try { mp.release() } catch (x: Exception) { }
+            false
+        }
+    }
+
+    private fun fallback(fadeSec: Int, k: Float) {
+        fadeMs = fadeSec.coerceIn(0, 300) * 1000L
+        if (!play(1, k)) play(2, k)
+    }
+
+    private fun failed(p: MediaPlayer, k: Float) {
+        if (p !== player || !ringing) return
+        player = null
+        try { p.release() } catch (e: Exception) { }
+        // It has been rising all this time already.
+        fallback(0, k)
     }
 
     private val fadeStep = object : Runnable {

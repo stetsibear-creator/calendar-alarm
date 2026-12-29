@@ -750,8 +750,7 @@ class AlarmsScreen(private val app: MainActivity) {
                 if (alarm == null) app.toast(if (pick.repeat == "days") "Pick at least one day" else "That time is already past")
                 else {
                     d.dismiss()
-                    if (old != null) AlarmEngine.remove(app, all)
-                    AlarmEngine.put(app, alarm)
+                    AlarmEngine.put(app, alarm, all)
                     if (old != null) prefs.listOrder = ListOrder.renamed(prefs.listOrder, ListOrder.key(old), ListOrder.key(alarm))
                     app.toast("Alarm set for " + dayText(alarm.fireAt) + " " + time.format(Date(alarm.fireAt)))
                     app.render()

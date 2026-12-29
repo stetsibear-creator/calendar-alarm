@@ -204,6 +204,12 @@ class TonightScreen(private val app: MainActivity) {
             }
             fun set(old: Set<String>) {
                 app.askedNight = ""
+                // The screen stood open past the time it shows: setting that would set nothing.
+                if (!asking && (plan.firstOrNull { it.step.role == Planner.WAKE_FINAL }?.at ?: (ready - l.lead * AlarmLogic.MINUTE)) <= System.currentTimeMillis()) {
+                    Draft.stopNow()
+                    app.toast("That time has just passed. This is the next one")
+                    return app.render()
+                }
                 // Some time after the first tap, "now" is a little later.
                 val fresh = if (asking) Planner.build(l, Planner.readyFrom(System.currentTimeMillis(), l)) else plan
                 val new = AlarmEngine.addGroup(app, old) { taken ->

@@ -324,8 +324,8 @@ object AlarmLogic {
     /** After a time zone change, planned alarms and reminders keep their clock time: 6:30 stays 6:30. */
     fun rezone(alarms: List<Alarm>, from: TimeZone, to: TimeZone): List<Alarm> = alarms.map { a ->
         val ours = a.source == Alarm.SOURCE_PLAN || a.source == Alarm.SOURCE_REMINDER
-        // A snooze is "5 minutes from now", so it does not move.
-        if (!ours || a.ringing || a.snoozeCount > 0) a
+        // A snooze, "Not yet" or "Ask me again" is so many minutes from now, so it does not move.
+        if (!ours || a.ringing || a.snoozeCount > 0 || a.repeatDays == 0 && (a.fireAt != a.eventStart || a.id.startsWith("nag:"))) a
         else a.copy(fireAt = sameClock(a.fireAt, from, to), eventStart = sameClock(a.eventStart, from, to))
     }
 

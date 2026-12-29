@@ -38,6 +38,38 @@ fun Ui.handle(key: String): ImageView {
 }
 
 /**
+ * While one of [list]'s cards is dragged it is drawn whole, also past the end of the list and over what comes after it,
+ * up to the edges of the page. What this gives back ends it.
+ */
+fun Ui.uncut(list: android.view.ViewGroup): () -> Unit {
+    class Was(val v: android.view.ViewGroup, val children: Boolean, val padding: Boolean, val z: Float, val outline: android.view.ViewOutlineProvider?)
+    val was = ArrayList<Was>()
+    var v: Any? = list
+    while (v is android.view.ViewGroup && v !is ScrollView) {
+        was.add(Was(v, v.clipChildren, v.clipToPadding, v.translationZ, v.outlineProvider))
+        v.outlineProvider = null
+        v.clipChildren = false
+        v.clipToPadding = false
+        v.translationZ = dp(8).toFloat()
+        v = v.parent
+    }
+    return {
+        for (w in was) {
+            w.v.clipChildren = w.children
+            w.v.clipToPadding = w.padding
+            w.v.translationZ = w.z
+            w.v.outlineProvider = w.outline
+        }
+    }
+}
+
+/** How solid a dragged card is: it fades the further it is past the end of the part it can be moved in. */
+fun fadeOutside(top: Float, bottom: Float, room: Int): Float {
+    val out = maxOf(-top, bottom - room, 0f) / maxOf(1f, bottom - top)
+    return 0.92f * (1f - 0.7f * out.coerceAtMost(1f))
+}
+
+/**
  * Lets the cards of [list] trade places by their handles; card i has the key [keys] i. They may differ in height.
  * Near the top or bottom of the screen the page moves along.
  */
@@ -53,6 +85,7 @@ fun Ui.sortable(app: MainActivity, list: LinearLayout, keys: List<String>, onMov
         // Where each of the others is or is gliding to, so a glide is started only once.
         val moved = IntArray(keys.size)
         var page: ScrollView? = null
+        var whole = {}
         // The first card has no gap above it, so the second one tells how wide it is.
         val gap = (list.getChildAt(1).layoutParams as LinearLayout.LayoutParams).topMargin
         fun step() = card.height + gap
@@ -62,6 +95,7 @@ fun Ui.sortable(app: MainActivity, list: LinearLayout, keys: List<String>, onMov
             card.translationY = dy
             val top = card.top + dy
             val bottom = top + card.height
+            card.alpha = fadeOutside(top, bottom, list.height)
             target = from
             for (i in 0 until list.childCount) {
                 if (i == from) continue
@@ -113,6 +147,8 @@ fun Ui.sortable(app: MainActivity, list: LinearLayout, keys: List<String>, onMov
                     moved.fill(0)
                     card.elevation = dp(8).toFloat()
                     card.alpha = 0.92f
+                    whole()
+                    whole = uncut(list)
                     handle.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                     page?.postDelayed(along, 16L)
                 }
@@ -132,6 +168,8 @@ fun Ui.sortable(app: MainActivity, list: LinearLayout, keys: List<String>, onMov
                     if (to == from) for (i in 0 until list.childCount) if (i != from) list.getChildAt(i).animate().translationY(0f).setDuration(120).start()
                     card.animate().translationY(rest.toFloat()).alpha(1f).setDuration(120).withEndAction {
                         card.elevation = 0f
+                        whole()
+                        whole = {}
                         if (to != from) {
                             val new = keys.toMutableList()
                             new.add(to, new.removeAt(from))

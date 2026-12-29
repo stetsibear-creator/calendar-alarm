@@ -254,11 +254,13 @@ class AlarmService : Service() {
         } catch (t: Throwable) {
             AlarmLog.add(this, "Error in alarm service: " + t.javaClass.simpleName + ": " + t.message)
         }
-        val newest = AlarmEngine.ringing(this).maxByOrNull { it.ringingSince }
-        if (newest != null && newest.id != playing) {
-            seen = onScreen()
-            loud = false
-            if (playing.isNotEmpty() && !seen) notice = if (notice == NOTIF_ID) NOTIF_ID2 else NOTIF_ID
+        safely("The alarm's notice") {
+            val newest = AlarmEngine.ringing(this).maxByOrNull { it.ringingSince }
+            if (newest != null && newest.id != playing) {
+                seen = onScreen()
+                loud = false
+                if (playing.isNotEmpty() && !seen) notice = if (notice == NOTIF_ID) NOTIF_ID2 else NOTIF_ID
+            }
         }
         // Android requires this within seconds of every start, whatever the reason was.
         goForeground()
@@ -266,9 +268,11 @@ class AlarmService : Service() {
             finish(startId)
             return START_NOT_STICKY
         }
-        ring()
+        // Whatever goes wrong in it, the check that starts the ringing again is set.
+        AlarmEngine.startHeartbeat(this)
+        safely("Ringing") { ring() }
         // Last, so nothing about it can hold up the sound.
-        music?.let { EchoService.play(this, it) }
+        music?.let { safely("Play with the alarm") { EchoService.play(this, it) } }
         music = null
         return START_STICKY
     }
@@ -301,6 +305,28 @@ class AlarmService : Service() {
         }
     }
 
+    /** One part that fails must not take the others, or the whole alarm, down with it. */
+    private fun safely(what: String, run: () -> Unit) {
+        try {
+            run()
+        } catch (t: Throwable) {
+            AlarmLog.add(this, "$what failed, the alarm goes on: " + t.javaClass.simpleName + ": " + t.message)
+        }
+    }
+
+    /** The sound of [r], playing; if that can't be done at all, the app's own one. */
+    private fun sounding(r: Ring): AlarmSound? {
+        for (one in listOf(r, Ring(sound = Sounds.builtins[0].key, loudness = r.loudness))) try {
+            return AlarmSound(this, one).also {
+                it.pauses(try { !BluetoothRing.connected(this) } catch (_: Throwable) { true })
+                it.start()
+            }
+        } catch (t: Throwable) {
+            AlarmLog.add(this, "Alarm sound failed: " + t.javaClass.simpleName + ": " + t.message)
+        }
+        return null
+    }
+
     private fun ring() {
         val first = !running
         running = true
@@ -310,14 +336,14 @@ class AlarmService : Service() {
         val a = AlarmEngine.ringing(this).maxByOrNull { it.ringingSince }
         if (a != null && (first || a.id != playing)) {
             if (first) {
-                RingTest.stop()
-                com.fatherman.lucidalarms.PageTest.stop()
-                ChimeService.hush()
-                quietDream()
+                safely("Ending a test") { RingTest.stop() }
+                safely("Ending a test") { com.fatherman.lucidalarms.PageTest.stop() }
+                safely("Ending a notification") { ChimeService.hush() }
+                safely("Ending a dream alarm") { quietDream() }
             }
-            hushOutput()
+            safely("Ending the sound before") { hushOutput() }
             playing = a.id
-            if (!onScreen() && inUse() && canTakeOver()) openScreen()
+            safely("Opening the screen") { if (!onScreen() && inUse() && canTakeOver()) openScreen() }
             screen.removeCallbacksAndMessages(null)
             screen.postDelayed(watchScreen, 1_500L)
             ring = Ring.of(a, Prefs(this).usualRing()).let { r ->
@@ -334,18 +360,14 @@ class AlarmService : Service() {
             }
             if (!fresh) ring = ring.copy(fade = 0)
             fadeFrom = android.os.SystemClock.elapsedRealtime()
-            sound = AlarmSound(this, ring).also {
-                it.pauses(!BluetoothRing.connected(this))
-                it.start()
-            }
-            buzzAgain.run()
+            sound = sounding(ring)
+            safely("Vibration or flashlight") { buzzAgain.run() }
             beside { onBluetooth(a) }
             watchPower(true)
-            LightsAhead.rang(this, a, ring)
+            safely("Lights") { LightsAhead.rang(this, a, ring) }
             stepTwoAt = if (past) 0L else at
             if (stepTwoAt > 0) stepper.postDelayed({ stepTwo(a) }, maxOf(0L, stepTwoAt - System.currentTimeMillis()))
         }
-        AlarmEngine.startHeartbeat(this)
         announce()
         val app = applicationContext
         Thread { AlarmEngine.syncSafely(app) }.start()
@@ -510,9 +532,21 @@ class AlarmService : Service() {
         return b.build()
     }
 
+    /** With nothing in it that could fail: without a notice Android ends the ringing. */
+    private fun plainNotice(): Notification {
+        val open = PendingIntent.getActivity(this, 1, screenIntent(), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        return Notification.Builder(this, Notices.CHANNEL_ALARM).setSmallIcon(R.drawable.ic_stat1).setContentTitle("Alarm")
+            .setCategory(Notification.CATEGORY_ALARM).setOngoing(true).setContentIntent(open).setFullScreenIntent(open, true).build()
+    }
+
     private fun goForeground() {
-        Notices.createChannels(this)
-        val n = notification()
+        val n = try {
+            Notices.createChannels(this)
+            notification()
+        } catch (t: Throwable) {
+            AlarmLog.add(this, "Alarm notice failed, a plain one is used: " + t.javaClass.simpleName)
+            plainNotice()
+        }
         // "System exempted" is the type Android reserves for alarm apps. The others are fallbacks.
         val types = buildList {
             if (Build.VERSION.SDK_INT >= 34) add(ServiceInfo.FOREGROUND_SERVICE_TYPE_SYSTEM_EXEMPTED)

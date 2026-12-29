@@ -246,7 +246,11 @@ class MainActivity : Activity() {
         root.addView(strip, LinearLayout.LayoutParams(-1, -2).also { it.setMargins(pad / 2, pad / 4, pad / 2, pad / 2) })
         setContentView(root)
         Fonts.keep(root)
-        CalendarJobService.arm(this)
+        try {
+            CalendarJobService.arm(this)
+        } catch (t: Throwable) {
+            AlarmLog.add(this, "Calendar check not planned: " + t.javaClass.simpleName)
+        }
         if (intent.action == LucidTab.ACTION) lucid().arrive(intent)
         // A restore that is waiting for its page is finished at once, whatever tab shows.
         else if (com.fatherman.lucidalarms.Backup.pending(this) || SleepSounds.unknown(this)) lucid()
@@ -1151,26 +1155,35 @@ class MainActivity : Activity() {
 
     fun refreshAsync() {
         Thread {
-            AlarmEngine.ensureTomorrow(this)
-            if (Scheduler.hasCalendarPermission(this)) {
-                Scheduler.refresh(this)
-                CalendarJobService.arm(this)
-            } else {
-                AlarmEngine.syncSafely(this)
+            // An error here must not close the app.
+            try {
+                refreshNow()
+            } catch (t: Throwable) {
+                AlarmLog.add(this, "Error while checking: " + t.javaClass.simpleName + ": " + t.message)
             }
-            fun show(first: Boolean) {
-                val found = Health.problems(this)
-                runOnUiThread {
-                    if (problems == found && !first) return@runOnUiThread
-                    problems = found
-                    freshen()
-                }
-            }
-            show(true)
-            // Takes a few seconds if something is wrong.
-            Notices.health(this)
-            show(false)
         }.start()
+    }
+
+    private fun refreshNow() {
+        AlarmEngine.ensureTomorrow(this)
+        if (Scheduler.hasCalendarPermission(this)) {
+            Scheduler.refresh(this)
+            CalendarJobService.arm(this)
+        } else {
+            AlarmEngine.syncSafely(this)
+        }
+        fun show(first: Boolean) {
+            val found = Health.problems(this)
+            runOnUiThread {
+                if (problems == found && !first) return@runOnUiThread
+                problems = found
+                freshen()
+            }
+        }
+        show(true)
+        // Takes a few seconds if something is wrong.
+        Notices.health(this)
+        show(false)
     }
 
     /** What to do with the next imported sound; without it, it becomes the usual one. */

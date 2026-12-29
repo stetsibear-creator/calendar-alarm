@@ -14,10 +14,12 @@ object Loadouts {
         var old = false
         try {
             val arr = JSONArray(prefs.loadoutsJson)
-            for (i in 0 until arr.length()) {
+            for (i in 0 until arr.length()) try {
                 val o = arr.getJSONObject(i)
                 if (!o.has("steps")) old = true
                 out.add(read(o, prefs.awakeMinutes))
+            } catch (_: Throwable) {
+                // One that can't be read must not take the ones after it along.
             }
         } catch (_: Throwable) {
         }

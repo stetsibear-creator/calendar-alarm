@@ -44,7 +44,7 @@ check "ticked calendar, snooze, all-day time and sound were kept" 'kept && ! adb
 check "calendar permission was kept" 'adb shell dumpsys package $PKG | grep "READ_CALENDAR: granted=true"'
 tab Tonight
 adb shell input swipe 500 1800 500 700 300; sleep 1
-for _ in 1 2 3; do tap "Set these [0-9]+ alarms" && break; adb shell input swipe 500 1500 500 900 300; sleep 1; done; sleep 4; savedids > $OUT/before.txt; adb shell input keyevent HOME
+for _ in 1 2 3; do taptwice "Set these [0-9]+ alarms" && break; adb shell input swipe 500 1500 500 900 300; sleep 1; done; sleep 4; savedids > $OUT/before.txt; adb shell input keyevent HOME
 check "a night of alarms is set in the released build" '[ $(wc -l < $OUT/before.txt) -ge 5 ]'
 
 adb install -r app/build/outputs/apk/ci/app-ci.apk | tee $OUT/install.txt; sleep 12
@@ -129,6 +129,9 @@ check "app killed while ringing: rings again by itself" 'waitlog "RESTARTED ring
 N=$(alog | grep -c "RESTARTED ringing")
 ci --es do crash; sleep 1
 check "app crashed while ringing: rings again by itself" 'for i in $(seq 75); do [ $(alog | grep -c "RESTARTED ringing") -gt $N ] && break; sleep 1; done; [ $(alog | grep -c "RESTARTED ringing") -gt $N ] && waitsound 15'
+
+sleep 6; shot plain_screen
+check "after a crash with the alarm screen up, a plain screen with Dismiss" 'dump | grep -q "text=\"Dismiss\""'
 
 # --- snooze, dismiss
 ci --es do snooze

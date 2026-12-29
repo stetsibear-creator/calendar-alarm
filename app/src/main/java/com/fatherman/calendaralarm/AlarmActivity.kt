@@ -28,7 +28,10 @@ class AlarmActivity : Activity() {
 
     override fun attachBaseContext(base: android.content.Context) {
         super.attachBaseContext(base)
-        Fonts.size(this, base)
+        try {
+            Fonts.size(this, base)
+        } catch (_: Throwable) {
+        }
     }
 
     companion object {
@@ -38,6 +41,15 @@ class AlarmActivity : Activity() {
             private set
 
         private const val EXTRA_PREVIEW = "preview"
+
+        private fun kept(ctx: Context) = Storage.ctx(ctx).getSharedPreferences("alarm_screen", Context.MODE_PRIVATE)
+        private fun ringingNow(ctx: Context) = AlarmEngine.ringing(ctx).joinToString { it.id + "|" + it.ringingSince }
+
+        /** The app is about to end because of an error. With this screen up it may be the cause: next time this ringing gets the plain one. */
+        @android.annotation.SuppressLint("ApplySharedPref")
+        fun crashed(ctx: Context) {
+            if (visible) kept(ctx).edit().putString("plain", ringingNow(ctx)).commit()
+        }
         private var shownSample: Alarm? = null
 
         /** The ringing screen as [a] would fill it, without sound, vibration, flashlight or lights. */
@@ -119,6 +131,56 @@ class AlarmActivity : Activity() {
             )
         }
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        val before = kept(this).getString("plain", "") ?: ""
+        if (sample == null && before.isNotEmpty() && before == ringingNow(this)) return plain("it ended the app before")
+        try {
+            build()
+        } catch (t: Throwable) {
+            plain(t.javaClass.simpleName + ": " + t.message)
+        }
+    }
+
+    /** Set once the screen could not be drawn: from then on it is only words and buttons, which always work. */
+    private var plain = false
+
+    /** An alarm must never be left ringing without a way to turn it off, so here no puzzle is asked for either. */
+    private fun plain(why: String) {
+        if (sample != null) return finish()
+        if (!plain) AlarmLog.add(this, "Alarm screen failed, the plain one is used: $why")
+        plain = true
+        try {
+            stopPuzzle()
+        } catch (_: Throwable) {
+        }
+        val list = AlarmEngine.ringing(this)
+        if (list.isEmpty()) return finish()
+        shownIds = list.map { it.id }.toTypedArray()
+        val d = resources.displayMetrics.density
+        val col = LinearLayout(this)
+        col.orientation = LinearLayout.VERTICAL
+        col.gravity = Gravity.CENTER
+        col.setBackgroundColor(Color.BLACK)
+        col.setPadding((24 * d).toInt(), (24 * d).toInt(), (24 * d).toInt(), (24 * d).toInt())
+        val words = android.widget.TextView(this)
+        words.text = list.joinToString(" + ") { it.title }
+        words.textSize = 32f
+        words.setTextColor(Color.WHITE)
+        words.gravity = Gravity.CENTER
+        col.addView(words, LinearLayout.LayoutParams(-1, 0, 1f))
+        fun button(name: String, run: () -> Unit) {
+            val b = Button(this)
+            b.text = name
+            b.isAllCaps = false
+            b.textSize = 26f
+            b.setOnClickListener { run() }
+            col.addView(b, LinearLayout.LayoutParams(-1, (96 * d).toInt()))
+        }
+        if (AlarmLogic.canSnooze(list, Prefs(this).usualRing())) button("Snooze") { send(AlarmService.ACTION_SNOOZE) }
+        button("Dismiss") { send(AlarmService.ACTION_DISMISS, solved = true) }
+        setContentView(col)
+    }
+
+    private fun build() {
         Theme.load(this)
         middleBack = Theme.blend(Theme.alarmTop, Theme.alarmBottom, 0.5f)
         window.setBackgroundDrawable(Theme.background(resources.displayMetrics.density))
@@ -237,7 +299,7 @@ class AlarmActivity : Activity() {
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
-        if (hasFocus) hideBars()
+        if (hasFocus && !plain) hideBars()
     }
 
     override fun onStart() {
@@ -365,6 +427,15 @@ class AlarmActivity : Activity() {
     // ---------- drawing ----------
 
     private fun render() {
+        if (plain) return plain("")
+        try {
+            draw()
+        } catch (t: Throwable) {
+            plain(t.javaClass.simpleName + ": " + t.message)
+        }
+    }
+
+    private fun draw() {
         val ringing = AlarmEngine.ringing(this)
         // A real alarm always wins over a preview.
         if (ringing.isNotEmpty()) sample = null
