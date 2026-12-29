@@ -76,6 +76,7 @@ class AlarmService : Service() {
     private var muted = false
     private var night = 1f
     private var risen = 1f
+    private var askedFrom = 0L
 
     // the night screen's volume bar (1.0 = as set), same squared curve as the alarm %
     private var boost: LoudnessEnhancer? = null
@@ -179,14 +180,17 @@ class AlarmService : Service() {
         h.post(fadeStep)
         // DEILD and test never ring longer than 10 min; WBTB rings until it is turned off, or until [unanswered]
         if (!wbtb) h.postDelayed({ stopAll("done") }, 10 * 60 * 1000L)
-        else h.post(unanswered)
+        else {
+            askedFrom = android.os.SystemClock.elapsedRealtime()
+            h.post(unanswered)
+        }
     }
 
     // moving the phone counts as an answer: the minutes start over with the sound ([unmute])
     private val unanswered = object : Runnable {
         override fun run() {
             if (!ringing || curKind != "wbtb") return
-            val t = System.currentTimeMillis() - startedAt
+            val t = android.os.SystemClock.elapsedRealtime() - askedFrom
             if (!muted) {
                 if (t >= (if (curRecall) RECALL_GIVEUP_MS else WBTB_GIVEUP_MS)) return stopAll("unanswered")
                 if (!curRecall) louder(rise(t))
@@ -300,6 +304,7 @@ class AlarmService : Service() {
     private val unmute = Runnable {
         muted = false; mutedUntil = 0L; started = System.currentTimeMillis(); startedAt = started
         segStart = started; segQuiet = false
+        askedFrom = android.os.SystemClock.elapsedRealtime()
         louder(1f)
         try { player?.seekTo(0); player?.start() } catch (e: Exception) { }
     }
