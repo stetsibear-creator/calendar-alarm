@@ -376,6 +376,7 @@ class AlarmService : Service() {
 
     private fun finish(startId: Int) {
         quiet()
+        AlarmSound.stopStrays(this)
         // First, so the closing banner cannot light the screen again if the power button is pressed now.
         stopForeground(STOP_FOREGROUND_REMOVE)
         announce()

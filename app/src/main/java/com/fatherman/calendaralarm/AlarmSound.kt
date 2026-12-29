@@ -126,6 +126,8 @@ class AlarmSound(
     fun start() {
         if (active) return
         active = true
+        on.add(this)
+        AlarmLog.add(ctx, "SOUND on" + if (chime) " (notification)" else "")
         startedAt = SystemClock.elapsedRealtime()
         pauseOthers()
         keepVolumeUp()
@@ -135,6 +137,7 @@ class AlarmSound(
     }
 
     fun stop() {
+        if (on.remove(this)) AlarmLog.add(ctx, "SOUND off")
         active = false
         handler.removeCallbacksAndMessages(null)
         release()
@@ -266,6 +269,16 @@ class AlarmSound(
     }
 
     companion object {
+        private val on = java.util.Collections.newSetFromMap(java.util.concurrent.ConcurrentHashMap<AlarmSound, Boolean>())
+
+        /** For when nothing rings any more: anything still playing is stopped, and the log says so. */
+        fun stopStrays(ctx: Context) {
+            for (s in on.toList()) {
+                AlarmLog.add(ctx, "STRAY SOUND stopped")
+                s.stop()
+            }
+        }
+
         /** The Bluetooth speaker or headphones connected now, or null. */
         fun bluetoothOutput(audio: AudioManager): AudioDeviceInfo? {
             // The kinds by number: some are newer than the oldest Android this runs on. A2DP, hearing aid, LE headset, LE speaker.

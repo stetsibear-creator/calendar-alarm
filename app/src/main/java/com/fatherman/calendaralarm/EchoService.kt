@@ -21,6 +21,7 @@ class EchoService : Service() {
     companion object {
         private const val EXTRA_ECHO = "echo"
         private const val ACTION_PLAY = "com.fatherman.calendaralarm.ECHO_PLAY"
+        private const val ACTION_STOP = "com.fatherman.calendaralarm.ECHO_STOP"
         private const val CHANNEL = "echo_line"
         private const val NOTIF_ID = 48
         private const val NOTIF_FAILED = 47
@@ -70,12 +71,20 @@ class EchoService : Service() {
     /** Starts still being asked for. They do not touch each other. */
     private var busy = 0
     private var lastStart = 0
+    /** Goes up with each tap on Stop; what was asked for before it stays silent. */
+    @Volatile
+    private var stops = 0
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         goForeground()
         lastStart = startId
+        if (intent?.action == ACTION_STOP) {
+            stops++
+            ClipPlayer.stop()
+            AlarmLog.add(this, "STOPPED by him: play after dismiss")
+        }
         val e = if (intent?.action == ACTION_PLAY) RingJson.echo(intent.getStringExtra(EXTRA_ECHO) ?: "")?.takeIf { it.ready } else null
         if (e != null) begin(e)
         // With an id, music asked for this instant is not cut off.
@@ -137,13 +146,20 @@ class EchoService : Service() {
         val f = Clips.file(this, m.id)
         if (!f.exists()) throw Alexa.Refused(0, "The file \"${m.name}\" is missing")
         val until = SystemClock.elapsedRealtime() + KEEP_WAITING
+        val asked = stops
         do {
             Thread.sleep(pause)
+            if (stops != asked) return
             if (SystemClock.elapsedRealtime() > until) throw Alexa.Refused(0, "Another alarm kept ringing")
         } while (AlarmService.running)
         val over = java.util.concurrent.CountDownLatch(1)
         var whole = false
         main.post {
+            if (stops != asked) {
+                over.countDown()
+                return@post
+            }
+            AlarmLog.add(this, "PLAYING after dismiss: " + m.name)
             ClipPlayer.play(this, f) {
                 whole = it
                 over.countDown()
@@ -151,6 +167,7 @@ class EchoService : Service() {
         }
         val ended = over.await(Clips.MAX_SECONDS + 15L, java.util.concurrent.TimeUnit.SECONDS)
         if (!ended) main.post { ClipPlayer.stop() }
+        if (stops != asked) return
         if (!whole) throw Alexa.Refused(0, "\"${m.name}\" did not play to its end")
         AlarmLog.add(this, "PLAYED after dismiss: " + m.name)
         getSystemService(NotificationManager::class.java).cancel(NOTIF_FAILED)
@@ -162,7 +179,12 @@ class EchoService : Service() {
                 getSystemService(NotificationManager::class.java),
                 NotificationChannel(CHANNEL, "Play after dismiss", NotificationManager.IMPORTANCE_LOW), "echo"
             )
-            val n = Notification.Builder(this, CHANNEL).appIcon(this).setContentTitle("Playing after dismiss").build()
+            val stop = PendingIntent.getService(
+                this, 63, Intent(this, EchoService::class.java).setAction(ACTION_STOP),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+            )
+            val n = Notification.Builder(this, CHANNEL).appIcon(this).setContentTitle("Playing after dismiss")
+                .addAction(Notification.Action.Builder(null, "Stop", stop).build()).build()
             if (Build.VERSION.SDK_INT < 34) {
                 startForeground(NOTIF_ID, n)
                 return

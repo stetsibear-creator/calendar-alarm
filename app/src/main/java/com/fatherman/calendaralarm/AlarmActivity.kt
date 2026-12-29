@@ -742,7 +742,8 @@ class AlarmActivity : Activity() {
         if (choosing && !unread) {
             big(ui, "Set alarm", true) {
                 val open = MainActivity.open(this, MainActivity.TONIGHT)
-                turnOff()
+                // Nothing is set yet, so this counts as "Ask me again": no recording or lights until it is answered.
+                turnOff(askAgain = Prefs(this).nagMinutes > 0)
                 startActivity(open)
             }
             big(ui, "No wake-up alarm\n(stop reminding me)", false) {
