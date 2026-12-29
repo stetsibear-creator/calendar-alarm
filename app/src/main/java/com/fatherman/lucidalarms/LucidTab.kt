@@ -201,6 +201,9 @@ class LucidTab(val act: MainActivity) {
         if (pageReady) js("window.lucidOpenDay&&window.lucidOpenDay()") else wantDay = true
     }
 
+    /** Closes every drop-down of the page; one that is not loaded yet starts with all of them closed. */
+    fun fold() = js("window.lucidFold&&window.lucidFold()")
+
     fun dayCheck() = js("window.lucidDayCheck&&window.lucidDayCheck()")
 
     private fun openNotes() = js("window.lucidOpenNotes&&window.lucidOpenNotes()")

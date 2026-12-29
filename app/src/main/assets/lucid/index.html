@@ -6183,6 +6183,13 @@ main>p,main>h1{color:var(--textB)}
   try{if(localStorage.getItem('deild_sec_secRem')==='1')$('secRem').open=true}catch(e){}
   $('secRem').addEventListener('toggle',function(){try{localStorage.setItem('deild_sec_secRem',$('secRem').open?'1':'0')}catch(e){}});
   remPaint();
+  // every toggle closed: a few seconds after he left this tab or the app, and when the page starts. Not during a night, and not over a note he is writing.
+  window.lucidFold=function(){
+    if(active)return;
+    var o=document.querySelectorAll('details[open]');
+    for(var i=0;i<o.length;i++){var n=$('hnText');if(!(n&&n.value.trim()&&o[i].contains(n)))o[i].open=false}
+    window.scrollTo(0,0);
+  };
   window.lucidOpenNotes=function(){
     try{
       if(active&&!$('running').classList.contains('hidden')){var nb=$('notesBlk');if(nb)nb.scrollIntoView({block:'center'});$('notes').focus();return}
@@ -6334,7 +6341,7 @@ main>p,main>h1{color:var(--textB)}
     var ch=false;LO.forEach(function(lo){(lo.q||[]).forEach(function(a){if(a&&!a.v3){mig3(a);ch=true}})});
     if(ch)loPersist();
   })();
-  // keep every toggle and the scroll position exactly as they were
+  // a night that goes on keeps every toggle and the scroll position as they were; else lucidFold below closes them
   (function(){
     var list=document.querySelectorAll('details[id]');
     for(var i=0;i<list.length;i++)(function(d){
@@ -6343,7 +6350,7 @@ main>p,main>h1{color:var(--textB)}
     })(list[i]);
     var st=null;
     window.addEventListener('scroll',function(){clearTimeout(st);st=setTimeout(function(){try{localStorage.setItem('deild_scroll',String(window.scrollY|0))}catch(e){}},200)},{passive:true});
-    try{var y=parseInt(localStorage.getItem('deild_scroll'));if(y>0)[60,400,1200].forEach(function(t){setTimeout(function(){if(Math.abs(window.scrollY-y)>2)window.scrollTo(0,y)},t)})}catch(e){}
+    try{var y=parseInt(localStorage.getItem('deild_scroll'));if(y>0)[60,400,1200].forEach(function(t){setTimeout(function(){if(active&&Math.abs(window.scrollY-y)>2)window.scrollTo(0,y)},t)})}catch(e){}
   })();
   // ---------- a tap that changes the page above it keeps the tapped thing where it was on screen ----------
   (function(){
@@ -6388,6 +6395,7 @@ main>p,main>h1{color:var(--textB)}
     upd();if(natOn){natSync(true);natPlan(true)}saveLive();tick=setInterval(upd,250);
     if(awakePh){techLoadSel();techPaint()}
   })();
+  window.lucidFold();
 })();
 </script>
 <script>

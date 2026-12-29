@@ -148,6 +148,26 @@ class MainActivity : Activity() {
 
     /** Which folding panels are open. */
     val open = HashSet<String>()
+    private val leftOpen = LeftOpen(open)
+    private val folder = android.os.Handler(android.os.Looper.getMainLooper())
+
+    private fun closeLeft() {
+        if (LUCID in leftOpen.close(android.os.SystemClock.elapsedRealtime())) lucidTab?.fold()
+    }
+
+    /** The drop-downs of the tab he leaves close soon. The alarm generator is part of the Alarms tab. */
+    private fun leaving(to: String) {
+        fun whole(name: String) = if (name == TONIGHT) ALARMS else name
+        closeLeft()
+        if (whole(tab) != whole(to)) foldLater(whole(tab))
+        leftOpen.back(whole(to))
+    }
+
+    private fun foldLater(name: String) {
+        leftOpen.leave(name, android.os.SystemClock.elapsedRealtime())
+        folder.postDelayed({ if (!isDestroyed) closeLeft() }, LeftOpen.AFTER + 20L)
+    }
+
     /** Open rows of the default settings, for alarms and for calendar alarms. */
     val alarmRows = Rows("default:")
     val calendarRows = Rows("calendar default:")
@@ -175,7 +195,11 @@ class MainActivity : Activity() {
         Theme.load(this)
         Theme.bars(window)
         AppIcon.inRecents(this)
-        savedInstanceState?.getStringArrayList("open")?.let { open.addAll(it) }
+        savedInstanceState?.let {
+            // After longer than that they are closed, like in an app that stayed alive.
+            val away = android.os.SystemClock.elapsedRealtime() - it.getLong("openAt")
+            if (it.getBoolean("openStays") || away in 0 until LeftOpen.AFTER) it.getStringArrayList("open")?.let { was -> open.addAll(was) }
+        }
         forNotice = savedInstanceState?.getBoolean("forNotice") ?: false
         tab = named(savedInstanceState?.getString(EXTRA_TAB)) ?: named(intent.getStringExtra(EXTRA_TAB)) ?: ALARMS
         savedInstanceState?.let {
@@ -343,6 +367,7 @@ class MainActivity : Activity() {
         if (intent.action != LucidTab.ACTION) {
             val to = named(intent.getStringExtra(EXTRA_TAB)) ?: return
             if (intent.getBooleanExtra(EXTRA_DAY, false)) return dayChecks()
+            leaving(to)
             intent.getStringExtra(EXTRA_PANEL)?.let { SettingsScreen.uncover(open, it) }
             show(to)
             return
@@ -525,6 +550,7 @@ class MainActivity : Activity() {
                 content = p.getChildAt(0) as LinearLayout
                 pushed = 0
             }
+            leaving(besideTab)
             tab = besideTab
             beside = null
             p.translationX = 0f
@@ -595,6 +621,8 @@ class MainActivity : Activity() {
         outState.putString(EXTRA_TAB, tab)
         outState.putBoolean("forNotice", forNotice)
         outState.putStringArrayList("open", ArrayList(open))
+        outState.putLong("openAt", android.os.SystemClock.elapsedRealtime())
+        outState.putBoolean("openStays", openedOther)
         outState.putString("colorKey", colorKey)
         outState.putString("before", before)
         outState.putInt("scroll", scroll.scrollY)
@@ -611,6 +639,8 @@ class MainActivity : Activity() {
 
     override fun onStart() {
         super.onStart()
+        closeLeft()
+        leftOpen.back(if (tab == TONIGHT) ALARMS else tab)
         shown = this
         showing = true
         LucidTab.visible = true
@@ -631,6 +661,8 @@ class MainActivity : Activity() {
 
     override fun onStop() {
         super.onStop()
+        // Not for a file or a permission he is picking, or a look at the ringing screen: he comes back to where he was.
+        if (!openedOther && !isChangingConfigurations && !AlarmActivity.visible) foldLater(if (tab == TONIGHT) ALARMS else tab)
         if (!isChangingConfigurations) lucidTab?.quiet()
         if (shown === this) {
             shown = null
@@ -772,6 +804,7 @@ class MainActivity : Activity() {
 
     fun show(name: String) {
         if (name == SETTINGS && tab != SETTINGS) before = tab
+        leaving(name)
         tab = name
         entering(name)
         if (name == LUCID) lucidTab?.dayCheck()
@@ -854,6 +887,7 @@ class MainActivity : Activity() {
 
     /** Settings, opened at one panel. */
     fun settings(panel: String) {
+        leaving(SETTINGS)
         SettingsScreen.uncover(open, panel)
         show(SETTINGS)
     }
