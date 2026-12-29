@@ -25,8 +25,8 @@ html.ck select option{background-color:var(--surface)!important;color:var(--text
 html.ck input[type=time]{color-scheme:var(--ck-fieldS)}
 html.ck .seg{background:var(--ck-inside)}
 /* rows and opening titles inside a card */
-html.ck .snd,html.ck .loRow,html.ck .techRow,html.ck .nitem,html.ck .recbox,html.ck .qPanel,html.ck .cueSlot,html.ck .dcQr,html.ck .ckset,html.ck .cueRow,html.ck .cueMix,html.ck .qPin,html.ck #hnBox>summary,html.ck #loBox>summary,html.ck #running details:not(.src):not(.why)>summary,html.ck details details:not(.src):not(.why):not(.nts)>summary{border-width:var(--ck-fine)}
-html.ck #hnBox>summary,html.ck #loBox>summary,html.ck #running details:not(.src):not(.why):not(.nts)>summary,html.ck details details:not(.src):not(.why):not(.nts)>summary{border-color:var(--ck-line3);background-color:var(--ck-btn);color:var(--ck-btnT)}
+html.ck .snd,html.ck .loRow,html.ck .techRow,html.ck .nitem,html.ck .recbox,html.ck .qPanel,html.ck .cueSlot,html.ck .dcQr,html.ck .ckset,html.ck .cueRow,html.ck .cueMix,html.ck .qPin,html.ck #hnBox>summary,html.ck #loBox>summary,html.ck #dcLoBox>summary,html.ck #running details:not(.src):not(.why)>summary,html.ck details details:not(.src):not(.why):not(.nts)>summary{border-width:var(--ck-fine)}
+html.ck #hnBox>summary,html.ck #loBox>summary,html.ck #dcLoBox>summary,html.ck #running details:not(.src):not(.why):not(.nts)>summary,html.ck details details:not(.src):not(.why):not(.nts)>summary{border-color:var(--ck-line3);background-color:var(--ck-btn);color:var(--ck-btnT)}
 html.ck #queue{border-color:var(--ck-line)}
 /* the shapes; shape.js draws them */
 @property --ckb{syntax:"*";inherits:false}

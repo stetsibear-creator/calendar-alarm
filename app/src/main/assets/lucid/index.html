@@ -49,7 +49,7 @@ button.star[aria-pressed=true]{color:#ffd166}
 .cset{display:flex;flex-direction:column;gap:2px}
 .binBtn{min-width:0;padding:4px 10px!important}.binBtn svg{width:20px;height:20px;display:block;margin:0 auto;pointer-events:none}.snd .acts{align-items:center;flex-wrap:wrap}
 .signList{display:flex;flex-direction:column;gap:8px}.signItem{display:flex;gap:8px;align-items:center}.signGrip{touch-action:none;cursor:grab;flex:none;padding:8px 2px}.signItem.moving{opacity:.6}.signDel{flex:none;display:flex;align-items:center;justify-content:center;min-width:44px;min-height:42px}.signDel svg{width:20px;height:20px}
-.dcTop{display:flex;flex-direction:column;gap:8px}.dcBox{display:flex;flex-direction:column;gap:8px;border:1px solid var(--line);border-radius:12px;padding:10px 12px}details.dcBox>summary{font-size:16px}details.dcBox>.secin{gap:12px!important;margin-top:12px}.dcDays{display:flex;flex-direction:column;gap:8px}.dcDays .defStat{margin:0}.dcDel{flex:none;width:76px;height:48px;padding:0;display:flex;align-items:center;justify-content:center}button.dcTime{min-width:0;width:100%;padding:12px 6px;font-size:17px}.dcQr button.dcTime{flex:1}.dcHrs{display:flex;gap:10px}.dcHrs label{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}.dcHrs input{width:100%;box-sizing:border-box}#dcList{display:flex;flex-direction:column;gap:8px}.dcRow{display:flex;align-items:center;gap:8px;margin:0}.dcRow button{flex:none;min-width:44px}.dcRow input{flex:none}#dcList .mixRow input[type=checkbox]{width:22px;flex:none}#dcList .mixRow .nm{min-width:0;overflow-wrap:break-word}#dcList .mixLk{flex:none;min-width:0;width:44px;padding:6px 0}#dayCard .dcHrs input[type=time]{padding:10px 4px 10px 8px;font-size:15px}#dayCard .dcHrs input::-webkit-calendar-picker-indicator{margin:0;padding:0;width:14px}
+.dcTop{display:flex;flex-direction:column;gap:8px}label.swRow{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0;min-height:44px;font-size:17px}label.swRow input{-webkit-appearance:none;appearance:none;flex:none;position:relative;width:62px;height:34px;margin:0;border-radius:17px;border:1px solid var(--line);background:#6e3b41;cursor:pointer}label.swRow input::after{content:'';position:absolute;top:3px;left:3px;width:26px;height:26px;border-radius:50%;background:#f2f2f4;transition:left .2s}label.swRow input:checked{background:#3d7450}label.swRow input:checked::after{left:31px}.isOn{color:#7ee08a}.isOff{color:#ff7b7b}.dcLoStat{margin:8px 0}.dcLoStat~#dcLoList{margin-top:4px}.dcBox{display:flex;flex-direction:column;gap:8px;border:1px solid var(--line);border-radius:12px;padding:10px 12px}details.dcBox>summary{font-size:16px}details.dcBox>.secin{gap:12px!important;margin-top:12px}.dcDays{display:flex;flex-direction:column;gap:8px}.dcDays .defStat{margin:0}.dcDel{flex:none;width:76px;height:48px;padding:0;display:flex;align-items:center;justify-content:center}button.dcTime{min-width:0;width:100%;padding:12px 6px;font-size:17px}.dcQr button.dcTime{flex:1}.dcHrs{display:flex;gap:10px}.dcHrs label{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}.dcHrs input{width:100%;box-sizing:border-box}#dcList{display:flex;flex-direction:column;gap:8px}.dcRow{display:flex;align-items:center;gap:8px;margin:0}.dcRow button{flex:none;min-width:44px}.dcRow input{flex:none}#dcList .mixRow input[type=checkbox]{width:22px;flex:none}#dcList .mixRow .nm{min-width:0;overflow-wrap:break-word}#dcList .mixLk{flex:none;min-width:0;width:44px;padding:6px 0}#dayCard .dcHrs input[type=time]{padding:10px 4px 10px 8px;font-size:15px}#dayCard .dcHrs input::-webkit-calendar-picker-indicator{margin:0;padding:0;width:14px}
 .signItem textarea{resize:none;overflow:hidden;line-height:1.35;align-self:stretch}
 .signItem input,.signItem textarea,.signNew{flex:1;min-width:0;width:auto;font-size:16px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--text);font-family:inherit}
 .signAddRow{display:flex;gap:8px;align-items:center;margin-top:10px}
@@ -138,8 +138,8 @@ select#cueTune option,select#cueMixMain option,select#cueMixRare option,select#r
 #alarmsCard h2{font-size:22px}
 #shakeCard{margin-top:0;margin-bottom:-8px}#secShake>summary{font-size:22px}
 #loBox{margin-top:12px}
-#loBox>summary{border:1px solid rgba(190,198,230,.3);border-radius:12px;padding:10px 12px;background:rgba(255,255,255,.03);font-size:16px;font-weight:var(--w6,600)}
-#loBox>summary::after{content:' \1F4CB'}
+#loBox>summary,#dcLoBox>summary{border:1px solid rgba(190,198,230,.3);border-radius:12px;padding:10px 12px;background:rgba(255,255,255,.03);font-size:16px;font-weight:var(--w6,600)}
+#loBox>summary::after,#dcLoBox>summary::after{content:' \1F4CB'}
 .loRow{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;padding:8px 10px;border-radius:12px;border:1px solid var(--line);font-size:15px}
 .loRow.cur{border-color:var(--accT)}
 .loRow.testRow,.loRow.testRow.cur{border-color:rgba(190,198,230,.35);margin-top:10px}
@@ -426,13 +426,15 @@ main>p,main>h1{color:var(--textB)}
     </section>
     <section class="card" id="dayCard">
       <details class="sec" id="secDay"><summary id="daySum">Daytime reality checks (off)</summary><div class="secin">
-      <div class="dcTop"><label class="chk"><input type="checkbox" id="dcOn"><span>Reality checks today</span></label><p class="note" id="dcStat" style="margin:0"></p></div>
-      <div class="dcDays">
+      <div class="dcTop"><label class="swRow"><span>Reality checks today: <b id="dcOnT">Off</b></span><input type="checkbox" role="switch" id="dcOn"></label><p class="note" id="dcStat" style="margin:0"></p></div>
+      <details id="dcLoBox"><summary id="dcLoSum">Loadouts</summary>
+        <div class="row" style="margin-top:10px"><input type="text" id="dcLoName" class="signNew" maxlength="30" placeholder="Name this setup" aria-label="Reality checks loadout name"><button class="small" id="dcLoSave" style="min-width:0">Save</button></div>
+        <p class="note dcLoStat">Status: <b id="dcLoStat">Unsaved</b></p>
+        <p class="note warnLine" id="dcLoMsg" style="margin:0"></p>
+        <div id="dcLoList" style="display:flex;flex-direction:column;gap:8px"></div>
+      </details>
       <div class="dcBox"><b class="note">Active hours, every day</b><div class="dcHrs"><label class="note">From<button type="button" class="ghost dcTime" id="dcStart" aria-label="Daytime cues start at"></button></label><label class="note">Until<button type="button" class="ghost dcTime" id="dcEnd" aria-label="Daytime cues stop at"></button></label></div></div>
       <div class="dcBox"><b class="note">Quiet times: no cue on these days and hours</b><div id="dcQ" style="display:flex;flex-direction:column;gap:8px;margin-top:6px"></div><button class="ghost small" id="dcQAdd" style="margin-top:6px">Add a quiet time</button></div>
-      <p class="note defStat" id="stDay"></p>
-      <div class="row defRow"><button class="ghost small" id="daySaveDef">Save as default</button><button class="ghost small" id="dayResetDef">Load default</button><button class="ghost small" id="dayRev">Revert</button></div>
-      </div>
       <div class="dcBox"><span class="val" id="dcGapT"></span><div class="note">Shortest gap</div><input id="dcLo" type="range" min="1" max="240" step="1" aria-label="Shortest minutes between daytime cues"><div class="note">Longest gap</div><input id="dcHi" type="range" min="1" max="240" step="1" aria-label="Longest minutes between daytime cues"></div>
       <details class="sec" id="dcSndBox"><summary id="dcSndSum">Sound</summary><div class="secin cueSnd" id="dcSnds"><label class="chk"><input type="checkbox" id="dcSame"><span>Same as the dream cues</span></label><div id="dcMix" class="cueMix"></div>
         <details class="sec" id="dT_rc" open><summary id="dS_rc">Reality check noises</summary><div class="secin cList" id="dL_rc"></div></details>
@@ -1343,7 +1345,7 @@ main>p,main>h1{color:var(--textB)}
   }
 
   // ---------- settings ----------
-  var S={dcDay:0,vtEye:44,vtDepth:10,vtGap:20,drOn:false,drList:[],drSnds:{},drVols:{},drH:4,drM:30,drSnd:'heart',drVol:50,drFade:30,wakeAt:'',recOn:false,recSens:3,recLvl:5,recKeep:7,recStart:0.1,recMin:3,recTail:3,recMax:40,recPre:2,catchOn:false,catchFirst:5,catchN:3,catchGap:3,catchSnd:"A",catchVol:25,catchWb:true,cueOrder:[],cuePin:[],cueNames:{},cueKind:{},cuePracOn:true,cueDelayOn:true,cueWbOn:true,tcOn:null,rk:null,tcUntil:[],cueDurLo:null,cueDurHi:null,tcSel:[],tcCus:[],cueSlots:null,cueRnd:null,remOn:false,remSens:4,remVol:40,remLen:2,remGap:5,regVolT:{},sndLvl:{},sndAuto:{},lvMine:true,lvBuilt:false,intList:["Next time I'm dreaming, I will remember I'm dreaming."],intSel:0,mode:'timer',h:null,m:null,clock:'',sound:'lament',vol:70,fade:35,out:15,hold:5,len:55,lag:23,relag:10,lagPre:[10,20,30],enPre:[5,10,15],reopenSec:50,theme:null,rndD:[],rndR:[],regAwake:0,deildMove:5,regMove:0,moveSens:6,shakeSil:15,techDel:[],techMine:[],sameReg:false,regSnd:{},cueOn:true,cueVol:30,cueVolLo:null,holdCue:false,cueDelay:10,cueDur:60,cueGap:30,cueGapLo:null,cueGapHi:null,cueRec:0,cuePrac:0,cueMovePause:5,cueAwakePause:45,cueTune:'A',cueMixMain:'A',cueMixRare:'bm',awakeAlarm:45,volV:0,cueFade:false,regOn:false,regList:[],regH:5,regM:0,regSound:'',regVol:70,regFade:30,stay:30,cueWbtb:25,cueOnlyGap:45,sugT:[null,null,null,null,null],sugX:[],topN:4,regSugT:[null,null,null,null,null],dcOn:false,dcStart:540,dcEnd:1260,dcLo:25,dcHi:35,dcVol:40,dcQuiet:[]};
+  var S={dcDay:0,vtEye:44,vtDepth:10,vtGap:20,drOn:false,drList:[],drSnds:{},drVols:{},drH:4,drM:30,drSnd:'heart',drVol:50,drFade:30,wakeAt:'',recOn:false,recSens:3,recLvl:5,recKeep:7,recStart:0.1,recMin:3,recTail:3,recMax:40,recPre:2,catchOn:false,catchFirst:5,catchN:3,catchGap:3,catchSnd:"A",catchVol:25,catchWb:true,cueOrder:[],cuePin:[],cueNames:{},cueKind:{},cuePracOn:true,cueDelayOn:true,cueWbOn:true,tcOn:null,rk:null,tcUntil:[],cueDurLo:null,cueDurHi:null,tcSel:[],tcCus:[],cueSlots:null,cueRnd:null,remOn:false,remSens:4,remVol:40,remLen:2,remGap:5,regVolT:{},sndLvl:{},sndAuto:{},lvMine:true,lvBuilt:false,intList:["Next time I'm dreaming, I will remember I'm dreaming."],intSel:0,mode:'timer',h:null,m:null,clock:'',sound:'lament',vol:70,fade:35,out:15,hold:5,len:55,lag:23,relag:10,lagPre:[10,20,30],enPre:[5,10,15],reopenSec:50,theme:null,rndD:[],rndR:[],regAwake:0,deildMove:5,regMove:0,moveSens:6,shakeSil:15,techDel:[],techMine:[],sameReg:false,regSnd:{},cueOn:true,cueVol:30,cueVolLo:null,holdCue:false,cueDelay:10,cueDur:60,cueGap:30,cueGapLo:null,cueGapHi:null,cueRec:0,cuePrac:0,cueMovePause:5,cueAwakePause:45,cueTune:'A',cueMixMain:'A',cueMixRare:'bm',awakeAlarm:45,volV:0,cueFade:false,regOn:false,regList:[],regH:5,regM:0,regSound:'',regVol:70,regFade:30,stay:30,cueWbtb:25,cueOnlyGap:45,sugT:[null,null,null,null,null],sugX:[],topN:4,regSugT:[null,null,null,null,null],dcOn:false,dcStart:540,dcEnd:1260,dcLo:25,dcHi:35,dcVol:40,dcQuiet:[],dcSaves:[],dcCur:''};
   var DEF={vol:70,fade:35,out:15,hold:5,awakeAlarm:45,at:0};
   try{var rd=JSON.parse(localStorage.getItem('deild_def'));if(rd){for(var kk in DEF)if(typeof rd[kk]==='number')DEF[kk]=rd[kk];if(typeof rd.hold!=='number'&&typeof rd.len==='number')DEF.hold=Math.max(0,rd.len-DEF.fade-DEF.out)}}catch(e){}
   S.vol=DEF.vol;S.fade=DEF.fade;S.out=DEF.out;S.hold=DEF.hold;S.awakeAlarm=DEF.awakeAlarm;
@@ -3659,12 +3661,12 @@ main>p,main>h1{color:var(--textB)}
         S.cueTitle=Object.assign({},S.cueTitle||{},g.titles||{});Object.keys(OWN).forEach(function(id){var t=(g.titles||{})[id];if(t&&OWN[id].t!==t){OWN[id].t=t;OWN[id].rc=t==='rc';ownPutRec(id)}})}
       // the same recording twice: only the first one stays
       var seen={};Object.keys(OWN).sort().forEach(function(id){var p=OWN[id].pcm,k=p.length+'|';for(var i=0;i<p.length;i+=997)k+=Math.round(p[i]*2000)+',';if(!seen[k]){seen[k]=id;return}
-        var keep=seen[k];[S.cueSlots||[],S.dcMix||[]].forEach(function(l){l.forEach(function(x){if(x.id===id&&!l.some(function(y){return y.id===keep}))x.id=keep})});
+        var keep=seen[k];[S.cueSlots||[],S.dcMix||[]].concat((S.dcSaves||[]).map(function(o){return o.mix||[]})).forEach(function(l){l.forEach(function(x){if(x.id===id&&!l.some(function(y){return y.id===keep}))x.id=keep})});
         delete OWN[id];ownRm(id);cueDrop(id);if(NAT.cueOwnDel)NAT.cueOwnDel(id);if(S.cueOwnV)delete S.cueOwnV[id];ownVer++});
       cueJoined=true;cueTold='';touched=true;save();cueSlotsPaint();
     }catch(e){console.error('cueShared '+e)}
   }
-  function dcSndPaint(){if(typeof catchPaint==='function'&&$('catchSnd'))catchPaint();if(typeof dcUp!=='undefined'&&dcUp&&S.dcOn)dcSyncSoon()}
+  function dcSndPaint(){if(typeof dcUp!=='undefined'&&dcUp)dcLoRender();if(typeof catchPaint==='function'&&$('catchSnd'))catchPaint();if(typeof dcUp!=='undefined'&&dcUp&&S.dcOn)dcSyncSoon()}
   function i16f(r){var f=new Float32Array(r.length);for(var i=0;i<r.length;i++)f[i]=r[i]/32767;return f}
   function f16i(q){var r=new Int16Array(q.length);for(var i=0;i<q.length;i++)r[i]=Math.max(-32767,Math.min(32767,Math.round(q[i]*32767)));return r}
   function ownEdit(id){var o=OWN[id];if(!o)return;var raw=o.raw?i16f(o.raw):o.pcm,du=raw.length/SR,st=o.raw?(o.s||0):0,en=o.raw&&typeof o.e==='number'?o.e:du;trimOpen(o.name,raw,{id:id,s:st,e:Math.min(du,en)})}
@@ -5651,11 +5653,6 @@ main>p,main>h1{color:var(--textB)}
         def:function(){var d=null;try{d=JSON.parse(localStorage.getItem('lucid_intdef'))}catch(e){}return d&&Array.isArray(d.intList)?{intList:d.intList.slice(),intSel:+d.intSel||0}:{intList:[DEFINT],intSel:0}},
         apply:function(o){S.intList=o.intList.slice();S.intSel=o.intSel;intSave()},
         store:function(o){try{localStorage.setItem('lucid_intdef',JSON.stringify(o))}catch(e){}}},
-      day:{save:'daySaveDef',load:'dayResetDef',rev:'dayRev',st:'stDay',
-        cur:function(){return dcHours(S.dcStart,S.dcEnd,S.dcQuiet)},
-        def:function(){var d=null;try{d=JSON.parse(localStorage.getItem('lucid_daydef'))}catch(e){}return d?dcHours(d.start,d.end,d.quiet):dcHours(540,1260,[])},
-        apply:function(o){var n=dcHours(o.start,o.end,o.quiet);S.dcStart=n.start;S.dcEnd=n.end;S.dcQuiet=n.quiet;dcChanged(true)},
-        store:function(o){try{localStorage.setItem('lucid_daydef',JSON.stringify(o))}catch(e){}}},
       cue:{save:'cueSaveDef',load:'cueResetDef',rev:'revCue',st:'stCue',
         cur:function(){var o={};CUEKEYS.forEach(function(k){o[k]=S[k]&&typeof S[k]==='object'?JSON.parse(JSON.stringify(S[k])):S[k]});return o},
         def:function(){var src=CDEF||CUESTART,o={};CUEKEYS.forEach(function(k){o[k]=src[k]!==undefined?src[k]:(CUESTART[k]!==undefined?CUESTART[k]:S[k])});return o},
@@ -5810,13 +5807,14 @@ main>p,main>h1{color:var(--textB)}
     dcFix();$('dcOn').checked=S.dcOn;$('dcStart').textContent=dcSay(S.dcStart);$('dcEnd').textContent=dcSay(S.dcEnd);$('dcLo').value=S.dcLo;$('dcHi').value=S.dcHi;$('dcVol').value=S.dcVol;
     $('dcGapT').innerHTML='Gap: '+(S.dcLo===S.dcHi?'<b>'+S.dcLo+' min</b>':S.dcLo+' to '+S.dcHi+' min, <b>average '+Math.round((S.dcLo+S.dcHi)/2)+' min</b>');$('dcVolT').textContent='Daytime cue volume: '+S.dcVol+'%';
     $('daySum').textContent='Daytime reality checks ('+(S.dcOn?'on today':'off')+')';
+    dcOnWord();dcLoRender();
     if(rows!==false)dcRows();
     if(window.dmPaint)dmPaint('day');
     dcStat();
   }
   function dcStat(){
     var el=$('dcStat');if(!el)return;var t='';
-    if(S.dcOn&&!dcPending&&NAT&&typeof NAT.setDay==='function'){var dl;try{dl=JSON.parse(NAT.status()).dayLive}catch(e){}if(dl===false&&dcMsg!=='nofile'&&dcMsg!=='bad'){S.dcOn=false;save();$('dcOn').checked=false;$('daySum').textContent='Daytime reality checks (off)'}}
+    if(S.dcOn&&!dcPending&&NAT&&typeof NAT.setDay==='function'){var dl;try{dl=JSON.parse(NAT.status()).dayLive}catch(e){}if(dl===false&&dcMsg!=='nofile'&&dcMsg!=='bad'){S.dcOn=false;save();$('dcOn').checked=false;dcOnWord();$('daySum').textContent='Daytime reality checks (off)'}}
     if(!NAT||typeof NAT.setDay!=='function')t='Plays on the phone app only.';
     else if(!S.dcOn)t='Off.';
     else if(dcMsg==='need-exact')t='Exact alarms are not allowed: tap Fix in the red box at the top.';
@@ -5830,6 +5828,101 @@ main>p,main>h1{color:var(--textB)}
     }
     el.textContent=t;
   }
+  // ---------- reality check loadouts: the whole card under a name (on or off stays a daily choice) ----------
+  var dcEdit=null,dcArm='',dcArmT=null,dcMsgT=null;
+  function dcOnWord(){var w=$('dcOnT');w.textContent=S.dcOn?'On':'Off';w.className=S.dcOn?'isOn':'isOff'}
+  function dcCopy(l){return (l||[]).map(function(x){return {id:x.id,p:x.p,lk:!!x.lk}})}
+  function dcNow(){var h=dcHours(S.dcStart,S.dcEnd,S.dcQuiet),same=S.dcSnd==='same';return {start:h.start,end:h.end,quiet:h.quiet,lo:S.dcLo,hi:S.dcHi,vol:S.dcVol,same:same,mix:same?[]:dcCopy(dcMixNow())}}
+  function dcSig2(o){var h=dcHours(o.start,o.end,o.quiet);return JSON.stringify([h,o.lo,o.hi,o.vol,!!o.same,o.same?0:(o.mix||[]).map(function(x){return [x.id,x.p]})])}
+  function dcById(id){return (S.dcSaves||[]).filter(function(x){return x.id===id})[0]||null}
+  function dcKept(){var n=dcSig2(dcNow());return (S.dcSaves||[]).some(function(x){return dcSig2(x)===n})}
+  function dcLoSay(t){var m=$('dcLoMsg');m.textContent=t;clearTimeout(dcMsgT);dcMsgT=setTimeout(function(){m.textContent=''},4000)}
+  function dcKeep(){touched=true;save();pushPrefs()}
+  function dcName(v){return String(v||'').replace(/\s+/g,' ').trim().slice(0,30)}
+  function dcTaken(nm,id){return S.dcSaves.some(function(x){return x.id!==id&&x.name.toLowerCase()===nm.toLowerCase()})}
+  function dcLoRender(){
+    if(!Array.isArray(S.dcSaves))S.dcSaves=[];
+    var cur=dcById(S.dcCur),n=dcSig2(dcNow()),ed=!!cur&&dcSig2(cur)!==n,kept=dcKept();
+    $('dcLoSum').textContent='Loadouts'+(cur?': '+cur.name+(ed?' (edited)':''):'');
+    var st=$('dcLoStat');st.textContent=kept?'Saved':'Unsaved';st.className=kept?'isOn':'isOff';
+    var a=document.activeElement;if(a&&a.classList&&a.classList.contains('loRn'))return;
+    var L=$('dcLoList');L.innerHTML='';
+    S.dcSaves=S.dcSaves.filter(function(x){return x.pin}).concat(S.dcSaves.filter(function(x){return !x.pin}));
+    S.dcSaves.forEach(function(lo){
+      var d=document.createElement('div');d.className='loRow'+(lo.id===S.dcCur?' cur':'');d.setAttribute('data-id',lo.id);d.setAttribute('data-pin',lo.pin?'1':'');
+      var nm=document.createElement('div');nm.className='loNm';d.appendChild(nm);
+      function btn(cls,html,act,label){var b=document.createElement('button');b.type='button';b.className=cls;b.innerHTML=html;b.setAttribute('data-dcl',act);b.setAttribute('data-id',lo.id);if(label)b.setAttribute('aria-label',label);return b}
+      if(dcEdit===lo.id){
+        var inp=document.createElement('input');inp.type='text';inp.className='loRn';inp.maxLength=30;inp.value=lo.name;inp.setAttribute('aria-label','New name');
+        nm.appendChild(inp);nm.appendChild(btn('small','Save','rensave'));nm.appendChild(btn('ghost small','Cancel','rencancel'));L.appendChild(d);
+        setTimeout(function(){inp.focus();try{inp.select()}catch(e){}},0);return;
+      }
+      var gr=document.createElement('span');gr.className='grip loGrip';gr.textContent='\u2807';gr.tabIndex=0;gr.setAttribute('role','button');gr.setAttribute('aria-label','Drag to reorder '+lo.name);nm.appendChild(gr);
+      var pn=btn('lnk loPin'+(lo.pin?' on':''),ICO.pin,'pin',(lo.pin?'Unpin ':'Pin ')+lo.name);pn.setAttribute('aria-pressed',lo.pin?'true':'false');nm.appendChild(pn);
+      var tx=document.createElement('span');tx.className='loName';tx.textContent=lo.name;nm.appendChild(tx);
+      var sm=document.createElement('small');sm.textContent=dcSay(lo.start)+' to '+dcSay(lo.end)+', '+(lo.lo===lo.hi?lo.lo:lo.lo+'-'+lo.hi)+' min';tx.appendChild(sm);
+      var bs=document.createElement('div');bs.className='loBtns';
+      [['load','Load','Replace?'],['upd','Update','Overwrite?'],['ren',ICO.pen,'','Rename'],['del',ICO.bin,'Delete?','Delete']].forEach(function(x){
+        var armed=dcArm===lo.id+':'+x[0]&&x[2];
+        var b=btn((x[0]==='load'?'':'ghost ')+'small'+(x[3]&&!armed?' ico':''),armed?x[2]:x[1],x[0],x[3]);
+        if(x[0]==='load')b.setAttribute('data-two',!armed&&!kept?'1':'0');bs.appendChild(b);
+      });
+      d.appendChild(bs);L.appendChild(d);
+    });
+  }
+  function dcLoNew(){
+    if(S.dcSaves.length>=20){dcLoSay('Limit is 20. Delete one first.');return}
+    var nm=dcName($('dcLoName').value);
+    if(!nm){var k=S.dcSaves.length+1;nm='Loadout '+k;while(dcTaken(nm))nm='Loadout '+(++k)}
+    if(dcTaken(nm)){dcLoSay('That name is used. Pick another, or tap Update on it.');return}
+    var lo=dcNow();lo.id='d'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);lo.name=nm;
+    S.dcSaves.push(lo);S.dcCur=lo.id;$('dcLoName').value='';dcKeep();dcLoRender();
+  }
+  function dcLoad(lo){
+    var h=dcHours(lo.start,lo.end,lo.quiet);
+    S.dcStart=h.start;S.dcEnd=h.end;S.dcQuiet=h.quiet;S.dcLo=lo.lo;S.dcHi=lo.hi;S.dcVol=lo.vol;S.dcSnd=lo.same?'same':'rnd';if(!lo.same)S.dcMix=dcCopy(lo.mix);
+    S.dcCur=lo.id;dcChanged(true);cueSlotsPaint();
+  }
+  function dcRename(id,val){
+    var lo=dcById(id),nm=dcName(val);dcEdit=null;try{document.activeElement.blur()}catch(e){}
+    if(lo&&nm){if(dcTaken(nm,id))dcLoSay('That name is used.');else{lo.name=nm;dcKeep()}}
+    dcLoRender();
+  }
+  $('dcLoSave').onclick=dcLoNew;
+  $('dcLoName').onkeydown=function(e){if(e.key==='Enter')dcLoNew()};
+  $('dcLoList').addEventListener('keydown',function(e){
+    var t=e.target;if(!t.classList||!t.classList.contains('loRn'))return;
+    if(e.key==='Enter')dcRename(t.closest('.loRow').getAttribute('data-id'),t.value);else if(e.key==='Escape'){dcEdit=null;t.blur();dcLoRender()}
+  });
+  $('dcLoList').addEventListener('click',function(e){
+    var t=e.target.closest&&e.target.closest('[data-dcl]');if(!t)return;
+    var act=t.getAttribute('data-dcl'),id=t.getAttribute('data-id'),lo=dcById(id);if(!lo)return;
+    if(act==='rensave'){dcRename(id,$('dcLoList').querySelector('.loRn').value);return}
+    if(act==='rencancel'){dcEdit=null;dcLoRender();return}
+    if(act==='ren'){dcEdit=id;dcLoRender();return}
+    if(act==='pin'){lo.pin=!lo.pin;dcKeep();dcLoRender();return}
+    var k=id+':'+act;
+    if((act==='upd'||act==='del'||(act==='load'&&!dcKept()))&&dcArm!==k){dcArm=k;clearTimeout(dcArmT);dcArmT=setTimeout(function(){dcArm='';dcLoRender()},3000);dcLoRender();return}
+    dcArm='';
+    if(act==='load'){dcLoad(lo);return}
+    if(act==='upd'){var n=dcNow();for(var f in n)lo[f]=n[f];S.dcCur=id}
+    if(act==='del'){S.dcSaves=S.dcSaves.filter(function(x){return x.id!==id});if(S.dcCur===id)S.dcCur=''}
+    dcKeep();dcLoRender();
+  });
+  $('dcLoList').addEventListener('pointerdown',function(e){
+    var g=e.target.closest&&e.target.closest('.loGrip');if(!g)return;e.preventDefault();
+    var me=g.closest('.loRow'),id=me.getAttribute('data-id');me.classList.add('moving');
+    var mv=function(ev){
+      var grp=[].slice.call($('dcLoList').querySelectorAll('.loRow')).filter(function(r){return r.getAttribute('data-pin')===me.getAttribute('data-pin')}),from=grp.indexOf(me),to=from;
+      grp.forEach(function(r,i){var b=r.getBoundingClientRect(),mid=b.top+b.height/2;if(i<from&&ev.clientY<mid&&i<to)to=i;if(i>from&&ev.clientY>mid)to=i});
+      if(to===from)return;
+      var a=S.dcSaves.indexOf(dcById(id)),z=S.dcSaves.indexOf(dcById(grp[to].getAttribute('data-id')));
+      S.dcSaves.splice(z,0,S.dcSaves.splice(a,1)[0]);
+      $('dcLoList').insertBefore(me,to>from?grp[to].nextSibling:grp[to]);
+    };
+    var up=function(){document.removeEventListener('pointermove',mv);document.removeEventListener('pointerup',up);document.removeEventListener('pointercancel',up);me.classList.remove('moving');dcKeep();dcLoRender()};
+    document.addEventListener('pointermove',mv);document.addEventListener('pointerup',up);document.addEventListener('pointercancel',up);
+  });
   var dcPending=true;
   function dcSyncSoon(){dcPending=true;clearTimeout(dcT);dcT=setTimeout(dcSync,900)}
   async function dcSync(){
