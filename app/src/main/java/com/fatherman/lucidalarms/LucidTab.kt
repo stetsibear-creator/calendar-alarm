@@ -136,7 +136,7 @@ class LucidTab(val act: MainActivity) {
 
     /** Clock's own card that asks where a test is heard. */
     fun askWhere(words: String) = act.runOnUiThread {
-        Ui(act, LinearLayout(act), Theme.accent).askWhere(words, words) { bt -> js("window.lucidWhere&&window.lucidWhere('${if (bt) PageTest.BLUE else PageTest.PHONE}')") }
+        Ui(act, LinearLayout(act), Theme.accent).askWhere { bt -> js("window.lucidWhere&&window.lucidWhere('${if (bt) PageTest.BLUE else PageTest.PHONE}')") }
     }
 
     /** Clock's scroll wheel with [words], a list in JSON; the page gets the place of the picked one back. */

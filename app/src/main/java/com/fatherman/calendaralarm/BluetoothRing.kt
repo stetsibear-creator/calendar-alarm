@@ -6,6 +6,7 @@ import android.content.Intent
 import android.media.AudioAttributes
 import android.media.AudioDeviceCallback
 import android.media.AudioDeviceInfo
+import android.media.AudioFocusRequest
 import android.media.AudioFormat
 import android.media.AudioManager
 import android.media.AudioPlaybackConfiguration
@@ -177,6 +178,7 @@ class BlueBackReceiver : BroadcastReceiver() {
 /**
  * An alarm on the connected Bluetooth speaker or headphones, beside the one the phone plays: a third as loud, with a fade
  * twice as long, and other apps' media on two thirds. A press on the device ends it there, and only there.
+ * A Test plays at the full set volume instead, and pauses other apps' media until it ends.
  *
  * It has its own thread and its own player and shares nothing with [AlarmSound], so whatever fails or hangs here, the phone
  * rings on. Nothing in here may throw to the outside. It also waits for a device that is connected while the alarm rings.
@@ -229,6 +231,8 @@ class BluetoothRing(
     /** He changed the volume himself in the first seconds, so it is his from then on. */
     private var his = false
     private var gain = 0f
+    /** Held by a test, so that other apps' media is paused until it ends. */
+    private var focus: AudioFocusRequest? = null
 
     /** The players of media as last heard of, and how many of other apps play. */
     private var known = emptySet<Int>()
@@ -377,10 +381,12 @@ class BluetoothRing(
         playing = true
         output = idOf(there)
         his = false
+        if (test) pauseOthers()
         set = audio.getStreamVolume(AudioManager.STREAM_MUSIC)
         // Still as an earlier alarm left it: what was there before that one counts.
         was = MediaBack.held(app, output)?.takeIf { it.second == set }?.first ?: set
-        others = playingNow()
+        // A test has paused it: there is nothing to play beside, and its pause is no press.
+        others = if (test) 0 else playingNow()
         known = audio.activePlaybackConfigurations.filter { isMedia(it) }.map { it.hashCode() }.toSet()
         changedAt = 0L
         startedAt = SystemClock.elapsedRealtime()
@@ -394,13 +400,34 @@ class BluetoothRing(
     private fun volumes(): String {
         val max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
         return (if (others > 0) "other media " else "nothing else playing, media volume ") + "$was to $set of $max, alarm at " +
-            Math.round(BlueRules.alarm(loudness)) + "% (a third of $loudness%), player at " + Math.round(gain * 100) + "%, fade " + BlueRules.fade(fade) + " s"
+            Math.round(target()) + "%" + (if (test) "" else " (a third of $loudness%)") + ", player at " + Math.round(gain * 100) + "%, fade " + BlueRules.fade(fade) + " s"
+    }
+
+    private fun target(): Float = if (test) loudness.coerceIn(1, 100).toFloat() else BlueRules.alarm(loudness)
+
+    /** Music apps pause for this and go on by themselves when it is given back. */
+    private fun pauseOthers() {
+        try {
+            val f = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT).setAudioAttributes(mine)
+                .setOnAudioFocusChangeListener { }.build()
+            audio.requestAudioFocus(f)
+            focus = f
+        } catch (_: Throwable) {
+        }
+    }
+
+    private fun letOthers() {
+        val f = focus ?: return
+        focus = null
+        // The volume goes back first, or the music would come back loud.
+        MediaBack.now(app)
+        audio.abandonAudioFocusRequest(f)
     }
 
     /** Sets the media volume, and the player so that the alarm is a third of what is set for it, whatever that volume is. Without [touch] only the player. */
     private fun level(othersPlay: Boolean, touch: Boolean = true) {
         val max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
-        val wanted = BlueRules.alarm(loudness)
+        val wanted = target()
         val to = BlueRules.media(was, max, othersPlay, wanted)
         if (touch && !his && to != set) {
             MediaBack.hold(app, output, was, to)
@@ -486,6 +513,7 @@ class BluetoothRing(
             { drop(player) },
             { AlarmLog.add(app, why) },
             { playing = false; player = null; session = null; own.removeCallbacks(settled) },
+            { letOthers() },
             { MediaBack.soon(app) }
         )
         for (s in steps) try {
@@ -619,6 +647,7 @@ class BluetoothRing(
 
     /** [n] of other apps play now. */
     private fun hear(n: Int) {
+        if (test) return
         if (BlueRules.press(others, n) == null) {
             changedAt = 0L
             own.removeCallbacks(settled)

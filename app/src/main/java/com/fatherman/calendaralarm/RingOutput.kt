@@ -350,9 +350,6 @@ object RingTest {
         blue?.loudness(percent)
     }
 
-    /** What [percent] is where it is heard, for the words under a Test button. */
-    fun heardAt(percent: Int, onBluetooth: Boolean): Int = if (onBluetooth) Math.round(BlueRules.alarm(percent)) else percent
-
     val position: Int get() = blue?.position ?: sound?.position() ?: 0
     val length: Int get() = blue?.length ?: sound?.length() ?: 0
     fun seek(ms: Int) {

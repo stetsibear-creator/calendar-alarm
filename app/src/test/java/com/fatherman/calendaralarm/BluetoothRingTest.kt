@@ -403,13 +403,14 @@ class BluetoothRingTest {
         RingTest.volume(30)
         blue()
         assertTrue("follows the bar", shadowOf(p).leftVolume < full)
-        assertEquals(10, RingTest.heardAt(30, true))
-        assertEquals(30, RingTest.heardAt(30, false))
+        val audio = shadowOf(app.getSystemService(android.media.AudioManager::class.java))
+        assertNotNull("other media is paused", audio.lastAudioFocusRequest)
         // The device goes: the button is itself again.
         connect(false)
         pass(1_000)
         assertEquals(null, RingTest.what)
         assertEquals(1, told)
+        assertNotNull("and given back", audio.lastAbandonedAudioFocusRequest)
         // A real alarm ends one that is running.
         connect(true)
         RingTest.start(app, Ring(sound = "sunrise_bells"), RingTest.ALL, onBluetooth = true) {}

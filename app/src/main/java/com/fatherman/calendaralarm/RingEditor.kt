@@ -14,25 +14,24 @@ import android.widget.TextView
  */
 internal fun Ui.testRow(name: String, ring: () -> Ring, mine: () -> Boolean, start: (Boolean) -> Unit): () -> Unit {
     val b = countingButton(name, { if (mine()) Counting.countdown(RingTest.left) else null }, {
-        val at = ring().loudness
-        askWhere("Volume: $at%", "Volume: ${RingTest.heardAt(at, true)}%") { start(it) }
+        askWhere { start(it) }
     }, { RingTest.stop() })
     if (mine()) Testing.mark(b)
     val t = label2("", 12f, Theme.dim)
     t.gravity = Gravity.CENTER
     box.addView(t, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = dp(2) })
-    val show = { t.text = "Volume: ${RingTest.heardAt(ring().loudness, mine() && RingTest.bluetooth)}%" }
+    val show = { t.text = "Volume: ${ring().loudness}%" }
     show()
     return show
 }
 
 /** Where a test is heard, on a small card from below. Without a Bluetooth device there is nothing to ask. */
-fun Ui.askWhere(phone: String, blue: String, onPick: (Boolean) -> Unit) {
+fun Ui.askWhere(onPick: (Boolean) -> Unit) {
     if (!BluetoothRing.connected(act)) return onPick(false)
     sheet("Test", tests = false) { d, _ ->
         val row = hrow(8)
         row.gravity = Gravity.TOP
-        for ((bt, words, at) in listOf(Triple(false, "Play on phone", phone), Triple(true, "Play on Bluetooth", blue))) {
+        for ((bt, words) in listOf(false to "Play on phone", true to "Play on Bluetooth")) {
             val half = vcolumn(row)
             if (bt) (half.layoutParams as LinearLayout.LayoutParams).marginStart = dp(8)
             val b = plainButton(words, false)
@@ -44,7 +43,6 @@ fun Ui.askWhere(phone: String, blue: String, onPick: (Boolean) -> Unit) {
                 onPick(bt)
             }
             half.addView(b, LinearLayout.LayoutParams(-1, dp(52)))
-            half.addView(label2(at, 12f, Theme.dim).also { it.gravity = Gravity.CENTER }, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = dp(2) })
         }
     }
 }
@@ -543,7 +541,7 @@ fun Ui.soundCells(
 
 /** The small play button of a sound: as the Test button above it, at the volume that stands there. [second] is step two. */
 internal fun Ui.playRow(r: Ring, chime: Boolean, second: Boolean, redraw: () -> Unit) =
-    askWhere("Volume: ${r.loudness}%", "Volume: ${RingTest.heardAt(r.loudness, true)}%") { bt ->
+    askWhere { bt ->
         testingTwo = if (second) r else null
         RingTest.start(act, r, RingTest.SOUND, chime, bt, redraw)
         redraw()

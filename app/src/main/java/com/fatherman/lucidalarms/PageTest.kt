@@ -62,14 +62,21 @@ object PageTest {
         val mp = prepared(c, path, if (phone) AudioAttributes.USAGE_ALARM else AudioAttributes.USAGE_MEDIA)
         volume(v)
         // A reality check beside music: that pauses for it and its volume stays, see DayCueService.
-        val music = day && !phone && audio(c).isMusicActive
+        val playing = audio(c).isMusicActive
+        val blue = out == BLUE
+        val music = day && !phone && !blue && playing
         var lead = 0L
         if (phone) {
             only(c, mp, out)
             alarmUp(c)
+        } else if (blue) {
+            // As loud as on the phone, with other media paused until it ends.
+            pauseOthers(c)
+            media = true
+            MediaVol.max(c)
+            lead = maxOf(MediaVol.btLead(c).toLong(), if (playing) 1000L else 0L)
         } else if (music) {
-            focus = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT).setAudioAttributes(attrs(AudioAttributes.USAGE_MEDIA))
-                .setOnAudioFocusChangeListener { }.build().also { audio(c).requestAudioFocus(it) }
+            pauseOthers(c)
             lead = 1000L
         } else {
             media = true
@@ -84,9 +91,16 @@ object PageTest {
     fun alarm(c: Context, path: String, out: String) {
         val mp = prepared(c, path, AudioAttributes.USAGE_ALARM)
         only(c, mp, out)
+        if (out == BLUE) pauseOthers(c)
         alarmUp(c)
         SleepRecService.quiet(mp.duration + 3000L)
         mp.start()
+    }
+
+    /** Music apps pause for this and go on by themselves when [back] gives it up. */
+    private fun pauseOthers(c: Context) {
+        focus = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT).setAudioAttributes(attrs(AudioAttributes.USAGE_MEDIA))
+            .setOnAudioFocusChangeListener { }.build().also { audio(c).requestAudioFocus(it) }
     }
 
     /** The strength is squared, as at night. */
