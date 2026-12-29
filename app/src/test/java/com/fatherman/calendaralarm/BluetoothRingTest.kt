@@ -151,6 +151,13 @@ class BluetoothRingTest {
         assertEquals("play pause", BlueRules.name("KEYCODE_MEDIA_PLAY_PAUSE"))
     }
 
+    @Test fun theSilenceOfTheSleepPageIsNotMusic() {
+        assertEquals("not allowed to ask", 1, BlueRules.others(1, null, true))
+        assertEquals("only the page", 0, BlueRules.others(1, 0, true))
+        assertEquals("page and music", 1, BlueRules.others(2, 1, true))
+        assertEquals("a game without a session", 1, BlueRules.others(1, 0, false))
+    }
+
     @Test fun hisOwnVolumeIsLeftAlone() {
         assertEquals(15, BlueRules.back(15, 10, 10))
         assertNull(BlueRules.back(15, 10, 11))
@@ -191,6 +198,7 @@ class BluetoothRingTest {
         assertNull("other apps go on", shadowOf(audio).lastAudioFocusRequest)
         assertEquals(0.1f, shadowOf(phone).leftVolume, 0.01f)
         val most = 10.0.pow((BlueRules.decibels(30f, max) { BlueRules.guess(it, max) } - BlueRules.guess(8, max)) / 20.0).toFloat()
+        java.io.File("build/shots").mkdirs(); java.io.File("build/shots/blue.txt").writeText("most $most got ${shadowOf(device).leftVolume}\n" + log().joinToString("\n") + "\n" + (0..max).map { try { audio.getStreamVolumeDb(AudioManager.STREAM_MUSIC, it, 8) } catch (t: Throwable) { t.toString() } })
         assertEquals(0.1f * most, shadowOf(device).leftVolume, 0.01f)
         pass(61_000)
         assertEquals("the phone is all the way up", 1f, shadowOf(phone).leftVolume, 0f)
@@ -230,7 +238,9 @@ class BluetoothRingTest {
         send(AlarmService.ACTION_SNOOZE, a)
         pass(1_000)
         assertEquals(0, sounding().size)
-        send(AlarmService.ACTION_RING, AlarmStore(app).load().first { it.id == a.id })
+        val later = AlarmStore(app).load().first { it.id == a.id }
+        AlarmStore(app).save(listOf(later.copy(fireAt = System.currentTimeMillis())))
+        send(AlarmService.ACTION_RING, later)
         blue()
         assertEquals(2, sounding().size)
     }

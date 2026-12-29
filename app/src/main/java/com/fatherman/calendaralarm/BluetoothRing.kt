@@ -12,6 +12,7 @@ import android.media.AudioPlaybackConfiguration
 import android.media.AudioTrack
 import android.media.MediaPlayer
 import android.media.session.MediaSession
+import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
 import android.os.Build
 import android.os.Handler
@@ -73,6 +74,17 @@ object BlueRules {
     /** Some devices answer a new volume with the nearest one they have themselves. That is not a press. */
     fun echoed(set: Int, now: Int, max: Int, sinceSet: Long): Boolean =
         !counts(sinceSet) && now > 0 && abs(now - set) <= maxOf(1, max / 15)
+
+    /**
+     * How many of other apps play media. [players] are all that Android names, without saying whose they are; [sessions] are
+     * the apps that say they play, null when this app may not ask. During a [night] the Sleep page plays silence all the
+     * time, which is one of [players], so then only what the apps say counts.
+     */
+    fun others(players: Int, sessions: Int?, night: Boolean): Int = when {
+        sessions == null -> players
+        night -> sessions
+        else -> maxOf(players, sessions)
+    }
 
     /** What happened to other apps' media, by how many of them played [before] and play [after]; null for nothing. */
     fun press(before: Int, after: Int): String? = when {
@@ -218,8 +230,8 @@ class BluetoothRing(
     private var his = false
     private var gain = 0f
 
-    /** How many players of other apps play: as last heard, and as last counted. */
-    private var heard = 0
+    /** The players of media as last heard of, and how many of other apps play. */
+    private var known = emptySet<Int>()
     private var others = 0
     private var changedAt = 0L
 
@@ -339,6 +351,7 @@ class BluetoothRing(
             if (!call && (there == null || idOf(there) != output)) return gone()
             apply()
             if (!call) watchVolume()
+            if (player != null) hear(playingNow())
             return
         }
         if (fails >= 3 || (there == null && test)) {
@@ -367,8 +380,8 @@ class BluetoothRing(
         set = audio.getStreamVolume(AudioManager.STREAM_MUSIC)
         // Still as an earlier alarm left it: what was there before that one counts.
         was = MediaBack.held(app, output)?.takeIf { it.second == set }?.first ?: set
-        others = count(audio.activePlaybackConfigurations)
-        heard = others
+        others = playingNow()
+        known = audio.activePlaybackConfigurations.filter { isMedia(it) }.map { it.hashCode() }.toSet()
         changedAt = 0L
         startedAt = SystemClock.elapsedRealtime()
         fadeFrom = startedAt
@@ -590,33 +603,41 @@ class BluetoothRing(
     private val playback = object : AudioManager.AudioPlaybackCallback() {
         override fun onPlaybackConfigChanged(configs: MutableList<AudioPlaybackConfiguration>) = safely {
             if (player != null) {
-                val n = count(configs)
-                // Whoever began to play last gets the next press, so this app has to begin once more.
-                if (n > heard) claim()
-                heard = n
-                if (BlueRules.press(others, n) == null) {
-                    changedAt = 0L
-                    own.removeCallbacks(settled)
-                } else {
-                    // At once, or music that begins would be louder than he had it.
-                    if (n > 0) level(true)
-                    if (changedAt == 0L) changedAt = SystemClock.elapsedRealtime()
-                    own.removeCallbacks(settled)
-                    own.postDelayed(settled, SETTLE)
-                }
+                // Whoever began to play last gets the next press, so this app has to begin once more. A song that takes over
+                // from another can be a new player without there being more of them.
+                val ids = configs.filter { isMedia(it) }.map { it.hashCode() }.toSet()
+                if (!known.containsAll(ids)) claim()
+                known = ids
+                hear(playingNow())
             }
+        }
+    }
+
+    private fun playingNow() = BlueRules.others(
+        audio.activePlaybackConfigurations.count { isMedia(it) }, sessions(app), com.fatherman.lucidalarms.NightService.running
+    )
+
+    /** [n] of other apps play now. */
+    private fun hear(n: Int) {
+        if (BlueRules.press(others, n) == null) {
+            changedAt = 0L
+            own.removeCallbacks(settled)
+        } else if (changedAt == 0L) {
+            changedAt = SystemClock.elapsedRealtime()
+            // At once, or music that begins would be louder than he had it.
+            if (n > 0) level(true)
+            own.postDelayed(settled, SETTLE)
         }
     }
 
     /** From one song to the next there can be a moment of nothing; only what lasts was a press. */
     private val settled = Runnable {
         if (!over && player != null) safely {
-            val n = count(audio.activePlaybackConfigurations)
+            val n = playingNow()
             val what = BlueRules.press(others, n)
             val at = changedAt
             changedAt = 0L
             others = n
-            heard = n
             if (what != null && (onCall() || !press("$what, other media", at))) level(n > 0)
         }
     }
@@ -651,9 +672,23 @@ class BluetoothRing(
             AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
         }
 
-        private fun count(all: List<AudioPlaybackConfiguration>): Int = all.map { it.audioAttributes }.count {
+        private fun isMedia(p: AudioPlaybackConfiguration): Boolean = p.audioAttributes.let {
             (it.usage == AudioAttributes.USAGE_MEDIA || it.usage == AudioAttributes.USAGE_UNKNOWN) && it.contentType != AudioAttributes.CONTENT_TYPE_SONIFICATION
         }
+
+        /** How many other apps say they play. Null without the notification access that Sleep sounds asks for. */
+        private fun sessions(ctx: Context): Int? = try {
+            ctx.getSystemService(MediaSessionManager::class.java).getActiveSessions(com.fatherman.lucidalarms.NotifListener.comp(ctx))
+                .count { it.packageName != ctx.packageName && (it.playbackState?.state ?: PlaybackState.STATE_NONE) in going }
+        } catch (_: Throwable) {
+            null
+        }
+
+        /** Also between two songs. */
+        private val going = setOf(
+            PlaybackState.STATE_PLAYING, PlaybackState.STATE_BUFFERING, PlaybackState.STATE_FAST_FORWARDING, PlaybackState.STATE_REWINDING,
+            PlaybackState.STATE_SKIPPING_TO_NEXT, PlaybackState.STATE_SKIPPING_TO_PREVIOUS, PlaybackState.STATE_SKIPPING_TO_QUEUE_ITEM
+        )
 
         /** An alarm is on the device now, so its media volume is not put back yet. */
         @Volatile internal var playing = false
