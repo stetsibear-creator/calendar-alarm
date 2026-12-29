@@ -46,6 +46,11 @@ class WheelView(
     var onAround: ((Int) -> Unit)? = null
     private var turns = Math.floorDiv(initial, count)
 
+    /** A number marked as the best one: in [markColor], with [markWord] small to its left. Only the wheel shows it. */
+    var mark: Int? = null
+    var markWord = ""
+    var markColor = 0
+
     /** When the passing highlight began; 0 while there is none. */
     private var lit = 0L
 
@@ -124,7 +129,7 @@ class WheelView(
             paint.textSize = (22f + 14f * near) * density
             paint.typeface = Fonts.light
             paint.fontFeatureSettings = Fonts.figures
-            paint.color = when (label(i)) {
+            paint.color = if (i == mark) markColor else when (label(i)) {
                 "AM" -> Theme.amColor(Theme.surface)
                 "PM" -> Theme.pmColor(Theme.surface)
                 else -> textColor
@@ -135,6 +140,13 @@ class WheelView(
             paint.alpha = (255 * (1f - 0.42f * away).coerceIn(0.08f, 1f)).toInt()
             val y = middle + (row - position) * rowHeight
             canvas.drawText(label(i), width / 2f, y - (paint.ascent() + paint.descent()) / 2, paint)
+            if (i == mark) {
+                val half = paint.measureText(label(i)) / 2
+                paint.textSize = 14f * density
+                paint.textAlign = Paint.Align.RIGHT
+                canvas.drawText(markWord, width / 2f - half - 14 * density, y - (paint.ascent() + paint.descent()) / 2, paint)
+                paint.textAlign = Paint.Align.CENTER
+            }
         }
     }
 

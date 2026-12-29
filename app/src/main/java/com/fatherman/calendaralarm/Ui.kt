@@ -361,16 +361,24 @@ class Ui(val act: Activity, val box: LinearLayout, val back: Int = Theme.bg) {
         }
     }
 
-    fun askNumber(title: String, current: Int, min: Int, max: Int, presets: List<Int> = emptyList(), show: (Int) -> String = { it.toString() }, ok: String = "Save", onOk: (Int) -> Unit) {
+    fun askNumber(
+        title: String, current: Int, min: Int, max: Int, presets: List<Int> = emptyList(), show: (Int) -> String = { it.toString() }, ok: String = "Save",
+        best: Int? = null, bestWord: String = "Best", onOk: (Int) -> Unit
+    ) {
         var v = current.coerceIn(min, max)
         sheet(title) { d, redraw ->
             fun set(n: Int) {
                 v = n.coerceIn(min, max)
                 redraw()
             }
-            wheel(columns(), max - min + 1, v - min, false, title, { show(it + min) }, {
+            val w = wheel(columns(), max - min + 1, v - min, false, title, { show(it + min) }, {
                 typeNumber(title, v) { set(it) }
             }) { v = it + min }
+            if (best != null) {
+                w.mark = best - min
+                w.markWord = bestWord
+                w.markColor = Theme.fit(Theme.good, back)
+            }
             if (presets.isNotEmpty()) chips(presets.map { it to show(it) }, v) { set(it) }
             buttonsUnder(d, ok) { onOk(v) }
         }
