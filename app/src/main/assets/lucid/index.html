@@ -6223,6 +6223,9 @@ main>p,main>h1{color:var(--textB)}
   $('secRem').addEventListener('toggle',function(){try{localStorage.setItem('deild_sec_secRem',$('secRem').open?'1':'0')}catch(e){}});
   remPaint();
   // every toggle closed: a few seconds after he left this tab or the app, and when the page starts. Not during a night, and not over a note he is writing.
+  // Clock's settings can give the reality check generator a name of his own
+  window.lucidNames=function(){var N=window.LucidNative;if(N&&N.checkName)document.getElementById('daySum').textContent=N.checkName()};
+  window.lucidNames();
   window.lucidFold=function(){
     if(active)return;
     var o=document.querySelectorAll('details[open]');

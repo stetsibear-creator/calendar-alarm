@@ -94,9 +94,9 @@ class SettingsScreen(private val app: MainActivity) {
         if (Backup.canUndo(app)) twice(button("Undo restore") {}, "Undo it?") { Backup.undoRestore(app) }
     }
 
-    /** Show, hide and rename the two fixed entries. One that is on cannot be hidden. */
+    /** Show, hide and rename the fixed entries. One that is on cannot be hidden. */
     private fun topEntries(ui: Ui) = ui.fold(
-        "Top of the alarm list", "Top of the alarm list", prefs.tonightName + ", " + prefs.reminderName, app.open, app::render
+        "Top of the alarm list", "Top of the alarm list", prefs.tonightName + ", " + prefs.checkName + ", " + prefs.reminderName, app.open, app::render
     ) {
         fun entry(key: String, name: String, shown: Boolean, on: Boolean, why: String, show: (Boolean) -> Unit, rename: (String) -> Unit) =
             subfold("top:$key", name, app.open, app::render) {
@@ -117,6 +117,13 @@ class SettingsScreen(private val app: MainActivity) {
             AlarmEngine.all(app).any { it.source == Alarm.SOURCE_PLAN && it.enabled },
             "Turn off the switch on its wake-up group on the Alarms tab first.", { prefs.showTonight = it }
         ) { prefs.tonightName = it }
+        entry(
+            "checks", prefs.checkName, prefs.showChecks, com.fatherman.lucidalarms.DayCue.days(app).isNotEmpty(),
+            "Delete its folder on the Alarms tab first.", { prefs.showChecks = it }
+        ) {
+            prefs.checkName = it
+            app.checkRenamed()
+        }
         entry(
             "reminder", prefs.reminderName, prefs.showReminder, prefs.tomorrowAt >= 0,
             "Turn off its switch on the Alarms tab first.", { prefs.showReminder = it }

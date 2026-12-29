@@ -22,7 +22,7 @@ class AlarmsScreen(private val app: MainActivity) {
         // Three clusters: what is always on top, what is pinned, and the rest.
         cluster(ui, 12, NEAR) {
             if (prefs.showTonight) generator(this, prefs.tonightName, R.drawable.ic_moon_full, false) { app.show(MainActivity.TONIGHT) }
-            generator(this, CHECK_GENERATOR, R.drawable.ic_eye_full, true) { app.dayChecks() }
+            if (prefs.showChecks) generator(this, prefs.checkName, R.drawable.ic_eye_full, true) { app.dayChecks() }
             if (prefs.showReminder) tomorrow(this, waiting)
         }
         // What the generators made is always pinned, above what he pinned himself.
@@ -465,7 +465,7 @@ class AlarmsScreen(private val app: MainActivity) {
         title.maxLines = 1
         // Both names in one size, the one that the longer of them fits in.
         val room = act.resources.displayMetrics.widthPixels - dp(154)
-        val need = listOf(prefs.tonightName, CHECK_GENERATOR).maxOf { title.paint.measureText(it) }
+        val need = listOf(prefs.tonightName, prefs.checkName).maxOf { title.paint.measureText(it) }
         if (need > room) title.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, title.textSize * room / need * 0.98f)
         title.ellipsize = android.text.TextUtils.TruncateAt.END
         title.gravity = android.view.Gravity.CENTER

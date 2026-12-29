@@ -875,8 +875,13 @@ class MainActivity : Activity() {
         half("Wake-up alarms", left.alarms, prefs.skipMorning == Planner.comingMorning(now), prefs.tonightName) {
             if (tab == TONIGHT) scroll.smoothScrollTo(0, 0) else show(TONIGHT)
         }
-        half("Reality checks", left.checks, prefs.skipChecks == com.fatherman.lucidalarms.DayCue.coming(now), CHECK_GENERATOR) { dayChecks() }
+        half("Reality checks", left.checks, prefs.skipChecks == com.fatherman.lucidalarms.DayCue.coming(now), prefs.checkName) { dayChecks() }
         Fonts.dress(ask)
+    }
+
+    /** The Sleep tab's generator goes by the same name as its card. */
+    fun checkRenamed() {
+        lucidTab?.names()
     }
 
     /** The Sleep tab, at its reality check generator. */

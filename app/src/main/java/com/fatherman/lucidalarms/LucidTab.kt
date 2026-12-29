@@ -196,6 +196,10 @@ class LucidTab(val act: MainActivity) {
     /** Room at the end of the page for the card that lies over it, in the page's own pixels. */
     fun room(height: Int) = js("document.body.style.paddingBottom='${height}px'")
 
+    fun names() {
+        if (pageReady) js("window.lucidNames&&window.lucidNames()")
+    }
+
     /** Opens the reality check generator and brings it into view. */
     fun openDay() {
         if (pageReady) js("window.lucidOpenDay&&window.lucidOpenDay()") else wantDay = true

@@ -374,7 +374,7 @@ class Prefs(context: Context) {
         get() = sp.getInt("nagMinutes", 30)
         set(v) { sp.edit().putInt("nagMinutes", v).apply() }
 
-    /** His names for the two fixed entries at the top of the alarm list. */
+    /** His names for the fixed entries at the top of the alarm list. */
     var reminderName: String
         get() = (sp.getString("reminderName", "") ?: "").ifEmpty { "Set alarm reminder" }
         set(v) { sp.edit().putString("reminderName", v).apply() }
@@ -383,6 +383,14 @@ class Prefs(context: Context) {
     var tonightName: String
         get() = (sp.getString("tonightName", "") ?: "").let { if (it == "Tonight" && !sp.getBoolean("tonightNamed", false)) "" else it }.ifEmpty { GENERATOR }
         set(v) { sp.edit().putString("tonightName", if (v == GENERATOR) "" else v).putBoolean("tonightNamed", true).apply() }
+
+    var checkName: String
+        get() = (sp.getString("checkName", "") ?: "").ifEmpty { CHECK_GENERATOR }
+        set(v) { sp.edit().putString("checkName", if (v == CHECK_GENERATOR) "" else v).apply() }
+
+    var showChecks: Boolean
+        get() = sp.getBoolean("showChecks", true)
+        set(v) { sp.edit().putBoolean("showChecks", v).apply() }
 
     var showReminder: Boolean
         get() = sp.getBoolean("showReminder", true)

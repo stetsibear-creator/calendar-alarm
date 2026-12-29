@@ -2084,6 +2084,23 @@ class ScreenShots {
         }
     }
 
+    /** The reality check generator can be hidden and renamed like the other two fixed entries. */
+    @Test
+    @Config(sdk = [34], qualifiers = "w384dp-h832dp-xhdpi")
+    fun checkGeneratorInTopSettings() {
+        val app = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        app.problems = emptyList()
+        app.open.addAll(listOf("Top of the alarm list", "top:checks"))
+        app.show(MainActivity.SETTINGS)
+        save(app.window.decorView, "top_checks", 2400)
+        app.prefs.checkName = "Day cues"
+        app.show(MainActivity.ALARMS)
+        org.junit.Assert.assertNotNull(find(app.window.decorView) { it.text.toString() == "Day cues" })
+        app.prefs.showChecks = false
+        app.show(MainActivity.ALARMS)
+        org.junit.Assert.assertNull(find(app.window.decorView) { it.text.toString() == "Day cues" })
+    }
+
     /** Default settings only count once saved, and say so. */
     @Test
     fun defaultsAreSavedOnPurpose() {

@@ -26,6 +26,10 @@ import java.io.FileOutputStream
 class NativeBridge(private val tab: LucidTab) {
     private val act: Activity = tab.act
 
+    /** His name for the reality check generator. */
+    @JavascriptInterface
+    fun checkName(): String = com.fatherman.calendaralarm.Prefs(act).checkName
+
     /** Whether he has Clock write the hour 12 as 00. */
     @JavascriptInterface
     fun zeroHour(): Boolean = com.fatherman.calendaralarm.Hours.zero
