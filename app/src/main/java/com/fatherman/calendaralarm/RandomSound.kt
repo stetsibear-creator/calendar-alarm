@@ -54,7 +54,9 @@ object RandomSound {
         if (!on(key)) return key
         return try {
             val prefs = Prefs(ctx)
-            val list = entries(SoundShare.own(prefs, key)).map { it.key to it.share }
+            val mine = SoundShare.own(prefs, key)
+            if (!on(mine)) return mine
+            val list = entries(mine).map { it.key to it.share }
             if (list.any { it.second > 0 }) return weighted(list.filter { there(ctx, it.first) })
             val played = try {
                 JSONObject(prefs.randomLast)

@@ -84,7 +84,7 @@ class RandomSoundTest {
         assertEquals(100, SoundShare.without(mix(30 to true, 30 to true, 40 to false), "s2").all().sum())
         assertEquals(listOf(100), SoundShare.without(mix(30 to true, 70 to false), "s1").all())
         assertEquals(100, SoundShare.with(mix(50 to true, 50 to true), "new")!!.all().sum())
-        assertEquals(listOf(50, 25, 25), SoundShare.with(mix(50 to true, 50 to false), "new")!!.all().let { listOf(it[0], it.sum() - it[0] - it[2], 100 - it[0] - it[1]) })
+        assertEquals(listOf(50, 17, 33), SoundShare.with(mix(50 to true, 50 to false), "new")!!.all())
         assertEquals(null, SoundShare.with(mix(*Array(8) { 12 to false }), "new"))
     }
 
