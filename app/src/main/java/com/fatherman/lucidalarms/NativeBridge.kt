@@ -234,7 +234,7 @@ class NativeBridge(private val tab: LucidTab) {
         val f = Store.fileOf(act, id)
         if (busy()) return "busy"
         if (!f.exists()) return "nofile"
-        test { if (!busy()) PageTest.cue(act, f.absolutePath, v, kind == "day", out) }
+        test { if (!busy() && LucidTab.visible) PageTest.cue(act, f.absolutePath, v, kind == "day", out) }
         return "ok"
     }
 
@@ -276,7 +276,7 @@ class NativeBridge(private val tab: LucidTab) {
         val f = Store.fileOf(act, id)
         if (busy()) return "busy"
         if (!f.exists()) return "nofile"
-        test { if (!busy()) PageTest.alarm(act, f.absolutePath, out) }
+        test { if (!busy() && LucidTab.visible) PageTest.alarm(act, f.absolutePath, out) }
         return "ok"
     }
 

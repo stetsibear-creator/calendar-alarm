@@ -631,7 +631,7 @@ main>p,main>h1{color:var(--textB)}
       <div class="cueSnd" id="cueSnds">
         <div id="cueMix" class="cueMix"></div>
         <details class="sec cAll" id="qT_all"><summary id="qS_all">Sounds</summary><div class="secin"><b class="cGrp" id="qS_cue">Dream cue noises</b><div class="cList" id="qL_cue"></div><b class="cGrp" id="qS_rc">Reality check noises</b><div class="cList" id="qL_rc"></div><b class="cGrp" id="qS_note">Notification noises</b><div class="cList" id="qL_note"></div></div></details>
-        <details class="src nts"><summary>Instructions</summary><p class="note">Tick 1 to 8 sounds; with several, each gets its share. The same list is in Daytime reality checks and in a loadout's notifications. Dream cues under 4 s are best (limit 7 s). Reality check noises never play as practice cues.</p></details>
+        <details class="src nts"><summary>Instructions</summary><p class="note">Tick 1 to 8 sounds; with several, each gets its share. The same list is in the Reality check generator and in a loadout's notifications. Dream cues under 4 s are best (limit 7 s). Reality check noises never play as practice cues.</p></details>
         <div class="row" style="gap:8px;flex-wrap:wrap"><button class="ghost small" id="ownCueAdd">Add my own sound</button><input id="ownCueFile" type="file" accept="audio/*,video/*" style="display:none"></div>
         <p class="note" id="ownCueNote" style="margin:0"></p>
       </div>
@@ -2002,6 +2002,7 @@ main>p,main>h1{color:var(--textB)}
   });
   // the volume follows the bars while it plays, and what the phone ended is ended here too
   setInterval(function(){
+    if(!previewing&&!TS&&(active||document.hidden))return;
     tlPaint();tsPaint();if(!previewing||!PV||!PV.vol)return;
     var o=pvSet(previewKind);if(!o||!pvEl()){pvStop();return}
     if(o.vol!==PV.vol)retunePreview();

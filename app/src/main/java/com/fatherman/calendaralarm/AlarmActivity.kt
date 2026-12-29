@@ -743,9 +743,9 @@ class AlarmActivity : Activity() {
             countdown.run()
         }
         if (sample == null) stepCount(ui)
-        val open = AlarmEngine.open(this)
-        // With everything set in the meantime there is nothing left to choose.
-        val choosing = asksTomorrow && !locked && open.any
+        // With everything set in the meantime there is nothing left to choose. No other alarm looks at any of it.
+        val open = if (asksTomorrow && !locked) AlarmEngine.open(this) else AlarmEngine.Open(false, false)
+        val choosing = open.any
         // Nothing turns it off until the notes are marked as read.
         val unread = stage == Stage.MAIN && unread(list)
         val again = list.map { Ring.of(it, usual).again }.filter { it > 0 }.minOrNull()

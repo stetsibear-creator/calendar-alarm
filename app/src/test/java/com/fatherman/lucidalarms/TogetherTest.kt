@@ -245,6 +245,15 @@ class TogetherTest {
         AlarmEngine.noChecksTomorrow(c, false)
         assertTrue(DayCue.state(c).getBoolean("set"))
         assertEquals(0, nags())
+        // Every one of them off by its own switch is the same as none set.
+        val d = DayCue.days(c).first { it.day == DayCue.coming() }
+        for (k in d.list) DayCue.setCheck(c, d.day, k.at, false)
+        assertTrue(AlarmEngine.open(c).checks)
+        AlarmEngine.askStill(c)
+        assertEquals(1, nags())
+        DayCue.setCheck(c, d.day, d.list.last().at, true)
+        AlarmEngine.answeredTomorrow(c)
+        assertEquals(0, nags())
         // Only the reality checks: it asks for the alarms.
         AlarmEngine.alarmTomorrowAfterAll(c)
         assertEquals(1, nags())

@@ -311,7 +311,13 @@ object AlarmEngine {
     }
 
     fun open(ctx: Context, list: List<Alarm> = all(ctx), now: Long = System.currentTimeMillis()) =
-        Open(!covered(ctx, list, now), !DayCue.handled(ctx, now))
+        Open(!covered(ctx, list, now), try {
+            !DayCue.handled(ctx, now)
+        } catch (t: Throwable) {
+            // Then it asks about the alarms alone, as it always did.
+            AlarmLog.add(ctx, "Reality checks not read: " + t.javaClass.simpleName)
+            false
+        })
 
     /** Alarms and reality checks are both set for the coming day, or marked as none. Only then does the reminder stop. */
     fun handled(ctx: Context, list: List<Alarm>, now: Long): Boolean = !open(ctx, list, now).any

@@ -146,7 +146,10 @@ class LucidTab(val act: MainActivity) {
     fun versionChanged() = js("window.permRepaint&&window.permRepaint()")
 
     /** Tests started by hand end when he leaves the tab or the app; a night goes on. */
-    fun quiet() = js("window.lucidQuiet&&window.lucidQuiet()")
+    fun quiet() {
+        PageTest.stop()
+        js("window.lucidQuiet&&window.lucidQuiet()")
+    }
 
     /** The cue training picture takes the whole screen, sideways. */
     fun stage(on: Boolean) = act.lucidStage(on)

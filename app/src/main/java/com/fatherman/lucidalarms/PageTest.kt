@@ -108,7 +108,8 @@ object PageTest {
         val p = player
         player = null
         try { p?.release() } catch (e: Exception) { }
-        back()
+        // A real alarm calls this first: nothing here may keep it from ringing.
+        try { back() } catch (e: Exception) { app?.let { NightService.err(it, "testBack", e) } }
     }
 
     private fun alarmUp(c: Context) {

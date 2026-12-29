@@ -259,6 +259,8 @@ class AlarmsScreen(private val app: MainActivity) {
         val now = System.currentTimeMillis()
         val title = "Reality checks " + DayCue.name(d.day)
         val ahead = d.ahead(now)
+        // The last one can pass between reading and drawing.
+        if (ahead.isEmpty()) return
         val next = if (d.paused) null else ahead.firstOrNull { it.on }?.at
         group(ui, true, "day:" + d.day, title, if (next == null) "Off" else "Next at " + time.format(Date(next)), ahead.size, if (d.paused) 0 else ahead.count { it.on }, next, null, false, { r ->
             if (!app.picking) r.addView(bareSwitch(!d.paused, "$title on or off") {
@@ -283,6 +285,8 @@ class AlarmsScreen(private val app: MainActivity) {
                 card.addView(label2(at, 24f, if (k.on && !d.paused) Theme.text else Theme.dim), LinearLayout.LayoutParams(0, -2, 1f))
                 card.addView(bareSwitch(k.on, "Reality check at $at on or off") {
                     DayCue.setCheck(c, d.day, k.at, it)
+                    // With the last one off nothing is set for that day any more.
+                    if (it) AlarmEngine.answeredTomorrow(app) else reopened(DayCue.window(d.day, d.cfg).first)
                     app.render()
                 })
             }
