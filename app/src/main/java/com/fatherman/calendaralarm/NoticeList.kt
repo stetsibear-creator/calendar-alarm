@@ -262,7 +262,6 @@ fun Ui.noticeList(picked: String, open: MutableSet<String>, ringOf: (String) -> 
     fun name(key: String) = Sounds.label(app, prefs, key)
     fun most() = android.widget.Toast.makeText(app, "${SoundShare.MOST} sounds at once is the most", android.widget.Toast.LENGTH_SHORT).show()
 
-    if (RingTest.what == RingTest.SOUND) seekBar()
     innerCard {
         note("Ticked (${ticked.size} of ${SoundShare.MOST})")
         for ((i, x) in ticked.withIndex()) {
