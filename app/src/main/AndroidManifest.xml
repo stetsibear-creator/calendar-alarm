@@ -10698,6 +10698,16 @@
             </intent-filter>
         </receiver>
 
+        <!-- Puts the media volume of a Bluetooth device back that was gone when an alarm ended. -->
+        <receiver
+            android:name=".BlueBackReceiver"
+            android:directBootAware="true"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.bluetooth.a2dp.profile.action.CONNECTION_STATE_CHANGED" />
+            </intent-filter>
+        </receiver>
+
         <receiver
             android:name=".TimerNoticeReceiver"
             android:directBootAware="true"
