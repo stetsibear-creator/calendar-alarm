@@ -161,7 +161,7 @@ class ScreenShots {
         sheet.dismiss()
     }
 
-    /** The titles of Tonight, the reminder and the wake-up group are centered on one line; the check box says "Away from home". */
+    /** The titles of Tonight, the reminder and the wake-up group start at one point at the left; the check box says "Away from home". */
     @Test
     @Config(sdk = [34], qualifiers = "w384dp-h832dp-xhdpi")
     fun titlesOnOneLine() {
@@ -175,9 +175,9 @@ class ScreenShots {
         app.open.add("n1")
         app.show(MainActivity.ALARMS)
         save(app.window.decorView, "tl_titles", 1664)
-        fun middle(words: String): Float {
-            val t = find(app.window.decorView) { it.text.toString() == words }!!
-            var x = t.width / 2f + t.translationX
+        fun left(words: String): Float {
+            val t = find(app.window.decorView) { it.text.toString() == words } as android.widget.TextView
+            var x = t.totalPaddingLeft + t.layout.getLineLeft(0) + t.translationX
             var v: View = t
             while (v !is android.widget.ScrollView) {
                 x += v.left
@@ -186,14 +186,12 @@ class ScreenShots {
             return x
         }
         val group = find(app.window.decorView) { Regex("[A-Z][a-z]{2} [A-Z][a-z]{2} \\d+").matches(it.text.toString()) }.let { it as android.widget.TextView }.text.toString()
-        org.junit.Assert.assertEquals(middle("Set alarm reminder"), middle("Alarm sequence generator"), 1.5f)
         for (name in listOf("Alarm sequence generator", "Reality check generator")) {
             val t = find(app.window.decorView) { it.text.toString() == name } as android.widget.TextView
             org.junit.Assert.assertEquals("All of it shows: $name", 0, t.layout.getEllipsisCount(0))
-            org.junit.Assert.assertTrue(kotlin.math.abs(t.translationX) <= (t.width - t.paint.measureText(name)) / 2 + 1)
+            org.junit.Assert.assertEquals(name, left("Set alarm reminder"), left(name), 1.5f)
         }
-        org.junit.Assert.assertEquals(middle("Set alarm reminder"), middle("Reality check generator"), 1.5f)
-        org.junit.Assert.assertEquals(middle("Set alarm reminder"), middle(group), 1.5f)
+        org.junit.Assert.assertEquals(left("Set alarm reminder"), left(group), 1.5f)
     }
 
     /** The fade around the Lucid page: only where there is more to scroll to. */

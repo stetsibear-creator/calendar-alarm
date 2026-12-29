@@ -53,20 +53,16 @@ class AlarmsScreen(private val app: MainActivity) {
     /** The titles of the cards that are always on top, each with what stands beside it and moves along. */
     private val titles = ArrayList<Pair<android.widget.TextView, List<View>>>()
 
-    /** Centers those titles on one line at the left of the cards: under the middle of the widest one, which starts where the times do. */
+    /** Starts those titles at one point at the left of the cards, where the times start. */
     private fun lineUp(ui: Ui) {
-        fun wide(t: android.widget.TextView) = t.paint.measureText(t.text.toString())
-        val half = (titles.maxOfOrNull { wide(it.first) } ?: return).coerceAtMost(ui.dp(236).toFloat()) / 2
         for ((title, along) in titles) title.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
-            var x = title.width / 2f
+            var x = title.totalPaddingLeft + (title.layout?.getLineLeft(0) ?: 0f)
             var v: View = title
             while (v !is android.widget.ScrollView) {
                 x += v.left
                 v = v.parent as? View ?: return@addOnLayoutChangeListener
             }
-            // One beside a switch goes only as far as its words are whole.
-            val free = if (title.layoutParams.width == LinearLayout.LayoutParams.WRAP_CONTENT) Float.MAX_VALUE else maxOf(0f, (title.width - wide(title)) / 2)
-            val to = (ui.box.paddingLeft + ui.dp(60) + half - x).coerceIn(-free, free)
+            val to = ui.box.paddingLeft + ui.dp(60) - x
             title.translationX = to
             for (a in along) a.translationX = to
         }
@@ -219,7 +215,7 @@ class AlarmsScreen(private val app: MainActivity) {
             if (auto) {
                 words.setTextColor(Theme.ink(back))
                 words.typeface = Fonts.medium
-                // Only the name is in the middle; the lines under it start at the left.
+                // The name starts where the names of the cards above do.
                 words.gravity = android.view.Gravity.CENTER
                 titles.add(words to emptyList())
             }
