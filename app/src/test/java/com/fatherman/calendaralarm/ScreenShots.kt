@@ -150,7 +150,7 @@ class ScreenShots {
         test()
         ShadowLooper.idleMainLooper()
         org.junit.Assert.assertNull("asks first", RingTest.what)
-        org.junit.Assert.assertNotNull(find(view()) { it.text.toString() == "Volume: 20%" })
+        org.junit.Assert.assertNull("no volume note", find(view()) { it.text.toString().startsWith("Volume:") })
         save(view(), "se_where", 420)
         press("Play on Bluetooth")
         org.junit.Assert.assertEquals(RingTest.SOUND, RingTest.what)
