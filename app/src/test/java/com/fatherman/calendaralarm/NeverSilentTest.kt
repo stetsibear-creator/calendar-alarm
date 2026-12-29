@@ -124,4 +124,54 @@ class NeverSilentTest {
         assertTrue(fadeOutside(-50f, 50f, 300) < 0.7f)
         assertTrue(fadeOutside(300f, 400f, 300) in 0.2f..0.4f)
     }
+
+    /** Without an answer the WBTB alarm gets louder from minute 5 to 10. */
+    @Test fun wbtbRisesTo175Percent() {
+        val m = 60_000L
+        fun at(x: Long) = com.fatherman.lucidalarms.AlarmService.rise(x * m)
+        assertEquals(1f, at(0), 0.001f)
+        assertEquals(1f, at(5), 0.001f)
+        assertEquals(1.375f, com.fatherman.lucidalarms.AlarmService.rise(7 * m + 30_000L), 0.001f)
+        assertEquals(1.75f, at(10), 0.001f)
+    }
+
+    private fun wbtb(recall: Boolean) = Intent(app, com.fatherman.lucidalarms.AlarmService::class.java).setAction(com.fatherman.lucidalarms.AlarmService.ACTION_RING)
+        .putExtra("id", "w2").putExtra("kind", "wbtb").putExtra("recall", recall)
+
+    @Test fun wbtbIsSkippedAfterTenMinutesTheNotePromptAfterTwelve() {
+        for ((recall, stops) in listOf(false to 10L, true to 12L)) {
+            val s = Robolectric.buildService(com.fatherman.lucidalarms.AlarmService::class.java, wbtb(recall)).create().startCommand(0, 1)
+            ShadowLooper.idleMainLooper(stops * 60 - 30, java.util.concurrent.TimeUnit.SECONDS)
+            assertTrue("still rings, $recall", com.fatherman.lucidalarms.AlarmService.ringing)
+            ShadowLooper.idleMainLooper(40, java.util.concurrent.TimeUnit.SECONDS)
+            assertFalse("over, $recall", com.fatherman.lucidalarms.AlarmService.ringing)
+            s.destroy()
+        }
+    }
+
+    /** Silence after a shake holds the note prompt back, never the WBTB alarm. */
+    @Test fun aShakeNeverSkipsWbtb() {
+        for (recall in listOf(true, false)) {
+            val now = System.currentTimeMillis()
+            Store.prefs(app).edit().putLong("silUntil", now + 600_000L).apply()
+            Store.putBack(app, org.json.JSONObject().put("id", "w3").put("kind", "wbtb").put("recall", recall).put("at", now - 10))
+            com.fatherman.lucidalarms.AlarmReceiver().onReceive(app, Intent())
+            val rang = generateSequence { shadowOf(app).nextStartedService }.any { it.action == com.fatherman.lucidalarms.AlarmService.ACTION_RING }
+            assertEquals(!recall, rang)
+        }
+    }
+
+    @Test fun anAlarmThatEndsByItselfLeavesANotice() {
+        AlarmStore(app).save(listOf(ringing()))
+        AlarmEngine.timeOut(app, "rem:1@1")
+        val n = shadowOf(app.getSystemService(android.app.NotificationManager::class.java)).allNotifications
+        assertTrue(n.any { it.extras.getCharSequence("android.title").toString() == "Missed alarm" })
+    }
+
+    @Test fun lateAndAnswerTimesCanBeSet() {
+        val now = 1_800_000_000_000L
+        val a = Alarm("rem:4@4", Alarm.SOURCE_REMINDER, "Late", "", now - 3 * AlarmLogic.HOUR, now - 3 * AlarmLogic.HOUR)
+        assertEquals(1, AlarmLogic.splitMissed(listOf(a), now, false).missed.size)
+        assertEquals(1, AlarmLogic.splitMissed(listOf(a), now, false, 4 * AlarmLogic.HOUR).keep.size)
+    }
 }

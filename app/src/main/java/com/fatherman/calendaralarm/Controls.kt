@@ -145,7 +145,7 @@ fun Ui.tapped(b: Button, words: String, run: () -> Unit) {
  * A trash can: the first tap only makes it red and [told] says what else goes, a second one within [ASKS] deletes.
  * Give [v] its background before this.
  */
-fun Ui.twiceTrash(v: View, told: String = "", run: () -> Unit) {
+fun Ui.twiceTrash(v: View, told: String = "", res: Int = R.drawable.ic_trash, run: () -> Unit) {
     val icon = v as? ImageView ?: (v as? android.view.ViewGroup)?.getChildAt(0) as? ImageView
     var asked = false
     var look: Drawable? = null
@@ -173,7 +173,7 @@ fun Ui.twiceTrash(v: View, told: String = "", run: () -> Unit) {
             icon?.setColorFilter(ink)
             if (v is Button) {
                 words = v.text
-                v.text = pictured(R.drawable.ic_trash, "", ink, 26)
+                v.text = pictured(res, "", ink, 26)
             }
             if (told.isNotEmpty()) (act as? MainActivity)?.toast(told)
             v.postDelayed(undo, ASKS)
@@ -275,7 +275,7 @@ fun Ui.pictureRow(vararg items: Choice, high: Int = 0): LinearLayout {
     items.forEachIndexed { i, c ->
         val b = if (c.icon != 0) pictureButton(c.icon, c.words, c.what, c.main, c.run)
         else plainButton(c.words, c.main).also { tapped(it, c.words, c.run) }
-        if (c.icon == R.drawable.ic_trash) twiceTrash(b, c.told, c.run)
+        if (c.icon == R.drawable.ic_trash || c.icon == R.drawable.ic_reset) twiceTrash(b, c.told, c.icon, c.run)
         if (high > 0) {
             b.minHeight = dp(high)
             b.minimumHeight = dp(high)
@@ -349,7 +349,7 @@ fun Ui.iconButton(res: Int, what: String, color: Int = Theme.text, size: Int = 4
     val pad = dp((size - 24) / 2)
     i.setPadding(pad, pad, pad, pad)
     i.background = pressable(frame(10, Hex.REGULAR), Theme.ink(back))
-    if (res == R.drawable.ic_trash) twiceTrash(i, told, onClick) else i.setOnClickListener { onClick() }
+    if (res == R.drawable.ic_trash) twiceTrash(i, told, run = onClick) else i.setOnClickListener { onClick() }
     return i
 }
 

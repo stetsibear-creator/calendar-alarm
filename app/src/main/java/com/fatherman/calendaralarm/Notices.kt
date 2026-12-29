@@ -153,10 +153,10 @@ object Notices {
         )
     }
 
-    fun missed(ctx: Context, alarms: List<Alarm>) {
+    fun missed(ctx: Context, alarms: List<Alarm>, id: Int = ID_MISSED) {
         val fmt = ClockFormat("h:mm a")
         post(
-            ctx, ID_MISSED,
+            ctx, id,
             if (alarms.size == 1) "Missed alarm" else alarms.size.toString() + " missed alarms",
             alarms.joinToString("\n") { fmt.format(Date(it.fireAt)) + " - " + it.title }, alertOnce = false
         )

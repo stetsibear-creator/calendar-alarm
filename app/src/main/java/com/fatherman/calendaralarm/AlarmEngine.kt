@@ -281,7 +281,7 @@ object AlarmEngine {
                 snoozeCount = 0, repeatDays = 0, label = "Still not set"
             )
         }
-        keep = UpCheck.begin(keep, ringing, now, prefs.skipMorning) { UpCheck.minutes(prefs, it) }
+        keep = UpCheck.begin(keep, ringing, now, prefs.skipMorning, prefs.answerMinutes * AlarmLogic.MINUTE) { UpCheck.minutes(prefs, it) }
         s.save(keep)
         ringing
     }
@@ -308,7 +308,11 @@ object AlarmEngine {
             )
         }
         s.save(keep)
+        // The reminder comes back by itself, so nothing was missed.
+        for (a in ringing) if (a.role != Planner.TOMORROW) Notices.missed(ctx, listOf(a), 5000 + (a.id.hashCode() and 0xfff))
     }
+
+    private fun late(ctx: Context) = Prefs(ctx).lateHours * AlarmLogic.HOUR
 
     /** "I'm up": the alarm that asked does not ring again. */
     fun imUp(ctx: Context, all: Boolean = false) {
@@ -494,12 +498,12 @@ object AlarmEngine {
             val all = s.load()
             val finished = AlarmLogic.goneNights(all, s.doneTimes(), now)
             val (stale, rest) = all.partition { it.source == Alarm.SOURCE_PLAN && it.group in finished }
-            val live = UpCheck.ask(rest, now)
+            val live = UpCheck.ask(rest, now, Prefs(ctx).answerMinutes * AlarmLogic.MINUTE, late(ctx))
             asked = if (live == rest) emptyList() else UpCheck.asked(live)
             if (stale.isNotEmpty() || asked.isNotEmpty()) s.save(live)
             // A list on screen is drawn again without them.
             if (stale.isNotEmpty()) ctx.sendBroadcast(Intent(AlarmService.ACTION_UPDATE).setPackage(ctx.packageName))
-            val split = AlarmLogic.splitMissed(live, now, AlarmService.running)
+            val split = AlarmLogic.splitMissed(live, now, AlarmService.running, late(ctx))
             missed = split.missed
             var keep = split.keep
             if (missed.isNotEmpty()) {

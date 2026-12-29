@@ -384,6 +384,18 @@ class Ui(val act: Activity, val box: LinearLayout, val back: Int = Theme.bg) {
         }
     }
 
+    /** Up to 12 hours and some minutes, on two wheels. */
+    fun askSpan(title: String, hours: Int, minutes: Int, onOk: (Int, Int) -> Unit) {
+        var h = hours
+        var m = minutes
+        sheet(title) { d, _ ->
+            val r = columns()
+            wheel(r, 13, h, false, "Hours", { "$it h" }) { h = it }
+            wheel(r, 60, m, true, "Minutes", { "$it m" }) { m = it }
+            buttonsUnder(d, "Confirm") { onOk(h, m) }
+        }
+    }
+
     /**
      * The length of a gap: two rows of quick buttons over a wheel. One tap on a button turns the wheel there,
      * two taps change the button itself, for every gap of every loadout.

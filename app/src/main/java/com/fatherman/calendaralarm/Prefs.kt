@@ -50,6 +50,21 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("vibrate", true)
         set(v) { sp.edit().putBoolean("vibrate", v).apply() }
 
+    /** Seconds until a ringing alarm's screen is back after he left it or made the phone dark. */
+    var backSeconds: Int
+        get() = sp.getInt("backSeconds", 10)
+        set(v) { sp.edit().putInt("backSeconds", v).apply() }
+
+    /** Minutes to answer "Are you up?". */
+    var answerMinutes: Int
+        get() = sp.getInt("answerMinutes", 3)
+        set(v) { sp.edit().putInt("answerMinutes", v).apply() }
+
+    /** An alarm that could not ring, because the phone was off, still does up to so many hours later. */
+    var lateHours: Int
+        get() = sp.getInt("lateHours", 2)
+        set(v) { sp.edit().putInt("lateHours", v).apply() }
+
     var lookaheadDays: Int
         get() = sp.getInt("lookaheadDays", 30)
         set(v) { sp.edit().putInt("lookaheadDays", v).apply() }

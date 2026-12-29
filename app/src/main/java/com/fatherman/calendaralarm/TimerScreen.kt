@@ -364,10 +364,12 @@ class TimerScreen(private val app: MainActivity) {
             if (t.left < 0) pause(app, t.id) else resume(app, t.id)
             app.render()
         })
-        put(iconButton(R.drawable.ic_close, "Cancel timer") {
+        val x = iconButton(R.drawable.ic_close, "Cancel timer") {}
+        twiceTrash(x) {
             cancel(app, t.id)
             app.render()
-        })
+        }
+        put(x)
     }
 
     /** Everything the timer being set does when it is over, and the way to and from the default. */

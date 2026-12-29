@@ -42,6 +42,9 @@ class NativeBridge(private val tab: LucidTab) {
     fun pickNumber(key: String, title: String, v: Int, min: Int, max: Int, best: Int, word: String, unit: String) =
         tab.pickNumber(key, title, v, min, max, best, word, unit)
 
+    @JavascriptInterface
+    fun pickSpan(key: String, title: String, h: Int, m: Int) = tab.pickSpan(key, title, h, m)
+
     /** Whether Clock's gear may lie over the top of the page. */
     @JavascriptInterface
     fun gear(show: Boolean) {

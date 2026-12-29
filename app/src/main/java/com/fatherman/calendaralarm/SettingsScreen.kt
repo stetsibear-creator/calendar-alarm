@@ -32,6 +32,7 @@ class SettingsScreen(private val app: MainActivity) {
         const val RINGING = "When an alarm rings"
         const val LOADOUT = "Default loadout"
         const val COLORS = "Appearance"
+        const val ADVANCED = "Advanced"
 
         /** The words under every drop-down that holds defaults, the same but for [what] they are for. */
         fun forNew(what: String) = "Default settings for new $what"
@@ -83,9 +84,29 @@ class SettingsScreen(private val app: MainActivity) {
         ui.fold(COLORS, COLORS, under, app.open, app::render) {
             appearance(app) { icons(this) }
         }
+        ui.fold(ADVANCED, ADVANCED, "Alarm screen, late alarms, calendar", app.open, app::render) { advanced(this) }
         // A little group of their own.
         log(ui)
         backup(ui)
+    }
+
+    private fun advanced(ui: Ui) {
+        fun one(title: String, unit: String, now: Int, min: Int, max: Int, usual: Int, save: (Int) -> Unit) {
+            fun say(n: Int) = "$n $unit" + if (n == 1) "" else "s"
+            ui.setting(title, say(now)) {
+                ui.askNumber(title, now, min, max, show = ::say, ok = "Confirm", best = usual, bestWord = "Default") {
+                    save(it)
+                    app.render()
+                }
+            }
+        }
+        one("Ringing alarm screen comes back after", "second", prefs.backSeconds, 3, 60, 10) { prefs.backSeconds = it }
+        one("Time to answer \"Are you up?\"", "minute", prefs.answerMinutes, 1, 30, 3) { prefs.answerMinutes = it }
+        one("If the phone was off, alarms still ring up to", "hour", prefs.lateHours, 1, 12, 2) { prefs.lateHours = it }
+        one("Calendar looks ahead", "day", prefs.lookaheadDays, 2, 90, 30) {
+            prefs.lookaheadDays = it
+            app.refreshAsync()
+        }
     }
 
     private fun backup(ui: Ui) = ui.lowFold(BACKUP, app.open, app::render) {

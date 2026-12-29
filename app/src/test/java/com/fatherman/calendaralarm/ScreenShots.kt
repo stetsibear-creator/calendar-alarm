@@ -884,6 +884,13 @@ class ScreenShots {
         app.render()
         ShadowLooper.idleMainLooper()
         save(app.window.decorView, "u_settings", 4200)
+        app.open.clear()
+        app.open.add(SettingsScreen.ADVANCED)
+        app.render()
+        ShadowLooper.idleMainLooper()
+        save(app.window.decorView, "u_advanced", 3000)
+        Ui(app, android.widget.LinearLayout(app)).askSpan("WBTB alarm", 5, 30) { _, _ -> }
+        dialog("u_span", 1000)
         Ui(app, android.widget.LinearLayout(app)).askNumber("Time until it asks (minutes)", 5, 1, 60, listOf(3, 5, 10, 15, 30)) {}
         dialog("u_minutes", 1000)
         val now = System.currentTimeMillis()

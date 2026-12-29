@@ -134,6 +134,16 @@ class LucidTab(val act: MainActivity) {
         }
     }
 
+    /** Hours and minutes after falling asleep, on Clock's scroll wheels. */
+    fun pickSpan(key: String, title: String, hours: Int, minutes: Int) {
+        if (!key.matches(Regex("[A-Za-z0-9]+"))) return
+        act.runOnUiThread {
+            Ui(act, LinearLayout(act), Theme.accent).askSpan(title, hours.coerceIn(0, 12), minutes.coerceIn(0, 59)) { h, m ->
+                js("window.lucidSpan&&window.lucidSpan('$key',$h,$m)")
+            }
+        }
+    }
+
     /** Clock's own card that asks where a test is heard. */
     fun askWhere(words: String) = act.runOnUiThread {
         Ui(act, LinearLayout(act), Theme.accent).askWhere { bt -> js("window.lucidWhere&&window.lucidWhere('${if (bt) PageTest.BLUE else PageTest.PHONE}')") }

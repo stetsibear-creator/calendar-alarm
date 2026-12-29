@@ -34,7 +34,15 @@ class AlarmService : Service() {
         const val ACTION_MUTE = "com.fatherman.lucidalarms.MUTE"
         const val CH = "ring_alarm"
         const val NID = 7
-        const val WBTB_GIVEUP_MS = 12 * 60 * 1000L
+        // WBTB: without an answer it gets louder from the 5th to the 10th minute, up to 175% of what was set, then it is skipped.
+        // The note prompt keeps its volume and stops after 12 min.
+        const val RISE_FROM_MS = 5 * 60 * 1000L
+        const val WBTB_GIVEUP_MS = 10 * 60 * 1000L
+        const val RECALL_GIVEUP_MS = 12 * 60 * 1000L
+        const val RISE_TO = 1.75f
+
+        /** How loud after [ms] of ringing, 1 = as set. */
+        fun rise(ms: Long): Float = 1f + (RISE_TO - 1f) * ((ms - RISE_FROM_MS).toFloat() / (WBTB_GIVEUP_MS - RISE_FROM_MS)).coerceIn(0f, 1f)
         var ringScreen: WeakReference<RingActivity>? = null
         @Volatile var ringing = false
         @Volatile var curId: String? = null
@@ -67,6 +75,7 @@ class AlarmService : Service() {
     private var loopMs = 0L
     private var muted = false
     private var night = 1f
+    private var risen = 1f
 
     // the night screen's volume bar (1.0 = as set), same squared curve as the alarm %
     private var boost: LoudnessEnhancer? = null
@@ -163,14 +172,44 @@ class AlarmService : Service() {
         Store.event(this, curId, "ring", System.currentTimeMillis(), if (useFile) "song" else "default")
         val k = nightK()
         night = minOf(1f, k * k)
+        risen = 1f
         // A song that can't be played, or stops with an error, must not leave a silent alarm.
         if (!useFile || !play(0, k)) fallback(fadeSec, k)
         started = System.currentTimeMillis(); startedAt = started; mutedUntil = 0L
         h.post(fadeStep)
-        // DEILD and test never ring longer than 10 min; WBTB rings until it is turned off,
-        // or stops after 12 min without "I'm awake and ready" and counts as missed (the night goes on)
+        // DEILD and test never ring longer than 10 min; WBTB rings until it is turned off, or until [unanswered]
         if (!wbtb) h.postDelayed({ stopAll("done") }, 10 * 60 * 1000L)
-        else { val s0 = startedAt; h.postDelayed({ if (ringing && curKind == "wbtb" && startedAt == s0) stopAll("unanswered") }, WBTB_GIVEUP_MS) }
+        else h.post(unanswered)
+    }
+
+    // moving the phone counts as an answer: the minutes start over with the sound ([unmute])
+    private val unanswered = object : Runnable {
+        override fun run() {
+            if (!ringing || curKind != "wbtb") return
+            val t = System.currentTimeMillis() - startedAt
+            if (!muted) {
+                if (t >= (if (curRecall) RECALL_GIVEUP_MS else WBTB_GIVEUP_MS)) return stopAll("unanswered")
+                if (!curRecall) louder(rise(t))
+            }
+            h.postDelayed(this, 2_000L)
+        }
+    }
+
+    // the volume as set times [x]; what the player itself can't do comes from the gain
+    private fun louder(x: Float) {
+        if (x == risen) return
+        risen = x
+        val a = nightK().let { it * it } * x * x
+        night = minOf(1f, a)
+        val pl = player ?: return
+        try {
+            if (a > 1f) {
+                val b = boost ?: LoudnessEnhancer(pl.audioSessionId).also { boost = it }
+                b.setTargetGain((2000 * kotlin.math.log10(a)).toInt())
+                b.enabled = true
+            } else boost?.enabled = false
+        } catch (e: Exception) { }
+        if (fadeMs <= 0 || System.currentTimeMillis() - started >= fadeMs) try { pl.setVolume(night, night) } catch (e: Exception) { }
     }
 
     // 0 = this alarm's own song, 1 = the phone's alarm sound, 2 = the app's own
@@ -225,6 +264,10 @@ class AlarmService : Service() {
         if (p !== player || !ringing) return
         player = null
         try { p.release() } catch (e: Exception) { }
+        try { boost?.release() } catch (e: Exception) { }
+        boost = null
+        risen = 1f
+        night = minOf(1f, k * k)
         // It has been rising all this time already.
         fallback(0, k)
     }
@@ -257,6 +300,7 @@ class AlarmService : Service() {
     private val unmute = Runnable {
         muted = false; mutedUntil = 0L; started = System.currentTimeMillis(); startedAt = started
         segStart = started; segQuiet = false
+        louder(1f)
         try { player?.seekTo(0); player?.start() } catch (e: Exception) { }
     }
 

@@ -47,7 +47,7 @@ object UpCheck {
         if (!can(a)) 0 else a.ring?.up?.takeIf { it >= 0 } ?: if (a.source == Alarm.SOURCE_PLAN) old(prefs, a.role) else 0
 
     /** The [list] after [done] were turned off: each among them that asks, after so many [minutes], waits instead of being over. */
-    fun begin(list: List<Alarm>, done: List<Alarm>, now: Long, skipped: String = "", minutes: (Alarm) -> Int): List<Alarm> {
+    fun begin(list: List<Alarm>, done: List<Alarm>, now: Long, skipped: String = "", answer: Long = ANSWER, minutes: (Alarm) -> Int): List<Alarm> {
         fun series(a: Alarm) = a.id.substringBefore('@')
         val again = done.filter { a ->
             minutes(a) > 0 && if (a.source == Alarm.SOURCE_PLAN)
@@ -58,7 +58,7 @@ object UpCheck {
             else a.repeatAt < 0 || list.any { series(it) == series(a) && it.id != a.id && it.repeatDays > 0 && it.enabled }
         }.map {
             val at = now + minutes(it) * AlarmLogic.MINUTE
-            it.copy(enabled = true, ringing = false, ringingSince = 0L, held = false, snoozeCount = 1, upAt = at, fireAt = at + ANSWER)
+            it.copy(enabled = true, ringing = false, ringingSince = 0L, held = false, snoozeCount = 1, upAt = at, fireAt = at + answer)
         }.associateBy { it.id }
         val here = list.map { it.id }.toSet()
         // One that repeats has left the list already, only its next time is there.
@@ -66,9 +66,9 @@ object UpCheck {
     }
 
     /** Marks the questions that are due as asked. He always gets the whole time to answer, also when the phone was off. */
-    fun ask(list: List<Alarm>, now: Long): List<Alarm> = list.map {
-        if (waits(it) && it.upAt > ASKED && it.upAt <= now && now - it.fireAt <= AlarmLogic.MAX_LATE)
-            it.copy(upAt = ASKED, fireAt = maxOf(it.fireAt, now + ANSWER))
+    fun ask(list: List<Alarm>, now: Long, answer: Long = ANSWER, late: Long = AlarmLogic.MAX_LATE): List<Alarm> = list.map {
+        if (waits(it) && it.upAt > ASKED && it.upAt <= now && now - it.fireAt <= late)
+            it.copy(upAt = ASKED, fireAt = maxOf(it.fireAt, now + answer))
         else it
     }
 

@@ -119,6 +119,8 @@ class AlarmService : Service() {
     /** The alarm screen is up and the phone is lit: on a dark phone nothing is being looked at. */
     private fun onScreen() = AlarmActivity.visible && getSystemService(PowerManager::class.java).isInteractive
 
+    private fun back() = Prefs(this).backSeconds * 1000L
+
     /** The screen could not be opened directly, so a banner has to do. */
     private var loud = false
 
@@ -135,7 +137,7 @@ class AlarmService : Service() {
                     if (canTakeOver()) openScreen()
                 } else if (inUse() && canTakeOver()) openScreen()
             }
-            screen.postDelayed(this, 10_000L)
+            screen.postDelayed(this, back())
         }
     }
 
@@ -146,7 +148,7 @@ class AlarmService : Service() {
     private val power = object : android.content.BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent?) {
             dark.removeCallbacksAndMessages(null)
-            dark.postDelayed(relight, 10_000L)
+            dark.postDelayed(relight, back())
         }
     }
     private var watching = false
@@ -165,7 +167,7 @@ class AlarmService : Service() {
                 dark.postDelayed(wakeScreen, 1_500L)
             }
             // Still dark then, it is tried again.
-            dark.postDelayed(this, 10_000L)
+            dark.postDelayed(this, back())
         }
     }
 

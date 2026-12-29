@@ -89,11 +89,11 @@ object AlarmLogic {
     class Split(val keep: List<Alarm>, val missed: List<Alarm>)
 
     /** Separates alarms that should still ring from ones too old to be useful. */
-    fun splitMissed(alarms: List<Alarm>, now: Long, serviceRunning: Boolean): Split {
+    fun splitMissed(alarms: List<Alarm>, now: Long, serviceRunning: Boolean, late: Long = MAX_LATE): Split {
         val (missed, keep) = alarms.partition {
             if (!it.enabled) false
-            else if (it.ringing) !serviceRunning && now - it.ringingSince > MAX_LATE
-            else now - it.fireAt > MAX_LATE
+            else if (it.ringing) !serviceRunning && now - it.ringingSince > late
+            else now - it.fireAt > late
         }
         return Split(keep, missed)
     }
