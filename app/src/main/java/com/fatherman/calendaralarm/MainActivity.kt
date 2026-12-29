@@ -28,7 +28,10 @@ class MainActivity : Activity() {
         const val EXTRA_TAB = "tab"
         /** A settings panel to open. */
         const val EXTRA_PANEL = "panel"
-        const val LUCID = "Lucid"
+        /** Go to the reality check generator there. */
+        const val EXTRA_DAY = "day"
+        /** The tabs by their names. The first one was called Lucid; see [named]. */
+        const val LUCID = "Sleep"
         const val TONIGHT = "Tonight"
         const val ALARMS = "Alarms"
         const val CALENDAR = "Calendar"
@@ -46,6 +49,9 @@ class MainActivity : Activity() {
         private const val REQ_LOAD_ALL = 22
         /** The bottom tabs, in the order they are shown and swiped through. */
         private val SWIPED = listOf(LUCID, ALARMS, CALENDAR, TIMER, STOPWATCH)
+
+        /** A tab as an older notification or a screen kept from before an update calls it. */
+        private fun named(tab: String?) = if (tab == "Lucid") LUCID else tab
 
         /** True while the app is in front, when it may open the alarm screen itself. */
         @Volatile
@@ -171,12 +177,13 @@ class MainActivity : Activity() {
         AppIcon.inRecents(this)
         savedInstanceState?.getStringArrayList("open")?.let { open.addAll(it) }
         forNotice = savedInstanceState?.getBoolean("forNotice") ?: false
-        tab = savedInstanceState?.getString(EXTRA_TAB) ?: intent.getStringExtra(EXTRA_TAB) ?: ALARMS
+        tab = named(savedInstanceState?.getString(EXTRA_TAB)) ?: named(intent.getStringExtra(EXTRA_TAB)) ?: ALARMS
         savedInstanceState?.let {
             colorKey = it.getString("colorKey") ?: ""
-            before = it.getString("before") ?: ALARMS
+            before = named(it.getString("before")) ?: ALARMS
             startAt = it.getInt("scroll")
         }
+        toDay = savedInstanceState == null && intent.getBooleanExtra(EXTRA_DAY, false)
         if (savedInstanceState == null) intent.getStringExtra(EXTRA_PANEL)?.let { SettingsScreen.uncover(open, it) }
         val root = LinearLayout(this)
         root.orientation = LinearLayout.VERTICAL
@@ -204,6 +211,10 @@ class MainActivity : Activity() {
         actions.orientation = LinearLayout.VERTICAL
         // The panel of selecting lies over the top of the list.
         middle.addView(actions, FrameLayout.LayoutParams(-1, -2, Gravity.TOP))
+        ask = LinearLayout(this)
+        ask.orientation = LinearLayout.VERTICAL
+        ask.visibility = View.GONE
+        middle.addView(ask, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
         tabs = LinearLayout(this)
         strip = HorizontalScrollView(this)
         strip.isHorizontalScrollBarEnabled = false
@@ -231,7 +242,8 @@ class MainActivity : Activity() {
             // The gear scrolls away with the top of the page, like on the other tabs.
             lucidTop?.translationY = -y.toFloat()
         }
-        middle.addView(soft, FrameLayout.LayoutParams(-1, -1))
+        // Under the card of the two generators.
+        middle.addView(soft, middle.indexOfChild(ask), FrameLayout.LayoutParams(-1, -1))
         val top = LinearLayout(this)
         lucidTop = top
         val gap = (16 * resources.displayMetrics.density).toInt()
@@ -252,6 +264,7 @@ class MainActivity : Activity() {
     fun lucidGear(show: Boolean) {
         lucidTopOk = show
         lucidButtons()
+        asks()
     }
 
     private fun lucidButtons() {
@@ -298,6 +311,7 @@ class MainActivity : Activity() {
     fun lucidStage(on: Boolean) {
         staged = on
         lucidButtons()
+        asks()
         strip.visibility = if (on) View.GONE else View.VISIBLE
         page.background = if (on) android.graphics.drawable.ColorDrawable(Color.BLACK) else Theme.background(resources.displayMetrics.density)
         if (on) banner.visibility = View.GONE else {
@@ -327,7 +341,8 @@ class MainActivity : Activity() {
         super.onNewIntent(intent)
         setIntent(intent)
         if (intent.action != LucidTab.ACTION) {
-            val to = intent.getStringExtra(EXTRA_TAB) ?: return
+            val to = named(intent.getStringExtra(EXTRA_TAB)) ?: return
+            if (intent.getBooleanExtra(EXTRA_DAY, false)) return dayChecks()
             intent.getStringExtra(EXTRA_PANEL)?.let { SettingsScreen.uncover(open, it) }
             show(to)
             return
@@ -643,6 +658,10 @@ class MainActivity : Activity() {
         // However he gets here, a ringing alarm comes first.
         if (AlarmEngine.ringing(this).isNotEmpty()) startActivity(Intent(this, AlarmActivity::class.java))
         render()
+        if (toDay) {
+            toDay = false
+            dayChecks()
+        }
         refreshAsync()
     }
 
@@ -762,9 +781,74 @@ class MainActivity : Activity() {
         render()
     }
 
-    /** The Lucid tab, at its daytime reality checks. */
+    /** Opened to go to the reality check generator, once the screen is there. */
+    private var toDay = false
+
+    // ---------- the card of the two generators ----------
+
+    /** After "Set alarm" on the reminder it lies over the end of both generators' pages until both are set or marked as none. */
+    private lateinit var ask: LinearLayout
+
+    /** Draws that card, or takes it away: for another day, on another page, or with nothing left to set. */
+    fun asks() {
+        val now = System.currentTimeMillis()
+        val left = if (prefs.askCard == Planner.comingMorning(now)) AlarmEngine.open(this, now = now) else null
+        val on = left != null && left.any && !staged && (tab == TONIGHT || tab == LUCID && lucidTopOk)
+        val came = on && ask.visibility != View.VISIBLE
+        ask.removeAllViews()
+        ask.visibility = if (on) View.VISIBLE else View.GONE
+        if (on) askCard(left!!)
+        val dp = resources.displayMetrics.density
+        if (on) ask.measure(
+            View.MeasureSpec.makeMeasureSpec(resources.displayMetrics.widthPixels, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+        )
+        val high = if (on) ask.measuredHeight else 0
+        // What it covers can be scrolled out from under it.
+        if (tab == TONIGHT) content.setPadding(content.paddingLeft, content.paddingTop, content.paddingRight, content.paddingLeft + high)
+        if (tab == LUCID) lucidTab?.room((high / dp).toInt())
+        if (!came) return
+        ask.translationY = high.toFloat()
+        ask.animate().translationY(0f).setDuration(320L).start()
+    }
+
+    private fun askCard(left: AlarmEngine.Open) {
+        val outer = Ui(this, ask, Theme.page)
+        ask.setPadding(outer.dp(12), 0, outer.dp(12), outer.dp(8))
+        val card = LinearLayout(this)
+        // Faded, as see-through as the tabs under it.
+        card.background = outer.rounded(Theme.glass(Theme.surface), 22, Hex.PLATE).apply { setStroke(outer.dp(3), Theme.thickLine) }
+        card.setPadding(outer.dp(12), outer.dp(9), outer.dp(12), outer.dp(9))
+        // A tap between its buttons must not reach the page under it.
+        card.isClickable = true
+        ask.addView(card, LinearLayout.LayoutParams(-1, -2))
+        val ui = Ui(this, card, Theme.surface)
+        val now = System.currentTimeMillis()
+        val day = java.text.SimpleDateFormat("EEE", java.util.Locale.getDefault()).format(java.util.Date(Planner.comingNoon(now)))
+        fun half(name: String, open: Boolean, none: Boolean, what: String, go: () -> Unit) {
+            val fill = Theme.buttonFill(Theme.surface)
+            val b = LinearLayout(this)
+            b.orientation = LinearLayout.VERTICAL
+            b.gravity = Gravity.CENTER
+            b.background = pressable(ui.outlined(fill, 16, style = Hex.POINTED), Theme.ink(fill))
+            b.setPadding(ui.dp(14), ui.dp(6), ui.dp(14), ui.dp(6))
+            val on = Ui(this, b, fill)
+            b.addView(on.fitted(name, 15f).also { it.gravity = Gravity.CENTER; it.typeface = Fonts.medium }, LinearLayout.LayoutParams(-1, -2))
+            val said = if (open) "Not set for $day" else (if (none) "None for $day" else "Set for $day") + " \u2713"
+            b.addView(on.fitted(said, 12f, if (open) Theme.bad else Theme.good).also { it.gravity = Gravity.CENTER }, LinearLayout.LayoutParams(-1, -2))
+            b.contentDescription = "$what, $said"
+            b.setOnClickListener { go() }
+            card.addView(b, LinearLayout.LayoutParams(0, ui.dp(50), 1f).also { if (card.childCount > 0) it.marginStart = ui.dp(8) })
+        }
+        half("Wake-up alarms", left.alarms, prefs.skipMorning == Planner.comingMorning(now), prefs.tonightName) {
+            if (tab == TONIGHT) scroll.smoothScrollTo(0, 0) else show(TONIGHT)
+        }
+        half("Reality checks", left.checks, prefs.skipChecks == com.fatherman.lucidalarms.DayCue.coming(now), CHECK_GENERATOR) { dayChecks() }
+        Fonts.dress(ask)
+    }
+
+    /** The Sleep tab, at its reality check generator. */
     fun dayChecks() {
-        show(LUCID)
+        if (tab != LUCID) show(LUCID)
         lucid().openDay()
     }
 
@@ -801,6 +885,14 @@ class MainActivity : Activity() {
         // A plate behind it, so no line of the background runs through the words.
         title.background = ui.rounded(Theme.glass(Theme.ink(Theme.ink(Theme.page))), 16)
         title.setPadding(ui.dp(14), ui.dp(2), ui.dp(16), ui.dp(4))
+        if (tab == TONIGHT) {
+            // Beside the two buttons, the version and maybe the warning: a long name goes onto two smaller lines.
+            val room = resources.displayMetrics.widthPixels - 2 * ui.box.paddingLeft - ui.dp(if (problems.isEmpty()) 168 else 220)
+            title.maxWidth = room
+            title.maxLines = 2
+            val need = title.paint.measureText(title.text.toString()) + ui.dp(30)
+            if (need > room) title.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, title.textSize * maxOf(0.62f, minOf(1f, 1.6f * room / need)))
+        }
         r.addView(title, LinearLayout.LayoutParams(-2, -2))
         val version = ui.label2(Update.text(this), 12f, Theme.dim)
         version.background = ui.rounded(Theme.glass(Theme.ink(Theme.ink(Theme.page))), 10)
@@ -892,6 +984,7 @@ class MainActivity : Activity() {
         add.visibility = if (tab == ALARMS && !picking) View.VISIBLE else View.GONE
         refreshActions()
         aroundLucid()
+        asks()
         renderTabs()
         Fonts.dress(page)
     }

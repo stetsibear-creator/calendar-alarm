@@ -291,7 +291,7 @@ object Backup {
     fun save(app: MainActivity, to: Uri, gathered: Boolean) {
         app.toast("Saving...")
         work(app, "Not saved") {
-            if (!gathered) throw Refused("Not saved: the Lucid tab did not answer")
+            if (!gathered) throw Refused("Not saved: the Sleep tab did not answer")
             val lucid = File(root(app), LUCID_TMP)
             try {
                 LucidBackup.pack(app, lucid)
@@ -319,17 +319,17 @@ object Backup {
         var chosen = false
         Ui(app, android.widget.LinearLayout(app)).sheet("Restore the backup from " + ClockFormat("MMM d, yyyy, h:mm a").format(Date(held.date)) + "?") { d, _ ->
             text("It holds " + many(held.alarms, "alarm") + " and " + many(held.sounds, "imported sound"), Theme.text, 16f)
-            text("Everything now in Clock is replaced" + if (File(root(app), "$NEW/${BackupData.LUCID}").exists()) ", the Lucid tab too" else "", Theme.bad, 16f, true)
+            text("Everything now in Clock is replaced" + if (File(root(app), "$NEW/${BackupData.LUCID}").exists()) ", the Sleep tab too" else "", Theme.bad, 16f, true)
             pictureRow(Choice(0, "Cancel") { d.dismiss() }, Choice(0, "Restore", main = true) {
                 chosen = true
                 d.dismiss()
                 val log = "RESTORED the backup from " + SimpleDateFormat("MMM d, yyyy", Locale.US).format(Date(held.date))
                 val lucid = File(root(app), "$NEW/${BackupData.LUCID}")
                 if (!lucid.exists()) change(app, log, "Restored") { restore(app) }
-                else if (LucidBackup.busy()) app.toast("End the sleep session in the Lucid tab first")
+                else if (LucidBackup.busy()) app.toast("End the sleep session in the Sleep tab first")
                 // What the tab holds now is kept first, for Undo.
                 else app.withLucid { ok -> change(app, log, "Restored") {
-                    if (!ok) throw Refused("Nothing was changed: the Lucid tab did not answer")
+                    if (!ok) throw Refused("Nothing was changed: the Sleep tab did not answer")
                     LucidBackup.keepUndo(app)
                     LucidBackup.prepare(app, lucid, "restore")
                     try {
@@ -345,7 +345,7 @@ object Backup {
 
     fun undoRestore(app: MainActivity) {
         val lucid = LucidBackup.undo(app)
-        if (lucid.exists() && LucidBackup.busy()) return app.toast("End the sleep session in the Lucid tab first")
+        if (lucid.exists() && LucidBackup.busy()) return app.toast("End the sleep session in the Sleep tab first")
         change(app, "UNDONE: restoring the backup", "Everything is as before") {
             if (lucid.exists()) LucidBackup.prepare(app, lucid, "undo")
             try {

@@ -117,7 +117,8 @@ class ScreenShots {
             return x
         }
         val group = find(app.window.decorView) { Regex("[A-Z][a-z]{2} [A-Z][a-z]{2} \\d+").matches(it.text.toString()) }.let { it as android.widget.TextView }.text.toString()
-        org.junit.Assert.assertEquals(middle("Set alarm reminder"), middle("Tonight"), 1.5f)
+        org.junit.Assert.assertEquals(middle("Set alarm reminder"), middle("Alarm sequence generator"), 1.5f)
+        org.junit.Assert.assertEquals(middle("Set alarm reminder"), middle("Reality check generator"), 1.5f)
         org.junit.Assert.assertEquals(middle("Set alarm reminder"), middle(group), 1.5f)
     }
 
@@ -150,14 +151,15 @@ class ScreenShots {
         org.junit.Assert.assertEquals(255, android.graphics.Color.alpha(on.getPixel(700, 300)))
     }
 
-    /** Five tabs with Lucid first; the app opens on Alarms; Alarm log and Backup are small and by themselves; Lucid's look follows Clock's. */
+    /** Five tabs with Sleep first; the app opens on Alarms; Alarm log and Backup are small and by themselves; Lucid's look follows Clock's. */
     @Test
     @Config(sdk = [34], qualifiers = "w384dp-h832dp-xhdpi")
     fun lucidTab() {
         val c = Robolectric.buildActivity(MainActivity::class.java).setup()
         val app = c.get()
         fun root() = app.window.decorView
-        org.junit.Assert.assertNotNull(find(root()) { it.text.toString() == "Lucid" })
+        org.junit.Assert.assertNotNull(find(root()) { it.text.toString() == "Sleep" })
+        org.junit.Assert.assertNull(find(root()) { "Lucid" in it.text })
         org.junit.Assert.assertNotNull(described(root(), "Add alarm"))
         save(root(), "lt_alarms", 1664)
         app.show(MainActivity.SETTINGS)
@@ -185,29 +187,106 @@ class ScreenShots {
         org.junit.Assert.assertEquals("lucid", java.io.File(Storage.ctx(app).filesDir, "backup_new/" + BackupData.LUCID).readText())
     }
 
-    /** The reality checks group: thin until switched on, then its times; deleting stays deleted. */
+    /** The two generators, and what they made: pinned at the top of the pinned cluster, the reality checks under the alarms. */
     @Test
     @Config(sdk = [34], qualifiers = "w384dp-h832dp-xhdpi")
     fun realityChecks() {
+        val now = System.currentTimeMillis()
         val app = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        app.problems = emptyList()
         fun root() = app.window.decorView
         app.show(MainActivity.ALARMS)
-        org.junit.Assert.assertNotNull(described(root(), "Set up today's reality checks"))
         save(root(), "rc_off", 1664)
         val day = com.fatherman.lucidalarms.DayCue
-        val cfg = """{"on":true,"day":5,"start":0,"end":0,"lo":60,"hi":60,"vol":40,"quiet":[]}"""
-        day.set(app, cfg)
-        val all = day.checks(app)
-        org.junit.Assert.assertTrue(all.size in 20..24)
-        day.setCheck(app, all[1].at, false)
-        day.set(app, cfg)
-        org.junit.Assert.assertFalse(day.checks(app)[1].on)
-        app.open.add("day:checks")
+        fun night(id: String, name: String, hours: Int) = Alarm("plan:$id@$now", Alarm.SOURCE_PLAN, name, "Wake-up", now + hours * 3_600_000L,
+            now + hours * 3_600_000L, group = "n1", role = id, onFolder = true)
+        fun own(name: String, pinned: Boolean) = Alarm("rem:$name@$now", Alarm.SOURCE_REMINDER, name, "Reminder", now + 5_400_000L, now + 5_400_000L, pinned = pinned)
+        AlarmStore(app).save(listOf(night("wake", "WAKE UP NOW", 19), night("leave", "LEAVE NOW", 20), own("Laundry", true), own("Bins", false)))
+        val cfg = """{"start":0,"end":0,"lo":60,"hi":60,"vol":40,"quiet":[]}"""
+        org.junit.Assert.assertTrue(day.make(app, cfg).getInt("n") > 0)
+        val d = day.days(app).single()
+        day.setCheck(app, d.day, d.list[1].at, false)
         app.render()
-        save(root(), "rc_on", 1664)
-        day.clear(app)
-        org.junit.Assert.assertEquals("off", day.set(app, cfg))
-        org.junit.Assert.assertFalse(day.live(app))
+        for (custom in listOf(true, false)) {
+            app.prefs.customLook = custom
+            app.reskin()
+            save(root(), if (custom) "rc_closed" else "rc_closed_plain", 2000)
+        }
+        app.prefs.customLook = true
+        app.reskin()
+        fun top(start: String): Int {
+            val at = IntArray(2)
+            described(root(), start)!!.getLocationInWindow(at)
+            return at[1]
+        }
+        val folder = "Reality checks " + day.name(d.day)
+        val order = listOf("Alarm sequence generator", "Reality check generator", "Set alarm reminder on or off", "WAKE UP NOW".let { described(root(), "Open ")!!.contentDescription.toString() }, "$folder, folder", "Unpin Laundry", "Pin Bins")
+        org.junit.Assert.assertEquals(order, order.sortedBy { top(it) })
+        app.open.add("day:" + d.day)
+        app.render()
+        save(root(), "rc_open", 2600)
+        described(root(), "Delete folder")!!.let { it.performClick(); it.performClick() }
+        ShadowLooper.idleMainLooper()
+        org.junit.Assert.assertTrue(day.days(app).isEmpty())
+        org.junit.Assert.assertNull(described(root(), folder))
+    }
+
+    /** The reminder's buttons say what they do, whatever is left, and the card of the generators stays until nothing is. */
+    @Test
+    @Config(sdk = [34], qualifiers = "w384dp-h832dp-xhdpi")
+    fun reminderForBoth() {
+        val now = System.currentTimeMillis()
+        val app = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        app.problems = emptyList()
+        val coming = Planner.comingMorning(now)
+        fun ring(name: String, vararg words: String) {
+            AlarmStore(app).save(listOf(Alarm("nag:1", Alarm.SOURCE_REMINDER, "Set alarm reminder", "Still not set", now, now, role = Planner.TOMORROW, ringing = true, ringingSince = now)))
+            val a = Robolectric.buildActivity(AlarmActivity::class.java).setup().get()
+            ShadowLooper.idleMainLooper()
+            save(a.window.decorView, name, 1664)
+            for (w in words) org.junit.Assert.assertNotNull(w, find(a.window.decorView) { it.text.toString() == w })
+            org.junit.Assert.assertEquals("Set reality checks" in words, find(a.window.decorView) { it.text.toString() == "Set reality checks" } != null)
+            a.finish()
+        }
+        ring("rb_both", "Set alarm", "No wake-up alarm", "Ask me again in 30 min")
+        AlarmEngine.noAlarmTomorrow(app)
+        ring("rb_checks", "Set reality checks", "No reality checks\n(stop reminding me)", "Ask me again in 30 min")
+        app.prefs.skipMorning = ""
+        app.prefs.skipChecks = com.fatherman.lucidalarms.DayCue.coming(now)
+        ring("rb_alarms", "Set alarm", "No wake-up alarm\n(stop reminding me)")
+        app.prefs.skipMorning = coming
+        ring("rb_none", "Dismiss", "Everything is set")
+        AlarmStore(app).save(emptyList())
+        app.prefs.skipMorning = ""
+        app.prefs.skipChecks = ""
+        fun card() = described(app.window.decorView, "Reality check generator, ") != null && described(app.window.decorView, "Alarm sequence generator, ") != null
+        app.show(MainActivity.TONIGHT)
+        org.junit.Assert.assertFalse(card())
+        app.prefs.askCard = coming
+        for ((i, tab) in listOf(MainActivity.TONIGHT, MainActivity.LUCID).withIndex()) {
+            app.show(tab)
+            ShadowLooper.idleMainLooper(1, java.util.concurrent.TimeUnit.SECONDS)
+            org.junit.Assert.assertTrue(tab, card())
+            save(app.window.decorView, "rb_card$i", 1664)
+        }
+        app.show(MainActivity.ALARMS)
+        org.junit.Assert.assertFalse(card())
+        AlarmEngine.noChecksTomorrow(app, true)
+        app.prefs.customLook = false
+        app.reskin()
+        app.show(MainActivity.TONIGHT)
+        ShadowLooper.idleMainLooper(1, java.util.concurrent.TimeUnit.SECONDS)
+        org.junit.Assert.assertNotNull(find(app.window.decorView) { it.text.startsWith("None for") })
+        org.junit.Assert.assertNotNull(find(app.window.decorView) { it.text.startsWith("Not set for") })
+        save(app.window.decorView, "rb_card_half", 1664)
+        AlarmEngine.noAlarmTomorrow(app)
+        app.render()
+        org.junit.Assert.assertFalse(card())
+        // Another day: whatever was left, the card is gone.
+        app.prefs.skipMorning = ""
+        app.prefs.askCard = "plan:2020-1-1"
+        app.render()
+        org.junit.Assert.assertFalse(card())
     }
 
     /** One tick list for folder and notification; "What will be set" starts closed; no notification is offered to start from. */

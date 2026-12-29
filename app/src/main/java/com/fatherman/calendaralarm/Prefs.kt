@@ -3,6 +3,10 @@ package com.fatherman.calendaralarm
 import android.content.Context
 import android.content.SharedPreferences
 
+/** The normal names of the two generators. */
+const val GENERATOR = "Alarm sequence generator"
+const val CHECK_GENERATOR = "Reality check generator"
+
 class Prefs(context: Context) {
     private val sp: SharedPreferences =
         Storage.ctx(context).getSharedPreferences("settings", Context.MODE_PRIVATE)
@@ -375,9 +379,10 @@ class Prefs(context: Context) {
         get() = (sp.getString("reminderName", "") ?: "").ifEmpty { "Set alarm reminder" }
         set(v) { sp.edit().putString("reminderName", v).apply() }
 
+    /** Until build 157 its normal name was "Tonight", which saving it unchanged stored like a name of his own. */
     var tonightName: String
-        get() = (sp.getString("tonightName", "") ?: "").ifEmpty { "Tonight" }
-        set(v) { sp.edit().putString("tonightName", v).apply() }
+        get() = (sp.getString("tonightName", "") ?: "").let { if (it == "Tonight" && !sp.getBoolean("tonightNamed", false)) "" else it }.ifEmpty { GENERATOR }
+        set(v) { sp.edit().putString("tonightName", if (v == GENERATOR) "" else v).putBoolean("tonightNamed", true).apply() }
 
     var showReminder: Boolean
         get() = sp.getBoolean("showReminder", true)
@@ -416,6 +421,21 @@ class Prefs(context: Context) {
     var skipMorning: String
         get() = sp.getString("skipMorning", "") ?: ""
         set(v) { sp.edit().putString("skipMorning", v).apply() }
+
+    /** The day he chose to have no reality checks (see DayCue.coming). */
+    var skipChecks: String
+        get() = sp.getString("skipChecks", "") ?: ""
+        set(v) { sp.edit().putString("skipChecks", v).apply() }
+
+    /** The coming morning that "Set alarm reminder" last came up for. */
+    var askedFor: String
+        get() = sp.getString("askedFor", "") ?: ""
+        set(v) { sp.edit().putString("askedFor", v).apply() }
+
+    /** The coming morning that the card with the two generators is up for, since "Set alarm" on the reminder. */
+    var askCard: String
+        get() = sp.getString("askCard", "") ?: ""
+        set(v) { sp.edit().putString("askCard", v).apply() }
 
     var scheme: String
         get() = sp.getString("scheme", "") ?: ""

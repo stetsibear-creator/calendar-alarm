@@ -103,7 +103,7 @@ class AlarmService : Service() {
     private fun goForeground() {
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (nm.getNotificationChannel(CH) == null) {
-            val ch = NotificationChannel(CH, "Lucid alarms", NotificationManager.IMPORTANCE_HIGH)
+            val ch = NotificationChannel(CH, "Sleep tab alarms", NotificationManager.IMPORTANCE_HIGH)
             ch.setSound(null, null)
             ch.description = "Shows the alarm when it rings"
             ch.setBypassDnd(true)

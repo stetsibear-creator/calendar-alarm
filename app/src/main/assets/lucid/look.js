@@ -21,7 +21,7 @@
     var S=k.surface,P=k.page,T=k.accent,t=ink(S),far=Math.abs(luma(T)-luma(S))>=70,V={
       '--bg':P,'--surface':S,'--surf2':mix(S,T,.08),'--bg2':mix(S,'#000000',ink(S)==='#ffffff'?.25:0),'--line':k.line3,'--text':t,'--muted':mix(t,S,.34),'--textB':ink(P),'--mutedB':mix(ink(P),P,.3),
       '--accent':T,'--accT':far?T:t,'--ink':ink(T),
-      '--ck-line':k.line,'--ck-line2':k.line2,'--ck-line3':k.line3,'--ck-btn':k.raised,'--ck-btnT':ink(k.raised),'--ck-field':k.field,'--ck-fieldT':ink(k.field),'--ck-fieldS':ink(k.field)==='#ffffff'?'dark':'light',
+      '--ck-fade':k.fade||S,'--ck-line':k.line,'--ck-line2':k.line2,'--ck-line3':k.line3,'--ck-btn':k.raised,'--ck-btnT':ink(k.raised),'--ck-field':k.field,'--ck-fieldT':ink(k.field),'--ck-fieldS':ink(k.field)==='#ffffff'?'dark':'light',
       '--ck-inside':k.inside,'--ck-plate':'color-mix(in srgb,'+ink(ink(P))+' '+k.solid+'%,transparent)',
       '--ck-thin':k.thin+'px','--ck-fine':k.fine+'px','--ck-thick':k.thick+'px',
       '--w4':k.w,'--w5':Math.min(900,k.w+100),'--w6':k.wb,'--w7':Math.min(900,k.wb+100),'--w8':Math.min(900,k.wb+200),'--ck-font':k.font?'ClockFont,sans-serif':'system-ui,sans-serif'};

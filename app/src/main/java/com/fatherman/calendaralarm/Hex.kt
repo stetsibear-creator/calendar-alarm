@@ -78,6 +78,8 @@ class Hex(
             field = v
             invalidateSelf()
         }
+    /** The most of its height that a corner of a panel takes. */
+    var deep = 0.3f
     private var wide = -1
     private var high = -1
     private var opacity = 255
@@ -103,12 +105,12 @@ class Hex(
     }
 
     /** The same shape in solid white, for where a tap's ripple may show. */
-    fun mask() = Hex(-1, cut, style, kind, soft)
+    fun mask() = Hex(-1, cut, style, kind, soft).also { it.deep = deep }
 
     private fun shape(b: Rect) {
         // On something small a wide border would leave nothing inside.
         edge = min(edgeWidth, min(b.width(), b.height()) * 0.15f)
-        Shapes.outline(path, kind, style, b.left.toFloat(), b.top.toFloat(), b.right.toFloat(), b.bottom.toFloat(), edge / 2, cut, soft, DP)
+        Shapes.outline(path, kind, style, b.left.toFloat(), b.top.toFloat(), b.right.toFloat(), b.bottom.toFloat(), edge / 2, cut, soft, DP, deep)
     }
 
     override fun draw(canvas: Canvas) {

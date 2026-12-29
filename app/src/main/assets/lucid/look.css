@@ -6,6 +6,8 @@ html.ck #verLine:not(.hidden){align-self:center;background:var(--ck-plate);borde
 html.ck main>p,html.ck #setup>p,html.ck #running>p{background:var(--ck-plate);border-radius:10px;padding:4px 10px}
 html.ck #hdRow{justify-content:center!important}
 html.ck .card{border:var(--ck-thin) solid var(--ck-line);padding:calc(18px - var(--ck-thin))}
+/* the fade of its card on the Alarms tab, half as strong */
+html.ck #dayCard{--fade:var(--ck-fade);background-image:linear-gradient(to bottom right,var(--ck-fade),var(--surface))}
 html.ck #howCard{padding:calc(12px - var(--ck-thin)) calc(16px - var(--ck-thin))}
 html.ck #alarmsCard{border:var(--ck-thick) solid var(--ck-line2);padding:calc(22px - var(--ck-thick));box-shadow:none}
 /* buttons */
@@ -13,7 +15,6 @@ html.ck button:not(.star):not(.lnk){border:var(--ck-fine) solid var(--ck-line3)}
 html.ck button.ghost,html.ck .nbBtn:not([aria-pressed=true]),html.ck .chip:not([aria-pressed=true]),html.ck .seg button:not([aria-pressed=true]){background-color:var(--ck-btn);color:var(--ck-btnT)}
 html.ck .chip[aria-pressed=true]{color:var(--ink)}
 /* what is picked stands out from the other buttons */
-html.ck button.ghost.dcD[aria-pressed=true]{background-color:var(--accent);color:var(--ink)}
 html.ck button.ghost.intPick.on{color:#7ee08a}
 html.ck button.ghost.rcBtn{color:#5fe0cf}
 html.ck button.cueOnlyBtn{background-image:none;background-color:var(--accent);box-shadow:none}

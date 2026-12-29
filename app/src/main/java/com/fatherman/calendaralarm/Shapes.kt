@@ -160,7 +160,7 @@ object Shapes {
      * Puts the middle line of the border of one of the app's boxes into [path], so that a border reaching [edge] to
      * both sides of it stays inside the box. [cut] is how much of a corner is taken off; [dp] is one dp.
      */
-    fun outline(path: Path, kind: String, style: Int, left: Float, top: Float, right: Float, bottom: Float, edge: Float, cut: Float, soft: Float, dp: Float) {
+    fun outline(path: Path, kind: String, style: Int, left: Float, top: Float, right: Float, bottom: Float, edge: Float, cut: Float, soft: Float, dp: Float, deep: Float = 0.3f) {
         val ended = style == Hex.POINTED || style == Hex.KNOB
         val l0 = left + edge * if (ended) slant(kind, false) else 1f
         val r0 = right - edge * if (ended) slant(kind, true) else 1f
@@ -216,7 +216,7 @@ object Shapes {
                 }
             }
             Hex.PLATE -> {
-                val c = min(cut * 0.8f, min(h * 0.3f, w / 4))
+                val c = min(cut * 0.8f, min(h * deep, w / 4))
                 fun eight(a: Float, b1: Float, c1: Float, d: Float) = put(c, emptySet(), l + a * 1.2f, t, r - b1 * 1.2f, t, r, t + b1, r, b - c1,
                     r - c1 * 1.2f, b, l + d * 1.2f, b, l, b - d, l, t + a)
                 when (kind) {
@@ -240,7 +240,7 @@ object Shapes {
                 }
             }
             else -> {
-                val c = min(cut, min(h * 0.3f, w / 4))
+                val c = min(cut, min(h * deep, w / 4))
                 when (kind) {
                     SQUARE, WAVY -> put(c * 1.25f, emptySet(), l, t, r, t, r, b, l, b)
                     LONG -> put(c, emptySet(), l + c * 1.5f, t, r, t, r, b - c * 0.7f, r - c * 1.5f, b, l, b, l, t + c * 0.7f)

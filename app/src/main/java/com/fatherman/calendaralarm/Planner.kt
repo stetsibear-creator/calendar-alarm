@@ -212,11 +212,18 @@ object Planner {
     }
 
     /** The morning that setting alarms is about: today before noon, otherwise tomorrow. */
-    fun comingMorning(now: Long, zone: TimeZone = TimeZone.getDefault()): String {
+    fun comingMorning(now: Long, zone: TimeZone = TimeZone.getDefault()): String = group(comingNoon(now, zone), zone)
+
+    /** Noon of that day, to name it by. */
+    fun comingNoon(now: Long, zone: TimeZone = TimeZone.getDefault()): Long {
         val c = Calendar.getInstance(zone)
         c.timeInMillis = now
         if (c.get(Calendar.HOUR_OF_DAY) >= 12) c.add(Calendar.DAY_OF_MONTH, 1)
-        return group(c.timeInMillis, zone)
+        c.set(Calendar.HOUR_OF_DAY, 12)
+        c.set(Calendar.MINUTE, 0)
+        c.set(Calendar.SECOND, 0)
+        c.set(Calendar.MILLISECOND, 0)
+        return c.timeInMillis
     }
 
     /** When each alarm of the loadout rings. */

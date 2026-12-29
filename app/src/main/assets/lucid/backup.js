@@ -52,6 +52,8 @@
 
   function collect(){
     return Promise.all(DBS.map(all)).then(function(found){
+      // the reality checks already set, which the phone keeps
+      try{if(window.LucidNative&&LucidNative.dayKeep)localStorage.setItem('lucid_days',LucidNative.dayKeep())}catch(e){}
       B.begin();
       var page={ls:{}},n={i:0},i,k;
       for(i=0;i<localStorage.length;i++){k=localStorage.key(i);if(!SKIP[k])page.ls[k]=localStorage.getItem(k)}

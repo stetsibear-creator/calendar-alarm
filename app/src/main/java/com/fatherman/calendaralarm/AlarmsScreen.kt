@@ -10,7 +10,7 @@ import java.util.Date
 import java.util.Locale
 import java.util.UUID
 
-/** The start screen: Tonight pinned on top, "Set alarm reminder", his own alarms and the wake-ups waiting to ring. */
+/** The start screen: the two generators and "Set alarm reminder" on top, then what they made, then his own alarms. */
 class AlarmsScreen(private val app: MainActivity) {
     private val prefs = app.prefs
     private val day = SimpleDateFormat("EEE MMM d", Locale.getDefault())
@@ -19,15 +19,19 @@ class AlarmsScreen(private val app: MainActivity) {
     fun render(ui: Ui) {
         val saved = AlarmEngine.all(app)
         val waiting = saved.filter { !it.ringing }.sortedBy { it.fireAt }
-        // Three clusters: what is always on top, what he pinned, and the rest.
+        // Three clusters: what is always on top, what is pinned, and the rest.
         cluster(ui, 12, NEAR) {
-            if (prefs.showTonight) tonight(this, saved)
+            if (prefs.showTonight) generator(this, prefs.tonightName, R.drawable.ic_moon_full, false) { app.show(MainActivity.TONIGHT) }
+            generator(this, CHECK_GENERATOR, R.drawable.ic_eye_full, true) { app.dayChecks() }
             if (prefs.showReminder) tomorrow(this, waiting)
-            dayGroup(this)
+        }
+        // What the generators made is always pinned, above what he pinned himself.
+        val made = cluster(ui, FAR, NEAR) {
             val nights = waiting.filter { it.source == Alarm.SOURCE_PLAN }.groupBy { it.group }
             val over = AlarmLogic.finishedNights(saved, System.currentTimeMillis())
             for ((group, list) in nights) wakeUps(this, group, list, group in over,
                 group !in over && nights.keys.count { it !in over && Planner.sameDay(it, group) } > 1)
+            for (d in DayCue.days(app)) dayFolder(this, d)
         }
         lineUp(ui)
 
@@ -40,7 +44,7 @@ class AlarmsScreen(private val app: MainActivity) {
         if (mine.isEmpty() && folders.isEmpty()) ui.empty(R.drawable.ic_tab_alarm, "No alarms yet")
         // Alarms and folders may stand between each other, but pinned ones stay above the others.
         for (pinned in listOf(true, false)) section(
-            ui, FAR, folders.filter { it.pinned == pinned } + mine.filter { it.pinned == pinned && it.folder !in known }
+            ui, if (pinned && made.childCount > 0) NEAR else FAR, folders.filter { it.pinned == pinned } + mine.filter { it.pinned == pinned && it.folder !in known }
         ) { into, item ->
             if (item is Folder) folder(into, item, mine.filter { it.folder == item.id }) else row(into, item as Alarm)
         }
@@ -52,7 +56,7 @@ class AlarmsScreen(private val app: MainActivity) {
     /** Centers those titles on one line at the left of the cards: under the middle of the widest one, which starts where the times do. */
     private fun lineUp(ui: Ui) {
         fun wide(t: android.widget.TextView) = t.paint.measureText(t.text.toString())
-        val half = (titles.maxOfOrNull { wide(it.first) } ?: return).coerceAtMost(ui.dp(200).toFloat()) / 2
+        val half = (titles.maxOfOrNull { wide(it.first) } ?: return).coerceAtMost(ui.dp(236).toFloat()) / 2
         for ((title, along) in titles) title.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
             var x = title.width / 2f
             var v: View = title
@@ -113,7 +117,7 @@ class AlarmsScreen(private val app: MainActivity) {
             // How many are on, out of all in it.
             r.addView(label2(if (count == 0) "0" else "$on/$count", 15f, Theme.accent).also {
                 it.typeface = Fonts.bold
-                it.contentDescription = "$on of $count alarms on"
+                it.contentDescription = "$on of $count on"
                 it.maxLines = 1
             }, LinearLayout.LayoutParams(-2, -2).also { it.marginEnd = dp(10) })
         }
@@ -149,13 +153,15 @@ class AlarmsScreen(private val app: MainActivity) {
     private fun group(
         ui: Ui, auto: Boolean, key: String, title: String, under: String, count: Int, active: Int, next: Long?,
         onHold: (() -> Unit)?, ticked: Boolean, end: Ui.(LinearLayout) -> Unit, tools: (Ui.() -> Unit)?, inside: (Ui.() -> Unit)?,
-        lines: List<Pair<String, Long>> = emptyList(), start: (Ui.(LinearLayout) -> Unit)? = null
+        lines: List<Pair<String, Long>> = emptyList(), start: (Ui.(LinearLayout) -> Unit)? = null, checks: Boolean = false
     ) {
         val isOpen = key in app.open
         // The same border for every folder, Tonight's own too.
         val line = Theme.line
         val wide = ui.dp(2)
-        fun face(style: Int = Hex.CUT) = ui.rounded(Theme.surface, 24, style).apply {
+        // The reality checks' folder is a hair lower than the night's, with slightly deeper corners.
+        fun face(style: Int = Hex.CUT) = ui.rounded(Theme.surface, if (checks) 29 else 24, style).apply {
+            if (checks) deep = 0.35f
             // The same slight gradient as the reminder above it.
             if (auto) gradient(Theme.blend(Theme.accent, Theme.surface, 0.3f), Theme.surface)
             setStroke(wide, line)
@@ -174,8 +180,9 @@ class AlarmsScreen(private val app: MainActivity) {
         val top = LinearLayout(ui.act)
         top.orientation = LinearLayout.VERTICAL
         top.background = pressable(if (isOpen) front() else Stacked(front(), face(), step), Theme.ink(Theme.surface), face())
-        top.setPadding(ui.dp(12), ui.dp(12), ui.dp(14), ui.dp(12) + if (isOpen) 0 else step)
-        top.contentDescription = "$title, folder with $count alarms, " + if (isOpen) "open" else "closed"
+        val air = ui.dp(12) - if (checks) ui.dp(3) / 2 else 0
+        top.setPadding(ui.dp(12), air, ui.dp(14), air + if (isOpen) 0 else step)
+        top.contentDescription = "$title, folder with $count ${if (checks) "reality checks" else "alarms"}, " + if (isOpen) "open" else "closed"
         fun change() {
             if (!app.open.remove(key)) app.open.add(key)
             app.render()
@@ -215,7 +222,7 @@ class AlarmsScreen(private val app: MainActivity) {
                 titles.add(words to emptyList())
             }
             col.addView(words)
-            status(col, under, next, count, lines, auto && key != DAY, active, key == DAY)
+            status(col, under, next, count, lines, auto && !checks, active, checks)
             end(r)
         }
         whole.tag = "fold:$key"
@@ -244,61 +251,24 @@ class AlarmsScreen(private val app: MainActivity) {
             LinearLayout.LayoutParams(dp(52), dp(42)).also { it.marginEnd = dp(8) })
     }
 
-    private val DAY = "day:checks"
-
-    /** Today's reality checks: a group like Tonight's own when switched on, else a thin card that leads to where that is done. */
-    private fun dayGroup(ui: Ui) {
+    /** One generated day of reality checks: a folder like the night's own, a touch lower and with deeper corners. */
+    private fun dayFolder(ui: Ui, d: DayCue.Day) {
         val c: android.content.Context = app
         val now = System.currentTimeMillis()
-        val title = "Reality checks"
-        if (!DayCue.live(c, now)) {
-            val card = LinearLayout(ui.act)
-            card.gravity = android.view.Gravity.CENTER_VERTICAL
-            card.background = ui.rounded(Theme.surface, 24, Hex.CUT).apply {
-                gradient(Theme.blend(Theme.accent, Theme.surface, 0.3f), Theme.surface)
-                setStroke(ui.dp(2), Theme.line)
-            }
-            // Room around the button, so its border never touches the card's.
-            card.setPadding(ui.dp(12), ui.dp(10), ui.dp(18), ui.dp(10))
-            ui.box.addView(card, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = ui.dp(12) })
-            with(Ui(ui.act, card, Theme.blend(Theme.accent, Theme.surface, 0.17f))) {
-                val words = label2(title, 16.4f, Theme.dim)
-                val eye = ImageView(act)
-                eye.setImageResource(R.drawable.ic_eye_full)
-                card.addView(eye, LinearLayout.LayoutParams(dp(30), dp(30)).also { it.marginStart = dp(4) })
-                card.addView(words, LinearLayout.LayoutParams(-2, -2))
-                titles.add(words to emptyList())
-                card.addView(View(act), LinearLayout.LayoutParams(0, 1, 1f))
-                val b = plainButton("Set up", false)
-                b.setOnClickListener { app.dayChecks() }
-                b.contentDescription = "Set up today's reality checks"
-                card.addView(b, LinearLayout.LayoutParams(-2, ui.dp(36)))
-            }
-            return
-        }
-        val all = DayCue.checks(c)
-        val ahead = all.filter { it.at > now }
-        val paused = DayCue.paused(c)
-        val on = if (paused) 0 else ahead.count { it.on }
-        val next = if (paused) null else ahead.firstOrNull { it.on }?.at
-        val under = when {
-            paused -> "Off"
-            next != null -> "Next at " + time.format(Date(next))
-            else -> "No more today"
-        }
-        group(ui, true, DAY, title, under, ahead.size, on, next, null, false, { r ->
-            if (!app.picking) r.addView(bareSwitch(!paused, "$title on or off") {
-                DayCue.pause(c, !it)
+        val title = "Reality checks " + DayCue.name(d.day)
+        val ahead = d.ahead(now)
+        val next = if (d.paused) null else ahead.firstOrNull { it.on }?.at
+        group(ui, true, "day:" + d.day, title, if (next == null) "Off" else "Next at " + time.format(Date(next)), ahead.size, if (d.paused) 0 else ahead.count { it.on }, next, null, false, { r ->
+            if (!app.picking) r.addView(bareSwitch(!d.paused, "$title on or off") {
+                DayCue.pause(c, d.day, !it)
+                if (it) AlarmEngine.answeredTomorrow(app) else reopened(DayCue.window(d.day, d.cfg).first)
                 app.render()
             })
         }, {
-            if (!app.picking) {
-                val r = hrow(6)
-                small(r, R.drawable.ic_gear, "Reality check settings") { app.dayChecks() }
-                small(r, R.drawable.ic_trash, "Delete today's reality checks", "Your settings stay") {
-                    DayCue.clear(c)
-                    app.render()
-                }
+            if (!app.picking) small(hrow(6), R.drawable.ic_trash, "Delete folder", "Deletes its ${ahead.size} reality checks") {
+                DayCue.delete(c, d.day)
+                reopened(DayCue.window(d.day, d.cfg).first)
+                app.render()
             }
         }, {
             for (k in ahead) {
@@ -307,18 +277,21 @@ class AlarmsScreen(private val app: MainActivity) {
                 card.background = rounded(Theme.surface, 18).apply { setStroke(dp(1), Theme.line) }
                 card.setPadding(dp(16), dp(6), dp(10), dp(6))
                 box.addView(card, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = dp(8) })
-                val live = k.on && !paused
                 val at = time.format(Date(k.at))
-                card.addView(label2(at, 24f, if (live) Theme.text else Theme.dim), LinearLayout.LayoutParams(0, -2, 1f))
+                card.addView(label2(at, 24f, if (k.on && !d.paused) Theme.text else Theme.dim), LinearLayout.LayoutParams(0, -2, 1f))
                 card.addView(bareSwitch(k.on, "Reality check at $at on or off") {
-                    DayCue.setCheck(c, k.at, it)
+                    DayCue.setCheck(c, d.day, k.at, it)
                     app.render()
                 })
             }
-        })
-        // Each time that passes leaves the list.
-        val soon = ahead.firstOrNull()?.at ?: DayCue.until(c)
-        ui.box.postDelayed({ if (ui.box.isAttachedToWindow && !app.sorting && !app.picking) app.render() }, soon - now + 500L)
+        }, checks = true)
+        // Each time that passes leaves the list, and after the last one the folder goes.
+        ui.box.postDelayed({ if (ui.box.isAttachedToWindow && !app.sorting && !app.picking) app.render() }, ahead.first().at - now + 500L)
+    }
+
+    /** What was set for a day that has not begun, at [starts], was switched off or deleted: the reminder may have to ask again. */
+    private fun reopened(starts: Long) {
+        if (starts > System.currentTimeMillis()) AlarmEngine.askStill(app)
     }
 
     /** One night's alarms from Tonight: a folder like any other, but always pinned right under Tonight and the reminder. */
@@ -355,6 +328,7 @@ class AlarmsScreen(private val app: MainActivity) {
             // Nothing left to switch on once every time has passed.
             if (!over) r.addView(bareSwitch(on, f.name + " on or off") {
                 AlarmEngine.switchPlan(app, key, it)
+                if (it) AlarmEngine.answeredTomorrow(app) else reopened(Planner.mainOf(list)?.fireAt ?: 0L)
                 app.render()
             })
         }, {
@@ -474,31 +448,25 @@ class AlarmsScreen(private val app: MainActivity) {
         into.addView(mark, LinearLayout.LayoutParams(dp(34), dp(34)).also { it.marginEnd = dp(4) })
     }
 
-    private fun tonight(ui: Ui, saved: List<Alarm>) {
-        val next = saved.filter { Picking.isPlan(it) }.groupBy { it.group }.values.mapNotNull { Planner.nightEnd(it) }.minOfOrNull { it.fireAt }
-        ui.heroCard({ app.show(MainActivity.TONIGHT) }, fixed = true) {
-            val r = hrow()
-            val moon = ImageView(act)
-            moon.setImageResource(R.drawable.ic_moon_full)
-            r.addView(moon, LinearLayout.LayoutParams(dp(30), dp(30)).also { it.marginEnd = dp(14) })
-            val col = vcolumn(r)
-            val name = LinearLayout(act)
-            name.gravity = android.view.Gravity.CENTER_VERTICAL
-            val title = label2(prefs.tonightName, 24f, light = true)
-            name.addView(title)
-            val left = next?.let { badge(it) }
-            if (left != null) name.addView(left, LinearLayout.LayoutParams(-2, -2).also { it.marginStart = dp(12) })
-            titles.add(title to listOfNotNull(left))
-            col.addView(name)
-            val status = when {
-                next != null -> "Next wake-up " + ClockFormat("EEE h:mm a").format(Date(next))
-                AlarmEngine.covered(app, saved, System.currentTimeMillis()) -> ""
-                else -> "No wake-up alarm is set"
-            }
-            if (status.isNotEmpty()) col.addView(label2(status, 14f, if (next == null) Theme.warn else Theme.dim))
-            r.addView(label2("\u203A", 30f, Theme.dim))
-            r.contentDescription = prefs.tonightName
-        }
+    /** The way to one of the two generators: always the same size, whatever is set. The [lower] one has slightly deeper corners. */
+    private fun generator(ui: Ui, name: String, picture: Int, lower: Boolean, go: () -> Unit) = ui.heroCard(go, fixed = true, lower = lower) {
+        val r = hrow()
+        val icon = ImageView(act)
+        icon.setImageResource(picture)
+        r.addView(icon, LinearLayout.LayoutParams(dp(30), dp(30)).also { it.marginEnd = dp(8) })
+        val col = vcolumn(r)
+        val title = label2(name, 24f, light = true)
+        title.maxLines = 1
+        // Both names in one size, the one that the longer of them fits in.
+        val room = act.resources.displayMetrics.widthPixels - 2 * ui.box.paddingLeft - dp(114)
+        val need = listOf(prefs.tonightName, CHECK_GENERATOR).maxOf { title.paint.measureText(it) }
+        if (need > room) title.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, title.textSize * maxOf(0.6f, room / need))
+        title.ellipsize = android.text.TextUtils.TruncateAt.END
+        title.gravity = android.view.Gravity.CENTER
+        col.addView(title)
+        titles.add(title to emptyList())
+        r.addView(label2("\u203A", 30f, Theme.dim))
+        r.contentDescription = name
     }
 
     /** One alarm: a big time, its switch and its pin. */
@@ -583,7 +551,7 @@ class AlarmsScreen(private val app: MainActivity) {
         }
     }
 
-    /** An alarm like his own, in the shape and gradient of Tonight above it. A bell stands where the others have handle and pin. */
+    /** An alarm like his own, in the shape and gradient of the generators above it. A bell stands where the others have handle and pin. */
     private fun tomorrow(ui: Ui, waiting: List<Alarm>) = ui.heroCard({ reminderSheet(ui) }, fixed = true, alarm = true) {
         val on = prefs.tomorrowAt >= 0
         val again = waiting.firstOrNull { it.role == Planner.TOMORROW && it.repeatDays == 0 }
@@ -715,7 +683,7 @@ class AlarmsScreen(private val app: MainActivity) {
                 box.addView(card, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = dp(10) })
                 Ui(act, card, orange).run {
                     text("Warning", android.graphics.Color.BLACK, 16f, true)
-                    text("This alarm was made by Tonight and belongs to \"$night\". A change here is only for this alarm on this day.", android.graphics.Color.BLACK, 14f)
+                    text("This alarm was made by ${prefs.tonightName} and belongs to \"$night\". A change here is only for this alarm on this day.", android.graphics.Color.BLACK, 14f)
                 }
             }
             val warning = text("", Theme.bad, 16f, true)

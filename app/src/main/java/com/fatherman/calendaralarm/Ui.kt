@@ -528,9 +528,7 @@ class Ui(val act: Activity, val box: LinearLayout, val back: Int = Theme.bg) {
         }
     }
 
-    fun confirm(message: String, yes: String, onYes: () -> Unit) {
-        sheet(message) { d, _ -> buttonsUnder(d, yes, onYes) }
-    }
+    fun confirm(message: String, yes: String, onYes: () -> Unit): Dialog = sheet(message) { d, _ -> buttonsUnder(d, yes, onYes) }
 }
 
 fun clockText(minutes: Int): String {

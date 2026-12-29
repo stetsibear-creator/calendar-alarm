@@ -110,9 +110,9 @@ class BackupBridge(private val tab: LucidTab) {
         Backup.marker(act).delete()
         // after an undo (or a roll back) the app is back to what the undo file holds
         if (kind != "restore") Backup.undo(act).delete()
-        if (kind == "rollback") act.runOnUiThread { act.toast("The Lucid tab could not be restored. It is as before.") }
-        // alarms and day cues that the old settings had planned; the page plans its own again
-        try { DayCue.set(act, "{}") } catch (e: Exception) { }
+        if (kind == "rollback") act.runOnUiThread { act.toast("The Sleep tab could not be restored. It is as before.") }
+        // the reality checks planned here go; the page puts back those of the backup
+        try { DayCue.replaced(act) } catch (e: Exception) { NightService.err(act, "dayBack", e) }
         Backup.inDir(act).deleteRecursively()
         Backup.outDir(act).deleteRecursively()
         tab.restoreDone()

@@ -567,15 +567,16 @@ fun <T> Ui.dragList(items: List<T>, onMove: (List<T>) -> Unit, height: Int = 52,
 
 /** A panel that stands out, for the one thing on a screen that matters most. */
 /** [fixed] is for what the app itself keeps on top of the alarm list: all corners cut and a thick black border. [calm] glows less. */
-fun Ui.heroCard(onClick: (() -> Unit)? = null, fixed: Boolean = false, alarm: Boolean = false, build: Ui.() -> Unit) {
+fun Ui.heroCard(onClick: (() -> Unit)? = null, fixed: Boolean = false, alarm: Boolean = false, lower: Boolean = false, build: Ui.() -> Unit) {
     val inner = LinearLayout(act)
     inner.orientation = LinearLayout.VERTICAL
-    val glow = Hex(Theme.surface, dp(if (fixed) 26 else 34).toFloat(), if (fixed) Hex.PLATE else Hex.CUT)
+    val glow = Hex(Theme.surface, dp(if (lower) 32 else if (fixed) 26 else 34).toFloat(), if (fixed) Hex.PLATE else Hex.CUT)
         .gradient(Theme.blend(Theme.accent, Theme.surface, if (!Theme.custom) 0.14f else if (alarm) 0.3f else 0.55f), Theme.surface)
+    if (lower) glow.deep = 0.35f
     if (fixed) glow.setStroke(dp(4), Theme.thickLine) else glow.setStroke(dp(3), Theme.blend(Theme.accent, Theme.surface, 0.8f))
     inner.background = if (onClick == null) glow else pressable(glow, Color.WHITE)
     // As much room as in the card of an alarm; its title is a little larger.
-    if (alarm) inner.setPadding(dp(2), dp(11), dp(14), dp(12)) else inner.setPadding(dp(20), dp(18), dp(20), dp(20))
+    if (alarm) inner.setPadding(dp(2), dp(11), dp(14), dp(12)) else if (fixed) (if (lower) dp(3) / 2 else 0).let { inner.setPadding(dp(20), dp(14) - it, dp(20), dp(15) - it) } else inner.setPadding(dp(20), dp(18), dp(20), dp(20))
     if (onClick != null) inner.setOnClickListener { onClick() }
     box.addView(inner, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = dp(12) })
     // Words on it are chosen against its middle color.

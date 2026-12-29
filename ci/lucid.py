@@ -36,7 +36,7 @@ for o in ('SYSTEM_ALERT_WINDOW','USE_FULL_SCREEN_INTENT'): sh(f'appops set {P} {
 sh(f'dumpsys deviceidle whitelist +{P}'); sh('logcat -c')
 sh(f'monkey -p {P} -c android.intent.category.LAUNCHER 1'); time.sleep(7); shot('1_alarms')
 say('opens on Alarms', 'Add alarm' in dump())
-tap('Lucid'); time.sleep(25); shot('2_lucid')
+tap('Sleep'); time.sleep(25); shot('2_lucid')
 try:
     p=Page()
     say('look',p.js('document.documentElement.className'),p.js("document.querySelectorAll('[ck]').length"),'shapes','browser',p.js('navigator.userAgent.match(/Chrome.[0-9]+/)[0]'),'font',p.js("getComputedStyle(document.body).fontFamily"),'size',p.js('innerWidth+"x"+innerHeight'))
@@ -60,7 +60,7 @@ say(sh(f"dumpsys activity services {P} | grep -E 'ServiceRecord|isForeground' | 
 tap('Alarms'); time.sleep(2); shot('7_back_to_alarms'); say('alarms shows','Add alarm' in dump())
 sh('input keyevent HOME'); time.sleep(2); sh(f'monkey -p {P} -c android.intent.category.LAUNCHER 1'); time.sleep(3)
 # a notification of the Lucid part leads to its tab
-sh(f"am start -n {P}/.MainActivity -a com.fatherman.lucidalarms.OPEN -f 0x20000000 --es tab Lucid"); time.sleep(3); shot('8_from_notification')
+sh(f"am start -n {P}/.MainActivity -a com.fatherman.lucidalarms.OPEN -f 0x20000000 --es tab Sleep"); time.sleep(3); shot('8_from_notification')
 tap('Alarms'); time.sleep(1)
 say('zone',sh('cmd alarm set-timezone Asia/Tokyo'),sh('getprop persist.sys.timezone'),'country',sh('getprop gsm.operator.iso-country')); time.sleep(4); shot('9_zone')
 say('asks','time right' in dump()); tap('Open settings'); time.sleep(2)

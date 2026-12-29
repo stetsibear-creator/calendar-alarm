@@ -15,6 +15,7 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.LinearLayout
 import androidx.webkit.WebViewAssetLoader
+import com.fatherman.calendaralarm.AlarmEngine
 import com.fatherman.calendaralarm.PageLook
 import com.fatherman.calendaralarm.MainActivity
 import com.fatherman.calendaralarm.Theme
@@ -67,6 +68,7 @@ class LucidTab(val act: MainActivity) {
                 if (!url.contains("index.html")) return
                 pageReady = true
                 act.lucidReady()
+                act.asks()
                 if (wantDay) { wantDay = false; view.postDelayed({ openDay() }, 1200) }
                 if (dropHistory) { dropHistory = false; view.clearHistory() }
                 if (wantNotes) { wantNotes = false; view.postDelayed({ openNotes() }, 1200) }
@@ -149,7 +151,25 @@ class LucidTab(val act: MainActivity) {
         }
     }
 
-    /** Opens "Daytime reality checks" and brings it into view. */
+    /** "No reality checks" for the coming day. Those already set for it are only switched off after a question. */
+    fun noChecks(on: Boolean) = act.runOnUiThread {
+        val now = System.currentTimeMillis()
+        val n = DayCue.days(act, now).firstOrNull { it.day == DayCue.coming(now) && it.on(now) }?.ahead(now)?.size ?: 0
+        fun go() {
+            AlarmEngine.noChecksTomorrow(act, on)
+            act.asks()
+            dayCheck()
+        }
+        if (!on || n == 0) go()
+        else Ui(act, LinearLayout(act), Theme.accent).confirm(
+            "Turn off the $n reality checks set for ${DayCue.name(DayCue.coming(now))}? Turning this switch off again brings them back.", "Turn off"
+        ) { go() }.setOnDismissListener { dayCheck() }
+    }
+
+    /** Room at the end of the page for the card that lies over it, in the page's own pixels. */
+    fun room(height: Int) = js("document.body.style.paddingBottom='${height}px'")
+
+    /** Opens the reality check generator and brings it into view. */
     fun openDay() {
         if (pageReady) js("window.lucidOpenDay&&window.lucidOpenDay()") else wantDay = true
     }

@@ -100,13 +100,14 @@ function paint(e){
   if(!W||!H)return;
   if(!e.hasAttribute('ck'))e.setAttribute('ck','');
   const s=getComputedStyle(e),btn=e.matches(BTN),bw=R(s.borderTopWidth),step=e.classList.contains('stepB');
-  const key=[W,H,bw,kind,soft,btn?'b':e.matches(CARD)?'c':e.matches(FIELD)?'f':'x',btn&&!step?s.paddingLeft+s.paddingTop:step,s.backgroundColor,s.borderTopColor,two(e)].join();
+  const key=[W,H,bw,kind,soft,btn?'b':e.matches(CARD)?'c':e.matches(FIELD)?'f':'x',btn&&!step?s.paddingLeft+s.paddingTop:step,s.backgroundColor,s.borderTopColor,two(e),s.getPropertyValue('--fade')&&e.id==='dayCard'?s.getPropertyValue('--fade'):''].join();
   if(e._ck===key)return;
   e._ck=key;
   let u=made.get(key);
   if(!u){
+    const fd=e.id==='dayCard'?s.getPropertyValue('--fade').trim():'';
     const[d,w]=outline(W,H,bw,kind,soft,btn,btn?0:e.matches(CARD)?22:e.matches(FIELD)?8:12,R(s.paddingLeft),R(s.paddingTop),step?9:0);
-    u='url("data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="'+W+'" height="'+H+'"><path d="'+d+'" fill="'+s.backgroundColor+'" stroke="'+s.borderTopColor+'" stroke-width="'+N(w)+'" stroke-linejoin="round"/></svg>')+'")';
+    u='url("data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="'+W+'" height="'+H+'">'+(fd?'<linearGradient id="f" x1="0" y1="0" x2="'+W+'" y2="'+H+'" gradientUnits="userSpaceOnUse"><stop stop-color="'+fd+'"/><stop offset="1" stop-color="'+s.backgroundColor+'"/></linearGradient>':'')+'<path d="'+d+'" fill="'+(fd?'url(#f)':s.backgroundColor)+'" stroke="'+s.borderTopColor+'" stroke-width="'+N(w)+'" stroke-linejoin="round"/></svg>')+'")';
     if(two(e)){
       // Drawn from the outside in and kept inside the outline, so it runs exactly along the border.
       const thin=Math.max(w*.35,1),gap=Math.max(w*.175,1),line=(c,sw)=>'<path d="'+d+'" fill="none" stroke="'+c+'" stroke-width="'+N(sw)+'"/>';

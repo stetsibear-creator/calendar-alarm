@@ -267,6 +267,8 @@ object Picking {
         if (keep) AlarmEngine.setFolder(app, own.map { it.id }.toSet(), "")
         AlarmEngine.remove(app, gone.map { it.id }.toSet())
         for (id in ids) Folders.delete(app, id)
+        // Alarms of the coming morning that had not rung: the reminder may have to ask again.
+        if (gone.filter { isPlan(it) }.groupBy { it.group }.values.any { (Planner.mainOf(it)?.fireAt ?: 0L) > System.currentTimeMillis() }) AlarmEngine.askStill(app)
         app.undo = last
         done(app)
         app.window.decorView.postDelayed({
@@ -280,6 +282,7 @@ object Picking {
     private fun undo(app: MainActivity, last: Undo) {
         Folders.replace(app, putBack(last.before, Folders.all(app), last.gone))
         AlarmEngine.restore(app, last.alarms)
+        AlarmEngine.answeredTomorrow(app)
         // The ones that stayed only go back in, so what has happened to them since is kept.
         for ((folder, ids) in last.moved) AlarmEngine.setFolder(app, ids, folder)
         app.undo = null

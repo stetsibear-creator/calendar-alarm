@@ -691,8 +691,16 @@ class AlarmActivity : Activity() {
             ).gravity = Gravity.CENTER
             if (part.isNotEmpty()) ui.text("Alarm $part", Theme.text, 22f, true).gravity = Gravity.CENTER
         }
-        if (a.label.isNotEmpty() && a.label != "Reminder" && a.label != "Timer") {
-            ui.text(a.label, Theme.text, 18f).gravity = Gravity.CENTER
+        // The reminder says what is still to be set.
+        val left = if (a.role == Planner.TOMORROW && sample == null) AlarmEngine.open(this) else null
+        val label = when {
+            left == null -> a.label
+            !left.any -> "Everything is set"
+            else -> (if (!left.checks) "Alarms" else if (!left.alarms) "Reality checks" else "Alarms and reality checks") + " not set for " +
+                SimpleDateFormat("EEEE", Locale.getDefault()).format(Date(Planner.comingNoon(System.currentTimeMillis())))
+        }
+        if (label.isNotEmpty() && label != "Reminder" && label != "Timer") {
+            ui.text(label, Theme.text, 18f).gravity = Gravity.CENTER
         }
     }
 
@@ -735,20 +743,29 @@ class AlarmActivity : Activity() {
             countdown.run()
         }
         if (sample == null) stepCount(ui)
-        val choosing = asksTomorrow && !locked
+        val open = AlarmEngine.open(this)
+        // With everything set in the meantime there is nothing left to choose.
+        val choosing = asksTomorrow && !locked && open.any
         // Nothing turns it off until the notes are marked as read.
         val unread = stage == Stage.MAIN && unread(list)
         val again = list.map { Ring.of(it, usual).again }.filter { it > 0 }.minOrNull()
         if (choosing && !unread) {
-            big(ui, "Set alarm", true) {
-                val open = MainActivity.open(this, MainActivity.TONIGHT)
+            // With both left, the alarms come first; the card there leads on to the reality checks.
+            if (open.any) big(ui, if (open.alarms) "Set alarm" else "Set reality checks", true) {
+                val to = MainActivity.open(this, if (open.alarms) MainActivity.TONIGHT else MainActivity.LUCID).putExtra(MainActivity.EXTRA_DAY, !open.alarms)
+                Prefs(this).askCard = Planner.comingMorning(System.currentTimeMillis())
                 // Nothing is set yet, so this counts as "Ask me again": no recording or lights until it is answered.
                 turnOff(askAgain = Prefs(this).nagMinutes > 0)
-                startActivity(open)
+                startActivity(to)
             }
-            big(ui, "No wake-up alarm\n(stop reminding me)", false) {
-                AlarmEngine.noAlarmTomorrow(this)
-                turnOff()
+            val stops = if (Prefs(this).nagMinutes > 0 && open.alarms != open.checks) "\n(stop reminding me)" else ""
+            if (open.any) big(ui, (if (open.alarms) "No wake-up alarm" else "No reality checks") + stops, false) {
+                if (open.alarms) AlarmEngine.noAlarmTomorrow(this) else AlarmEngine.noChecksTomorrow(this, true)
+                if (!AlarmEngine.open(this).any) turnOff() else {
+                    // The other half is still to be answered, in quiet.
+                    AlarmService.quietNow()
+                    render()
+                }
             }
         }
         if (AlarmLogic.canSnooze(list, usual)) {

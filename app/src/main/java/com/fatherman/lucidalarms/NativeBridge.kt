@@ -99,10 +99,6 @@ class NativeBridge(private val tab: LucidTab) {
             put("verOld", Update.text(act).endsWith("(Old version)"))
             put("batt", (act.getSystemService(Context.BATTERY_SERVICE) as android.os.BatteryManager).getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY))
             put("nextAt", Store.prefs(act).getLong("nextAt", 0L))
-            put("dayNext", Store.prefs(act).getLong("dayNext", 0L))
-            put("dayHold", DayCue.held(act))
-            put("dayLive", DayCue.live(act))
-            put("dayPaused", DayCue.paused(act))
             put("ringing", AlarmService.ringing)
             put("ringId", AlarmService.curId ?: "")
             put("count", Store.nightCount(act))
@@ -178,11 +174,38 @@ class NativeBridge(private val tab: LucidTab) {
         return try { Store.setNight(act, JSONArray(json)) } catch (e: Exception) { "bad" }
     }
 
-    // daytime reality check cues: settings {on, start, end, lo, hi, vol, quiet:[{days,from,to}], cw, n}
+    // the reality check generator: {start, end, lo, hi, vol, quiet:[{from,to}], ids, cw, slot} becomes the folder of the coming day
     @JavascriptInterface
-    fun setDay(json: String): String {
-        return try { DayCue.set(act, json) } catch (e: Exception) { NightService.err(act, "setDay", e); "bad" }
-    }
+    fun dayMake(json: String): String = try {
+        val r = DayCue.make(act, json)
+        if (r.has("n")) {
+            com.fatherman.calendaralarm.AlarmLog.add(act, "REALITY CHECKS SET: " + r.getInt("n"))
+            com.fatherman.calendaralarm.AlarmEngine.answeredTomorrow(act)
+            val n = r.getInt("n")
+            act.runOnUiThread {
+                tab.act.toast((if (n == 1) "1 reality check" else "$n reality checks") + " set for " + DayCue.name(DayCue.coming()))
+                tab.act.asks()
+            }
+        }
+        r.toString()
+    } catch (e: Exception) { NightService.err(act, "dayMake", e); "{\"err\":\"bad\"}" }
+
+    // what is set for the coming day
+    @JavascriptInterface
+    fun dayState(): String = try { DayCue.state(act).toString() } catch (e: Exception) { NightService.err(act, "dayState", e); "{}" }
+
+    @JavascriptInterface
+    fun dayNone(on: Boolean) = tab.noChecks(on)
+
+    // the folders in a backup: only their settings and times; the page makes the sounds again
+    @JavascriptInterface
+    fun dayKeep(): String = try { DayCue.keep(act) } catch (e: Exception) { "[]" }
+
+    @JavascriptInterface
+    fun dayBack(): Boolean = DayCue.takeBack(act)
+
+    @JavascriptInterface
+    fun dayPut(json: String) { try { DayCue.put(act, json) } catch (e: Exception) { NightService.err(act, "dayPut", e) } }
 
     // the night plan (cues, move settings, awake, pauses): starts or updates the night service
     @JavascriptInterface

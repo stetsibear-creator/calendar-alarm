@@ -36,7 +36,7 @@ object BackupData {
     fun here(file: String): Set<String> = when (file) {
         "settings" -> setOf(
             "goveeKey", "askedNotifications", "askedOverlay", "askedCalendar", "askedNearby", "askedCamera", "askedMic", "askedListen", "lastRefresh", "lastError", "lightsAhead",
-            "lightsLast", "batterySet", "batteryWarned", "batteryChecked", "tomorrowForce", "randomLast", "zoneRight"
+            "lightsLast", "batterySet", "batteryWarned", "batteryChecked", "tomorrowForce", "askedFor", "askCard", "randomLast", "zoneRight"
         )
         ALARMS -> setOf("done", "registered", "savedVolume")
         "timers" -> setOf("running")

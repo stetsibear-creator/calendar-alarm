@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Dream alarm</title>
+<title>Lucidity alarms &amp; Sleep stats</title>
 <style>
 :root{
   color-scheme: dark;
@@ -49,7 +49,7 @@ button.star[aria-pressed=true]{color:#ffd166}
 .cset{display:flex;flex-direction:column;gap:2px}
 .binBtn{min-width:0;padding:4px 10px!important}.binBtn svg{width:20px;height:20px;display:block;margin:0 auto;pointer-events:none}.snd .acts{align-items:center;flex-wrap:wrap}
 .signList{display:flex;flex-direction:column;gap:8px}.signItem{display:flex;gap:8px;align-items:center}.signGrip{touch-action:none;cursor:grab;flex:none;padding:8px 2px}.signItem.moving{opacity:.6}.signDel{flex:none;display:flex;align-items:center;justify-content:center;min-width:44px;min-height:42px}.signDel svg{width:20px;height:20px}
-.dcTop{display:flex;flex-direction:column;gap:8px}label.swRow{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0;min-height:44px;font-size:17px}label.swRow input{-webkit-appearance:none;appearance:none;flex:none;position:relative;width:62px;height:34px;margin:0;border-radius:17px;border:1px solid var(--line);background:#6e3b41;cursor:pointer}label.swRow input::after{content:'';position:absolute;top:3px;left:3px;width:26px;height:26px;border-radius:50%;background:#f2f2f4;transition:left .2s}label.swRow input:checked{background:#3d7450}label.swRow input:checked::after{left:31px}.isOn{color:#7ee08a}.isOff{color:#ff7b7b}.dcLoStat{margin:8px 0}.dcLoStat~#dcLoList{margin-top:4px}.dcBox{display:flex;flex-direction:column;gap:8px;border:1px solid var(--line);border-radius:12px;padding:10px 12px}details.dcBox>summary{font-size:16px}details.dcBox>.secin{gap:12px!important;margin-top:12px}.dcDays{display:flex;flex-direction:column;gap:8px}.dcDays .defStat{margin:0}.dcDel{flex:none;width:76px;height:48px;padding:0;display:flex;align-items:center;justify-content:center}button.dcTime{min-width:0;width:100%;padding:12px 6px;font-size:17px}.dcQr button.dcTime{flex:1}.dcHrs{display:flex;gap:10px}.dcHrs label{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}.dcHrs input{width:100%;box-sizing:border-box}#dcList{display:flex;flex-direction:column;gap:8px}.dcRow{display:flex;align-items:center;gap:8px;margin:0}.dcRow button{flex:none;min-width:44px}.dcRow input{flex:none}#dcList .mixRow input[type=checkbox]{width:22px;flex:none}#dcList .mixRow .nm{min-width:0;overflow-wrap:break-word}#dcList .mixLk{flex:none;min-width:0;width:44px;padding:6px 0}#dayCard .dcHrs input[type=time]{padding:10px 4px 10px 8px;font-size:15px}#dayCard .dcHrs input::-webkit-calendar-picker-indicator{margin:0;padding:0;width:14px}
+.dcTop{display:flex;flex-direction:column;gap:8px}label.swRow{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0;min-height:44px;font-size:17px}label.swRow input{-webkit-appearance:none;appearance:none;flex:none;position:relative;width:62px;height:34px;margin:0;border-radius:17px;border:1px solid var(--line);background:#6e3b41;cursor:pointer}label.swRow input::after{content:'';position:absolute;top:3px;left:3px;width:26px;height:26px;border-radius:50%;background:#f2f2f4;transition:left .2s}label.swRow input:checked{background:#3d7450}label.swRow input:checked::after{left:31px}.isOn,p.isOn{color:#7ee08a}.isOff,p.isOff{color:#ff7b7b}.dcLoStat{margin:8px 0}.dcLoStat~#dcLoList{margin-top:4px}.dcBox{display:flex;flex-direction:column;gap:8px;border:1px solid var(--line);border-radius:12px;padding:10px 12px}details.dcBox>summary{font-size:16px}details.dcBox>.secin{gap:12px!important;margin-top:12px}.dcDays{display:flex;flex-direction:column;gap:8px}.dcDays .defStat{margin:0}.dcDel{flex:none;width:60px;min-width:0!important;height:36px;padding:0!important;display:flex;align-items:center;justify-content:center}button.dcTime{min-width:0;width:100%;padding:11px 4px;font-size:16px;white-space:nowrap}.dcHrs{display:flex;gap:8px;align-items:flex-end}.dcHrs>*{flex:1 1 0}.dcCol{min-width:0;display:flex;flex-direction:column;gap:2px}.dcCol small{display:flex;justify-content:space-between;gap:6px;font-size:12px;line-height:16px;height:16px;color:var(--muted);padding:0 4px}.dcCol small b{color:var(--text)}#dcQ{display:flex;flex-direction:column;gap:6px}#dcQ:empty{display:none}#dcSet{font-size:16px;font-weight:var(--w6,600)}.dcGoRow{display:flex;align-items:center;gap:10px}#dcGo{flex:1 1 auto;padding:14px 10px;background:#1f8a4c;color:#fff}#dcEst{flex:none;font-size:15px;color:var(--text)}#dcEst:empty,#dcStat:empty{display:none}#dcQAdd{background:#1f8a4c;color:#fff}#dayCard{scroll-margin-top:10px}#secDay .secin{gap:14px!important}#hdRow h1{font-size:24px;line-height:1.2;max-width:236px;text-wrap:balance}#dcList{display:flex;flex-direction:column;gap:8px}.dcRow{display:flex;align-items:center;gap:8px;margin:0}.dcRow button{flex:none;min-width:44px}.dcRow input{flex:none}#dcList .mixRow input[type=checkbox]{width:22px;flex:none}#dcList .mixRow .nm{min-width:0;overflow-wrap:break-word}#dcList .mixLk{flex:none;min-width:0;width:44px;padding:6px 0}
 .signItem textarea{resize:none;overflow:hidden;line-height:1.35;align-self:stretch}
 .signItem input,.signItem textarea,.signNew{flex:1;min-width:0;width:auto;font-size:16px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--text);font-family:inherit}
 .signAddRow{display:flex;gap:8px;align-items:center;margin-top:10px}
@@ -257,12 +257,12 @@ details.hasStrip{position:relative}
 .stripBtn{position:absolute;top:0;bottom:0;width:12px;cursor:pointer;z-index:2;-webkit-tap-highlight-color:transparent}
 .stripBtn::before{content:'';position:absolute;top:4px;bottom:4px;width:5px;border-radius:3px}
 .stripL{left:-12px}.stripL::before{left:0;background:#ff8a3d;opacity:.9}
-#dcStart,#dcEnd{margin:2px 0}.stripR{right:-12px}.stripR::before{right:0;background:var(--sc,#e3b94a);opacity:.9}
+.stripR{right:-12px}.stripR::before{right:0;background:var(--sc,#e3b94a);opacity:.9}
 .stripBtn:focus-visible{outline:2px solid #fff}
 details:not([open])>.stripBtn{display:none}
 @keyframes hlfade{0%{opacity:0}50%{opacity:1}100%{opacity:0}}
 details.hlMain::after,details.hlSub::after{content:'';position:absolute;inset:-8px -18px;border-radius:14px;pointer-events:none;opacity:0;animation:hlfade 2.5s ease-in-out forwards;z-index:3}
-details.hlMain::after{background:rgba(255,138,61,.4)}
+details.hlMain::after{background:rgba(255,138,61,.4)}details.hlMain.hlHalf::after{background:rgba(255,138,61,.2)}
 label.chk.chkHl{position:relative}label.chk.chkHl::after{content:'';position:absolute;inset:-6px -12px;border-radius:12px;background:rgba(255,138,61,.4);pointer-events:none;opacity:0;animation:hlfade 3.5s ease-in-out forwards;z-index:3}
 details.hlSub::after{background:color-mix(in srgb,var(--sc,#e3b94a) 40%,transparent);inset:-6px -18px}details.innerOpen>.stripR{display:none}
 textarea#notes{width:100%;min-height:110px;padding:12px;border-radius:12px;border:1px solid var(--line);background:transparent;color:var(--text);font-size:16px;font-family:inherit;resize:vertical;box-sizing:border-box}
@@ -319,7 +319,7 @@ button:disabled{opacity:.5;cursor:default}
 @keyframes gNudge{0%,100%{transform:translateY(0)}50%{transform:translateY(10px)}}
 @media (prefers-reduced-motion:reduce){#wbtbGuide .gArrows{animation:none}}
 #trimOv{position:fixed;inset:0;z-index:265;background:var(--bg);color:var(--textB);overflow-y:auto;padding:calc(18px + env(safe-area-inset-top,0px)) 18px 28px}#trimOv .in{max-width:460px;margin:0 auto;display:flex;flex-direction:column;gap:14px}#trimWave{width:100%;height:110px;border-radius:12px;background:var(--surface);touch-action:pan-y}#trimOv .trimN{min-width:0;padding:6px 10px}
-button.dcD{min-width:0;flex:1 1 0;padding:9px 0;font-size:14px}.dcD[aria-pressed=true]{background:var(--accent);color:var(--ink)}.dcQr{display:flex;flex-direction:column;gap:8px;border:1px solid var(--line);border-radius:12px;padding:10px}#dayCard input[type=time]{padding:10px;border-radius:10px;border:1px solid var(--line);background-color:var(--bg);color:var(--text);font-size:16px;min-width:0;flex:1}.cueSnd{display:flex;flex-direction:column;gap:10px}.cueSlot.rc{border-color:#2bb8a6}.cueSlot.rc select{color:#5fe0cf;border-color:#2bb8a6}.cueSlot option.rc,#cueRndList label.rc span,.ownRow.rc span{color:#5fe0cf}button.rcBtn{color:#5fe0cf;border-color:#2bb8a6}#cueSlots{display:flex;flex-direction:column;gap:10px}.cueSlot{display:flex;flex-direction:column;gap:6px;border:1px solid var(--line);border-radius:12px;padding:10px}.cueSlot select{padding:10px;border-radius:10px;border:1px solid var(--line);background-color:var(--bg);color:var(--text);font-size:16px;min-width:0;flex:1}.cueSlot .csX{min-width:0}#cueRndList,#ownCueList{display:flex;flex-direction:column;gap:6px;margin-top:6px}.ownRow{display:flex;gap:8px;align-items:center}.ownRow span{flex:1;min-width:0;overflow-wrap:anywhere}
+.dcQr{display:flex;align-items:center;justify-content:space-between;gap:8px;border:1px solid var(--line);border-radius:12px;padding:4px 6px 4px 14px;font-size:16px}.cueSnd{display:flex;flex-direction:column;gap:10px}.cueSlot.rc{border-color:#2bb8a6}.cueSlot.rc select{color:#5fe0cf;border-color:#2bb8a6}.cueSlot option.rc,#cueRndList label.rc span,.ownRow.rc span{color:#5fe0cf}button.rcBtn{color:#5fe0cf;border-color:#2bb8a6}#cueSlots{display:flex;flex-direction:column;gap:10px}.cueSlot{display:flex;flex-direction:column;gap:6px;border:1px solid var(--line);border-radius:12px;padding:10px}.cueSlot select{padding:10px;border-radius:10px;border:1px solid var(--line);background-color:var(--bg);color:var(--text);font-size:16px;min-width:0;flex:1}.cueSlot .csX{min-width:0}#cueRndList,#ownCueList{display:flex;flex-direction:column;gap:6px;margin-top:6px}.ownRow{display:flex;gap:8px;align-items:center}.ownRow span{flex:1;min-width:0;overflow-wrap:anywhere}
 main>p,main>h1{color:var(--textB)}
 #signCard{margin-top:7px}#sndCard,#grCard,#noteCard{margin-top:-8px}
 #silSetBox>summary,#recBox>summary{padding:16px 14px;font-size:17px}#secShake>.secin{gap:18px}
@@ -337,7 +337,7 @@ main>p,main>h1{color:var(--textB)}
     <div class="nbBtns"><button id="nbLock" class="nbBtn" aria-pressed="false" aria-label="Unlock to move the time marker">&#128274;</button><button id="nbUndo" class="nbBtn" disabled aria-label="Undo the last time change">&#8630;</button></div>
   </div>
   </div>
-  <div class="row" id="hdRow" style="justify-content:center;align-items:center"><h1>Dream alarm</h1></div>
+  <div class="row" id="hdRow" style="justify-content:center;align-items:center"><h1>Lucidity alarms &amp; Sleep stats</h1></div>
   <div id="trimOv" class="hidden" role="dialog" aria-modal="true" aria-label="Cut your cue"><div class="in">
     <h2>Cut your cue</h2>
     <p id="trimInfo"></p>
@@ -425,24 +425,28 @@ main>p,main>h1{color:var(--textB)}
       </details>
     </section>
     <section class="card" id="dayCard">
-      <details class="sec" id="secDay"><summary id="daySum">Daytime reality checks (off)</summary><div class="secin">
-      <div class="dcTop"><label class="swRow"><span>Reality checks today: <b id="dcOnT">Off</b></span><input type="checkbox" role="switch" id="dcOn"></label><p class="note" id="dcStat" style="margin:0"></p></div>
-      <details id="dcLoBox"><summary id="dcLoSum">Loadouts</summary>
-        <div class="row" style="margin-top:10px"><input type="text" id="dcLoName" class="signNew" maxlength="30" placeholder="Name this setup" aria-label="Reality checks loadout name"><button class="small" id="dcLoSave" style="min-width:0">Save</button></div>
-        <p class="note dcLoStat">Status: <b id="dcLoStat">Unsaved</b></p>
-        <p class="note warnLine" id="dcLoMsg" style="margin:0"></p>
-        <div id="dcLoList" style="display:flex;flex-direction:column;gap:8px"></div>
-      </details>
-      <div class="dcBox"><b class="note">Active hours, every day</b><div class="dcHrs"><label class="note">From<button type="button" class="ghost dcTime" id="dcStart" aria-label="Daytime cues start at"></button></label><label class="note">Until<button type="button" class="ghost dcTime" id="dcEnd" aria-label="Daytime cues stop at"></button></label></div></div>
-      <div class="dcBox"><b class="note">Quiet times: no cue on these days and hours</b><div id="dcQ" style="display:flex;flex-direction:column;gap:8px;margin-top:6px"></div><button class="ghost small" id="dcQAdd" style="margin-top:6px">Add a quiet time</button></div>
-      <div class="dcBox"><span class="val" id="dcGapT"></span><div class="note">Shortest gap</div><input id="dcLo" type="range" min="1" max="240" step="1" aria-label="Shortest minutes between daytime cues"><div class="note">Longest gap</div><input id="dcHi" type="range" min="1" max="240" step="1" aria-label="Longest minutes between daytime cues"></div>
+      <details class="sec" id="secDay"><summary id="daySum">Reality check generator</summary><div class="secin">
+      <div class="dcTop"><p id="dcSet" class="isOff"></p><label class="swRow"><span id="dcNoneT">No reality checks</span><input type="checkbox" role="switch" id="dcNone"></label></div>
+      <details class="sec" id="dcSetBox"><summary>Settings</summary><div class="secin">
+      <div class="dcBox"><span class="val" id="dcVolT"></span><div class="row" style="gap:12px;flex-wrap:nowrap"><button class="ghost small" id="dcHear" style="flex:none">Test sound</button><input id="dcVol" type="range" min="1" max="100" step="1" aria-label="Reality check volume" style="flex:1;min-width:0;width:auto"></div></div>
+      <div class="dcBox" id="dcHrsBox"><span class="val">Active hours</span><div class="dcHrs"><div class="dcCol"><small id="dcStartL">From</small><button type="button" class="ghost dcTime" id="dcStart"></button></div><div class="dcCol"><small><span id="dcEndL">To</span><b id="dcHrsT"></b></small><button type="button" class="ghost dcTime" id="dcEnd"></button></div></div></div>
+      <div class="dcBox"><span class="val">Quiet times</span><div class="dcHrs"><button type="button" class="ghost dcTime" id="dcQf"></button><button type="button" class="ghost dcTime" id="dcQt"></button><button type="button" class="dcTime" id="dcQAdd">Confirm</button></div><div id="dcQ"></div></div>
+      <div class="dcBox"><span class="val" id="dcGapT"></span><div class="dual" id="dcGapDual"><div class="dTrack"><div class="dFill" id="dcGapFill"></div></div><input id="dcLo" type="range" min="0" max="100" step="1" aria-label="Shortest gap between reality checks"><input id="dcHi" type="range" min="0" max="100" step="1" aria-label="Longest gap between reality checks"></div></div>
       <details class="sec" id="dcSndBox"><summary id="dcSndSum">Sound</summary><div class="secin cueSnd" id="dcSnds"><label class="chk"><input type="checkbox" id="dcSame"><span>Same as the dream cues</span></label><div id="dcMix" class="cueMix"></div>
         <details class="sec" id="dT_rc" open><summary id="dS_rc">Reality check noises</summary><div class="secin cList" id="dL_rc"></div></details>
         <details class="sec" id="dT_cue"><summary id="dS_cue">Dream cue noises</summary><div class="secin cList" id="dL_cue"></div></details>
         <details class="sec" id="dT_note"><summary id="dS_note">Notification noises</summary><div class="secin cList" id="dL_note"></div></details>
         <button type="button" class="ghost small" id="dcOwn">Add my own sound</button><p class="note" id="dcOwnNote" style="margin:0"></p></div></details>
-      <div class="dcBox"><span class="val" id="dcVolT"></span><div class="row" style="gap:12px;flex-wrap:nowrap"><button class="ghost small" id="dcHear" style="flex:none">Test sound</button><input id="dcVol" type="range" min="1" max="100" step="1" aria-label="Daytime cue volume" style="flex:1;min-width:0;width:auto"></div></div>
-      <details class="src nts"><summary>Instructions</summary><p class="note">Every time you hear it, do a reality check. It plays on the phone app only. For quiet times, the same start and end means the whole day, and ending after midnight works.</p></details>
+      </div></details>
+      <details id="dcLoBox"><summary id="dcLoSum">Loadouts</summary>
+        <div class="row" style="margin-top:10px"><input type="text" id="dcLoName" class="signNew" maxlength="30" placeholder="Name this setup" aria-label="Reality check loadout name"><button class="small" id="dcLoSave" style="min-width:0">Save</button></div>
+        <p class="note dcLoStat">Status: <b id="dcLoStat">Unsaved</b></p>
+        <p class="note warnLine" id="dcLoMsg" style="margin:0"></p>
+        <div id="dcLoList" style="display:flex;flex-direction:column;gap:8px"></div>
+      </details>
+      <div class="dcGoRow"><button type="button" id="dcGo" data-two="1">Set these reality checks</button><span id="dcEst"></span></div>
+      <p class="note warnLine" id="dcStat" style="margin:0"></p>
+      <details class="src nts"><summary>Instructions</summary><p class="note">Every time you hear it, do a reality check. Active hours and quiet times may end after midnight.</p></details>
       </div></details>
     </section>
     <section class="card">
@@ -1345,7 +1349,7 @@ main>p,main>h1{color:var(--textB)}
   }
 
   // ---------- settings ----------
-  var S={dcDay:0,vtEye:44,vtDepth:10,vtGap:20,drOn:false,drList:[],drSnds:{},drVols:{},drH:4,drM:30,drSnd:'heart',drVol:50,drFade:30,wakeAt:'',recOn:false,recSens:3,recLvl:5,recKeep:7,recStart:0.1,recMin:3,recTail:3,recMax:40,recPre:2,catchOn:false,catchFirst:5,catchN:3,catchGap:3,catchSnd:"A",catchVol:25,catchWb:true,cueOrder:[],cuePin:[],cueNames:{},cueKind:{},cuePracOn:true,cueDelayOn:true,cueWbOn:true,tcOn:null,rk:null,tcUntil:[],cueDurLo:null,cueDurHi:null,tcSel:[],tcCus:[],cueSlots:null,cueRnd:null,remOn:false,remSens:4,remVol:40,remLen:2,remGap:5,regVolT:{},sndLvl:{},sndAuto:{},lvMine:true,lvBuilt:false,intList:["Next time I'm dreaming, I will remember I'm dreaming."],intSel:0,mode:'timer',h:null,m:null,clock:'',sound:'lament',vol:70,fade:35,out:15,hold:5,len:55,lag:23,relag:10,lagPre:[10,20,30],enPre:[5,10,15],reopenSec:50,theme:null,rndD:[],rndR:[],regAwake:0,deildMove:5,regMove:0,moveSens:6,shakeSil:15,techDel:[],techMine:[],sameReg:false,regSnd:{},cueOn:true,cueVol:30,cueVolLo:null,holdCue:false,cueDelay:10,cueDur:60,cueGap:30,cueGapLo:null,cueGapHi:null,cueRec:0,cuePrac:0,cueMovePause:5,cueAwakePause:45,cueTune:'A',cueMixMain:'A',cueMixRare:'bm',awakeAlarm:45,volV:0,cueFade:false,regOn:false,regList:[],regH:5,regM:0,regSound:'',regVol:70,regFade:30,stay:30,cueWbtb:25,cueOnlyGap:45,sugT:[null,null,null,null,null],sugX:[],topN:4,regSugT:[null,null,null,null,null],dcOn:false,dcStart:540,dcEnd:1260,dcLo:25,dcHi:35,dcVol:40,dcQuiet:[],dcSaves:[],dcCur:''};
+  var S={dcDay:0,vtEye:44,vtDepth:10,vtGap:20,drOn:false,drList:[],drSnds:{},drVols:{},drH:4,drM:30,drSnd:'heart',drVol:50,drFade:30,wakeAt:'',recOn:false,recSens:3,recLvl:5,recKeep:7,recStart:0.1,recMin:3,recTail:3,recMax:40,recPre:2,catchOn:false,catchFirst:5,catchN:3,catchGap:3,catchSnd:"A",catchVol:25,catchWb:true,cueOrder:[],cuePin:[],cueNames:{},cueKind:{},cuePracOn:true,cueDelayOn:true,cueWbOn:true,tcOn:null,rk:null,tcUntil:[],cueDurLo:null,cueDurHi:null,tcSel:[],tcCus:[],cueSlots:null,cueRnd:null,remOn:false,remSens:4,remVol:40,remLen:2,remGap:5,regVolT:{},sndLvl:{},sndAuto:{},lvMine:true,lvBuilt:false,intList:["Next time I'm dreaming, I will remember I'm dreaming."],intSel:0,mode:'timer',h:null,m:null,clock:'',sound:'lament',vol:70,fade:35,out:15,hold:5,len:55,lag:23,relag:10,lagPre:[10,20,30],enPre:[5,10,15],reopenSec:50,theme:null,rndD:[],rndR:[],regAwake:0,deildMove:5,regMove:0,moveSens:6,shakeSil:15,techDel:[],techMine:[],sameReg:false,regSnd:{},cueOn:true,cueVol:30,cueVolLo:null,holdCue:false,cueDelay:10,cueDur:60,cueGap:30,cueGapLo:null,cueGapHi:null,cueRec:0,cuePrac:0,cueMovePause:5,cueAwakePause:45,cueTune:'A',cueMixMain:'A',cueMixRare:'bm',awakeAlarm:45,volV:0,cueFade:false,regOn:false,regList:[],regH:5,regM:0,regSound:'',regVol:70,regFade:30,stay:30,cueWbtb:25,cueOnlyGap:45,sugT:[null,null,null,null,null],sugX:[],topN:4,regSugT:[null,null,null,null,null],dcOn:false,dcV:0,dcStart:null,dcEnd:null,dcLo:25,dcHi:35,dcVol:40,dcQuiet:[],dcSaves:[],dcCur:''};
   var DEF={vol:70,fade:35,out:15,hold:5,awakeAlarm:45,at:0};
   try{var rd=JSON.parse(localStorage.getItem('deild_def'));if(rd){for(var kk in DEF)if(typeof rd[kk]==='number')DEF[kk]=rd[kk];if(typeof rd.hold!=='number'&&typeof rd.len==='number')DEF.hold=Math.max(0,rd.len-DEF.fade-DEF.out)}}catch(e){}
   S.vol=DEF.vol;S.fade=DEF.fade;S.out=DEF.out;S.hold=DEF.hold;S.awakeAlarm=DEF.awakeAlarm;
@@ -3000,7 +3004,7 @@ main>p,main>h1{color:var(--textB)}
   // ---------- up to 4 cue sounds, a random slot, and my own cues ----------
   var OWN={},ownDel='',ownLoaded=false,OWNMAX=7,OWNREC=4,OWNHARD=30,RAWMAX=300,ownNext='cue',ownVer=0;
   function ownDB(cb){try{var rq=indexedDB.open('lucid_cues',1);rq.onupgradeneeded=function(){rq.result.createObjectStore('c',{keyPath:'id'})};rq.onsuccess=function(){cb(rq.result)};rq.onerror=function(){cb(null)}}catch(e){cb(null)}}
-  function ownLoad(){ownDB(function(db){if(!db){ownLoaded=true;return}try{var r=db.transaction('c','readonly').objectStore('c').getAll();r.onsuccess=function(){(r.result||[]).forEach(function(x){if(x&&x.id&&x.pcm)OWN[x.id]={name:String(x.name||'My cue'),rc:!!x.rc,t:x.t||(x.rc?'rc':'cue'),pcm:x.pcm instanceof Float32Array?x.pcm:new Float32Array(x.pcm),raw:x.raw||null,s:typeof x.s==='number'?x.s:0,e:typeof x.e==='number'?x.e:null}});ownLoaded=true;cueShared();cueSlotsPaint();if(typeof dcSyncSoon==='function')dcSyncSoon()};r.onerror=function(){ownLoaded=true}}catch(e){ownLoaded=true}})}
+  function ownLoad(){ownDB(function(db){if(!db){ownLoaded=true;return}try{var r=db.transaction('c','readonly').objectStore('c').getAll();r.onsuccess=function(){(r.result||[]).forEach(function(x){if(x&&x.id&&x.pcm)OWN[x.id]={name:String(x.name||'My cue'),rc:!!x.rc,t:x.t||(x.rc?'rc':'cue'),pcm:x.pcm instanceof Float32Array?x.pcm:new Float32Array(x.pcm),raw:x.raw||null,s:typeof x.s==='number'?x.s:0,e:typeof x.e==='number'?x.e:null}});ownLoaded=true;cueShared();cueSlotsPaint();};r.onerror=function(){ownLoaded=true}}catch(e){ownLoaded=true}})}
   function ownPut(id,rec,cb){ownDB(function(db){if(!db)return cb(false);try{var tx=db.transaction('c','readwrite');tx.objectStore('c').put(rec);tx.oncomplete=function(){cb(true)};tx.onerror=function(){cb(false)};tx.onabort=function(){cb(false)}}catch(e){cb(false)}})}
   function ownRm(id){ownDB(function(db){if(!db)return;try{db.transaction('c','readwrite').objectStore('c').delete(id)}catch(e){}})}
   function cueOpts(){return cueAllIds().map(function(id){return [id,cueName(id),isRc(id)]})}
@@ -3328,7 +3332,7 @@ main>p,main>h1{color:var(--textB)}
     for(var i=0;i<ch.length;i++){var cks=ch[i].getAttribute('data-set'),ckv=+ch[i].getAttribute('data-v');ch[i].setAttribute('aria-pressed',String(cks==='cueDur'?(S.cueDurLo===ckv&&S.cueDurHi===ckv):S[cks]===ckv))}
   }
   function ckOff(id,on){var b=$(id);if(!b)return;b.classList.toggle('off',!on);b.querySelectorAll('input[type=range],button.chip').forEach(function(x){x.disabled=!on})}
-  function cueSave(){touched=true;save();paintCue();pushPrefs();if(typeof renderQ==='function')renderQ();if(typeof dcSyncSoon==='function')dcSyncSoon()}
+  function cueSave(){touched=true;save();paintCue();pushPrefs();if(typeof renderQ==='function')renderQ();}
   function cueRaw(vol,id){
     id=id||cueMain();var p=cuePcm(id);
     if(!p)return build(cueSound(id),3.2,.5,vol,1.2,false,null,true);
@@ -3482,7 +3486,7 @@ main>p,main>h1{color:var(--textB)}
   var cueEd=null,cueHearId='',cueHearT=null,cueHearK=0,cueDrag=null;
   var PLACES={
     q:{root:'cueSnds',mix:'cueMix',get:function(){return cueSlotsNow()},set:function(l){S.cueSlots=cleanSlots(l)},saved:function(){cueSave()}},
-    d:{root:'dcSnds',mix:'dcMix',get:function(){return S.dcSnd==='same'?cueSlotsNow():dcMixNow()},set:function(l){S.dcSnd='rnd';S.dcMix=l.map(function(x){return {id:x.id,p:x.p,lk:!!x.lk}})},saved:function(){dcChanged(false);cueSlotsPaint()}}
+    d:{root:'dcSnds',mix:'dcMix',get:function(){return S.dcSnd==='same'?cueSlotsNow():dcMixNow()},set:function(l){S.dcSnd='rnd';S.dcMix=l.map(function(x){return {id:x.id,p:x.p,lk:!!x.lk}})},saved:function(){dcChanged();cueSlotsPaint()}}
   };
   function cueBaseNm(id){if(OWN[id])return OWN[id].name;if(RCNAME[id])return RCNAME[id];if(MORE[id])return MORE[id];var o=CUE_OPTS.filter(function(x){return x[0]===id})[0];return o?o[1]:'Cue'}
   function cueName(id){var n=S.cueNames&&S.cueNames[id];return (!OWN[id]&&typeof n==='string'&&n)?n:cueBaseNm(id)}
@@ -3666,7 +3670,7 @@ main>p,main>h1{color:var(--textB)}
       cueJoined=true;cueTold='';touched=true;save();cueSlotsPaint();
     }catch(e){console.error('cueShared '+e)}
   }
-  function dcSndPaint(){if(typeof dcUp!=='undefined'&&dcUp)dcLoRender();if(typeof catchPaint==='function'&&$('catchSnd'))catchPaint();if(typeof dcUp!=='undefined'&&dcUp&&S.dcOn)dcSyncSoon()}
+  function dcSndPaint(){if(typeof dcUp!=='undefined'&&dcUp)dcLoRender();if(typeof catchPaint==='function'&&$('catchSnd'))catchPaint();}
   function i16f(r){var f=new Float32Array(r.length);for(var i=0;i<r.length;i++)f[i]=r[i]/32767;return f}
   function f16i(q){var r=new Int16Array(q.length);for(var i=0;i<q.length;i++)r[i]=Math.max(-32767,Math.min(32767,Math.round(q[i]*32767)));return r}
   function ownEdit(id){var o=OWN[id];if(!o)return;var raw=o.raw?i16f(o.raw):o.pcm,du=raw.length/SR,st=o.raw?(o.s||0):0,en=o.raw&&typeof o.e==='number'?o.e:du;trimOpen(o.name,raw,{id:id,s:st,e:Math.min(du,en)})}
@@ -5750,19 +5754,31 @@ main>p,main>h1{color:var(--textB)}
     },450);
   }
 
-  // ---------- daytime reality check cues (phone app plays them; the page only keeps the settings) ----------
-  var DCD=['Su','Mo','Tu','We','Th','Fr','Sa'],DCN=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'],dcT=null,dcSig='',dcBusy=false,dcMsg='';
+  // ---------- reality check generator: makes the folder of the coming day on the Alarms tab (DayCue.kt), which the phone plays ----------
+  var dcBusy=false,dcF=null,dcT=null,dcDel=-1,dcArmed=null,dcSay2=null;
   function dcI(v,a,b,d){v=Math.round(+v);return isFinite(v)?Math.max(a,Math.min(b,v)):d}
-  function dcTm(m){return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')}
-  function dcMin(t){var a=/^(\d\d?):(\d\d)/.exec(t||'');return a?Math.min(1439,(+a[1])*60+(+a[2])):0}
-  // the active hours and quiet times, tidied: what "Save as default" keeps
-  function dcHours(a,b,q){return {start:dcI(a,0,1439,540),end:dcI(b,0,1439,1260),quiet:(Array.isArray(q)?q:[]).slice(0,10).filter(function(r){return r&&typeof r==='object'}).map(function(r){return {days:(Array.isArray(r.days)?r.days:[]).map(Number).filter(function(d,i,a){return d>=0&&d<=6&&a.indexOf(d)===i}).sort(),from:dcI(r.from,0,1439,480),to:dcI(r.to,0,1439,960)}})}}
+  // a minute of the day, or null while none is picked
+  function dcM(v){return v===null||v===undefined||v===''||!isFinite(+v)?null:dcI(v,0,1439,0)}
+  // the coming day, like the alarm generator's: today before noon, otherwise tomorrow
+  function dcDay(){var d=new Date(),h=d.getHours();return new Date(d.getFullYear(),d.getMonth(),d.getDate()+(h>=12?1:0))}
+  function dcAt(d,m){return new Date(d.getFullYear(),d.getMonth(),d.getDate(),0,m).getTime()}
+  // when the active hours begin and end on that day; ending no later than they begin, they end on the day after
+  function dcSpan(a,b){var d=dcDay();return [dcAt(d,a),dcAt(d,b<=a?b+1440:b)]}
+  function dcRow(r){return r&&typeof r==='object'}
+  // Quiet times as they are now: only a start and an end. One saved with weekdays counts where it touches the active hours of the coming day.
+  function dcQuiets(q,a,b){
+    var w=(new Date(dcDay())).getDay(),s=a===null||b===null?0:a,e=a===null||b===null?1440:b<=a?b+1440:b,seen={};
+    return (Array.isArray(q)?q:[]).slice(0,10).filter(dcRow).filter(function(r){
+      if(!Array.isArray(r.days))return true;
+      var f=dcI(r.from,0,1439,480),t=dcI(r.to,0,1439,960);if(t<=f)t+=1440;
+      return [-1,0,1].some(function(k){return r.days.map(Number).indexOf((w+k+7)%7)>=0&&k*1440+f<e&&k*1440+t>s});
+    }).map(function(r){return {from:dcI(r.from,0,1439,480),to:dcI(r.to,0,1439,960)}}).filter(function(r){var k=r.from+'-'+r.to;return seen[k]?false:(seen[k]=true)});
+  }
   function dcFix(){
-    S.dcOn=!!S.dcOn;S.dcStart=dcI(S.dcStart,0,1439,540);S.dcEnd=dcI(S.dcEnd,0,1439,1260);S.dcLo=dcI(S.dcLo,1,240,25);S.dcHi=Math.max(S.dcLo,dcI(S.dcHi,1,240,35));S.dcVol=dcI(S.dcVol,1,100,40);
-    if(!Array.isArray(S.dcQuiet))S.dcQuiet=[];
+    S.dcStart=dcM(S.dcStart);S.dcEnd=dcM(S.dcEnd);S.dcLo=dcI(S.dcLo,1,240,25);S.dcHi=Math.max(S.dcLo,dcI(S.dcHi,1,240,35));S.dcVol=dcI(S.dcVol,1,100,40);
     S.dcSnd=typeof S.dcSnd==='string'&&S.dcSnd?S.dcSnd:'rnd';
     S.dcMix=(Array.isArray(S.dcMix)?S.dcMix:[]).filter(function(x){return x&&typeof x.id==='string'}).slice(0,8).map(function(x){return {id:x.id,p:dcI(x.p,1,100,1),lk:!!x.lk}});
-    S.dcQuiet=S.dcQuiet.slice(0,10).filter(function(r){return r&&typeof r==='object'}).map(function(r){return {days:(Array.isArray(r.days)?r.days:[]).map(Number).filter(function(d,i,a){return d>=0&&d<=6&&a.indexOf(d)===i}),from:dcI(r.from,0,1439,480),to:dcI(r.to,0,1439,960)}});
+    if(S.dcV===1)S.dcQuiet=dcQuiets(S.dcQuiet,S.dcStart,S.dcEnd);
   }
   dcFix();
   function dcIds(){return cueAllIds().filter(function(id){return !!cuePcm(id)||!!TUNES[id]})}
@@ -5778,71 +5794,75 @@ main>p,main>h1{color:var(--textB)}
   function dcPick(){var f=dcSounds(),t=0;f.forEach(function(x){t+=x.w});var r=Math.random()*t;for(var i=0;i<f.length;i++){r-=f[i].w;if(r<=0)return f[i].id}return f[f.length-1].id}
   // times are picked on the same scroll wheels as the Timer and the alarms
   function dcSay(m){var h=Math.floor(m/60),z=!!(NAT&&NAT.zeroHour&&NAT.zeroHour());return (h%12||(z?'00':12))+':'+String(m%60).padStart(2,'0')+(h<12?' AM':' PM')}
-  function dcBtn(m){var b=document.createElement('button');b.type='button';b.className='ghost dcTime';b.textContent=dcSay(m);return b}
   function dcAsk(key,m,title){if(NAT&&NAT.pickTime)NAT.pickTime(key,m,title)}
   window.lucidTime=function(key,m){
-    var q=/^([ft])(\d+)$/.exec(key),r=q&&S.dcQuiet[+q[2]];
-    if(key==='start')S.dcStart=m;else if(key==='end')S.dcEnd=m;else if(r)r[q[1]==='f'?'from':'to']=m;else return;
-    dcChanged(true);
+    if(key==='start')S.dcStart=m;else if(key==='end')S.dcEnd=m;else if(key==='qf')dcF=m;else if(key==='qt')dcT=m;else return;
+    dcMsg('');dcChanged();
   };
-  var dcDel=-1;
   function dcRows(){
     var box=$('dcQ');box.innerHTML='';
     S.dcQuiet.forEach(function(r,i){
-      var d=document.createElement('div');d.className='dcQr';
-      var ds=document.createElement('div');ds.className='row';ds.style.cssText='gap:4px;flex-wrap:nowrap';
-      DCD.forEach(function(n,k){var b=document.createElement('button');b.className='ghost small dcD';b.textContent=n;b.setAttribute('aria-label',DCN[k]);b.setAttribute('aria-pressed',r.days.indexOf(k)>=0?'true':'false');b.setAttribute('data-qi',String(i));b.setAttribute('data-dk',String(k));ds.appendChild(b)});
-      d.appendChild(ds);
-      function trow(lbl,inp){var q=document.createElement('div');q.className='row';q.style.cssText='gap:8px;align-items:center';var l=document.createElement('span');l.className='note';l.style.cssText='width:52px;flex:none';l.textContent=lbl;q.appendChild(l);q.appendChild(inp);return q}
-      var a=dcBtn(r.from);a.setAttribute('data-qf',String(i));a.setAttribute('aria-label','Quiet time starts');
-      var c=dcBtn(r.to);c.setAttribute('data-qt',String(i));c.setAttribute('aria-label','Quiet time ends');
-      var x=document.createElement('button');x.className='ghost small dcDel';if(dcDel===i){x.textContent='Sure?';x.setAttribute('data-armed','1')}else x.innerHTML=ICO.bin;x.setAttribute('aria-label','Delete this quiet time');x.setAttribute('data-qx',String(i));
-      d.appendChild(trow('From',a));var last=trow('Until',c);last.style.flexWrap='nowrap';last.appendChild(x);d.appendChild(last);
-      if(!r.days.length){var w=document.createElement('p');w.className='note warnLine';w.style.margin='0';w.textContent='Pick at least one day, or this quiet time does nothing.';d.appendChild(w)}
-      box.appendChild(d);
+      var d=document.createElement('div'),x=document.createElement('button'),t=r.from===r.to?'All day':dcSay(r.from)+' to '+dcSay(r.to);d.className='dcQr';
+      var w=document.createElement('span');w.textContent=t;d.appendChild(w);
+      x.type='button';x.className='ghost small binBtn dcDel';if(dcDel===i){x.textContent='Sure?';x.setAttribute('data-armed','1')}else x.innerHTML=ICO.bin;
+      x.setAttribute('aria-label','Delete quiet time '+t);x.setAttribute('data-qx',String(i));d.appendChild(x);box.appendChild(d);
     });
-    $('dcQAdd').disabled=S.dcQuiet.length>=10;$('dcQAdd').textContent=S.dcQuiet.length>=10?'10 quiet times is the most':'Add a quiet time';
   }
-  function dcPaint(rows){
-    dcFix();$('dcOn').checked=S.dcOn;$('dcStart').textContent=dcSay(S.dcStart);$('dcEnd').textContent=dcSay(S.dcEnd);$('dcLo').value=S.dcLo;$('dcHi').value=S.dcHi;$('dcVol').value=S.dcVol;
-    $('dcGapT').innerHTML='Gap: '+(S.dcLo===S.dcHi?'<b>'+S.dcLo+' min</b>':S.dcLo+' to '+S.dcHi+' min, <b>average '+Math.round((S.dcLo+S.dcHi)/2)+' min</b>');$('dcVolT').textContent='Daytime cue volume: '+S.dcVol+'%';
-    $('daySum').textContent='Daytime reality checks ('+(S.dcOn?'on today':'off')+')';
-    dcOnWord();dcLoRender();
-    if(rows!==false)dcRows();
-    if(window.dmPaint)dmPaint('day');
-    dcStat();
+  function dcHM(m){var h=Math.floor(m/60),r=m%60;return (h?h+' h':'')+(h&&r?' ':'')+(r?r+' m':'')}
+  // the bar's two handles: fine steps for short gaps, larger ones for long gaps, 1 to 240 min
+  function dcPos(g){return Math.round(Math.pow((g-1)/239,.5)*100)}
+  function dcGap(p){return Math.round(1+239*Math.pow(p/100,2))}
+  function dcGapPaint(){
+    $('dcGapT').innerHTML='Gap: '+(S.dcLo===S.dcHi?'<b>'+S.dcLo+' min</b>':S.dcLo+' to '+S.dcHi+' min, average <b>'+Math.round((S.dcLo+S.dcHi)/2)+' min</b>');
+    var a=dcPos(S.dcLo),b=dcPos(S.dcHi);$('dcGapFill').style.left=a+'%';$('dcGapFill').style.width=Math.max(0,b-a)+'%';
+    if(!$('dcGapDual').querySelector('input.drag')){$('dcLo').value=a;$('dcHi').value=b}
   }
+  // How many would play on average: the phone's own way of picking times, tried out many times over. null without active hours.
+  function dcEst(){
+    if(S.dcStart===null||S.dcEnd===null)return null;
+    var w=dcSpan(S.dcStart,S.dcEnd),W=Math.round((w[1]-w[0])/60000),off=Math.max(0,(Date.now()-w[0])/60000),q=new Uint8Array(W+1),i,m;
+    for(i=0;i<=W;i++){var d=new Date(w[0]+i*60000);m=d.getHours()*60+d.getMinutes();q[i]=S.dcQuiet.some(function(r){return r.from===r.to||(r.from<r.to?m>=r.from&&m<r.to:m>=r.from||m<r.to)})?1:0}
+    // the same row of random numbers each time, so the number only changes with the settings
+    var runs=W*2/(S.dcLo+S.dcHi)>200?40:250,x=7,n=0;function gap(){x=(x*16807)%2147483647;return S.dcLo+x/2147483647*(S.dcHi-S.dcLo)}
+    for(i=0;i<runs;i++){var t=off+gap();while(t<W){if(q[Math.floor(t)]){var u=Math.floor(t)+1;while(u<W&&q[u])u++;t=u+gap();continue}n++;t+=gap()}}
+    return Math.round(n/runs);
+  }
+  function dcPaint(){
+    dcFix();$('dcVol').value=S.dcVol;$('dcVolT').innerHTML='Volume: <b>'+S.dcVol+'%</b>';
+    [['dcStart',S.dcStart,'From','Active hours start'],['dcEnd',S.dcEnd,'To','Active hours end'],['dcQf',dcF,'From','Quiet time starts'],['dcQt',dcT,'To','Quiet time ends']].forEach(function(x){
+      var b=$(x[0]);b.textContent=x[1]===null?x[2]:dcSay(x[1]);b.setAttribute('aria-label',x[3]+(x[1]===null?'':' '+dcSay(x[1])));
+    });
+    $('dcStartL').style.visibility=S.dcStart===null?'hidden':'';$('dcEndL').style.visibility=S.dcEnd===null?'hidden':'';
+    var both=S.dcStart!==null&&S.dcEnd!==null,w=both?dcSpan(S.dcStart,S.dcEnd):null;$('dcHrsT').textContent=both?dcHM(Math.round((w[1]-w[0])/60000)):'';
+    $('dcQAdd').disabled=dcF===null||dcT===null;
+    dcGapPaint();var n=dcEst();$('dcEst').textContent=n===null?'':'About '+n;
+    dcRows();dcLoRender();dcStat();
+  }
+  function dcState(){try{return NAT&&NAT.dayState?JSON.parse(NAT.dayState()):{}}catch(e){return {}}}
+  // whether the coming day has its folder, in the words of its day
   function dcStat(){
-    var el=$('dcStat');if(!el)return;var t='';
-    if(S.dcOn&&!dcPending&&NAT&&typeof NAT.setDay==='function'){var dl;try{dl=JSON.parse(NAT.status()).dayLive}catch(e){}if(dl===false&&dcMsg!=='nofile'&&dcMsg!=='bad'){S.dcOn=false;save();$('dcOn').checked=false;dcOnWord();$('daySum').textContent='Daytime reality checks (off)'}}
-    if(!NAT||typeof NAT.setDay!=='function')t='Plays on the phone app only.';
-    else if(!S.dcOn)t='Off.';
-    else if(dcMsg==='need-exact')t='Exact alarms are not allowed: tap Fix in the red box at the top.';
-    else if(dcMsg==='bad'||dcMsg==='nofile')t='Could not save this to the phone. Change a setting to try again.';
-    else{
-      var st={};try{st=JSON.parse(NAT.status())}catch(e){}
-      if(st.dayPaused)t='Switched off in the Alarms tab.';
-      else if(st.dayHold)t='Paused while a night is running. It starts again after you end the sleep session.';
-      else if(st.dayNext>Date.now()){var d=new Date(st.dayNext),td=new Date(),same=d.toDateString()===td.toDateString();t='Next cue about '+(same?'':d.toLocaleDateString([],{weekday:'short'})+' ')+dcSay(d.getHours()*60+d.getMinutes())+'.'}
-      else t='No more cues today.';
-    }
-    el.textContent=t;
+    var st=dcState(),nm=st.name||dcDay().toLocaleDateString([],{weekday:'short'}),day=(st.day?st.today:new Date().getHours()<12)?'today':'tomorrow';
+    var el=$('dcSet');el.textContent=(st.set?'Set for ':st.there?'Switched off for ':'Not set for ')+day+' ('+nm+')';el.className=st.set?'isOn':'isOff';
+    $('dcNoneT').textContent='No reality checks '+nm;$('dcNone').checked=!!st.none;
+    return st;
   }
-  // ---------- reality check loadouts: the whole card under a name (on or off stays a daily choice) ----------
+  function dcMsg(t){clearTimeout(dcSay2);$('dcStat').textContent=t;if(t)dcSay2=setTimeout(function(){$('dcStat').textContent=''},6000)}
+  // ---------- reality check loadouts: the whole card under a name ----------
   var dcEdit=null,dcArm='',dcArmT=null,dcMsgT=null;
-  function dcOnWord(){var w=$('dcOnT');w.textContent=S.dcOn?'On':'Off';w.className=S.dcOn?'isOn':'isOff'}
   function dcCopy(l){return (l||[]).map(function(x){return {id:x.id,p:x.p,lk:!!x.lk}})}
-  function dcNow(){var h=dcHours(S.dcStart,S.dcEnd,S.dcQuiet),same=S.dcSnd==='same';return {start:h.start,end:h.end,quiet:h.quiet,lo:S.dcLo,hi:S.dcHi,vol:S.dcVol,same:same,mix:same?[]:dcCopy(dcMixNow())}}
-  function dcSig2(o){var h=dcHours(o.start,o.end,o.quiet);return JSON.stringify([h,o.lo,o.hi,o.vol,!!o.same,o.same?0:(o.mix||[]).map(function(x){return [x.id,x.p]})])}
+  function dcNow(){var same=S.dcSnd==='same';return {start:S.dcStart,end:S.dcEnd,quiet:S.dcQuiet.map(function(r){return {from:r.from,to:r.to}}),lo:S.dcLo,hi:S.dcHi,vol:S.dcVol,same:same,mix:same?[]:dcCopy(dcMixNow())}}
+  // what makes two setups the same; without hours (they clear after each day is set) only the rest counts
+  function dcSig2(o,bare){var a=dcM(o.start),b=dcM(o.end);return JSON.stringify([bare?0:[a,b,dcQuiets(o.quiet,a,b)],o.lo,o.hi,o.vol,!!o.same,o.same?0:(o.mix||[]).map(function(x){return [x.id,x.p]})])}
+  function dcBare(){return S.dcStart===null&&S.dcEnd===null&&!S.dcQuiet.length}
   function dcById(id){return (S.dcSaves||[]).filter(function(x){return x.id===id})[0]||null}
-  function dcKept(){var n=dcSig2(dcNow());return (S.dcSaves||[]).some(function(x){return dcSig2(x)===n})}
+  function dcKept(){var b=dcBare(),n=dcSig2(dcNow(),b);return (S.dcSaves||[]).some(function(x){return dcSig2(x,b)===n})}
   function dcLoSay(t){var m=$('dcLoMsg');m.textContent=t;clearTimeout(dcMsgT);dcMsgT=setTimeout(function(){m.textContent=''},4000)}
   function dcKeep(){touched=true;save();pushPrefs()}
   function dcName(v){return String(v||'').replace(/\s+/g,' ').trim().slice(0,30)}
   function dcTaken(nm,id){return S.dcSaves.some(function(x){return x.id!==id&&x.name.toLowerCase()===nm.toLowerCase()})}
   function dcLoRender(){
     if(!Array.isArray(S.dcSaves))S.dcSaves=[];
-    var cur=dcById(S.dcCur),n=dcSig2(dcNow()),ed=!!cur&&dcSig2(cur)!==n,kept=dcKept();
+    var cur=dcById(S.dcCur),b=dcBare(),n=dcSig2(dcNow(),b),ed=!!cur&&dcSig2(cur,b)!==n,kept=dcKept();
     $('dcLoSum').textContent='Loadouts'+(cur?': '+cur.name+(ed?' (edited)':''):'');
     var st=$('dcLoStat');st.textContent=kept?'Saved':'Unsaved';st.className=kept?'isOn':'isOff';
     var a=document.activeElement;if(a&&a.classList&&a.classList.contains('loRn'))return;
@@ -5860,7 +5880,7 @@ main>p,main>h1{color:var(--textB)}
       var gr=document.createElement('span');gr.className='grip loGrip';gr.textContent='\u2807';gr.tabIndex=0;gr.setAttribute('role','button');gr.setAttribute('aria-label','Drag to reorder '+lo.name);nm.appendChild(gr);
       var pn=btn('lnk loPin'+(lo.pin?' on':''),ICO.pin,'pin',(lo.pin?'Unpin ':'Pin ')+lo.name);pn.setAttribute('aria-pressed',lo.pin?'true':'false');nm.appendChild(pn);
       var tx=document.createElement('span');tx.className='loName';tx.textContent=lo.name;nm.appendChild(tx);
-      var sm=document.createElement('small');sm.textContent=dcSay(lo.start)+' to '+dcSay(lo.end)+', '+(lo.lo===lo.hi?lo.lo:lo.lo+'-'+lo.hi)+' min';tx.appendChild(sm);
+      var sm=document.createElement('small');sm.textContent=(dcM(lo.start)===null||dcM(lo.end)===null?'No hours, ':dcSay(lo.start)+' to '+dcSay(lo.end)+', ')+(lo.lo===lo.hi?lo.lo:lo.lo+'-'+lo.hi)+' min';tx.appendChild(sm);
       var bs=document.createElement('div');bs.className='loBtns';
       [['load','Load','Replace?'],['upd','Update','Overwrite?'],['ren',ICO.pen,'','Rename'],['del',ICO.bin,'Delete?','Delete']].forEach(function(x){
         var armed=dcArm===lo.id+':'+x[0]&&x[2];
@@ -5879,9 +5899,8 @@ main>p,main>h1{color:var(--textB)}
     S.dcSaves.push(lo);S.dcCur=lo.id;$('dcLoName').value='';dcKeep();dcLoRender();
   }
   function dcLoad(lo){
-    var h=dcHours(lo.start,lo.end,lo.quiet);
-    S.dcStart=h.start;S.dcEnd=h.end;S.dcQuiet=h.quiet;S.dcLo=lo.lo;S.dcHi=lo.hi;S.dcVol=lo.vol;S.dcSnd=lo.same?'same':'rnd';if(!lo.same)S.dcMix=dcCopy(lo.mix);
-    S.dcCur=lo.id;dcChanged(true);cueSlotsPaint();
+    S.dcStart=dcM(lo.start);S.dcEnd=dcM(lo.end);S.dcQuiet=dcQuiets(lo.quiet,S.dcStart,S.dcEnd);S.dcLo=lo.lo;S.dcHi=lo.hi;S.dcVol=lo.vol;S.dcSnd=lo.same?'same':'rnd';if(!lo.same)S.dcMix=dcCopy(lo.mix);
+    S.dcCur=lo.id;dcChanged();cueSlotsPaint();
   }
   function dcRename(id,val){
     var lo=dcById(id),nm=dcName(val);dcEdit=null;try{document.activeElement.blur()}catch(e){}
@@ -5923,55 +5942,92 @@ main>p,main>h1{color:var(--textB)}
     var up=function(){document.removeEventListener('pointermove',mv);document.removeEventListener('pointerup',up);document.removeEventListener('pointercancel',up);me.classList.remove('moving');dcKeep();dcLoRender()};
     document.addEventListener('pointermove',mv);document.addEventListener('pointerup',up);document.addEventListener('pointercancel',up);
   });
-  var dcPending=true;
-  function dcSyncSoon(){dcPending=true;clearTimeout(dcT);dcT=setTimeout(dcSync,900)}
-  async function dcSync(){
-    if(!NAT||typeof NAT.setDay!=='function'){dcStat();return}
-    if(dcBusy){dcSyncSoon();return}
-    dcBusy=true;
-    try{
-      var snd=dcSounds(),sig=snd.map(function(x){return x.id}).join(',')+'|'+ownVer;
-      var ok=true;
-      if(S.dcOn&&sig!==dcSig){
-        for(var i=0;i<snd.length;i++){var u=buildCue(1,snd[i].id),n=await natSend('dc'+i,u);try{URL.revokeObjectURL(u)}catch(e){}if(n<=44){ok=false;break}}
-        if(ok)dcSig=sig;
-      }
-      if(!ok)dcMsg='nofile';
-      else{
-        dcMsg=NAT.setDay(JSON.stringify({on:!!S.dcOn,day:S.dcDay||0,start:S.dcStart,end:S.dcEnd,lo:S.dcLo,hi:S.dcHi,vol:S.dcVol,quiet:S.dcQuiet,cw:snd.map(function(x){return Math.round(x.w*100)/100}),n:snd.length}));
-      }
-    }catch(e){dcMsg='bad'}
-    dcBusy=false;dcPending=false;dcStat();
+  function dcChanged(){dcFix();touched=true;save();dcRest();dcPaint()}
+  // ---------- "Set these reality checks" ----------
+  function dcRest(){if(!dcArmed)return;clearTimeout(dcArmed);dcArmed=null;var b=$('dcGo');b.textContent='Set these reality checks';b.setAttribute('data-two','1')}
+  function dcShow(id){$('dcSetBox').open=true;requestAnimationFrame(function(){try{$(id).scrollIntoView({block:'center'})}catch(e){}})}
+  // the sound files of one folder: its own numbers, so another day's folder keeps playing its own sounds
+  async function dcFiles(slot,ids){
+    for(var i=0;i<ids.length;i++){var u=buildCue(1,ids[i]),n=await natSend('dc'+(slot*10+i),u);try{URL.revokeObjectURL(u)}catch(e){}if(!(n>44))return false}
+    return true;
   }
-  function dcChanged(rows){dcFix();touched=true;save();dcPaint(rows);dcSyncSoon()}
-  $('dcOn').onchange=function(){S.dcOn=this.checked;if(this.checked)S.dcDay=Date.now();dcChanged(false)};
-  $('dcStart').onclick=function(){dcAsk('start',S.dcStart,'Active hours start')};
-  $('dcEnd').onclick=function(){dcAsk('end',S.dcEnd,'Active hours end')};
+  async function dcMake(){
+    var st=dcState(),snd=dcSounds(),ids=snd.map(function(x){return x.id}),r={err:'bad'};
+    try{if(await dcFiles(st.slot||0,ids))r=JSON.parse(NAT.dayMake(JSON.stringify({start:S.dcStart,end:S.dcEnd,quiet:S.dcQuiet,lo:S.dcLo,hi:S.dcHi,vol:S.dcVol,ids:ids,cw:snd.map(function(x){return Math.round(x.w*100)/100}),slot:st.slot||0})))}catch(e){}
+    if(r.err){dcMsg({hours:'Pick active hours first.',over:'Those active hours are already over for today.',none:'No reality check fits: the quiet times or the gap leave no room.'}[r.err]||'Could not set them. Try again.');return}
+    S.dcStart=S.dcEnd=null;S.dcQuiet=[];dcF=dcT=null;S.dcCur='';dcChanged();
+    dcMsg(r.arm==='need-exact'?'Exact alarms are not allowed: tap Fix in the red box at the top.':'');
+  }
+  $('dcGo').onclick=async function(){
+    if(dcBusy)return;
+    if(!NAT||typeof NAT.dayMake!=='function'){dcMsg('Plays in the phone app only.');return}
+    if(S.dcStart===null||S.dcEnd===null){dcRest();dcMsg('Pick active hours first.');dcShow('dcHrsBox');return}
+    if(dcF!==null||dcT!==null){dcRest();dcMsg('A quiet time is not confirmed yet.');dcShow('dcQAdd');return}
+    if(!READY){dcMsg('Loading instruments... try again in a moment.');return}
+    if(!dcArmed){var st=dcState();this.textContent=st.there?'Replace the ones for '+st.name+'?':'Confirm';this.setAttribute('data-two','0');dcArmed=setTimeout(dcRest,2500);return}
+    dcRest();dcBusy=true;this.disabled=true;try{await dcMake()}finally{dcBusy=false;this.disabled=false}
+  };
+  $('dcNone').onchange=function(){if(NAT&&NAT.dayNone)NAT.dayNone(this.checked);else this.checked=false};
+  $('dcStart').onclick=function(){dcAsk('start',S.dcStart===null?540:S.dcStart,'Active hours from')};
+  $('dcEnd').onclick=function(){dcAsk('end',S.dcEnd===null?1260:S.dcEnd,'Active hours to')};
+  $('dcQf').onclick=function(){dcAsk('qf',dcF===null?720:dcF,'Quiet time from')};
+  $('dcQt').onclick=function(){dcAsk('qt',dcT===null?(dcF===null?780:(dcF+60)%1440):dcT,'Quiet time to')};
+  $('dcQAdd').onclick=function(){
+    if(dcF===null||dcT===null)return;
+    if(dcF===dcT){dcMsg('Pick two different times.');return}
+    if(S.dcQuiet.length>=10){dcMsg('10 quiet times is the most.');return}
+    S.dcQuiet.push({from:dcF,to:dcT});dcF=dcT=null;dcMsg('');dcChanged();
+  };
   $('dcOwn').onclick=function(){ownNext='rc';$('ownCueFile').click()};
   new MutationObserver(function(){$('dcOwnNote').textContent=$('ownCueNote').textContent}).observe($('ownCueNote'),{childList:true,characterData:true,subtree:true});
-  $('dcLo').oninput=function(){S.dcLo=+this.value;if(S.dcHi<S.dcLo)S.dcHi=S.dcLo;dcChanged(false)};
-  $('dcHi').oninput=function(){S.dcHi=+this.value;if(S.dcLo>S.dcHi)S.dcLo=S.dcHi;dcChanged(false)};
-  $('dcVol').oninput=function(){S.dcVol=+this.value;dcChanged(false)};
-  $('dcSame').onchange=function(){if(this.checked)S.dcSnd='same';else{S.dcSnd='rnd';if(!(S.dcMix||[]).length)S.dcMix=dcMixNow()}dcChanged(false);cueSlotsPaint()};
+  $('dcLo').oninput=function(){S.dcLo=dcGap(+this.value);if(S.dcHi<S.dcLo){S.dcHi=S.dcLo;$('dcHi').value=this.value}dcChanged()};
+  $('dcHi').oninput=function(){S.dcHi=dcGap(+this.value);if(S.dcLo>S.dcHi){S.dcLo=S.dcHi;$('dcLo').value=this.value}dcChanged()};
+  $('dcVol').oninput=function(){S.dcVol=+this.value;dcChanged()};
+  $('dcSame').onchange=function(){if(this.checked)S.dcSnd='same';else{S.dcSnd='rnd';if(!(S.dcMix||[]).length)S.dcMix=dcMixNow()}dcChanged();cueSlotsPaint()};
   var dcUp=true;cueSlotsPaint();
   $('dcHear').onclick=function(){try{prevPlay(buildCue(Math.max(.01,S.dcVol/100),dcPick()))}catch(e){}};
-  $('dcQAdd').onclick=function(){if(S.dcQuiet.length>=10)return;S.dcQuiet.push({days:[1,2,3,4,5],from:480,to:960});dcChanged(true)};
   $('dcQ').addEventListener('click',function(e){
-    var t=e.target,g=function(k){return t.getAttribute&&t.getAttribute(k)};
-    var bin=t.closest&&t.closest('[data-qx]');if(bin){var x=+bin.getAttribute('data-qx');
-      if(dcDel!==x){dcDel=x;dcRows();setTimeout(function(){if(dcDel===x){dcDel=-1;dcRows()}},2500);return}
-      dcDel=-1;S.dcQuiet.splice(x,1);dcChanged(true);return}
-    var f=g('data-qf'),u=g('data-qt');if(f!==null&&S.dcQuiet[+f]){dcAsk('f'+f,S.dcQuiet[+f].from,'Quiet time starts');return}
-    if(u!==null&&S.dcQuiet[+u]){dcAsk('t'+u,S.dcQuiet[+u].to,'Quiet time ends');return}
-    var k=g('data-dk');if(k!==null){var r=S.dcQuiet[+g('data-qi')];if(!r)return;var n=+k,ix=r.days.indexOf(n);if(ix>=0)r.days.splice(ix,1);else r.days.push(n);dcChanged(true)}
+    var bin=e.target.closest&&e.target.closest('[data-qx]');if(!bin)return;var x=+bin.getAttribute('data-qx');
+    if(dcDel!==x){dcDel=x;dcRows();setTimeout(function(){if(dcDel===x){dcDel=-1;dcRows()}},2500);return}
+    dcDel=-1;S.dcQuiet.splice(x,1);dcChanged();
   });
-  try{if(localStorage.getItem('deild_sec_secDay')==='1')$('secDay').open=true}catch(e){}
-  $('secDay').addEventListener('toggle',function(){try{localStorage.setItem('deild_sec_secDay',$('secDay').open?'1':'0')}catch(e){}if($('secDay').open)dcStat()});
-  setInterval(dcStat,20000);
-  window.lucidDayCheck=function(){cueShared();dcPaint(true)};
-  window.lucidOpenDay=function(){try{dcStat();var d=$('secDay');d.open=true;d.scrollIntoView({block:'start'})}catch(e){}};
+  ['secDay','dcSetBox'].forEach(function(id){
+    try{if(localStorage.getItem('deild_sec_'+id)==='1')$(id).open=true}catch(e){}
+    $(id).addEventListener('toggle',function(){try{localStorage.setItem('deild_sec_'+id,$(id).open?'1':'0')}catch(e){}if($(id).open)dcPaint()});
+  });
+  setInterval(function(){dcStat();if(S.dcStart!==null&&!dcArmed){var n=dcEst();$('dcEst').textContent=n===null?'':'About '+n}},20000);
+  window.lucidDayCheck=function(){cueShared();dcPaint()};
+  // from the Alarms tab and the reminder's card: opened, at the top of the screen, its title lit up half as much as a closed one's
+  window.lucidOpenDay=function(){try{
+    var d=$('secDay');d.open=true;dcPaint();
+    requestAnimationFrame(function(){$('dayCard').scrollIntoView({block:'start'});d.classList.remove('hlMain','hlHalf');void d.offsetWidth;d.classList.add('hlMain','hlHalf');setTimeout(function(){d.classList.remove('hlMain','hlHalf')},2600)});
+  }catch(e){}};
+  // Settings from before the generator: nothing he had set is lost. Quiet times with weekdays stay whole in a loadout of their own.
+  if(S.dcV!==1){(function(){
+    var had=S.dcStart!==null,q=(Array.isArray(S.dcQuiet)?S.dcQuiet:[]).filter(dcRow);
+    if(!Array.isArray(S.dcSaves))S.dcSaves=[];
+    if(had&&!S.dcDay&&!q.length&&S.dcStart===540&&S.dcEnd===1260)S.dcStart=S.dcEnd=null;
+    if(q.length&&S.dcSaves.length<20){
+      var lo=dcNow(),raw=function(o){return JSON.stringify([o.start,o.end,(o.quiet||[]).map(function(r){return [r.days,r.from,r.to]})])};lo.quiet=q;
+      if(!S.dcSaves.some(function(x){return raw(x)===raw(lo)})){lo.id='d'+Date.now().toString(36);lo.name='Before the update';if(dcTaken(lo.name))lo.name+=' 2';S.dcSaves.push(lo);S.dcCur=lo.id}
+    }
+    S.dcQuiet=dcQuiets(q,S.dcStart,S.dcEnd);S.dcOn=false;S.dcDay=0;S.dcV=1;save();
+  })()}
   dcPaint();
-  setTimeout(dcSync,3500);
+  // After a restore the folders of the backup come back: their times from the file, their sounds made anew.
+  setTimeout(async function back(){
+    if(!READY){setTimeout(back,1500);return}
+    try{
+      if(!(NAT&&NAT.dayBack&&NAT.dayBack()))return;
+      var l=JSON.parse(localStorage.getItem('lucid_days')||'[]'),now=Date.now(),ids=dcIds();
+      for(var i=0;i<l.length;i++){
+        var d=l[i],c=d.cfg||{},use=(c.ids||[]).map(function(x){return ids.indexOf(x)>=0?x:'rc1'});if(!use.length)use=['rc1'];
+        if(!(d.list||[]).some(function(k){return k.at>now}))continue;
+        d.slot=dcState().slot||0;if(await dcFiles(d.slot,use))NAT.dayPut(JSON.stringify(d));
+      }
+      dcPaint();
+    }catch(e){}
+  },3500);
   try{if(localStorage.getItem('deild_sec_secRem')==='1')$('secRem').open=true}catch(e){}
   $('secRem').addEventListener('toggle',function(){try{localStorage.setItem('deild_sec_secRem',$('secRem').open?'1':'0')}catch(e){}});
   remPaint();
