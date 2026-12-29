@@ -95,8 +95,8 @@ class NeverSilentTest {
     @Test fun whatWasPutOffDoesNotMoveWithTheTimeZone() {
         val now = 1_800_000_000_000L
         val put = AlarmLogic.notDone(ringing().copy(fireAt = now, eventStart = now), now, Ring(again = 10), 10)
-        val nag = Alarm("nag:5", Alarm.SOURCE_REMINDER, "Set alarm reminder", "", now + 5, now + 5, role = Planner.TOMORROW)
-        val usual = Alarm("rem:3@3", Alarm.SOURCE_REMINDER, "Plain", "", now + 5, now + 5)
+        val nag = Alarm("nag:5", Alarm.SOURCE_REMINDER, "Set alarm reminder", "", now + 5000, now + 5000, role = Planner.TOMORROW)
+        val usual = Alarm("rem:3@3", Alarm.SOURCE_REMINDER, "Plain", "", now + 5000, now + 5000)
         val moved = AlarmLogic.rezone(listOf(put, nag, usual), TimeZone.getTimeZone("America/Denver"), TimeZone.getTimeZone("America/Chicago"))
         assertEquals(put.fireAt, moved[0].fireAt)
         assertEquals(nag.fireAt, moved[1].fireAt)
