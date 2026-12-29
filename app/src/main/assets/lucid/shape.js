@@ -53,7 +53,6 @@ function outline(W,H,B,K,soft,ended,cut,padL,padT,own){
 // ---- which parts of the page get a shape: pointed ends for buttons, cut corners for boxes ----
 const BTN='button:not(.star):not(.lnk),.chip';
 const CARD='.card';
-const PRE='input.enP:read-only,input.lagP:read-only';
 const BOX='#hnBox>summary,#loBox>summary,#dcLoBox>summary,#running details:not(.src):not(.why):not(.nts)>summary,details details:not(.src):not(.why):not(.nts):not(#secDrHow):not(#secCtHow)>summary,.snd,.loRow,.techRow,.nitem,.recbox,.qPanel,.cueSlot,.dcQr,#queue,.ckset,.cueRow,.cueMix,.qPin,#bkAsk,#extAsk .box';
 const FIELD='input[type=number],input[type=time],input[type=text],input:not([type]),textarea,select';
 const ALL=[BTN,CARD,BOX,FIELD].join(',');
@@ -84,7 +83,6 @@ addEventListener('click',v=>{
 function two(e){
   const d=e.getAttribute('data-two');
   if(d!==null)return d==='1';
-  if(e.matches(PRE))return true;
   return(e.matches(TWO)||saves(e))&&!/^(Tap again|Sure|Back to)|\?$/.test(e.textContent);
 }
 const rgb=c=>{const m=String(c).match(/[\d.]+/g);if(m)return m.slice(0,3).map(Number);const h=String(c).trim().replace('#','');return[0,2,4].map(i=>parseInt(h.substr(i,2),16))};

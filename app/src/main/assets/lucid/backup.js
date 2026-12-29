@@ -4,7 +4,7 @@
   var B=window.LucidBackup;
   if(!B)return;
   // a night or a screen that is only open for the moment: not kept
-  var SKIP={deild_live:1,deild_scroll:1,lucid_wake:1,lucid_endawake:1,lucid_endnotes:1,lucid_tech_sel:1};
+  var SKIP={deild_live:1,deild_scroll:1,lucid_wake:1,lucid_endawake:1,lucid_endawake_gr:1,lucid_endnotes:1,lucid_tech_sel:1};
   var DBS=[{key:'audio',db:'deild_audio',store:'files'},{key:'cues',db:'lucid_cues',store:'c'}];
   var TYPES={ArrayBuffer:null,Float32Array:Float32Array,Float64Array:Float64Array,Int16Array:Int16Array,Uint8Array:Uint8Array,Int8Array:Int8Array,Uint16Array:Uint16Array,Int32Array:Int32Array,Uint32Array:Uint32Array};
   var STEP=786432; // bytes per piece across to the phone (a multiple of 3, and of 4 as base64)

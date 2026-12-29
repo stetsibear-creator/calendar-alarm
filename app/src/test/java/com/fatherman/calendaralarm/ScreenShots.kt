@@ -33,6 +33,16 @@ class ScreenShots {
         if (v.contentDescription?.toString()?.startsWith(start) == true) v
         else (v as? android.view.ViewGroup)?.let { g -> (0 until g.childCount).firstNotNullOfOrNull { described(g.getChildAt(it), start) } }
 
+    /** The wheel of one quick button of the Sleep tab: the best number in green, named, only here. */
+    @Test
+    @Config(sdk = [34], qualifiers = "w384dp-h832dp-xhdpi")
+    fun quickButtonWheel() {
+        val app = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        Ui(app, android.widget.LinearLayout(app)).askNumber("This button", 19, 1, 45, show = { "${it}m" }, ok = "Confirm", best = 20) {}
+        ShadowLooper.idleMainLooper()
+        save(org.robolectric.shadows.ShadowDialog.getLatestDialog().window!!.decorView, "quick_wheel", 900)
+    }
+
     /** Step two: its rows in an alarm, its count on the ringing screen, and the end time on the timer. */
     /** A notification of a loadout has its own sounds; a folder has a time left on every line. */
     @Test

@@ -90,7 +90,7 @@ a.ext{color:inherit;text-decoration:underline dotted}
 #enCd{height:196px;flex:none;display:flex;align-items:center;justify-content:center}#enIdle{display:flex;flex-direction:column;align-items:center;gap:8px;width:100%}#enIdle.hidden,#enRun.hidden{display:none}
 .enSpin{display:flex;align-items:center;justify-content:center;gap:8px}.enSpin button{min-width:0;width:44px;padding:9px 0;font-size:15px}#enMin{width:54px;min-width:0;padding:9px 2px;text-align:center;-moz-appearance:textfield;appearance:textfield}#enMin::-webkit-inner-spin-button,#enMin::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
 #enRun{position:relative;width:196px;height:196px;flex:none}#enMid{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}#enMid #enRingT{position:absolute;left:0;right:0;top:19%;text-align:center}#enMid #enLbl{position:absolute;left:0;right:0;top:68%}
-#enPre{flex-wrap:nowrap;gap:5px;margin-top:0}#enPre input{width:42px;min-width:0;padding:8px 2px;text-align:center}#enPre input.on{border-color:var(--accT);box-shadow:0 0 0 1px var(--accent)}
+#enPre{margin-top:0;justify-content:center}
 #endNotes #enPre{justify-content:center}
 #endNotes #enStart{min-width:150px}#endNotes #enStop{min-width:110px}
 #enRing{position:relative;width:196px;height:196px;flex:none}#enRing svg{width:196px;height:196px;transform:rotate(-90deg);display:block}
@@ -117,7 +117,7 @@ a.ext{color:inherit;text-decoration:underline dotted}
 #awakeTime{font-size:44px;font-weight:300;text-align:center;font-variant-numeric:tabular-nums}
 #cueCard{gap:12px}
 .cuein{display:flex;flex-direction:column;gap:12px;margin-top:14px}
-.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:2px}
+.chips{display:flex;gap:6px;flex-wrap:nowrap;align-items:flex-start;margin-top:2px}.chipC{display:flex;flex-direction:column;align-items:center;gap:2px;flex:0 1 auto}.chipC>.chip{white-space:nowrap}.dtc{font-size:9px;line-height:1.15;color:var(--muted);text-align:center}#numPick{position:fixed;inset:0;z-index:90;background:rgba(0,0,0,.6);display:flex;align-items:flex-end}#numPick>div{width:100%;background:var(--surface);color:var(--text);border-radius:20px 20px 0 0;padding:16px 20px 20px;display:flex;flex-direction:column;gap:10px;text-align:center}#numList{height:176px;overflow-y:auto;scroll-snap-type:y mandatory;padding:66px 0;box-sizing:border-box}#numList>div{height:44px;line-height:44px;font-size:22px;scroll-snap-align:center;position:relative;opacity:.55}#numList>div.sel{opacity:1;font-size:30px}#numList>div.best{color:#7ee08a;opacity:1}#numList small{position:absolute;right:calc(50% + 34px);font-size:13px}
 .chip{padding:6px 10px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--text);font-size:13px;min-width:0;font-weight:var(--w5,500)}
 .chip[aria-pressed=true]{background:var(--accent);color:var(--bg);border-color:var(--accT)}
 .why{margin-top:2px}
@@ -229,7 +229,7 @@ input.seek{--tw:20px}.nvTk{position:absolute;top:0;bottom:0;width:3px;margin-lef
 #lagRow{flex-wrap:nowrap;gap:5px;white-space:nowrap}#lagRow input{width:52px;min-width:0;padding:8px 2px;text-align:center}#lagRow .stepB{width:34px;min-width:34px;padding:6px 0}
 #timerBox,#regTimeRow,#drTimeRow{flex-wrap:nowrap!important;gap:6px;white-space:nowrap}#timerBox input,#regTimeRow input,#drTimeRow input{width:50px;min-width:0;padding:10px 2px;text-align:center}#timerBox span,#regTimeRow span,#drTimeRow span,#relagRow span,#lagRow span{font-size:15px}#relagRow{gap:4px}
 #relagRow{flex-wrap:nowrap!important;gap:5px;white-space:nowrap}#relagRow span:first-child{font-size:15px}#relagRow input,#lagRow input,#timerBox input,#regTimeRow input,#drTimeRow input{flex:none}#relagRow input{width:52px;min-width:0;padding:8px 2px;text-align:center}#relagRow .stepB{width:34px;min-width:34px;padding:6px 0}
-#lagPre{flex-wrap:nowrap;gap:5px;margin-top:10px}#lagPre input{width:48px;min-width:0;padding:8px 2px;text-align:center}#lagPre input.on{border-color:var(--accT);box-shadow:0 0 0 1px var(--accent)}
+#lagPre{flex-wrap:nowrap;gap:8px;margin-top:10px;align-items:flex-start}#lagPre>span{padding-top:7px}#lagPre .chips{margin-top:0}
 #cuePractice{background-color:#22887d!important;box-shadow:none!important;margin-top:28px}
 #regCard,#drCard,#cueCard,#catchCard{margin-top:-10px}#recTestOv{position:fixed;inset:0;z-index:9000;background:var(--bg);overflow-y:auto;padding:18px}#recTestOv.hidden{display:none}#recTestOv .rtIn{display:flex;flex-direction:column;gap:16px;max-width:560px;margin:0 auto;padding-bottom:40px}#rtBar{position:relative;height:38px;background:var(--surface);border:1px solid var(--line);border-radius:10px;overflow:hidden}#rtFill{height:100%;width:0;background:#6c8cff}#rtFloor{position:absolute;top:0;bottom:0;width:2px;background:#8a93b8}#rtTrig{position:absolute;top:0;bottom:0;width:4px;background:#ff8a3d}#rtLow{position:absolute;top:0;bottom:0;width:2px;background:#ffd166;opacity:.85}#catchOv{position:fixed;inset:0;background:#000;z-index:9000;display:flex;align-items:center;justify-content:center;text-align:center;padding:30px;color:rgba(255,255,255,.28);font-size:16px;line-height:1.5}#catchOv.hidden{display:none}#catchCard{display:none!important}
 #vtBox:not(.hidden){display:flex;flex-direction:column;gap:14px}#vtStage{position:fixed;inset:0;z-index:20000;background:#000;overflow:hidden;touch-action:none;user-select:none}#vtStage.hidden{display:none}#vtRot{position:absolute}.vtEye{position:absolute}.vtEye svg{display:block;width:100%;height:100%}#cueOnlyWrap{display:flex;flex-direction:column;gap:2px;margin-top:-14px}
@@ -306,7 +306,7 @@ button:disabled{opacity:.5;cursor:default}
 .rk{display:flex;align-items:center;gap:10px;background:var(--bg);border:1px solid var(--line);color:var(--text);font-weight:var(--w4,400);padding:10px;border-radius:12px;font-size:15px;text-align:left}
 .rk b{width:18px;font-weight:var(--w6,600)}
 .rk .hr{min-width:86px;font-weight:var(--w6,600)}
-.cueSnd .cList{gap:8px!important}.cueRow .nmBox{display:flex;flex-direction:column;align-items:flex-start;min-width:0}#cueSnds .cueRow .cTop,#dcSnds .cueRow .cTop{gap:6px!important;flex-wrap:nowrap}#cueSnds .cueRow .cTop .cUse,#dcSnds .cueRow .cTop .cUse{flex:1 1 auto!important;min-width:0}#cueSnds .cueRow .cTop button,#dcSnds .cueRow .cTop button{flex:0 0 auto!important;min-width:0!important;width:auto!important}#cueSnds .cueRow .cTop .dcPlay,#dcSnds .cueRow .cTop .dcPlay,#cueSnds .cueRow .cTop .binBtn,#dcSnds .cueRow .cTop .binBtn{width:44px!important;padding-left:0!important;padding-right:0!important}.cueRow .nmBox .cLen{font-size:12px;margin:0!important}.cEd{display:flex;flex-direction:column;gap:8px;margin-top:8px}.cEd .chips{display:flex;gap:6px;flex-wrap:wrap}.cueMix{display:flex;flex-direction:column;gap:10px;border:1px solid var(--accent);border-radius:12px;padding:10px 12px}.mixRow{display:flex;flex-direction:column;gap:2px}.mixRow .nm{font-size:15px}.mixRow.rc .nm{color:#5fe0cf}.mixRow input{width:100%}.mixRow.lk input{opacity:.45}.mixLk{flex:none;padding:4px 8px!important;font-size:16px!important;min-width:0}.mixRow .nm{flex:1;min-width:0}.cueRow{display:flex;flex-direction:column;gap:4px;padding:8px 10px;border-radius:12px;border:1px solid var(--line);position:relative;background:var(--bg2,transparent)}.cueRow.rc{border-color:rgba(95,224,207,.45)}.cueRow.rc .nm{color:#5fe0cf}.cueRow.on{background:rgba(127,140,255,.09)}.cueRow .cTop{display:flex;align-items:center;gap:6px}.cueRow .cUse{flex:1;min-width:0;font-size:15px;gap:8px}.cueRow .cUse .nm{overflow-wrap:anywhere}.cueRow .cRenIn{flex:1;min-width:0}.cLen{font-size:13px;color:var(--muted);flex:none;align-self:center}.cLen.warn{color:#ffd166}.cLen.bad{color:#ff7b7b}.cueRow .acts{display:flex;gap:4px 14px;flex-wrap:wrap;padding-left:58px}.cueRow button.lnk{background:none;border:0;color:var(--accT);padding:4px 0;font-size:14px;min-width:0;border-radius:6px}.cueRow .cShare{gap:10px;align-items:center;padding-left:58px}.cueRow .cShare input{flex:1;min-width:0;width:auto}.cueRow.dragging{opacity:.85;z-index:5}.cueRow.drop-before{box-shadow:0 -4px 0 var(--accent)}.cueRow.drop-after{box-shadow:0 4px 0 var(--accent)}.cueRow button.star{background:transparent;border:0;padding:0 2px;min-width:0;font-size:22px;line-height:1;color:var(--muted)}.cHear{flex:none;padding:6px 10px!important}.ckset{border:1px solid rgba(190,198,230,.18);border-radius:12px;padding:12px;gap:10px}.ckT{font-weight:var(--w6,600)}.ckT span{font-size:16px}.ckset.off>*:not(.ckT){opacity:.4}.cueTop{display:flex;flex-direction:column;gap:10px}.cueTop .chk{min-height:52px;padding:10px 12px;border:1px solid rgba(190,198,230,.18);border-radius:12px;align-items:center}.cueTop .chk>span{display:flex;flex-direction:column;gap:2px}.cTopSub{font-size:13px;color:var(--muted);font-weight:var(--w4,400)}.cuegrp{display:flex;flex-direction:column;gap:24px}#tcBox{gap:14px}#cueCommon .cset{margin:0}.rkRange{display:flex;flex-direction:column;gap:4px;margin-top:12px}.rkGo{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#fff!important;box-shadow:none!important;padding:10px 12px;font-size:16px;margin-top:2px}.rkRestore{align-self:center;font-size:12px!important;padding:2px 10px!important;min-height:0!important;min-width:0!important;opacity:.85}#tcTimeRow{flex-wrap:nowrap!important;gap:6px;white-space:nowrap}#tcTimeRow input{width:50px;min-width:0;padding:10px 2px;text-align:center;flex:none}#tcTimeRow span{font-size:15px}.rkRow{display:flex;gap:6px;align-items:stretch}.rkRow .rk{flex:1;min-width:0}.rkRow>button.small{min-width:0;padding:6px 10px;font-size:14px}
+.cueSnd .cList{gap:8px!important}.cueRow .nmBox{display:flex;flex-direction:column;align-items:flex-start;min-width:0}#cueSnds .cueRow .cTop,#dcSnds .cueRow .cTop{gap:6px!important;flex-wrap:nowrap}#cueSnds .cueRow .cTop .cUse,#dcSnds .cueRow .cTop .cUse{flex:1 1 auto!important;min-width:0}#cueSnds .cueRow .cTop button,#dcSnds .cueRow .cTop button{flex:0 0 auto!important;min-width:0!important;width:auto!important}#cueSnds .cueRow .cTop .dcPlay,#dcSnds .cueRow .cTop .dcPlay,#cueSnds .cueRow .cTop .binBtn,#dcSnds .cueRow .cTop .binBtn{width:44px!important;padding-left:0!important;padding-right:0!important}.cueRow .nmBox .cLen{font-size:12px;margin:0!important}.cEd{display:flex;flex-direction:column;gap:8px;margin-top:8px}.cEd .chips{display:flex;gap:6px;flex-wrap:wrap}.cueMix{display:flex;flex-direction:column;gap:10px;border:1px solid var(--accent);border-radius:12px;padding:10px 12px}.mixRow{display:flex;flex-direction:column;gap:2px}.mixRow .nm{font-size:15px}.mixRow.rc .nm{color:#5fe0cf}.mixRow input{width:100%}.mixRow.lk input{opacity:.45}.mixLk{flex:none;padding:4px 8px!important;font-size:16px!important;min-width:0}.mixRow .nm{flex:1;min-width:0}.cueRow{display:flex;flex-direction:column;gap:4px;padding:8px 10px;border-radius:12px;border:1px solid var(--line);position:relative;background:var(--bg2,transparent)}.cueRow.rc{border-color:rgba(95,224,207,.45)}.cueRow.rc .nm{color:#5fe0cf}.cueRow.on{background:rgba(127,140,255,.09)}.cueRow .cTop{display:flex;align-items:center;gap:6px}.cueRow .cUse{flex:1;min-width:0;font-size:15px;gap:8px}.cueRow .cUse .nm{overflow-wrap:anywhere}.cueRow .cRenIn{flex:1;min-width:0}.cLen{font-size:13px;color:var(--muted);flex:none;align-self:center}.cLen.warn{color:#ffd166}.cLen.bad{color:#ff7b7b}.cueRow .acts{display:flex;gap:4px 14px;flex-wrap:wrap;padding-left:58px}.cueRow button.lnk{background:none;border:0;color:var(--accT);padding:4px 0;font-size:14px;min-width:0;border-radius:6px}.cueRow .cShare{gap:10px;align-items:center;padding-left:58px}.cueRow .cShare input{flex:1;min-width:0;width:auto}.cueRow.dragging{opacity:.85;z-index:5}.cueRow.drop-before{box-shadow:0 -4px 0 var(--accent)}.cueRow.drop-after{box-shadow:0 4px 0 var(--accent)}.cueRow button.star{background:transparent;border:0;padding:0 2px;min-width:0;font-size:22px;line-height:1;color:var(--muted)}.cHear{flex:none;padding:6px 10px!important}.ckset{border:1px solid rgba(190,198,230,.18);border-radius:12px;padding:12px;gap:10px}.ckT{font-weight:var(--w6,600)}.ckT span{font-size:16px}.ckset.off>*:not(.ckT){opacity:.75}.cueTop{display:flex;flex-direction:column;gap:10px}.cueTop .chk{min-height:52px;padding:10px 12px;border:1px solid rgba(190,198,230,.18);border-radius:12px;align-items:center}.cueTop .chk>span{display:flex;flex-direction:column;gap:2px}.cTopSub{font-size:13px;color:var(--muted);font-weight:var(--w4,400)}.cuegrp{display:flex;flex-direction:column;gap:24px}#tcBox{gap:14px}#cueCommon .cset{margin:0}.rkRange{display:flex;flex-direction:column;gap:4px;margin-top:12px}.rkGo{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#fff!important;box-shadow:none!important;padding:10px 12px;font-size:16px;margin-top:2px}.rkRestore{align-self:center;font-size:12px!important;padding:2px 10px!important;min-height:0!important;min-width:0!important;opacity:.85}#tcTimeRow{flex-wrap:nowrap!important;gap:6px;white-space:nowrap}#tcTimeRow input{width:50px;min-width:0;padding:10px 2px;text-align:center;flex:none}#tcTimeRow span{font-size:15px}.rkRow{display:flex;gap:6px;align-items:stretch}.rkRow .rk{flex:1;min-width:0}.rkRow>button.small{min-width:0;padding:6px 10px;font-size:14px}
 .rkEd{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:8px;border:1px dashed var(--line);border-radius:12px}.rkEd input{width:64px;font-size:18px;padding:6px 8px}.rkEd button.small{min-width:0;padding:6px 10px;font-size:14px}
 .rk{display:grid!important;grid-template-columns:18px 1fr auto;column-gap:8px;row-gap:6px}.rk>span[style]{display:none}.rk .bar{grid-column:2/4;grid-row:2;height:12px;background:#222a4d;border-radius:6px;overflow:hidden}
 .rk .bar i{display:block;height:100%;border-radius:6px}
@@ -403,7 +403,7 @@ main>p,main>h1{color:var(--textB)}
     <section class="card" id="grCard">
       <details id="grBox">
         <summary id="grSum">Sleep graph</summary>
-        <details class="src" style="margin-top:8px"><summary>Instructions</summary><p class="note" style="margin-top:6px">Leave the phone on the mattress near you, then tap End sleep session when you get up. Orange bars are restless minutes, blue bars are still ones. The green line is how loud it got (only with Sleep sounds on). White dots are saved sounds: tap one to play or stop it. Purple bands are likely dream times, a guess from the clock. A phone cannot measure sleep stages. Nights with 5 hours or more asleep are kept.</p></details>
+        <details class="src" style="margin-top:8px"><summary>Instructions</summary><p class="note" style="margin-top:6px">Leave the phone on the mattress near you, then tap End sleep session when you get up. Orange bars are restless minutes, blue bars are still ones. The green line is how loud it got (only with Sleep sounds on). White dots are saved sounds: tap one to play or stop it. Purple bands are likely dream times, a guess from the clock. A phone cannot measure sleep stages. Only nights with 3 hours or more asleep are saved.</p></details>
         <div id="grHome" style="display:flex;flex-direction:column;gap:10px;margin-top:12px"></div>
       </details>
     </section>
@@ -566,19 +566,19 @@ main>p,main>h1{color:var(--textB)}
       <div class="cset ckset" id="pracSet">
         <label class="chk ckT"><input type="checkbox" id="cuePracOn"><span id="cuePracT"></span></label>
         <input id="cuePrac" type="range" min="1" max="45" step="1" aria-label="Minutes of practice while falling asleep">
-        <div class="chips"><button class="chip" data-set="cuePrac" data-v="20">Best: 20 min</button><button class="chip" data-set="cuePrac" data-v="15">15 min</button><button class="chip" data-set="cuePrac" data-v="0">Fall-asleep time</button></div>
+        <div class="chips"><button class="chip" data-set="cuePrac" data-v="20">20m</button><button class="chip" data-set="cuePrac" data-v="15">15m</button><button class="chip" data-set="cuePrac" data-v="0">Fall-asleep time</button></div>
       </div>
       <div class="cuegrp" id="afterBox">
       <div class="cset ckset" id="delaySet">
         <label class="chk ckT"><input type="checkbox" id="cueDelayOn"><span id="cueDelayT"></span></label>
         <input id="cueDelay" type="range" min="1" max="120" step="1" data-snap="5" aria-label="Minutes after each alarm before the cue starts">
-        <div class="chips"><button class="chip" data-set="cueDelay" data-v="10">Best: 10 min</button><button class="chip" data-set="cueDelay" data-v="5">5 min</button><button class="chip" data-set="cueDelay" data-v="45">45 min</button></div>
+        <div class="chips"><button class="chip" data-set="cueDelay" data-v="10">10m</button><button class="chip" data-set="cueDelay" data-v="5">5m</button><button class="chip" data-set="cueDelay" data-v="45">45m</button></div>
         <details class="src"><summary>Source</summary><p>After a DEILD alarm. 10 min (my estimate): the rest of the dream period you woke from. 5 min: Northwestern paused cues 5 min after movement. 45 min: they paused 45 min after a full wake, which reaches the next dream period. No study tested this delay after a DEILD alarm.</p></details>
       </div>
       <div class="cset ckset" id="wbSet">
         <label class="chk ckT"><input type="checkbox" id="cueWbOn"><span id="cueWbT"></span></label>
         <input id="cueWb" type="range" min="1" max="90" step="1" data-snap="5" aria-label="Minutes after you fall asleep again before the WBTB cue starts">
-        <div class="chips"><button class="chip" data-set="cueWbtb" data-v="25">Best: 25 min</button><button class="chip" data-set="cueWbtb" data-v="45">45 min</button><button class="chip" data-set="cueWbtb" data-v="65">65 min</button></div>
+        <div class="chips"><button class="chip" data-set="cueWbtb" data-v="25">25m</button><button class="chip" data-set="cueWbtb" data-v="45">45m</button><button class="chip" data-set="cueWbtb" data-v="65">65m</button></div>
         <details class="src"><summary>Source</summary><p>After the WBTB alarm, counted from when your fall-asleep time ends. The first dream period came about 46 min after sleep onset, give or take 20 (Bern lab study): 25 is the early end, 45 the average, 65 the late end.</p></details>
       </div>
       </div>
@@ -603,7 +603,7 @@ main>p,main>h1{color:var(--textB)}
         <input id="cueDur" class="hidden" type="range" min="1" max="120" step="1" data-snap="5" aria-label="Minutes of cueing after it starts">
         <div class="dual" id="cueDurDual"><div class="dTrack"><div class="dFill" id="cueDurFill"></div></div><input id="cueDurLo" type="range" min="1" max="120" step="1" data-snap="5" aria-label="Cue length early in the night"><input id="cueDurHi" type="range" min="1" max="120" step="1" data-snap="5" aria-label="Cue length late in the night"></div>
         <details class="src nts"><summary>Notes</summary><p class="note" style="margin:0">Left end: early in the night (1 h 30 asleep). Right end: late (7 h 30 asleep). In between it grows evenly. Used for every cue window: after DEILD alarms, after WBTB, and set-time cues.</p></details>
-        <div class="chips"><button class="chip" data-set="cueDur" data-v="60">Best: 60 min</button><button class="chip" data-set="cueDur" data-v="40">40 min</button><button class="chip" data-set="cueDur" data-v="90">90 min</button></div>
+        <div class="chips"><button class="chip" data-set="cueDur" data-v="60">60m</button><button class="chip" data-set="cueDur" data-v="40">40m</button><button class="chip" data-set="cueDur" data-v="90">90m</button></div>
       </div>
       <div class="cset">
         <div class="row"><span class="val" id="cueGapT"></span></div>
@@ -691,9 +691,9 @@ main>p,main>h1{color:var(--textB)}
       </div></details>
       <details class="sec" id="secCtVol" open><summary>Volume and timing</summary><div class="secin">
       <div class="cset"><div class="row"><span class="val" id="catchVolT"></span></div><div class="row tRow"><div class="tCol"><button type="button" class="ghost small" id="catchHear" data-tst="tdi">Test</button><small class="tVol" data-tv="tdi"></small></div><input id="catchVol" type="range" min="1" max="100" step="1" aria-label="TDI volume" style="flex:1;min-width:0;width:auto"></div></div>
-      <div class="cset"><div class="row"><span class="val" id="catchFirstT"></span></div><input id="catchFirst" type="range" min="1" max="30" step="1" aria-label="Minutes after falling asleep for the first sound"><div class="chips"><button type="button" class="chip" data-ctk="catchFirst" data-ctv="3">Studied: 3 min</button><button type="button" class="chip" data-ctk="catchFirst" data-ctv="1">1 min</button><button type="button" class="chip" data-ctk="catchFirst" data-ctv="5">5 min</button></div></div>
-      <div class="cset"><div class="row"><span class="val" id="catchNT"></span></div><input id="catchN" type="range" min="1" max="5" step="1" aria-label="Number of sounds"><div class="chips"><button type="button" class="chip" data-ctk="catchN" data-ctv="5">Studied: 5</button><button type="button" class="chip" data-ctk="catchN" data-ctv="3">3</button><button type="button" class="chip" data-ctk="catchN" data-ctv="1">1</button></div></div>
-      <div class="cset"><div class="row"><span class="val" id="catchGapT"></span></div><input id="catchGap" type="range" min="1" max="5" step="1" aria-label="Average minutes between sounds"><div class="chips"><button type="button" class="chip" data-ctk="catchGap" data-ctv="3">Default: 3 min</button><button type="button" class="chip" data-ctk="catchGap" data-ctv="2">2 min</button><button type="button" class="chip" data-ctk="catchGap" data-ctv="5">5 min</button></div></div>
+      <div class="cset"><div class="row"><span class="val" id="catchFirstT"></span></div><input id="catchFirst" type="range" min="1" max="30" step="1" aria-label="Minutes after falling asleep for the first sound"><div class="chips"><button type="button" class="chip" data-ctk="catchFirst" data-ctv="3">3m</button><button type="button" class="chip" data-ctk="catchFirst" data-ctv="1">1m</button><button type="button" class="chip" data-ctk="catchFirst" data-ctv="5">5m</button></div></div>
+      <div class="cset"><div class="row"><span class="val" id="catchNT"></span></div><input id="catchN" type="range" min="1" max="5" step="1" aria-label="Number of sounds"><div class="chips"><button type="button" class="chip" data-ctk="catchN" data-ctv="5">5</button><button type="button" class="chip" data-ctk="catchN" data-ctv="3">3</button><button type="button" class="chip" data-ctk="catchN" data-ctv="1">1</button></div></div>
+      <div class="cset"><div class="row"><span class="val" id="catchGapT"></span></div><input id="catchGap" type="range" min="1" max="5" step="1" aria-label="Average minutes between sounds"><div class="chips"><button type="button" class="chip" data-ctk="catchGap" data-ctv="3">3m</button><button type="button" class="chip" data-ctk="catchGap" data-ctv="2">2m</button><button type="button" class="chip" data-ctk="catchGap" data-ctv="5">5m</button></div></div>
       <label class="chk"><input type="checkbox" id="catchWb"><span>Also when I go back to sleep after WBTB</span></label>
       <p class="note defStat" id="stCt"></p>
       <div class="row defRow"><button class="ghost small" id="ctSaveDef">Save as default</button><button class="ghost small" id="ctResetDef">Load default</button><button class="ghost small" id="ctRev">Revert</button></div>
@@ -704,8 +704,7 @@ main>p,main>h1{color:var(--textB)}
     </section>
     <section class="card" id="lagCard">
       <div class="row" id="lagRow"><span>I fall asleep in about</span><input id="lag" type="number" min="0" max="120" step="1" inputmode="numeric" aria-label="Minutes to fall asleep"><span>min</span></div>
-      <div class="row" id="lagPre"><span class="note">Quick:</span><input class="lagP" data-i="0" type="number" min="0" max="120" step="1" inputmode="numeric" aria-label="Quick fall-asleep time 1"><input class="lagP" data-i="1" type="number" min="0" max="120" step="1" inputmode="numeric" aria-label="Quick fall-asleep time 2"><input class="lagP" data-i="2" type="number" min="0" max="120" step="1" inputmode="numeric" aria-label="Quick fall-asleep time 3"><span class="note">min</span></div>
-      <p class="note" id="lagTip" style="margin:2px 0 0;font-size:12px">Double tap a time to edit it.</p>
+      <div class="row" id="lagPre"><span class="note">Quick:</span><div class="chips"><button type="button" class="chip lagP" data-i="0" aria-label="Quick time 1"></button><button type="button" class="chip lagP" data-i="1" aria-label="Quick time 2"></button><button type="button" class="chip lagP" data-i="2" aria-label="Quick time 3"></button></div></div>
     </section>
     <section class="card" id="shakeCard">
       <details class="sec" id="secShake" open><summary>Night phone settings</summary><div class="secin">
@@ -861,7 +860,7 @@ main>p,main>h1{color:var(--textB)}
         <p class="note" id="csHint" style="margin-top:8px"></p>
       </div>
       <div id="alVolBox" class="hidden"><div class="row" style="justify-content:space-between"><b class="csTitle">Alarm volume tonight</b><b id="alVolNow">50%</b></div><input id="alVol" type="range" min="10" max="100" step="1" value="50" aria-label="Alarm volume tonight"><details class="src nts"><summary>Notes</summary><p class="note" style="margin-top:6px">50% is everything as you set it. Higher or lower changes all DEILD, WBTB and note prompt alarms and all cues together. Anything already at full volume may not get louder.</p></details></div>
-      <div id="pracBox" class="hidden" style="margin:14px 0 4px"><button id="pracEnd" class="ghost" style="width:100%">End practice cues for tonight</button><p class="note hidden" id="pracMsg" style="margin:0">Practice cues are off for the rest of tonight.</p></div>
+      <div id="pracBox" class="hidden" style="margin:14px 0 4px"><button id="pracEnd" class="ghost small">Skip practice cues</button></div>
       <div id="silBox" class="hidden" >
         <div class="row" style="justify-content:space-between"><b id="silT" class="csTitle">Not silent</b><span class="note" id="silMax"></span></div>
         <input id="silRange" type="range" min="0" max="900" step="1" value="0" aria-label="Silence left after movement">
@@ -921,7 +920,7 @@ main>p,main>h1{color:var(--textB)}
       <div id="enIdle">
         <div class="enTitle">Writing timer</div>
         <div class="enSpin"><button type="button" class="ghost" id="enDn" aria-label="One minute less">&#9664;</button><input id="enMin" type="number" min="1" max="180" step="1" inputmode="numeric" value="5" aria-label="Minutes to spend noting dreams"><button type="button" class="ghost" id="enUp" aria-label="One minute more">&#9654;</button><span class="note">min</span></div>
-        <div class="row" id="enPre"><input class="enP" data-i="0" type="number" min="1" max="180" step="1" inputmode="numeric" aria-label="Quick time 1"><input class="enP" data-i="1" type="number" min="1" max="180" step="1" inputmode="numeric" aria-label="Quick time 2"><input class="enP" data-i="2" type="number" min="1" max="180" step="1" inputmode="numeric" aria-label="Quick time 3"></div>
+        <div class="row" id="enPre"><div class="chips"><button type="button" class="chip enP" data-i="0" aria-label="Quick time 1"></button><button type="button" class="chip enP" data-i="1" aria-label="Quick time 2"></button><button type="button" class="chip enP" data-i="2" aria-label="Quick time 3"></button></div></div>
         <button id="enStart">Start timer</button>
       </div>
       <div id="enRun" class="hidden"><div id="enRing" aria-hidden="true"><svg viewBox="0 0 100 100"><circle class="rb" cx="50" cy="50" r="44"/><circle id="enArc" cx="50" cy="50" r="44" stroke-dasharray="276.46" stroke-dashoffset="0"/></svg></div><div id="enMid"><span id="enRingT"></span><span class="tmT" id="enLbl">Writing time left</span><button id="enStop">Stop</button></div></div>
@@ -1347,7 +1346,7 @@ main>p,main>h1{color:var(--textB)}
 
   // ---------- settings ----------
   // only what is named here is read back at the next start
-  var S={dcSnd:'',dcMix:[],cueTitle:{},cueSent:{},cueOwnV:{},cueJoin:0,dcDay:0,vtEye:44,vtDepth:10,vtGap:20,drOn:false,drList:[],drSnds:{},drVols:{},drH:4,drM:30,drSnd:'heart',drVol:50,drFade:30,wakeAt:'',recOn:false,recSens:3,recLvl:5,recKeep:7,recStart:0.1,recMin:3,recTail:3,recMax:40,recPre:2,catchOn:false,catchFirst:5,catchN:3,catchGap:3,catchSnd:"A",catchVol:25,catchWb:true,cueOrder:[],cuePin:[],cueNames:{},cueKind:{},cuePracOn:true,cueDelayOn:true,cueWbOn:true,tcOn:null,rk:null,tcUntil:[],cueDurLo:null,cueDurHi:null,tcSel:[],tcCus:[],cueSlots:null,cueRnd:null,remOn:false,remSens:4,remVol:40,remLen:2,remGap:5,regVolT:{},sndLvl:{},sndAuto:{},lvMine:true,lvBuilt:false,intList:["Next time I'm dreaming, I will remember I'm dreaming."],intSel:0,mode:'timer',h:null,m:null,clock:'',sound:'lament',vol:70,fade:35,out:15,hold:5,len:55,lag:23,relag:10,lagPre:[10,20,30],enPre:[5,10,15],reopenSec:50,theme:null,rndD:[],rndR:[],regAwake:0,deildMove:5,regMove:0,moveSens:6,shakeSil:15,techDel:[],techMine:[],sameReg:false,regSnd:{},cueOn:true,cueVol:30,cueVolLo:null,holdCue:false,cueDelay:10,cueDur:60,cueGap:30,cueGapLo:null,cueGapHi:null,cueRec:0,cuePrac:0,cueMovePause:5,cueAwakePause:45,cueTune:'A',cueMixMain:'A',cueMixRare:'bm',awakeAlarm:45,volV:0,cueFade:false,regOn:false,regList:[],regH:5,regM:0,regSound:'',regVol:70,regFade:30,stay:30,cueWbtb:25,cueOnlyGap:45,sugT:[null,null,null,null,null],sugX:[],topN:4,regSugT:[null,null,null,null,null],dcOn:false,dcV:0,dcStart:null,dcEnd:null,dcLo:25,dcHi:35,dcVol:40,dcQuiet:[],dcSaves:[],dcCur:''};
+  var S={dcSnd:'',dcMix:[],cueTitle:{},cueSent:{},cueOwnV:{},cueJoin:0,dcDay:0,vtEye:44,vtDepth:10,vtGap:20,drOn:false,drList:[],drSnds:{},drVols:{},drH:4,drM:30,drSnd:'heart',drVol:50,drFade:30,wakeAt:'',recOn:false,recSens:3,recLvl:5,recKeep:7,recStart:0.1,recMin:3,recTail:3,recMax:40,recPre:2,catchOn:false,catchFirst:5,catchN:3,catchGap:3,catchSnd:"A",catchVol:25,catchWb:true,cueOrder:[],cuePin:[],cueNames:{},cueKind:{},cuePracOn:true,cueDelayOn:true,cueWbOn:true,tcOn:null,rk:null,tcUntil:[],cueDurLo:null,cueDurHi:null,tcSel:[],tcCus:[],cueSlots:null,cueRnd:null,remOn:false,remSens:4,remVol:40,remLen:2,remGap:5,regVolT:{},sndLvl:{},sndAuto:{},lvMine:true,lvBuilt:false,intList:["Next time I'm dreaming, I will remember I'm dreaming."],intSel:0,mode:'timer',h:null,m:null,clock:'',sound:'lament',vol:70,fade:35,out:15,hold:5,len:55,lag:23,relag:10,lagPre:[10,20,30],enPre:[5,10,15],reopenSec:50,theme:null,rndD:[],rndR:[],regAwake:0,deildMove:5,regMove:0,moveSens:6,shakeSil:15,techDel:[],techMine:[],sameReg:false,regSnd:{},cueOn:true,cueVol:30,cueVolLo:null,holdCue:false,cueDelay:10,cueDur:60,cueGap:30,cueGapLo:null,cueGapHi:null,cueRec:0,cuePrac:0,chipV:null,cueMovePause:5,cueAwakePause:45,cueTune:'A',cueMixMain:'A',cueMixRare:'bm',awakeAlarm:45,volV:0,cueFade:false,regOn:false,regList:[],regH:5,regM:0,regSound:'',regVol:70,regFade:30,stay:30,cueWbtb:25,cueOnlyGap:45,sugT:[null,null,null,null,null],sugX:[],topN:4,regSugT:[null,null,null,null,null],dcOn:false,dcV:0,dcStart:null,dcEnd:null,dcLo:25,dcHi:35,dcVol:40,dcQuiet:[],dcSaves:[],dcCur:''};
   var DEF={vol:70,fade:35,out:15,hold:5,awakeAlarm:45,at:0};
   try{var rd=JSON.parse(localStorage.getItem('deild_def'));if(rd){for(var kk in DEF)if(typeof rd[kk]==='number')DEF[kk]=rd[kk];if(typeof rd.hold!=='number'&&typeof rd.len==='number')DEF.hold=Math.max(0,rd.len-DEF.fade-DEF.out)}}catch(e){}
   S.vol=DEF.vol;S.fade=DEF.fade;S.out=DEF.out;S.hold=DEF.hold;S.awakeAlarm=DEF.awakeAlarm;
@@ -2642,19 +2641,20 @@ main>p,main>h1{color:var(--textB)}
   function slGoHome(){slHome=true;if(!(slAt()>Date.now())){slHome=false;return}var t=$('setup');t.insertBefore($('slBox'),t.firstChild);slPaint();setInterval(function(){if(slHome)slPaint()},1000)}
   function slBack(){if(!slHome)return;slHome=false;slPick=false;var a=$('asleepBlk');a.parentNode.insertBefore($('slBox'),a.nextSibling);$('slBox').classList.remove('hidden')}
   function paintNightVol(){paintPrac()}
-  // end practice cues for the rest of the night (button, and always after the WBTB wake-up)
+  // skip practice cues for the rest of the night (button, and always after the WBTB wake-up)
   var pracArm=0;
+  // there is something to skip: practice cues still to come, and the fall-asleep time not over
+  function pracLeft(now){return active&&!testing&&!practicing&&!awakePh&&!!S.cueOn&&pracOn()&&!cueOffTonight&&!pracOff&&!!TR&&!TR.done&&TR.end>now&&now<nightT0}
   function paintPrac(){
     var bx=$('pracBox');if(!bx)return;
-    var show=active&&!testing&&!practicing&&!awakePh&&!!S.cueOn&&pracOn()&&!cueOffTonight;
-    bx.classList.toggle('hidden',!show);if(!show)return;
-    $('pracEnd').classList.toggle('hidden',pracOff);$('pracMsg').classList.toggle('hidden',!pracOff);
-    var t=pracArm&&Date.now()-pracArm<4000?'Tap again to end practice cues':'End practice cues for tonight';
+    var now=Date.now(),show=pracLeft(now);
+    bx.classList.toggle('hidden',!show);if(!show){pracArm=0;return}
+    var armed=pracArm&&now-pracArm<2500,t=armed?'Tap again to skip':'Skip practice cues';
     if($('pracEnd').textContent!==t)$('pracEnd').textContent=t;
   }
   $('pracEnd').onclick=function(){
-    if(!active||pracOff)return;
-    if(!pracArm||Date.now()-pracArm>=4000){pracArm=Date.now();paintPrac();return}
+    var now=Date.now();if(!pracLeft(now)){paintPrac();return}
+    if(!pracArm||now-pracArm>=2500){pracArm=now;paintPrac();return}
     pracArm=0;pracOff=true;TR=null;if(ael&&!ringingNow())silent();
     paintPrac();saveLive();actSig='';drawRun();natPlan(true);
   };
@@ -3458,12 +3458,18 @@ main>p,main>h1{color:var(--textB)}
     $('cueAwk').value=S.cueAwakePause;$('cueAwkT').textContent='Pause after I\u2019m awake: '+S.cueAwakePause+' min';
     $('cueTune').value=S.cueTune;$('cueMixMain').value=cueMain();$('cueMixRare').value=okCue(S.cueMixRare)?S.cueMixRare:'bm';$('cueMixRow').classList.toggle('hidden',S.cueTune!=='mix');
     cueSlotsPaint();
-    var fa=document.querySelector('.chip[data-set="cuePrac"][data-v="0"]');if(fa)fa.textContent='Fall-asleep: '+S.lag+' min';
+    var fa=document.querySelector('.chip[data-set="cuePrac"][data-v="0"]');if(fa)fa.textContent='Fall-asleep: '+S.lag+'m';
     if(typeof dmPaint==='function')dmPaint('cue');
     var ch=document.querySelectorAll('#cueCard .chip');
     for(var i=0;i<ch.length;i++){var cks=ch[i].getAttribute('data-set'),ckv=+ch[i].getAttribute('data-v');ch[i].setAttribute('aria-pressed',String(cks==='cueDur'?(S.cueDurLo===ckv&&S.cueDurHi===ckv):S[cks]===ckv))}
   }
-  function ckOff(id,on){var b=$(id);if(!b)return;b.classList.toggle('off',!on);b.querySelectorAll('input[type=range],button.chip').forEach(function(x){x.disabled=!on})}
+  function ckOff(id,on){var b=$(id);if(b)b.classList.toggle('off',!on)}
+  // using a bar or a quick button whose box is off ticks the box (runs after the bar's or button's own handler)
+  function ckWake(e){
+    var t=e.target;if(!t.matches||!(t.matches('input[type=range]')||(e.type==='click'&&t.closest('.chip'))))return;
+    var set=t.closest('#pracSet,#delaySet,#wbSet');if(!set)return;
+    var box=set.querySelector('.ckT input');if(!box.checked){box.checked=true;box.onchange()}
+  }
   function cueSave(){touched=true;save();paintCue();pushPrefs();if(typeof renderQ==='function')renderQ();}
   function cueRaw(vol,id){
     id=id||cueMain();var p=cuePcm(id);
@@ -4319,19 +4325,36 @@ main>p,main>h1{color:var(--textB)}
   });
   $('sndBox').addEventListener('toggle',function(){if(this.open)recRender(true)});
   $('sndLog').addEventListener('toggle',function(){if(this.open)recRender(true)});
-  // ---------- sleep graph: movement and sound through the night, kept for nights over 5 h ----------
-  function grLoad(){try{var g=JSON.parse(localStorage.getItem('lucid_graph'));if(g&&Array.isArray(g.kept))return g}catch(e){}return {kept:[],last:null}}
+  // ---------- sleep graph: movement and sound through the night, only for 3 hours or more asleep ----------
+  var GRMIN=3*3600e3;
+  // Whatever is read is cleaned: nothing shorter is kept, also from older versions (their "last session") and restored backups.
+  function grLoad(){
+    var g=null;try{g=JSON.parse(localStorage.getItem('lucid_graph'))}catch(e){}
+    if(!g||!Array.isArray(g.kept))return {kept:[],last:null};
+    var all=(g.last?g.kept.concat([g.last]):g.kept).filter(function(n){return n&&n.slept>=GRMIN&&Array.isArray(n.m)&&Array.isArray(n.a)});
+    if(g.last||all.length!==g.kept.length){all.sort(function(a,b){return a.s-b.s});g={kept:all,last:null};grStore(g)}
+    return g;
+  }
+  function grStore(g){try{localStorage.setItem('lucid_graph',JSON.stringify(g))}catch(e){}}
+  grLoad();
+  function grDelete(s){var g=grLoad();g.kept=g.kept.filter(function(n){return n.s!==s});grStore(g);delete grOpen[s];grSig='';grRender()}
+  // minutes awake at the end, told after the session: they were not sleep
+  function grTakeOff(s,m){
+    var g=grLoad(),n=g.kept.filter(function(x){return x.s===s})[0];if(!n||!(m>0))return;
+    var left=Math.max(0,n.m.length-m);n.slept=Math.max(0,n.slept-m*60000);n.e-=m*60000;n.m=n.m.slice(0,left);n.a=n.a.slice(0,left);
+    grStore(g);grLoad();grSig='';if($('grBox').open)grRender();
+  }
   function grSaveNight(from,sleepAt,sleptMs){
-    if(!NAT||typeof NAT.graphTake!=='function'||!from)return;
+    try{localStorage.removeItem('lucid_endawake_gr')}catch(e){}
+    if(!NAT||typeof NAT.graphTake!=='function'||!from||!(sleptMs>=GRMIN))return;
     try{
       var to=Date.now(),d=JSON.parse(NAT.graphTake(from,to)),m0=Math.floor(from/60000),len=Math.min(960,Math.floor(to/60000)-m0+1);
       var n={s:from,e:to,z:Math.max(0,Math.round(((sleepAt<to?sleepAt:from)-from)/60000)),slept:Math.max(0,sleptMs),m:[],a:[]},i;
       for(i=0;i<len;i++){n.m.push(-1);n.a.push(null)}
       d.m.forEach(function(x){var k=x[0]-m0;if(k>=0&&k<len)n.m[k]=Math.max(n.m[k],x[1])});
       d.s.forEach(function(x){var k=x[0]-m0;if(k>=0&&k<len)n.a[k]=n.a[k]==null?x[1]:Math.max(n.a[k],x[1])});
-      var g=grLoad();
-      if(n.slept>=5*3600e3){g.kept.push(n);if(g.kept.length>200)g.kept.shift();g.last=null}else g.last=n;
-      localStorage.setItem('lucid_graph',JSON.stringify(g));
+      var g=grLoad();g.kept.push(n);if(g.kept.length>200)g.kept.shift();grStore(g);
+      localStorage.setItem('lucid_endawake_gr',String(n.s));
     }catch(e){}
   }
   // average by minutes since falling asleep
@@ -4363,6 +4386,7 @@ main>p,main>h1{color:var(--textB)}
       x.beginPath();x.arc(px,py,5,0,7);x.fillStyle=grPlay===cl.id?'#ff8a3d':'#fff';x.fill();x.strokeStyle='#000';x.lineWidth=1;x.stroke();cv._dots.push({x:px,y:py,id:cl.id})});
   }
   var grPlay='',grOpen={},grSig='';
+  var GRBIN='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg>';
   function grCanvas(n,clips){
     var cv=document.createElement('canvas');cv.style.cssText='width:100%;height:170px;display:block;color:var(--muted)';
     cv.addEventListener('click',function(e){
@@ -4378,7 +4402,7 @@ main>p,main>h1{color:var(--textB)}
     var host=$('grHome');if(!host)return;
     var g=grLoad(),clips=recClips();
     // rebuild only when something changed, or a tap on a dot gets lost
-    var sig=[g.kept.length,g.kept.length&&g.kept[g.kept.length-1].s,g.last&&g.last.s,clips.map(function(c){return c.id}).join()].join('|');
+    var sig=[g.kept.map(function(n){return n.s+':'+n.slept}).join(),clips.map(function(c){return c.id}).join()].join('|');
     if(sig===grSig&&host.firstChild)return;grSig=sig;host.innerHTML='';
     function note(t){var p=document.createElement('p');p.className='note';p.style.margin='0';p.textContent=t;return p}
     function card(title,n){var d=document.createElement('div');d.className='q';d.style.cssText='display:flex;flex-direction:column;gap:6px';var b=document.createElement('b');b.textContent=title;d.appendChild(b);d.appendChild(grCanvas(n));host.appendChild(d)}
@@ -4386,15 +4410,20 @@ main>p,main>h1{color:var(--textB)}
     function night(n,title){
       var det=document.createElement('details');det.setAttribute('data-nostrip','1');
       var sm=document.createElement('summary');sm.textContent=title;det.appendChild(sm);
-      var body=document.createElement('div');body.style.marginTop='10px';det.appendChild(body);host.appendChild(det);
+      var body=document.createElement('div');body.style.marginTop='10px';det.appendChild(body);
+      var row=document.createElement('div');row.style.cssText='display:flex;gap:6px;align-items:flex-start';det.style.cssText='flex:1;min-width:0';
+      var del=document.createElement('button');del.type='button';del.className='ghost small grDel';del.style.cssText='flex:none;width:46px;min-height:44px;padding:6px';
+      var armed=0;
+      function rest(){clearTimeout(armed);armed=0;del.innerHTML=GRBIN;del.setAttribute('data-two','1');del.setAttribute('aria-label','Delete '+title)}
+      del.onclick=function(){if(armed){clearTimeout(armed);grDelete(n.s);return}del.textContent='Sure?';del.setAttribute('data-two','0');del.setAttribute('aria-label','Sure? Delete '+title);armed=setTimeout(rest,2500)};
+      rest();row.appendChild(det);row.appendChild(del);host.appendChild(row);
       function fill(){body.innerHTML='';body.appendChild(grCanvas(n,clips))}
       if(grOpen[n.s]){det.open=true;fill()}
       det.addEventListener('toggle',function(){grOpen[n.s]=det.open;if(det.open)fill()});
     }
     function len(n){var m=Math.round(n.slept/60000);return Math.floor(m/60)+' h '+pad(m%60)+' min'}
-    if(g.last)night(g.last,'Last session, '+len(g.last)+' (under 5 h, not kept)');
     g.kept.slice().reverse().forEach(function(n){night(n,recDayLabel(n.s)+', '+len(n))});
-    if(!g.last&&!g.kept.length)host.appendChild(note('No nights yet. A graph appears after you tap End sleep session.'));
+    if(!g.kept.length)host.appendChild(note('No nights yet. A graph appears after you tap End sleep session with 3 hours or more asleep.'));
   }
   $('grBox').addEventListener('toggle',function(){if(this.open)grRender()});
   if($('grBox').open)setTimeout(grRender,300);
@@ -4409,6 +4438,7 @@ main>p,main>h1{color:var(--textB)}
     var b=e.target.closest&&e.target.closest('.chip');if(!b)return;
     var ks=b.getAttribute('data-set'),kv=+b.getAttribute('data-v');S[ks]=kv;if(ks==='cueDur'){S.cueDurLo=kv;S.cueDurHi=kv}cueSave();
   });
+  $('cueCard').addEventListener('click',ckWake);$('cueCard').addEventListener('input',ckWake);
   function prevPlay(u){setUrl(u);if(NAT&&NAT.testCue){natSend('hear',u).then(function(n){if(n>44)NAT.testCue('hear',1,'cue','')})}else{snd.currentTime=0;snd.play().catch(function(){})}}
   $('cuePractice').onclick=startPractice;
   function paintCueOnly(){var g=Math.max(15,Math.min(100,+S.cueOnlyGap||45));S.cueOnlyGap=g;$('cueOnlyGap').value=g;$('cueOnlyT').textContent='Gap: avg '+g+' s (random, '+Math.round(g*GAPLO)+' to '+Math.round(g*GAPHI)+' s)'}
@@ -4755,7 +4785,7 @@ main>p,main>h1{color:var(--textB)}
     silentUntil=0;silSetAt=now;silSetVal=0;
     adjLog.push({t:now,d:delta,sleep:true,restart:past,only:only});
     lastAdj=null;$('nbUndo').disabled=true;
-    saveLive();runSig='';drawRun();drawNight(now,true);natPlan(false);
+    saveLive();runSig='';drawRun();drawNight(now,true);paintPrac();natPlan(false);
   }
   function csMins(){return Math.max(1,Math.min(120,parseInt($('csMin').value)||0))}
   function csShut(){$('csTwo').classList.add('hidden');$('csAdd').setAttribute('aria-expanded','false')}
@@ -5616,7 +5646,8 @@ main>p,main>h1{color:var(--textB)}
     try{$('lastRun').textContent=h.text}catch(e){}
   }
   $('eaDone').onclick=function(){
-    eaApply(eaMinVal());eaId=null;
+    var eaM=eaMinVal();eaApply(eaM);eaId=null;
+    try{var gs=+localStorage.getItem('lucid_endawake_gr');localStorage.removeItem('lucid_endawake_gr');if(gs)grTakeOff(gs,eaM)}catch(e){}
     try{localStorage.removeItem('lucid_endawake')}catch(e){}
     $('endAwake').classList.add('hidden');document.body.style.overflow='';
     openEndNotes();
@@ -5652,13 +5683,7 @@ main>p,main>h1{color:var(--textB)}
   };
   var enPs=document.querySelectorAll('.enP');
   if(!Array.isArray(S.enPre)||S.enPre.length!==3)S.enPre=[5,10,15];
-  function paintEnPre(){for(var i=0;i<enPs.length;i++){if(document.activeElement!==enPs[i])enPs[i].value=S.enPre[i];enPs[i].classList.toggle('on',+S.enPre[i]===+$('enMin').value)}}
-  for(var ei=0;ei<enPs.length;ei++)(function(inp,k){
-    inp.readOnly=true;var lastTap=0;
-    inp.addEventListener('click',function(){var t=Date.now();if(inp.readOnly&&t-lastTap<800){inp.readOnly=false;inp.focus();try{inp.select()}catch(e){}lastTap=0;return}lastTap=t;if(inp.readOnly){inp.blur();$('enMin').value=S.enPre[k];paintEnPre()}});
-    inp.addEventListener('blur',function(){inp.readOnly=true});
-    inp.addEventListener('change',function(){var v=parseInt(inp.value);if(isNaN(v)||v<1){inp.value=S.enPre[k];return}v=Math.min(180,v);S.enPre[k]=v;inp.value=v;save();$('enMin').value=v;paintEnPre()});
-  })(enPs[ei],ei);
+  function paintEnPre(){for(var i=0;i<enPs.length;i++){enPs[i].textContent=S.enPre[i]+'m';enPs[i].setAttribute('aria-pressed',String(+S.enPre[i]===+$('enMin').value))}}
   $('enMin').addEventListener('input',paintEnPre);
   function enStep(d){var v=parseInt($('enMin').value);if(isNaN(v))v=5;v=Math.max(1,Math.min(180,v+d));$('enMin').value=v;paintEnPre()}
   $('enDn').onclick=function(){enStep(-1)};$('enUp').onclick=function(){enStep(1)};
@@ -6179,20 +6204,77 @@ main>p,main>h1{color:var(--textB)}
     document.addEventListener('visibilitychange',function(){if(!document.hidden)setTimeout(paintBanner,300)});
     window.addEventListener('focus',function(){setTimeout(paintBanner,300)});
   })();
-  // quick fall-asleep times: tap one to use it, type in one to change it
+  // ---------- quick buttons: a tap uses the number, a second tap picks another number for that button on a wheel ----------
   (function(){
     if(!Array.isArray(S.lagPre)||S.lagPre.length!==3)S.lagPre=[10,20,30];
-    var ps=document.querySelectorAll('.lagP');
-    function useLag(v){$('lag').value=v;$('lag').onchange();paintPre()}
-    function paintPre(){for(var i=0;i<ps.length;i++){if(document.activeElement!==ps[i])ps[i].value=S.lagPre[i];ps[i].classList.toggle('on',+S.lagPre[i]===+S.lag)}}
-    for(var i=0;i<ps.length;i++)(function(inp,k){
-      inp.readOnly=true;var lastTap=0;
-      inp.addEventListener('click',function(){var t=Date.now();if(inp.readOnly&&t-lastTap<800){inp.readOnly=false;inp.focus();try{inp.select()}catch(e){}lastTap=0;return}lastTap=t;if(inp.readOnly){inp.blur();useLag(S.lagPre[k])}});
-      inp.addEventListener('blur',function(){inp.readOnly=true});
-      inp.addEventListener('change',function(){var v=parseInt(inp.value);if(isNaN(v)){inp.value=S.lagPre[k];return}v=Math.max(0,Math.min(120,v));S.lagPre[k]=v;inp.value=v;touched=true;save();useLag(v)});
-    })(ps[i],i);
+    if(!S.chipV||typeof S.chipV!=='object')S.chipV={};
+    // from and to are the ends of the bar; best is shown only on the wheel
+    var QC={cuePrac:{min:1,max:45,best:20,word:'Best'},cueDelay:{min:1,max:120,best:10,word:'Best'},cueWbtb:{min:1,max:90,best:25,word:'Best'},cueDur:{min:1,max:120,best:60,word:'Best'},
+      catchFirst:{min:1,max:30,best:3,word:'Studied'},catchN:{min:1,max:5,best:5,word:'Studied',unit:''},catchGap:{min:1,max:5,best:3,word:'Default'},
+      lag:{min:0,max:120,own:'lagPre'},enMin:{min:1,max:180,own:'enPre'}};
+    var all=[],waiting=null,waitT=0,quiet=false,lagBtns=document.querySelectorAll('.lagP');
+    function unit(c){return c.unit===undefined?'m':c.unit}
+    function paintPre(){for(var i=0;i<lagBtns.length;i++){lagBtns[i].textContent=S.lagPre[i]+'m';lagBtns[i].setAttribute('aria-pressed',String(+S.lagPre[i]===+S.lag))}}
+    function fit(c,v,d){v=Math.round(+v);return v>=c.min&&v<=c.max?v:d}
+    function num(q){return q.c.own?S[q.c.own][q.i]:+q.b.getAttribute(q.attr)}
+    function show(q){if(q.c.own)return;var v=fit(q.c,(S.chipV[q.k]||[])[q.i],q.def);q.b.setAttribute(q.attr,String(v));q.b.textContent=v+unit(q.c)}
+    function use(q,v){
+      if(q.k==='lag'){$('lag').value=v;$('lag').onchange();paintPre()}
+      else if(q.k==='enMin'){$('enMin').value=v;paintEnPre()}
+    }
+    function rest(){clearTimeout(waitT);if(waiting)waiting.b.setAttribute('data-two','1');waiting=null}
+    function save1(q,v){
+      v=fit(q.c,v,null);if(v===null)return;
+      if(q.c.own)S[q.c.own][q.i]=v;
+      else{var l=Array.isArray(S.chipV[q.k])?S.chipV[q.k]:[null,null,null];l[q.i]=v;S.chipV[q.k]=l;show(q)}
+      touched=true;save();
+      // the first of the two taps had put the old number on the bar: it gets the new one
+      if(q.c.own){use(q,v);paintPre();paintEnPre()}else{quiet=true;q.b.click();quiet=false}
+    }
+    function pageWheel(q,v){
+      var o=document.createElement('div');o.id='numPick';o.setAttribute('role','dialog');
+      var box=document.createElement('div'),h=document.createElement('b'),list=document.createElement('div'),ok=document.createElement('button');
+      h.textContent='This button';list.id='numList';ok.type='button';ok.textContent='Confirm';
+      for(var n=q.c.min;n<=q.c.max;n++){var r=document.createElement('div');r.setAttribute('data-n',n);r.textContent=n+unit(q.c);
+        if(n===q.c.best){r.className='best';var w=document.createElement('small');w.textContent=q.c.word;r.appendChild(w)}list.appendChild(r)}
+      var at=v;
+      function mark(){[].forEach.call(list.children,function(r){r.classList.toggle('sel',+r.getAttribute('data-n')===at)})}
+      list.addEventListener('scroll',function(){at=Math.max(q.c.min,Math.min(q.c.max,q.c.min+Math.round(list.scrollTop/44)));mark()});
+      list.addEventListener('click',function(e){var r=e.target.closest('[data-n]');if(r)list.scrollTop=(+r.getAttribute('data-n')-q.c.min)*44});
+      ok.onclick=function(){o.remove();save1(q,at)};
+      o.addEventListener('click',function(e){if(e.target===o)o.remove()});
+      box.appendChild(h);box.appendChild(list);box.appendChild(ok);o.appendChild(box);document.body.appendChild(o);
+      list.scrollTop=(v-q.c.min)*44;mark();
+    }
+    function wheel(q){
+      var v=Math.max(q.c.min,Math.min(q.c.max,num(q)));
+      if(NAT&&NAT.pickNumber)NAT.pickNumber(q.k+'_'+q.i,'This button',v,q.c.min,q.c.max,q.c.best===undefined?-1:q.c.best,q.c.word||'',unit(q.c));
+      else pageWheel(q,v);
+    }
+    window.lucidNum=function(key,v){var q=all.filter(function(x){return x.k+'_'+x.i===key})[0];if(q)save1(q,v)};
+    [].forEach.call(document.querySelectorAll('.chips'),function(row){
+      [].forEach.call(row.querySelectorAll('button.chip'),function(b,i){
+        // "Fall-asleep time" means the same as that setting: nothing of its own to change
+        if(b.getAttribute('data-v')==='0')return;
+        var attr=b.hasAttribute('data-set')?'data-v':'data-ctv';
+        var k=b.getAttribute('data-set')||b.getAttribute('data-ctk')||(b.classList.contains('lagP')?'lag':b.classList.contains('enP')?'enMin':'');
+        if(!QC[k])return;
+        var q={b:b,k:k,i:i,c:QC[k],attr:attr,def:+b.getAttribute(attr)};all.push(q);
+        var col=document.createElement('span');col.className='chipC';row.insertBefore(col,b);col.appendChild(b);
+        var t=document.createElement('small');t.className='dtc';t.textContent='Double tap to change';col.appendChild(t);
+        b.setAttribute('data-two','1');show(q);
+        b.addEventListener('click',function(){
+          if(quiet)return;
+          if(waiting===q){rest();wheel(q);return}
+          rest();waiting=q;b.setAttribute('data-two','0');waitT=setTimeout(rest,1000);
+          if(q.c.own)use(q,num(q));
+        });
+      });
+      // the column goes by its button's place in the row
+      var same=row.querySelector('.chip[data-v="0"]');if(same){var s=document.createElement('span');s.className='chipC';row.insertBefore(s,same);s.appendChild(same)}
+    });
     $('lag').addEventListener('input',paintPre);$('lag').addEventListener('change',paintPre);
-    paintPre();
+    paintPre();paintEnPre();paintCue();catchPaint();
   })();
   // sliders: grab only on the circle at the current level; page cannot scroll while dragging; added/removed part shows faded
   (function(){

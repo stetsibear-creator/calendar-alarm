@@ -124,6 +124,16 @@ class LucidTab(val act: MainActivity) {
         }
     }
 
+    /** Clock's scroll wheel for the number of one quick button; [best] under [min] means none is marked. */
+    fun pickNumber(key: String, title: String, v: Int, min: Int, max: Int, best: Int, word: String, unit: String) {
+        if (!key.matches(Regex("[A-Za-z]+_[0-9]")) || max <= min) return
+        act.runOnUiThread {
+            Ui(act, LinearLayout(act), Theme.accent).askNumber(
+                title, v, min, max, show = { "$it$unit" }, ok = "Confirm", best = best.takeIf { it >= min }, bestWord = word
+            ) { js("window.lucidNum&&window.lucidNum('$key',$it)") }
+        }
+    }
+
     /** Clock's own card that asks where a test is heard. */
     fun askWhere(words: String) = act.runOnUiThread {
         Ui(act, LinearLayout(act), Theme.accent).askWhere(words, words) { bt -> js("window.lucidWhere&&window.lucidWhere('${if (bt) PageTest.BLUE else PageTest.PHONE}')") }
