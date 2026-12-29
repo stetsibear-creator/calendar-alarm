@@ -137,7 +137,7 @@ class WheelView(
             // Words are made to fit, numbers always do.
             val wide = paint.measureText(label(i))
             if (wide > width - 28 * density) paint.textSize *= (width - 28 * density) / wide
-            paint.alpha = (255 * (1f - 0.42f * away).coerceIn(0.08f, 1f)).toInt()
+            paint.alpha = if (i == mark) 255 else (255 * (1f - 0.42f * away).coerceIn(0.08f, 1f)).toInt()
             val y = middle + (row - position) * rowHeight
             canvas.drawText(label(i), width / 2f, y - (paint.ascent() + paint.descent()) / 2, paint)
             if (i == mark) {
