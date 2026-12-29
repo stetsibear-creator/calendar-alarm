@@ -361,6 +361,7 @@ object Backup {
         Testing.stop(app)
         work(app, "Not restored, nothing was changed") {
             swap()
+            SoundShare.settle(app)
             AlarmLog.add(app, "BACKUP: $log")
             // Android still has the alarms from before; this takes them away and sets the new ones.
             AlarmEngine.syncSafely(app)

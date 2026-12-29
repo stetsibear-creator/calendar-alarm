@@ -146,6 +146,7 @@ class AlarmService : Service() {
         try { if (wake?.isHeld == true) wake?.release() } catch (e: Exception) { }
         val wbtb = curKind == "wbtb"
         wake = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "lucid:ring").apply { acquire(if (wbtb) 3 * 60 * 60 * 1000L else 11 * 60 * 1000L) }
+        PageTest.stop()
         // volume override: remember the old alarm volume, then go to max
         val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
         val p = Store.prefs(this)

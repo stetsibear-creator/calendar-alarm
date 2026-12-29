@@ -77,6 +77,7 @@ class ChimeService : Service() {
         }
         live = this
         RingTest.stop()
+        com.fatherman.lucidalarms.PageTest.stop()
         wake = getSystemService(PowerManager::class.java)
             .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "calendaralarm:chime").also { it.acquire(lasts + 5_000L) }
         sound = AlarmSound(this, ring, chime = true).also { it.start() }

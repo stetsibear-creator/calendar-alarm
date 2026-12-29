@@ -247,7 +247,7 @@ object Strobe {
     }
 }
 
-/** The Test buttons: one part of an alarm at once without the fade, or all of it just as it will ring. One at a time. */
+/** The Test buttons: one part of an alarm or all of it, just as it will ring. One at a time. */
 object RingTest {
     const val ALL = "all"
     const val SOUND = "sound"
@@ -256,6 +256,8 @@ object RingTest {
 
     private val handler = Handler(Looper.getMainLooper())
     private var sound: AlarmSound? = null
+    /** The same on the Bluetooth device, when that is where he wants to hear it. */
+    private var blue: BluetoothRing? = null
     private var app: Context? = null
     private var ended: (() -> Unit)? = null
 
@@ -284,14 +286,25 @@ object RingTest {
         val heard = part == ALL || part == SOUND
         // One of the random ones is picked here, so its row in the list shows that it plays.
         key = if (chime) Sounds.notice(c, RandomSound.pick(c, r.sound)) else if (heard) RandomSound.pick(c, r.sound) else r.sound
-        if (heard) sound = AlarmSound(c, r.copy(sound = key, fade = if (part == ALL) r.fade else 0), chime, onBluetooth).also { it.start() }
+        if (heard && onBluetooth) {
+            val plays = if (chime) key else Sounds.played(c, Prefs(c), key)
+            lateinit var mine: BluetoothRing
+            // It ends by itself after a press on the device, and when that is gone.
+            mine = BluetoothRing(c, plays, r.loudness, r.fade, chime, test = true, ended = { if (blue === mine) stop() })
+            blue = mine
+            mine.start()
+        } else if (heard) sound = AlarmSound(c, r.copy(sound = key), chime).also {
+            // As a real alarm does beside a Bluetooth device.
+            if (!chime) it.pauses(!BluetoothRing.connected(c))
+            it.start()
+        }
         if (chime && part == ALL) Buzz.notice(c)
         if (!chime && (part == ALL || part == VIBRATION)) Buzz.start(c, r.vibrate, r.power, r.pace, if (part == ALL) r.fade else 0)
         if (!chime && (part == ALL || part == FLASH)) Strobe.start(c, r.strobe, r.flash, r.blink, if (part == ALL) r.fade else 0)
         // Long enough to listen through a song, and all together at least until it is as loud as it gets.
         val lasts = if (chime) Sounds.NOTICE_MS else when (part) {
             SOUND -> 600_000L
-            ALL -> maxOf(20_000L, r.fade * 1000L + 10_000L)
+            ALL -> maxOf(20_000L, (if (onBluetooth) BlueRules.fade(r.fade) else r.fade) * 1000L + 10_000L)
             else -> 20_000L
         }
         until = SystemClock.elapsedRealtime() + lasts
@@ -310,6 +323,8 @@ object RingTest {
         handler.removeCallbacksAndMessages(null)
         sound?.stop()
         sound = null
+        blue?.stop()
+        blue = null
         app?.let {
             Buzz.stop(it)
             Strobe.stop(it)
@@ -321,11 +336,16 @@ object RingTest {
 
     fun volume(percent: Int) {
         sound?.loudness = percent
+        blue?.loudness(percent)
     }
 
-    val position: Int get() = sound?.position() ?: 0
-    val length: Int get() = sound?.length() ?: 0
+    /** What [percent] is where it is heard, for the words under a Test button. */
+    fun heardAt(percent: Int, onBluetooth: Boolean): Int = if (onBluetooth) Math.round(BlueRules.alarm(percent)) else percent
+
+    val position: Int get() = blue?.position ?: sound?.position() ?: 0
+    val length: Int get() = blue?.length ?: sound?.length() ?: 0
     fun seek(ms: Int) {
         sound?.seek(ms)
+        blue?.seek(ms)
     }
 }

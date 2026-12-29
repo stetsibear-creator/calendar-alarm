@@ -20,6 +20,7 @@ import com.fatherman.calendaralarm.PageLook
 import com.fatherman.calendaralarm.MainActivity
 import com.fatherman.calendaralarm.Theme
 import com.fatherman.calendaralarm.Ui
+import com.fatherman.calendaralarm.askWhere
 
 /** What was the Lucid Alarms app: its page, kept running behind Clock's other tabs once it was opened. */
 @SuppressLint("SetJavaScriptEnabled")
@@ -121,6 +122,19 @@ class LucidTab(val act: MainActivity) {
         act.runOnUiThread {
             Ui(act, LinearLayout(act), Theme.accent).askTime(minutes.coerceIn(0, 1439), title) { js("window.lucidTime&&window.lucidTime('$key',$it)") }
         }
+    }
+
+    /** Clock's own card that asks where a test is heard. */
+    fun askWhere(words: String) = act.runOnUiThread {
+        Ui(act, LinearLayout(act), Theme.accent).askWhere(words, words) { bt -> js("window.lucidWhere&&window.lucidWhere('${if (bt) PageTest.BLUE else PageTest.PHONE}')") }
+    }
+
+    /** Clock's scroll wheel with [words], a list in JSON; the page gets the place of the picked one back. */
+    fun pickWord(key: String, title: String, words: String, at: Int) {
+        if (!key.matches(Regex("[a-z]+"))) return
+        val list = org.json.JSONArray(words).let { a -> (0 until a.length()).map { a.getString(it) } }
+        if (list.isEmpty()) return
+        act.runOnUiThread { Ui(act, LinearLayout(act), Theme.accent).askWords(title, list, at) { js("window.lucidPick&&window.lucidPick('$key',$it)") } }
     }
 
     /** Clock's Appearance settings changed. */
@@ -229,6 +243,7 @@ class LucidTab(val act: MainActivity) {
     fun close() {
         chooser?.onReceiveValue(null)
         chooser = null
+        PageTest.stop()
         web.removeCallbacks(late)
         (web.parent as? android.view.ViewGroup)?.removeView(web)
         web.destroy()

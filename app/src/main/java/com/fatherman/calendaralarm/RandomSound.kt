@@ -54,8 +54,8 @@ object RandomSound {
         if (!on(key)) return key
         return try {
             val prefs = Prefs(ctx)
-            val list = if (ticked(key) == listOf(SoundShare.DREAM)) SoundShare.dream(prefs) else entries(key).map { it.key to it.share }
-            if (ticked(key) == listOf(SoundShare.DREAM) || list.any { it.second > 0 }) return weighted(list.filter { there(ctx, it.first) })
+            val list = entries(SoundShare.own(prefs, key)).map { it.key to it.share }
+            if (list.any { it.second > 0 }) return weighted(list.filter { there(ctx, it.first) })
             val played = try {
                 JSONObject(prefs.randomLast)
             } catch (_: Throwable) {

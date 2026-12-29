@@ -238,7 +238,11 @@ class PlaysAsSetTest {
         val r = Ring(fade = 30)
         fun loud() = Math.round(shadowOf(players.last()).leftVolume * 100)
         RingTest.start(app, r, RingTest.SOUND) {}
-        assertEquals("the sound alone starts at once", 100, loud())
+        assertEquals("the sound alone fades in too", 10, loud())
+        ShadowLooper.idleMainLooper(31, java.util.concurrent.TimeUnit.SECONDS)
+        assertEquals(100, loud())
+        RingTest.volume(40)
+        assertEquals("the bar counts while it plays", AlarmLogic.volumeStep(audio.getStreamMaxVolume(AudioManager.STREAM_ALARM), 40), audio.getStreamVolume(AudioManager.STREAM_ALARM))
         RingTest.start(app, r, RingTest.ALL) {}
         assertEquals(10, loud())
         ShadowLooper.idleMainLooper(31, java.util.concurrent.TimeUnit.SECONDS)

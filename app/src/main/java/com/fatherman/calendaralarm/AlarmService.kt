@@ -309,6 +309,7 @@ class AlarmService : Service() {
         if (a != null && (first || a.id != playing)) {
             if (first) {
                 RingTest.stop()
+                com.fatherman.lucidalarms.PageTest.stop()
                 ChimeService.hush()
                 quietDream()
             }

@@ -54,27 +54,32 @@ class ScreenShots {
         Ui(app, android.widget.LinearLayout(app)).sheet("Heads-up") { _, redraw -> ringRows(ring, hashSetOf("sound", "credits"), redraw, chime = true) {} }
         ShadowLooper.idleMainLooper()
         dialog("ns_sounds", 4200)
-        for (words in listOf("Notification noises", "Reality check noises", "Dream cue noises", "Same as the dream cues"))
+        for (words in listOf("Sounds", "Ticked (1 of 8)", "Volume: 80%"))
             org.junit.Assert.assertNotNull(words, find(last()) { it.text.toString().startsWith(words) })
-        // The other two titles hold the bowls and the reality checks; open, all with several ticked.
+        // One drop-down holds all three titles; open, with several ticked.
         val mixed = Ring(loudness = 80, fade = 3, sound = "random:n_chime*60/n_bowl_low*40")
-        Ui(app, android.widget.LinearLayout(app)).sheet("Heads-up") { _, redraw -> ringRows(mixed, hashSetOf("sound", "nts_cue", "nts_rc"), redraw, chime = true) {} }
+        Ui(app, android.widget.LinearLayout(app)).sheet("Heads-up") { _, redraw -> ringRows(mixed, hashSetOf("sound", "nts_all"), redraw, chime = true) {} }
         ShadowLooper.idleMainLooper()
-        dialog("ns_mixed", 9000)
         org.junit.Assert.assertEquals(listOf("n_chime", "n_bowl_low"), RandomSound.left(app, mixed.sound))
         org.junit.Assert.assertTrue(RandomSound.pick(app, mixed.sound) in listOf("n_chime", "n_bowl_low"))
-        org.junit.Assert.assertEquals("n_cue_a", RandomSound.pick(app, RandomSound.of(listOf(SoundShare.DREAM))))
+        org.junit.Assert.assertEquals("n_cue_a", RandomSound.pick(app, "random:@dream"))
+        for (words in listOf("Notification noises", "Reality check noises", "Dream cue noises"))
+            org.junit.Assert.assertNotNull(words, find(last()) { it.text.toString().startsWith(words) })
+        org.junit.Assert.assertNull(find(last()) { it.text.toString().startsWith("Same as") })
+        val gone = described(last(), "Remove ")!!
+        gone.performClick()
+        dialog("ns_mixed", 9000)
         // What the page sends is what Clock shows, and the other way round.
         SoundShare.set(app, """{"order":["rc5","A"],"pin":["rc5"],"names":{"rc5":"Closer","A":"Harp tune, up and down"},"titles":{"rc5":"note","A":"cue"},"mix":[{"id":"rc5","p":100}]}""")
         org.junit.Assert.assertEquals("Closer", Sounds.label(app, Prefs(app), "n_rc5"))
         org.junit.Assert.assertEquals("note", SoundShare.title(Prefs(app), "n_rc5"))
-        org.junit.Assert.assertEquals("n_rc5", RandomSound.pick(app, RandomSound.of(listOf(SoundShare.DREAM))))
+        org.junit.Assert.assertEquals("n_rc5", RandomSound.pick(app, "random:@dream"))
         val back = org.json.JSONObject(SoundShare.get(app))
         org.junit.Assert.assertEquals("rc5", back.getJSONArray("pin").getString(0))
         org.junit.Assert.assertFalse(back.getBoolean("set"))
         org.junit.Assert.assertEquals(listOf(60, 40), SoundShare.shares(listOf(RandomSound.Entry("a", 60), RandomSound.Entry("b", 40)), -1).map { it.share })
         org.junit.Assert.assertEquals(100, SoundShare.shares(listOf(RandomSound.Entry("a", 70), RandomSound.Entry("b", 50), RandomSound.Entry("c", 50)), 0).sumOf { it.share })
-        org.junit.Assert.assertNotNull(find(last()) { it.text.toString().contains("Test Bluetooth") })
+        org.junit.Assert.assertNotNull(find(last()) { it.text.toString().endsWith("Test") })
         org.junit.Assert.assertNotNull(find(last()) { it.text.toString().startsWith("Double Ding \u00B7 ") })
         org.junit.Assert.assertNull(find(last()) { it.text.toString() == "Flashlight" || it.text.toString() == "Vibration" })
         org.junit.Assert.assertNull(find(last()) { it.text.toString() == "Alarm Song" })
@@ -90,6 +95,60 @@ class ScreenShots {
         org.junit.Assert.assertEquals(ChimeService.MOST_FADE, notice.given(alarm, false, false, false, toChime = true).fade)
         org.junit.Assert.assertEquals("soft_chimes", alarm.given(notice, true, false, false).sound)
         org.junit.Assert.assertEquals("fast", alarm.given(notice, true, false, false).strobe)
+    }
+
+    /** A sound's settings without Save and Cancel, its wheel of titles, and the card that asks where to play while Bluetooth is there. */
+    @Test
+    @Config(sdk = [34], qualifiers = "w384dp-h832dp-xhdpi")
+    fun soundEditAndWhere() {
+        val app = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        java.io.File(Sounds.noticeDir(app), "2~My Ping.mp3").writeText("x")
+        fun last() = org.robolectric.shadows.ShadowDialog.getLatestDialog()
+        fun view() = last().window!!.decorView
+        fun press(words: String) { find(view()) { it.text.toString().endsWith(words) && it.hasOnClickListeners() }!!.performClick(); ShadowLooper.idleMainLooper() }
+        var ring = Ring(loudness = 60, fade = 3, sound = "note:2~My Ping.mp3")
+        val sheet = Ui(app, android.widget.LinearLayout(app)).sheet("Heads-up") { _, redraw -> ringRows(ring, hashSetOf("sound", "nts_all"), redraw, chime = true) { ring = it } }
+        ShadowLooper.idleMainLooper()
+        described(view(), "Settings of My Ping")!!.performClick()
+        ShadowLooper.idleMainLooper()
+        for (words in listOf("Save", "Cancel")) org.junit.Assert.assertNull(words, find(view()) { it.text.toString() == words })
+        org.junit.Assert.assertNotNull(find(view()) { it.text.toString() == "Tap to change" })
+        (find(view()) { it is android.widget.EditText } as android.widget.EditText).setText("Pling")
+        org.junit.Assert.assertEquals("Pling", Sounds.label(app, app.prefs, "note:2~My Ping.mp3"))
+        save(view(), "se_edit", 900)
+        val edit = last()
+        press("Notification noises")
+        save(view(), "se_wheel", 900)
+        fun wheel(v: View): WheelView? = v as? WheelView ?: (v as? ViewGroup)?.let { g -> (0 until g.childCount).firstNotNullOfOrNull { wheel(g.getChildAt(it)) } }
+        val w = wheel(view())!!
+        // One row down.
+        for ((action, y) in listOf(0 to 0.86f, 1 to 0.86f)) android.view.MotionEvent.obtain(0, 0, action, 100f, w.height * y, 0).let { w.dispatchTouchEvent(it) }
+        ShadowLooper.idleMainLooper(1, java.util.concurrent.TimeUnit.SECONDS)
+        w.computeScroll()
+        press("Confirm")
+        org.junit.Assert.assertEquals("rc", SoundShare.title(app.prefs, "note:2~My Ping.mp3"))
+        org.junit.Assert.assertNotNull(find(edit.window!!.decorView) { it.text.toString() == "Reality check noises" })
+        edit.dismiss()
+        ShadowLooper.idleMainLooper()
+        // Without Bluetooth a test begins at once, with it the card asks first.
+        fun test() = (find(sheet.window!!.decorView) { it.text.toString().endsWith("Test") && it.hasOnClickListeners() })!!.performClick()
+        test()
+        org.junit.Assert.assertEquals(RingTest.SOUND, RingTest.what)
+        RingTest.stop()
+        val audio = app.getSystemService(android.media.AudioManager::class.java)
+        org.robolectric.Shadows.shadowOf(audio).setOutputDevices(listOf(org.robolectric.shadows.AudioDeviceInfoBuilder.newBuilder().setType(android.media.AudioDeviceInfo.TYPE_BLUETOOTH_A2DP).build()))
+        test()
+        ShadowLooper.idleMainLooper()
+        org.junit.Assert.assertNull("asks first", RingTest.what)
+        org.junit.Assert.assertNotNull(find(view()) { it.text.toString() == "Volume: 20%" })
+        save(view(), "se_where", 420)
+        press("Play on Bluetooth")
+        org.junit.Assert.assertEquals(RingTest.SOUND, RingTest.what)
+        org.junit.Assert.assertTrue(RingTest.bluetooth)
+        save(sheet.window!!.decorView, "se_playing", 1600)
+        RingTest.stop()
+        org.robolectric.Shadows.shadowOf(audio).setOutputDevices(emptyList())
+        sheet.dismiss()
     }
 
     /** The titles of Tonight, the reminder and the wake-up group are centered on one line; the check box says "Away from home". */
@@ -1428,7 +1487,7 @@ class ScreenShots {
             val v = app.window.decorView
             v.measure(View.MeasureSpec.makeMeasureSpec(768, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(1664, View.MeasureSpec.EXACTLY))
             v.layout(0, 0, 768, 1664)
-            tap("Test phone")
+            tap("Test")
             org.junit.Assert.assertEquals(RingTest.SOUND, RingTest.what)
         }
         begin()
@@ -1455,7 +1514,7 @@ class ScreenShots {
         c.pause()
         org.junit.Assert.assertNull("the app", RingTest.what)
         ShadowLooper.idleMainLooper()
-        org.junit.Assert.assertTrue("itself again", says("Test phone") && !says("Stop \u00B7 "))
+        org.junit.Assert.assertTrue("itself again", says("Test") && !says("Stop \u00B7 "))
         RingTest.start(app, Ring(), RingTest.SOUND) {}
         org.junit.Assert.assertNull("nothing starts behind his back", RingTest.what)
         c.resume()

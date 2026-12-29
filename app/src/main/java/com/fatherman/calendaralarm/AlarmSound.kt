@@ -17,11 +17,8 @@ import android.os.SystemClock
  * that the phone's alarm volume is still high enough. If a sound fails, it moves on to the next one.
  */
 class AlarmSound(
-    private val ctx: Context, private val ring: Ring, private val chime: Boolean = false,
-    /** A test heard on the connected Bluetooth device, at the phone's media volume as it is: it may be in his ears. */
-    private val bluetooth: Boolean = false
+    private val ctx: Context, private val ring: Ring, private val chime: Boolean = false
 ) {
-    private val usage = if (bluetooth) AudioAttributes.USAGE_MEDIA else AudioAttributes.USAGE_ALARM
     /** A notification's sound is heard once, from its own list. */
     val key = if (chime) Sounds.notice(ctx, RandomSound.pick(ctx, ring.sound)) else Sounds.played(ctx, Prefs(ctx), RandomSound.pick(ctx, ring.sound))
     private val store = AlarmStore(ctx)
@@ -156,7 +153,7 @@ class AlarmSound(
         if (focus != null) return
         try {
             val f = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
-                .setAudioAttributes(AudioAttributes.Builder().setUsage(usage).build())
+                .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build())
                 .setOnAudioFocusChangeListener { }
                 .build()
             audio.requestAudioFocus(f)
@@ -178,14 +175,14 @@ class AlarmSound(
             try {
                 mp.setAudioAttributes(
                     AudioAttributes.Builder()
-                        .setUsage(usage)
+                        .setUsage(AudioAttributes.USAGE_ALARM)
                         .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
                         .build()
                 )
                 sources[sourceIndex](mp)
                 mp.isLooping = !chime
                 mp.prepare()
-                if (bluetooth) preferBluetooth(mp) else preferSpeaker(mp)
+                preferSpeaker(mp)
                 mp.setOnErrorListener { _, what, extra ->
                     AlarmLog.add(ctx, "Sound error $what/$extra, switching sound")
                     if (active) next()
@@ -217,10 +214,6 @@ class AlarmSound(
         }
     }
 
-    private fun preferBluetooth(mp: MediaPlayer) {
-        if (Build.VERSION.SDK_INT >= 28) bluetoothOutput(audio)?.let { mp.setPreferredDevice(it) }
-    }
-
     /** Full volume belongs in the room, not in someone's ears: use the phone's speaker, not earbuds. */
     private fun preferSpeaker(mp: MediaPlayer) {
         if (Build.VERSION.SDK_INT < 28) return
@@ -249,7 +242,6 @@ class AlarmSound(
     }
 
     private fun keepVolumeUp() {
-        if (bluetooth) return
         try {
             val target = AlarmLogic.volumeStep(audio.getStreamMaxVolume(AudioManager.STREAM_ALARM), loudness)
             val now = audio.getStreamVolume(AudioManager.STREAM_ALARM)

@@ -242,7 +242,7 @@ class Ui(val act: Activity, val box: LinearLayout, val back: Int = Theme.bg) {
     fun space(h: Int) = box.addView(View(act), LinearLayout.LayoutParams(1, dp(h)))
 
     /** A pop-up in the app's own colors. [build] can redraw it by calling the function it is given. */
-    fun sheet(title: String, centered: Boolean = false, build: Ui.(Dialog, () -> Unit) -> Unit): Dialog {
+    fun sheet(title: String, centered: Boolean = false, tests: Boolean = true, build: Ui.(Dialog, () -> Unit) -> Unit): Dialog {
         val d = Dialog(act)
         d.requestWindowFeature(Window.FEATURE_NO_TITLE)
         val inner = LinearLayout(act)
@@ -251,8 +251,8 @@ class Ui(val act: Activity, val box: LinearLayout, val back: Int = Theme.bg) {
         val scroll = ScrollView(act)
         scroll.softEdges()
         scroll.addView(inner)
-        // Closing a pop-up ends whatever it was testing.
-        scroll.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+        // Closing a pop-up ends whatever it was testing. Without [tests] it holds none.
+        if (tests) scroll.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
             override fun onViewAttachedToWindow(v: View) {}
             override fun onViewDetachedFromWindow(v: View) {
                 act.window.decorView.post { Testing.stop(act, "its pop-up was closed") }
@@ -297,6 +297,18 @@ class Ui(val act: Activity, val box: LinearLayout, val back: Int = Theme.bg) {
         input.setPadding(dp(14), dp(12), dp(14), dp(12))
         box.addView(input, full(10))
         return input
+    }
+
+    /** One of a few words on a wheel. */
+    fun askWords(title: String, words: List<String>, current: Int, onOk: (Int) -> Unit) {
+        var at = current.coerceIn(0, words.size - 1)
+        sheet(title, tests = false) { d, _ ->
+            wheel(columns(), words.size, at, false, title, { words[it] }) { at = it }
+            pictureRow(Choice(0, "Confirm", main = true) {
+                d.dismiss()
+                onOk(at)
+            }, high = 56)
+        }
     }
 
     /** The X that shuts a pop-up without doing anything. */

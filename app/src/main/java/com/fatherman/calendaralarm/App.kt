@@ -18,6 +18,7 @@ class App : Application() {
         // Before anything reads the settings.
         Backup.recover(this)
         Storage.migrate(this)
+        SoundShare.settle(this)
         try {
             Hours.zero = Prefs(this).zeroHour
             com.fatherman.lucidalarms.AlarmVolume.afterCutOff(this)

@@ -60,7 +60,7 @@ object Sounds {
 
     /** What a notification set to [key] plays: one of [notices] or a file imported for notifications, never an alarm's sound. */
     fun notice(context: Context, key: String): String =
-        if (notices.any { it.key == key } || key.startsWith(NOTE) && fileFor(context, key) != null) key else notices[0].key
+        if (notices.any { it.key == key } || key.startsWith(NOTE) && fileFor(context, key) != null || key == DRAFT) key else notices[0].key
 
     /** Where the sound imported with builds 1-6 lives. Still works as key "custom". */
     fun customFile(context: Context): File = File(Storage.ctx(context).filesDir, "custom_sound")
@@ -72,6 +72,8 @@ object Sounds {
 
     /** Sounds imported for notifications, kept apart from the alarm ones. */
     const val NOTE = "note:"
+    /** A cut that is only tried out so far. */
+    const val DRAFT = "draft"
     fun noticeDir(context: Context): File = File(Storage.ctx(context).filesDir, "notice_sounds").apply { mkdirs() }
 
     fun noticeImports(context: Context): List<String> =
@@ -92,6 +94,7 @@ object Sounds {
 
     fun fileFor(context: Context, key: String): File? = when {
         key == "custom" -> customFile(context)
+        key == DRAFT -> Clips.draft(context)
         key.startsWith("file:") -> File(dir(context), key.removePrefix("file:"))
         key.startsWith(NOTE) -> File(noticeDir(context), key.removePrefix(NOTE))
         else -> null

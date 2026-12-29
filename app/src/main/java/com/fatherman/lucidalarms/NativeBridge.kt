@@ -221,50 +221,44 @@ class NativeBridge(private val tab: LucidTab) {
         } catch (e: Exception) { NightService.err(act, "nightPlan", e); e.javaClass.simpleName }
     }
 
-    // play one cue now through the phone (same path the night uses), to check it can be heard
-    private var testPlayer: android.media.MediaPlayer? = null
-    @JavascriptInterface
-    fun testCue(v: Double): String = testFile("cue", v)
+    // ---- tests: the file the page just sent, the way the real thing plays it (PageTest.kt) ----
+    private fun busy() = AlarmService.ringing || com.fatherman.calendaralarm.AlarmService.running
 
-    // play a sound file the page just sent (Hear the cue), the same way the night plays cues
-    @JavascriptInterface
-    fun testFile(id: String, v: Double): String {
-        val f = Store.fileOf(act, id)
-        if (!f.exists()) return "nofile"
-        return try {
-            act.runOnUiThread {
-                try {
-                    testPlayer?.release()
-                    testPlayer = android.media.MediaPlayer().apply {
-                        setAudioAttributes(android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_MEDIA).setContentType(android.media.AudioAttributes.CONTENT_TYPE_MUSIC).build())
-                        setDataSource(f.absolutePath); prepare(); SleepRecService.quiet(this.duration + 3000L)
-                        val g = (v * v).toFloat().coerceIn(0f, 1f); setVolume(g, g)
-                        setOnCompletionListener { MediaVol.restore(act) }
-                        MediaVol.max(act)
-                        val lead = MediaVol.btLead(act)
-                        if (lead > 0) { SleepRecService.quiet(this.duration + lead + 3000L); val mp0 = this; android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ try { mp0.start() } catch (e: Exception) { } }, lead) } else start()
-                    }
-                } catch (e: Exception) { NightService.err(act, "testCue", e) }
-            }
-            "ok"
-        } catch (e: Exception) { "bad" }
+    private fun test(what: () -> Unit) = act.runOnUiThread {
+        try { what() } catch (e: Exception) { NightService.err(act, "test", e); PageTest.stop() }
     }
+
+    // a cue or chime at strength v (0 to 1); kind "day" is a reality check; out "phone", "bt" or "" with no Bluetooth device
+    @JavascriptInterface
+    fun testCue(id: String, v: Double, kind: String, out: String): String {
+        val f = Store.fileOf(act, id)
+        if (busy()) return "busy"
+        if (!f.exists()) return "nofile"
+        test { if (!busy()) PageTest.cue(act, f.absolutePath, v, kind == "day", out) }
+        return "ok"
+    }
+
+    @JavascriptInterface
+    fun testVol(v: Double) = test { PageTest.volume(v) }
 
     // where the test sound is right now, in ms (-1 = no player yet; -2 = it finished)
     @JavascriptInterface
-    fun testPos(): Int {
-        val p = testPlayer ?: return -1
-        return try { if (!p.isPlaying && p.currentPosition >= p.duration - 60) -2 else p.currentPosition } catch (e: Exception) { -1 }
-    }
+    fun testPos(): Int = PageTest.position()
 
     @JavascriptInterface
-    fun stopTestFile() {
-        act.runOnUiThread {
-            try { testPlayer?.release() } catch (e: Exception) { }
-            testPlayer = null
-            try { MediaVol.restore(act) } catch (e: Exception) { }
-        }
-    }
+    fun stopTestFile() = test { PageTest.stop() }
+
+    // whether a Bluetooth speaker or headphones has the sound now
+    @JavascriptInterface
+    fun blueOn(): Boolean = com.fatherman.calendaralarm.BluetoothRing.connected(act)
+
+    // the small card that asks where to play; the answer goes to lucidWhere
+    @JavascriptInterface
+    fun askWhere(words: String) = tab.askWhere(words)
+
+    // a wheel with a few words; the picked one goes to lucidPick
+    @JavascriptInterface
+    fun pickWord(key: String, title: String, words: String, at: Int) = tab.pickWord(key, title, words, at)
 
     // opens a web page in the phone's browser (the page asks first; only https links)
     @JavascriptInterface
@@ -276,39 +270,13 @@ class NativeBridge(private val tab: LucidTab) {
         }
     }
 
-    // "Hear it" tests: play the sound the way a real alarm does (alarm volume to max, then the old volume back)
-    private var alarmTest: android.media.MediaPlayer? = null
-    private fun endAlarmTest() {
-        try { alarmTest?.release() } catch (e: Exception) { }
-        alarmTest = null
-        val p = Store.prefs(act)
-        val sv = p.getInt("savedVolT", -1)
-        if (sv >= 0) {
-            if (!AlarmVolume.clockHolds(act)) try { (act.getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager).setStreamVolume(android.media.AudioManager.STREAM_ALARM, sv, 0) } catch (e: Exception) { }
-            p.edit().putInt("savedVolT", -1).apply()
-        }
-    }
-
+    // an alarm's song, with its volume and fades already in the file
     @JavascriptInterface
-    fun testAlarm(id: String): String {
-        if (AlarmService.ringing) return "busy"
+    fun testAlarm(id: String, out: String): String {
         val f = Store.fileOf(act, id)
+        if (busy()) return "busy"
         if (!f.exists()) return "nofile"
-        act.runOnUiThread {
-            try {
-                endAlarmTest()
-                val am = act.getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager
-                val p = Store.prefs(act)
-                if (p.getInt("savedVolT", -1) < 0) p.edit().putInt("savedVolT", AlarmVolume.before(act, am.getStreamVolume(android.media.AudioManager.STREAM_ALARM))).apply()
-                am.setStreamVolume(android.media.AudioManager.STREAM_ALARM, am.getStreamMaxVolume(android.media.AudioManager.STREAM_ALARM), 0)
-                alarmTest = android.media.MediaPlayer().apply {
-                    setAudioAttributes(android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_ALARM).setContentType(android.media.AudioAttributes.CONTENT_TYPE_MUSIC).build())
-                    setDataSource(f.absolutePath); prepare(); SleepRecService.quiet(this.duration + 3000L)
-                    setOnCompletionListener { endAlarmTest() }
-                    start()
-                }
-            } catch (e: Exception) { NightService.err(act, "testAlarm", e); endAlarmTest() }
-        }
+        test { if (!busy()) PageTest.alarm(act, f.absolutePath, out) }
         return "ok"
     }
 
@@ -320,10 +288,10 @@ class NativeBridge(private val tab: LucidTab) {
     }
 
     @JavascriptInterface
-    fun seekTestAlarm(ms: Int) { act.runOnUiThread { try { alarmTest?.seekTo(ms) } catch (e: Exception) { } } }
+    fun seekTestAlarm(ms: Int) = test { PageTest.seek(ms) }
 
     @JavascriptInterface
-    fun stopTestAlarm() { act.runOnUiThread { endAlarmTest() } }
+    fun stopTestAlarm() = test { PageTest.stop() }
 
     // the cue training picture: sideways, no system bars, screen stays on, media volume as for night cues
     @Suppress("DEPRECATION")

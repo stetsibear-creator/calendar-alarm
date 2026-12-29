@@ -61,7 +61,7 @@ const D=document.documentElement,made=new Map();
 let kind='Hex',soft=.5,on=false;
 // What takes a second tap gets a second, thinner border inside the first, as on Clock's other tabs (Hex.twice). Once it is asking,
 // one tap is enough and the second border goes. data-two says so for those that only sometimes ask.
-const TWO='#loList button[data-lo=upd],#loList button[data-lo=del],#dcLoList button[data-dcl=upd],#dcLoList button[data-dcl=del],[data-rkdel],[data-rkres],#pracEnd,#histClear,#clearNotes,#recDelAll,[data-rdel],[data-rdelday],[data-rm],.signDel,.dcDel,.intDel,[data-ndel],[data-hdel],[data-rmreg],[data-rmdr],#cancel,#enClear,#trimExt,[data-del],[data-od],[data-ctdel]';
+const TWO='#loList button[data-lo=upd],#loList button[data-lo=del],#dcLoList button[data-dcl=upd],#dcLoList button[data-dcl=del],[data-rkdel],[data-rkres],#pracEnd,#histClear,#clearNotes,#recDelAll,[data-rdel],[data-rdelday],[data-rm],.signDel,.dcDel,.intDel,[data-ndel],[data-hdel],[data-rmreg],[data-rmdr],#cancel,#enClear,#trimExt,[data-del],[data-od],[data-cmx]';
 // Whatever saves takes two taps, as in Clock. It goes by the button's words, so a new one is never left out; "Save anyway" is a second tap itself.
 const saves=e=>e.tagName==='BUTTON'&&/^(Save( cue| name| as default)?|Load default)$/.test(e.textContent.trim());
 let asking=null;

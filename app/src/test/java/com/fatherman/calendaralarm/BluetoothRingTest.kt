@@ -385,4 +385,64 @@ class BluetoothRingTest {
             assertEquals(0, sounding().size)
         }
     }
+
+    /** A test there is a third as loud with twice the fade, follows the bar, and leaves the phone silent. */
+    @Test fun aTestButtonPlaysThereAsARealAlarmDoes() {
+        connect(true)
+        volume = max
+        var told = 0
+        RingTest.start(app, Ring(sound = "sunrise_bells", loudness = 90, fade = 10), RingTest.SOUND, onBluetooth = true) { told++ }
+        blue()
+        assertEquals("only one plays", 1, players.size)
+        val p = players.single()
+        pass(10_000)
+        val half = shadowOf(p).leftVolume
+        pass(11_000)
+        val full = shadowOf(p).leftVolume
+        assertTrue("still rising after the phone's ten seconds: $half of $full", half < full * 0.7f)
+        RingTest.volume(30)
+        blue()
+        assertTrue("follows the bar", shadowOf(p).leftVolume < full)
+        assertEquals(10, RingTest.heardAt(30, true))
+        assertEquals(30, RingTest.heardAt(30, false))
+        // The device goes: the button is itself again.
+        connect(false)
+        pass(1_000)
+        assertEquals(null, RingTest.what)
+        assertEquals(1, told)
+        // A real alarm ends one that is running.
+        connect(true)
+        RingTest.start(app, Ring(sound = "sunrise_bells"), RingTest.ALL, onBluetooth = true) {}
+        blue()
+        RingTest.stop()
+        blue()
+        assertFalse(shadowOf(players.last()).isReallyPlaying)
+        assertEquals("the media volume is as before", max, volume)
+    }
+
+    /** The Sleep page's tests: the volumes go up for them and come back, on the phone alone while a device is there. */
+    @Test fun theSleepPagesTests() {
+        val f = java.io.File(app.cacheDir, "hear.wav").also { it.writeBytes(ByteArray(100)) }.absolutePath
+        audio.setStreamVolume(AudioManager.STREAM_ALARM, 3, 0)
+        volume = 4
+        val top = audio.getStreamMaxVolume(AudioManager.STREAM_ALARM)
+        val t = com.fatherman.lucidalarms.PageTest
+        assertEquals(-1, t.position())
+        t.cue(app, f, 0.5, false, "")
+        assertEquals(max, volume)
+        assertEquals(0.25f, shadowOf(players.last()).leftVolume, 0.01f)
+        t.volume(0.8)
+        assertEquals(0.64f, shadowOf(players.last()).leftVolume, 0.01f)
+        t.stop()
+        assertEquals(4, volume)
+        connect(true)
+        t.cue(app, f, 0.5, false, t.PHONE)
+        assertEquals("the device's volume is left alone", 4, volume)
+        assertEquals(top, audio.getStreamVolume(AudioManager.STREAM_ALARM))
+        t.alarm(app, f, t.BLUE)
+        assertEquals(top, audio.getStreamVolume(AudioManager.STREAM_ALARM))
+        t.stop()
+        assertEquals(3, audio.getStreamVolume(AudioManager.STREAM_ALARM))
+        assertEquals(-1, t.position())
+    }
 }

@@ -16,8 +16,8 @@ import java.nio.ByteOrder
  */
 object SoundShare {
     val TITLES = listOf("note" to "Notification noises", "rc" to "Reality check noises", "cue" to "Dream cue noises")
-    /** As a random sound's only entry: whatever the dream cues are set to, with their shares. */
-    const val DREAM = "@dream"
+    /** How "Same as the dream cues" was kept until December 2026: see [settle]. */
+    private const val DREAM = "random:@dream"
     const val MOST = 8
     /** The rate of the page's own recordings. */
     private const val RATE = 22050
@@ -75,6 +75,31 @@ object SoundShare {
             (0 until a.length()).map { a.getJSONObject(it).let { o -> o.getString("key") to o.getInt("p") } }
         } catch (_: Throwable) { emptyList() }
         return out.ifEmpty { listOf("n_cue_a" to 100) }
+    }
+
+    /** [key] with sounds of its own: what was "Same as the dream cues" gets those as they are now. */
+    fun own(p: Prefs, key: String): String {
+        if (key != DREAM) return key
+        val mix = dream(p)
+        return if (mix.size == 1) mix[0].first else RandomSound.shared(mix.map { RandomSound.Entry(it.first, it.second) })
+    }
+
+    /** Once: every alarm, folder, loadout and default that was "Same as the dream cues" keeps what it plays. Also after a restore. */
+    fun settle(ctx: Context) {
+        try {
+            val to = own(Prefs(ctx), DREAM)
+            for (file in listOf("settings", "alarms", "timers")) {
+                val sp = Storage.ctx(ctx).getSharedPreferences(file, Context.MODE_PRIVATE)
+                val old = sp.all.filterValues { it is String && DREAM in it }
+                if (old.isEmpty()) continue
+                val e = sp.edit()
+                // The key of a sound holds nothing that JSON would write in another way.
+                for ((k, v) in old) e.putString(k, (v as String).replace(DREAM, to))
+                e.commit()
+            }
+        } catch (t: Throwable) {
+            AlarmLog.add(ctx, "Dream cue sounds not copied: " + t.javaClass.simpleName)
+        }
     }
 
     /** Something was changed here, so the page takes it over when it is next opened. */
@@ -188,7 +213,8 @@ object SoundShare {
         if (list.isEmpty()) return list
         if (list.size == 1) return listOf(list[0].copy(share = 100))
         val free = list.indices.filter { it != fixed && !list[it].locked }
-        if (free.isEmpty()) return list
+        // Nothing else may give way, so the one that was moved takes what the locked ones leave.
+        if (free.isEmpty()) return if (fixed < 0) list else list.mapIndexed { i, e -> if (i == fixed) e.copy(share = maxOf(1, 100 - (list.sumOf { it.share } - e.share))) else e }
         var held = list.indices.filter { it !in free && it != fixed }.sumOf { list[it].share }
         val out = list.toMutableList()
         if (fixed >= 0) {
@@ -206,87 +232,103 @@ object SoundShare {
         }
         return out
     }
+
+    /** [shares], and where the locks leave no way to 100 they are opened. */
+    private fun whole(list: List<RandomSound.Entry>, fixed: Int): List<RandomSound.Entry> =
+        shares(list, fixed).let { l -> if (l.sumOf { it.share } == 100) l else shares(list.map { it.copy(locked = false) }, fixed) }
+
+    fun without(list: List<RandomSound.Entry>, key: String) = whole(list.filter { it.key != key }, -1)
+
+    /** [key] ticked as well, with an even share; null when [MOST] are. */
+    fun with(list: List<RandomSound.Entry>, key: String): List<RandomSound.Entry>? = when {
+        list.any { it.key == key } -> list
+        list.size >= MOST -> null
+        else -> whole(list + RandomSound.Entry(key, maxOf(1, 100 / (list.size + 1))), list.size)
+    }
 }
 
-/**
- * The shared list, for a notification: what is ticked with its share, "Same as the dream cues", and the three
- * titles with every sound under one of them. [usual] is the title that is open at first.
- */
-fun Ui.noticeList(selected: String, open: MutableSet<String>, ringOf: (String) -> Ring, redraw: () -> Unit, onPick: (String) -> Unit) {
+/** The shared list, for a notification: a card with what is ticked and its share, and one drop-down with every sound under its title. */
+fun Ui.noticeList(picked: String, open: MutableSet<String>, ringOf: (String) -> Ring, redraw: () -> Unit, onPick: (String) -> Unit) {
     val app = act as MainActivity
     val prefs = app.prefs
-    val same = RandomSound.ticked(selected) == listOf(SoundShare.DREAM)
+    val selected = SoundShare.own(prefs, picked)
     val there = Sounds.noticeImports(app)
     fun exists(key: String) = Sounds.notices.any { it.key == key } || key in there
     val ticked: List<RandomSound.Entry> = when {
-        same -> SoundShare.dream(prefs).filter { exists(it.first) }.map { RandomSound.Entry(it.first, it.second) }
         RandomSound.on(selected) -> RandomSound.entries(selected).filter { exists(it.key) }
         else -> listOf(RandomSound.Entry(Sounds.notice(app, selected), 100))
     }.ifEmpty { listOf(RandomSound.Entry(Sounds.notices[0].key, 100)) }
     fun put(list: List<RandomSound.Entry>) = onPick(if (list.size == 1) list[0].key else RandomSound.shared(list))
     fun name(key: String) = Sounds.label(app, prefs, key)
+    fun most() = android.widget.Toast.makeText(app, "${SoundShare.MOST} sounds at once is the most", android.widget.Toast.LENGTH_SHORT).show()
 
     if (RingTest.what == RingTest.SOUND) seekBar()
-    note("Ticked (${ticked.size} of ${SoundShare.MOST})" + if (same) ": the dream cues" else "")
-    for ((i, x) in ticked.withIndex()) {
-        if (ticked.size == 1 || same) { text(name(x.key) + ": " + x.share + "%"); continue }
-        var share = x.share
-        // The name and its lock on one line, the share below, as on the Lucid tab.
-        val line = hrow(8)
-        line.addView(label2(name(x.key), 15f), LinearLayout.LayoutParams(0, -2, 1f))
-        val lock = plainButton(if (x.locked) "\uD83D\uDD12" else "\uD83D\uDD13", false)
-        lock.contentDescription = (if (x.locked) "Unlock " else "Lock ") + name(x.key)
-        tapped(lock, lock.text.toString()) { put(ticked.mapIndexed { n, e -> if (n == i) e.copy(locked = !e.locked) else e }) }
-        lock.minWidth = dp(64)
-        lock.minimumWidth = dp(64)
-        line.addView(lock, LinearLayout.LayoutParams(dp(64), -2))
-        if (x.locked) text("Share: $share% (locked)")
-        else slider("Share", share, 1, 100, {
-            put(SoundShare.shares(ticked.mapIndexed { n, e -> if (n == i) e.copy(share = share) else e }, i))
-        }) { share = it }
+    innerCard {
+        note("Ticked (${ticked.size} of ${SoundShare.MOST})")
+        for ((i, x) in ticked.withIndex()) {
+            if (ticked.size == 1) { text(name(x.key) + ": 100%"); continue }
+            var share = x.share
+            // The name, its lock and its X on one line, the share below, as on the Sleep tab.
+            val line = hrow(8)
+            line.addView(label2(name(x.key), 15f), LinearLayout.LayoutParams(0, -2, 1f))
+            val lock = plainButton(if (x.locked) "\uD83D\uDD12" else "\uD83D\uDD13", false)
+            lock.contentDescription = (if (x.locked) "Unlock " else "Lock ") + name(x.key)
+            tapped(lock, lock.text.toString()) { put(ticked.mapIndexed { n, e -> if (n == i) e.copy(locked = !e.locked) else e }) }
+            lock.minWidth = dp(64)
+            lock.minimumWidth = dp(64)
+            line.addView(lock, LinearLayout.LayoutParams(dp(64), -2))
+            // Not a trash can: the sound stays in the list, only its tick goes.
+            val off = iconButton(R.drawable.ic_close, "Remove ${name(x.key)}") {}
+            twiceTrash(off) { put(SoundShare.without(ticked, x.key)) }
+            line.addView(off, LinearLayout.LayoutParams(dp(44), dp(44)).also { it.marginStart = dp(8) })
+            if (x.locked) text("Share: $share% (locked)")
+            else slider("Share", share, 1, 100, {
+                put(SoundShare.shares(ticked.mapIndexed { n, e -> if (n == i) e.copy(share = share) else e }, i))
+            }) { share = it }
+        }
     }
-    check("Same as the dream cues", same) { on -> onPick(if (on) RandomSound.of(listOf(SoundShare.DREAM)) else RandomSound.shared(ticked)) }
 
     fun tick(key: String) {
-        val has = ticked.any { it.key == key }
-        if (has && ticked.size == 1) return
-        if (!has && ticked.size >= SoundShare.MOST) {
-            android.widget.Toast.makeText(app, "${SoundShare.MOST} sounds at once is the most", android.widget.Toast.LENGTH_SHORT).show()
-            return
-        }
-        val next = if (has) ticked.filter { it.key != key } else ticked + RandomSound.Entry(key, maxOf(1, 100 / (ticked.size + 1)))
-        put(SoundShare.shares(next.map { it.copy(locked = false) }, if (has) -1 else next.size - 1))
+        if (ticked.any { it.key == key }) {
+            if (ticked.size > 1) put(SoundShare.without(ticked, key))
+        } else put(SoundShare.with(ticked, key) ?: return most())
     }
 
     fun edit(key: String) {
-        var typed = name(key)
-        var title = SoundShare.title(prefs, key)
-        val own = Sounds.fileFor(app, key) != null
+        val usual = Sounds.notices.firstOrNull { it.key == key }?.label ?: Sounds.plain(key.substringAfter('~'))
+        // Everything counts at once, so there is nothing to save or cancel.
         sheet("Sound settings") { d, again ->
-            field(typed, "Name").addTextChangedListener(afterText { typed = it })
-            note("Title")
-            for ((t, words) in SoundShare.TITLES) button(words, main = t == title) { title = t; again() }
-            if (own) button("Cut") { d.dismiss(); cutNotice(app, key, redraw) }
-            val cancel = Choice(R.drawable.ic_close, "", "Cancel") { d.dismiss() }
-            val save = Choice(0, "Save", main = true) {
-                val usual = Sounds.notices.firstOrNull { it.key == key }?.label ?: Sounds.plain(key.substringAfter('~'))
-                prefs.nameSound(key, typed.trim().let { if (it == usual) "" else it })
-                SoundShare.setTitle(prefs, key, title)
+            field(name(key), "Name").addTextChangedListener(afterText {
+                prefs.nameSound(key, it.trim().let { n -> if (n == usual) "" else n })
                 SoundShare.changed(prefs)
-                open.add("nts_$title")
-                d.dismiss()
-                redraw()
+            })
+            val hint = label2("Tap to change", 12f, Theme.dim)
+            hint.gravity = Gravity.CENTER
+            box.addView(hint, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = dp(12) })
+            val at = SoundShare.TITLES.indexOfFirst { it.first == SoundShare.title(prefs, key) }
+            val title = plainButton(SoundShare.TITLES[at].second, false)
+            title.setOnClickListener {
+                askWords("Move to", SoundShare.TITLES.map { it.second }, at) {
+                    SoundShare.setTitle(prefs, key, SoundShare.TITLES[it].first)
+                    SoundShare.changed(prefs)
+                    again()
+                }
             }
-            val trash = Choice(R.drawable.ic_trash, "", "Delete ${name(key)}") {
-                d.dismiss()
-                RingTest.stop()
-                SoundShare.remove(app, key)
-                SoundShare.changed(prefs)
-                val left = ticked.filter { it.key != key }
-                if (left.size < ticked.size && !same) put(SoundShare.shares(left.ifEmpty { listOf(RandomSound.Entry(Sounds.notices[0].key, 100)) }, -1)) else redraw()
-            }
-            if (own) pictureRow(cancel, trash, save, high = 56) else pictureRow(cancel, save, high = 56)
-        }
+            box.addView(title, LinearLayout.LayoutParams(-1, dp(50)).also { it.topMargin = dp(2) })
+            if (Sounds.fileFor(app, key) != null) pictureRow(
+                Choice(R.drawable.ic_trash, "", "Delete ${name(key)}") {
+                    RingTest.stop()
+                    SoundShare.remove(app, key)
+                    SoundShare.changed(prefs)
+                    if (ticked.any { it.key == key }) put(SoundShare.without(ticked, key).ifEmpty { listOf(RandomSound.Entry(Sounds.notices[0].key, 100)) })
+                    d.dismiss()
+                },
+                Choice(0, "Cut") {
+                    d.dismiss()
+                    cutNotice(app, key, ringOf, redraw)
+                }, high = 56
+            )
+        }.setOnDismissListener { redraw() }
     }
 
     fun Ui.fill(key: String, r: LinearLayout) {
@@ -296,20 +338,17 @@ fun Ui.noticeList(selected: String, open: MutableSet<String>, ringOf: (String) -
             prefs.favoriteSounds = if (key in stars) stars - key else stars + key
             SoundShare.changed(prefs)
             redraw()
-        }, { if (!same) tick(key) }, { edit(key) }, playing) {
-            if (playing) RingTest.stop() else {
-                RingTest.start(act, ringOf(key), RingTest.SOUND, true, onEnd = redraw)
-                redraw()
-            }
+        }, { tick(key) }, { edit(key) }, playing) {
+            if (playing) RingTest.stop() else playRow(ringOf(key), true, false, redraw)
         }
     }
 
-    // The title of notifications stands first and is open at first.
-    if (open.add("nts_seen")) open.add("nts_note")
+    // The title of notifications stands first.
     val (starred, others) = Sounds.ordered(app, true).partition { it in prefs.favoriteSounds }
-    for ((t, words) in SoundShare.TITLES) {
-        val mine = (starred + others).filter { SoundShare.title(prefs, it) == t }
-        expander("nts_$t", "$words (${mine.count { k -> ticked.any { it.key == k } }} of ${mine.size})", "", open, redraw) {
+    expander("nts_all", "Sounds", "${starred.size + others.size}", open, redraw) {
+        for ((t, words) in SoundShare.TITLES) {
+            val mine = (starred + others).filter { SoundShare.title(prefs, it) == t }
+            text("$words (${mine.count { k -> ticked.any { it.key == k } }} of ${mine.size})", Theme.text, 16f, true).setPadding(0, dp(14), 0, dp(2))
             fun part(list: List<String>) = dragList(list, { moved ->
                 // Dragging in one title keeps the order of the others.
                 val all = starred.filter { it !in list } + moved + others.filter { it !in list }
@@ -329,17 +368,19 @@ fun Ui.noticeList(selected: String, open: MutableSet<String>, ringOf: (String) -
     button("Add my own sound") {
         app.pickSound({ key ->
             SoundShare.changed(prefs)
-            if (same) redraw() else put(SoundShare.shares(ticked + RandomSound.Entry(key, maxOf(1, 100 / (ticked.size + 1))), ticked.size).take(SoundShare.MOST))
+            val more = SoundShare.with(ticked, key)
+            if (more == null) most()
+            if (more == null) redraw() else put(more)
         }, redraw, true)
     }
 }
 
 /** Cuts one of his own notification sounds. The whole recording is kept, so the cut can be changed again. */
-private fun Ui.cutNotice(app: MainActivity, key: String, redraw: () -> Unit) {
+private fun Ui.cutNotice(app: MainActivity, key: String, ringOf: (String) -> Ring, redraw: () -> Unit) {
     val file = Sounds.fileFor(app, key) ?: return
     val original = Clips.original(app, key.substringAfter(':'))
     val whole = Clips.read(original) ?: Clips.decode(file.absolutePath) ?: return
-    ClipPlayer.stopTest()
+    RingTest.stop()
     var from = 0
     var to = minOf(whole.ms, Sounds.NOTICE_MS.toInt())
     sheet("Cut the sound") { d, _ ->
@@ -349,20 +390,18 @@ private fun Ui.cutNotice(app: MainActivity, key: String, redraw: () -> Unit) {
         words()
         box.addView(long, LinearLayout.LayoutParams(-1, -2))
         box.addView(TrimView(act, Clips.peaks(whole, 90), whole.ms, from, to, Theme.fit(Theme.accent, back), Theme.fit(Theme.dim, back), Theme.bg) { a, z ->
-            ClipPlayer.stopTest()
+            RingTest.stop()
             from = a
             to = z
             words()
         }, LinearLayout.LayoutParams(-1, dp(136)).also { it.topMargin = dp(6) })
-        wideButton(R.drawable.ic_play, "Test") {
-            val f = Clips.draft(app)
-            Clips.write(f, Clips.cut(whole, Clip(from, to)))
-            ClipPlayer.play(app, f, "draft") {}
+        testRow("Test", { ringOf(Sounds.DRAFT) }, { RingTest.what == RingTest.SOUND && RingTest.key == Sounds.DRAFT }) { bt ->
+            Clips.write(Clips.draft(app), Clips.cut(whole, Clip(from, to)))
+            RingTest.start(act, ringOf(Sounds.DRAFT), RingTest.SOUND, true, bt) {}
         }
         pictureRow(
-            Choice(R.drawable.ic_close, "", "Cancel") { d.dismiss() },
-            Choice(0, "Save", main = true) {
-                ClipPlayer.stopTest()
+            Choice(0, "Confirm", main = true) {
+                RingTest.stop()
                 if (!original.exists()) Clips.write(original, whole)
                 Clips.write(file, Clips.cut(whole, Clip(from, to)))
                 SoundShare.changed(app.prefs)

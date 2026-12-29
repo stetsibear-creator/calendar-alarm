@@ -31,4 +31,19 @@ class PageHandlersTest {
         assertEquals(2, boxes.size)
         assertEquals(2, boxes.count { "Add a dream sign" in it })
     }
+
+    /** Only what the page's settings name at the start is read back; the reality checks' own sounds were once left out. */
+    @Test
+    fun everythingSavedIsReadBack() {
+        val short = page.lines().filter { it.length < 30_000 }.joinToString("\n")
+        val named = Regex("(?<=[{,])[A-Za-z]\\w*(?=:)").findAll(short.substringAfter("  var S=").substringBefore("};")).map { it.value }.toSet()
+        val set = Regex("\\bS\\.([A-Za-z]\\w*)\\s*=[^=]").findAll(short).map { it.groupValues[1] }.toSet()
+        assertEquals(emptySet<String>(), set - named)
+    }
+
+    @Test
+    fun noRawCodesInTheWords() {
+        val body = page.substringBefore("<script type=\"application/json\"")
+        assertEquals(emptyList<String>(), Regex("\\\\u[0-9a-fA-F]{4}").findAll(body).map { it.value }.toList())
+    }
 }
