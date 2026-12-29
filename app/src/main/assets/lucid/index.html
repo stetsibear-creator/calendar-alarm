@@ -6214,6 +6214,7 @@ main>p,main>h1{color:var(--textB)}
       lag:{min:0,max:120,own:'lagPre'},enMin:{min:1,max:180,own:'enPre'}};
     var all=[],waiting=null,waitT=0,quiet=false,lagBtns=document.querySelectorAll('.lagP');
     function unit(c){return c.unit===undefined?'m':c.unit}
+    function title(q){return unit(q.c)?'Change this button (minutes)':'Change this button'}
     function paintPre(){for(var i=0;i<lagBtns.length;i++){lagBtns[i].textContent=S.lagPre[i]+'m';lagBtns[i].setAttribute('aria-pressed',String(+S.lagPre[i]===+S.lag))}}
     function fit(c,v,d){v=Math.round(+v);return v>=c.min&&v<=c.max?v:d}
     function num(q){return q.c.own?S[q.c.own][q.i]:+q.b.getAttribute(q.attr)}
@@ -6234,7 +6235,7 @@ main>p,main>h1{color:var(--textB)}
     function pageWheel(q,v){
       var o=document.createElement('div');o.id='numPick';o.setAttribute('role','dialog');
       var box=document.createElement('div'),h=document.createElement('b'),list=document.createElement('div'),ok=document.createElement('button');
-      h.textContent='This button';list.id='numList';ok.type='button';ok.textContent='Confirm';
+      h.textContent=title(q);list.id='numList';ok.type='button';ok.textContent='Confirm';
       for(var n=q.c.min;n<=q.c.max;n++){var r=document.createElement('div');r.setAttribute('data-n',n);r.textContent=n+unit(q.c);
         if(n===q.c.best){r.className='best';var w=document.createElement('small');w.textContent=q.c.word;r.appendChild(w)}list.appendChild(r)}
       var at=v;
@@ -6248,7 +6249,7 @@ main>p,main>h1{color:var(--textB)}
     }
     function wheel(q){
       var v=Math.max(q.c.min,Math.min(q.c.max,num(q)));
-      if(NAT&&NAT.pickNumber)NAT.pickNumber(q.k+'_'+q.i,'This button',v,q.c.min,q.c.max,q.c.best===undefined?-1:q.c.best,q.c.word||'',unit(q.c));
+      if(NAT&&NAT.pickNumber)NAT.pickNumber(q.k+'_'+q.i,title(q),v,q.c.min,q.c.max,q.c.best===undefined?-1:q.c.best,q.c.word||'',unit(q.c));
       else pageWheel(q,v);
     }
     window.lucidNum=function(key,v){var q=all.filter(function(x){return x.k+'_'+x.i===key})[0];if(q)save1(q,v)};

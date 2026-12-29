@@ -38,7 +38,7 @@ class ScreenShots {
     @Config(sdk = [34], qualifiers = "w384dp-h832dp-xhdpi")
     fun quickButtonWheel() {
         val app = Robolectric.buildActivity(MainActivity::class.java).setup().get()
-        Ui(app, android.widget.LinearLayout(app)).askNumber("This button", 19, 1, 45, show = { "${it}m" }, ok = "Confirm", best = 20) {}
+        Ui(app, android.widget.LinearLayout(app)).askNumber("Change this button (minutes)", 19, 1, 45, show = { "${it}m" }, ok = "Confirm", best = 20) {}
         ShadowLooper.idleMainLooper()
         save(org.robolectric.shadows.ShadowDialog.getLatestDialog().window!!.decorView, "quick_wheel", 900)
     }
