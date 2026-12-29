@@ -90,6 +90,16 @@ object Buzz {
     private val ramp by lazy { Handler(android.os.Looper.getMainLooper()) }
 
     /**
+     * The one and only: Android ends a vibration only for the same Vibrator that began it, and gives every service and
+     * screen another one. Started with one and stopped with another, it went on after the alarm was off.
+     */
+    private var one: Vibrator? = null
+
+    @Synchronized
+    private fun motor(ctx: Context): Vibrator? =
+        one ?: ctx.applicationContext.getSystemService(Vibrator::class.java).also { one = it }
+
+    /**
      * [power] is a percent; 100 is Android's own upper limit, so it cannot be pushed past what is safe.
      * With a [fade] in seconds it grows from a tenth of that, counted from [since].
      */
@@ -100,7 +110,7 @@ object Buzz {
             val attrs = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM)
                 .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
             val app = ctx.applicationContext
-            val v = app.getSystemService(Vibrator::class.java) ?: return
+            val v = motor(app) ?: return
             val dims = v.hasAmplitudeControl()
             val share = if (dims) fadeShare(SystemClock.elapsedRealtime() - since, fade) else 1f
             // One without pauses is cut short while it grows, so that each step can be stronger.
@@ -127,7 +137,7 @@ object Buzz {
         try {
             val attrs = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION).build()
             @Suppress("DEPRECATION")
-            ctx.getSystemService(Vibrator::class.java)?.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 250, 250, 250), -1), attrs)
+            motor(ctx)?.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 250, 250, 250), -1), attrs)
         } catch (_: Throwable) {
         }
     }
@@ -135,8 +145,9 @@ object Buzz {
     fun stop(ctx: Context) {
         ramp.removeCallbacksAndMessages(null)
         try {
-            ctx.getSystemService(Vibrator::class.java)?.cancel()
-        } catch (_: Throwable) {
+            motor(ctx)?.cancel()
+        } catch (t: Throwable) {
+            AlarmLog.add(ctx, "VIBRATION not stopped: " + t.javaClass.simpleName)
         }
     }
 }
