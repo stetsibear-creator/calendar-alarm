@@ -36,7 +36,7 @@ class PageHandlersTest {
     @Test
     fun everythingSavedIsReadBack() {
         val short = page.lines().filter { it.length < 30_000 }.joinToString("\n")
-        val named = Regex("(?<=[{,])[A-Za-z]\\w*(?=:)").findAll(short.substringAfter("  var S=").substringBefore("};")).map { it.value }.toSet()
+        val named = Regex("(?<=[{,])[A-Za-z]\\w*(?=:)").findAll(short.substringAfter("  var S={dcSnd").let { "{dcSnd$it" }.substringBefore("};")).map { it.value }.toSet()
         val set = Regex("\\bS\\.([A-Za-z]\\w*)\\s*=[^=]").findAll(short).map { it.groupValues[1] }.toSet()
         assertEquals(emptySet<String>(), set - named)
     }
