@@ -5964,7 +5964,7 @@ main>p,main>h1{color:var(--textB)}
     $('dcStartL').style.visibility=S.dcStart===null?'hidden':'';$('dcEndL').style.visibility=S.dcEnd===null?'hidden':'';
     var both=S.dcStart!==null&&S.dcEnd!==null,w=both?dcSpan(S.dcStart,S.dcEnd):null;$('dcHrsT').textContent=both?dcHM(Math.round((w[1]-w[0])/60000)):'';
     $('dcQAdd').disabled=dcF===null||dcT===null;
-    dcGapPaint();var n=dcEst();$('dcEst').textContent=n===null?'':'About '+n;
+    dcGapPaint();var n=dcEst();$('dcEst').textContent=n===null?'':'About '+n+(n===1?' cue':' cues');
     dcRows();dcLoRender();dcStat();
   }
   function dcState(){try{return NAT&&NAT.dayState?JSON.parse(NAT.dayState()):{}}catch(e){return {}}}
@@ -6122,7 +6122,7 @@ main>p,main>h1{color:var(--textB)}
     try{if(localStorage.getItem('deild_sec_'+id)==='1')$(id).open=true}catch(e){}
     $(id).addEventListener('toggle',function(){try{localStorage.setItem('deild_sec_'+id,$(id).open?'1':'0')}catch(e){}if($(id).open)dcPaint()});
   });
-  setInterval(function(){dcStat();if(S.dcStart!==null&&!dcArmed){var n=dcEst();$('dcEst').textContent=n===null?'':'About '+n}},20000);
+  setInterval(function(){dcStat();if(S.dcStart!==null&&!dcArmed){var n=dcEst();$('dcEst').textContent=n===null?'':'About '+n+(n===1?' cue':' cues')}},20000);
   window.lucidDayCheck=function(){cueShared();dcPaint()};
   // from the Alarms tab and the reminder's card: opened, at the top of the screen, its title lit up half as much as a closed one's
   window.lucidOpenDay=function(){try{
