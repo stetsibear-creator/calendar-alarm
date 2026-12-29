@@ -403,7 +403,7 @@ main>p,main>h1{color:var(--textB)}
     <section class="card" id="grCard">
       <details id="grBox">
         <summary id="grSum">Sleep graph</summary>
-        <details class="src" style="margin-top:8px"><summary>Instructions</summary><p class="note" style="margin-top:6px">Leave the phone on the mattress near you, then tap End sleep session when you get up. Orange bars are restless minutes, blue bars are still ones. The green line is how loud it got (only with Sleep sounds on). White dots are saved sounds: tap one to play or stop it. Purple bands are likely dream times, a guess from the clock. A phone cannot measure sleep stages. Only nights with 3 hours or more asleep are saved.</p></details>
+        <details class="src" style="margin-top:8px"><summary>Instructions</summary><p class="note" style="margin-top:6px">Leave the phone on the mattress near you, then tap End sleep session when you get up. Orange bars are restless minutes, blue bars are still ones. The green line is how loud it got (only with Sleep sounds on). White dots are saved sounds: tap one to play or stop it. Outlines are sleep cycles: a solid one ends where you stirred or made noise, a dashed one is 90 minutes by the clock (or what was left). The shaded end of a cycle is likely dream time. All of this is a guess: a phone cannot measure sleep stages. Only nights with 3 hours or more asleep are saved.</p></details>
         <div id="grHome" style="display:flex;flex-direction:column;gap:10px;margin-top:12px"></div>
       </details>
     </section>
@@ -4364,32 +4364,63 @@ main>p,main>h1{color:var(--textB)}
     list.forEach(function(n){for(var i=n.z;i<n.m.length;i++){var k=i-n.z;if(k>=len)len=k+1;if(n.m[i]>=0){sm[k]=(sm[k]||0)+n.m[i];cm[k]=(cm[k]||0)+1}if(n.a[i]!=null){sa[k]=(sa[k]||0)+n.a[i];ca[k]=(ca[k]||0)+1}}});
     var o={avg:true,z:0,m:[],a:[]};for(var k=0;k<len;k++){o.m.push(cm[k]?sm[k]/cm[k]:-1);o.a.push(ca[k]?sa[k]/ca[k]:null)}return o;
   }
+  // Where the sleep cycles seem to end: the strongest stirring or noise 70 to 110 minutes after the last end.
+  // With nothing that stands out, 90 minutes by the clock (drawn dashed).
+  function grMove(v){return v<0?0:Math.min(1,Math.log(Math.max(v,20)/20)/Math.log(3000/20))}
+  function grCycles(n){
+    var len=n.m.length,z=Math.max(0,Math.min(len,n.z||0)),i,j,raw=[],sc=[];
+    var db=n.a.filter(function(v){return v!=null}).sort(function(a,b){return a-b}),mid=db.length?db[db.length>>1]:0;
+    for(i=0;i<len;i++)raw.push(grMove(n.m[i])+(n.a[i]==null?0:Math.max(0,Math.min(1,(n.a[i]-mid)/20))));
+    for(i=0;i<len;i++){var t=0,c=0;for(j=Math.max(0,i-2);j<=Math.min(len-1,i+2);j++){t+=raw[j];c++}sc.push(t/c)}
+    var srt=sc.slice(z).sort(function(a,b){return a-b}),med=srt.length?srt[srt.length>>1]:0;
+    var need=Math.max(med+.12,srt.length?srt[Math.floor(srt.length*.85)]:0);
+    var out=[],from=z;
+    while(len-from>110){
+      var best=-1,score=-1e9;
+      for(i=from+70;i<=Math.min(from+110,len-20);i++){
+        if(sc[i]<need)continue;
+        var q=sc[i]-.3*Math.abs(i-from-90)/20;if(q>score){score=q;best=i}
+      }
+      var end=best<0?from+90:best;out.push({a:from,b:end,data:best>=0});from=end;
+    }
+    if(len-from>=20)out.push({a:from,b:len,data:false,last:true});
+    return out;
+  }
   function grDraw(cv,n,clips){
-    var W=cv.clientWidth||300,H=170,r=window.devicePixelRatio||1,x=cv.getContext('2d'),len=Math.max(1,n.m.length),i;
+    var W=cv.clientWidth||300,H=200,r=window.devicePixelRatio||1,x=cv.getContext('2d'),len=Math.max(1,n.m.length),i;
     cv.width=W*r;cv.height=H*r;x.scale(r,r);
-    var ink=getComputedStyle(cv).color;
+    var ink=getComputedStyle(cv).color,MOV=75,SND=151;
     function X(k){return 4+(W-8)*k/len}
-    // likely dream time: the end of each 90 minute cycle, longer toward morning (a guess)
-    x.fillStyle='rgba(170,130,255,.22)';
-    for(var c=1;c*90<len-n.z;c++){var w=Math.min(35,10+7*(c-1)),a=n.z+c*90-w;x.fillRect(X(a),14,X(a+w)-X(a),134)}
+    function box(l,t,w,h){x.beginPath();if(x.roundRect)x.roundRect(l,t,w,h,6);else x.rect(l,t,w,h)}
+    // one outline for each sleep cycle; the shaded end of a full one is the likely dream time (a guess)
+    grCycles(n).forEach(function(cy,c){
+      var l=X(cy.a)+1,w=Math.max(2,X(cy.b)-X(cy.a)-2),m=cy.b-cy.a;
+      box(l,1,w,182);x.fillStyle=c%2?'rgba(170,130,255,.04)':'rgba(170,130,255,.10)';x.fill();
+      if(!cy.last){var d=Math.min(m/2,10+7*c,35);x.fillStyle='rgba(170,130,255,.22)';x.fillRect(X(cy.b-d),30,X(cy.b)-1-X(cy.b-d),152)}
+      box(l,1,w,182);x.strokeStyle='rgba(205,180,255,.85)';x.lineWidth=1.2;x.setLineDash(cy.data?[]:[4,3]);x.stroke();x.setLineDash([]);
+      x.fillStyle=ink;x.textAlign='center';
+      if(w>=38){x.font='bold 10px sans-serif';x.fillText('Cycle '+(c+1),l+w/2,13);x.font='10px sans-serif';x.fillText(Math.floor(m/60)+'h '+pad(m%60)+'m',l+w/2,25)}
+      else if(w>=12){x.font='bold 10px sans-serif';x.fillText(String(c+1),l+w/2,13)}
+    });
+    // both lines grow up and down from their middle
     for(i=0;i<len;i++){var v=n.m[i];if(v<0)continue;
-      var h=Math.max(2,Math.min(1,Math.log(Math.max(v,20)/20)/Math.log(3000/20))*70);
-      x.fillStyle=v>120?'#ff8a3d':'#5f7fd6';x.fillRect(X(i),86-h,Math.max(1,X(i+1)-X(i)),h)}
-    function Y(db){return 148-Math.max(0,Math.min(1,(db+70)/60))*52}
-    x.strokeStyle='#4fd07a';x.lineWidth=1.3;x.beginPath();var on=false;
-    for(i=0;i<len;i++){if(n.a[i]==null){on=false;continue}if(on)x.lineTo(X(i+.5),Y(n.a[i]));else x.moveTo(X(i+.5),Y(n.a[i]));on=true}x.stroke();
-    x.fillStyle=ink;x.font='11px sans-serif';x.textAlign='left';x.fillText('Movement',4,11);x.fillText('Sound',4,100);
+      var h=Math.max(1,grMove(v)*31);
+      x.fillStyle=v>120?'#ff8a3d':'#5f7fd6';x.fillRect(X(i),MOV-h,Math.max(1,X(i+1)-X(i)),2*h)}
+    function A(db){return db==null?0:Math.max(1,Math.max(0,Math.min(1,(db+70)/60))*26)}
+    x.fillStyle='#4fd07a';
+    for(i=0;i<len;i++){var s=A(n.a[i]);if(s)x.fillRect(X(i),SND-s,Math.max(1,X(i+1)-X(i)),2*s)}
+    x.fillStyle=ink;x.font='11px sans-serif';x.textAlign='left';x.fillText('Movement',7,41);x.fillText('Sound',7,121);
     x.textAlign='center';var step=len>360?120:len>150?60:30;
-    if(n.avg){for(i=step;i<len-10;i+=step)x.fillText(+(i/60).toFixed(1)+' h',X(i),164)}
-    else{var t=Math.ceil(n.s/(step*60000))*step*60000;for(;t<n.e;t+=step*60000){var k=(t-n.s)/60000;if(k>len*.06&&k<len*.94)x.fillText(new Date(t).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}),X(k),164)}}
+    if(n.avg){for(i=step;i<len-10;i+=step)x.fillText(+(i/60).toFixed(1)+' h',X(i),196)}
+    else{var t=Math.ceil(n.s/(step*60000))*step*60000;for(;t<n.e;t+=step*60000){var k=(t-n.s)/60000;if(k>len*.06&&k<len*.94)x.fillText(new Date(t).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}),X(k),196)}}
     cv._dots=[];
-    (clips||[]).forEach(function(cl){if(cl.t<n.s||cl.t>n.e)return;var px=X((cl.t-n.s)/60000),py=Y(n.a[Math.floor((cl.t-n.s)/60000)]==null?-70:n.a[Math.floor((cl.t-n.s)/60000)]);
+    (clips||[]).forEach(function(cl){if(cl.t<n.s||cl.t>n.e)return;var px=X((cl.t-n.s)/60000),py=SND-A(n.a[Math.floor((cl.t-n.s)/60000)]);
       x.beginPath();x.arc(px,py,5,0,7);x.fillStyle=grPlay===cl.id?'#ff8a3d':'#fff';x.fill();x.strokeStyle='#000';x.lineWidth=1;x.stroke();cv._dots.push({x:px,y:py,id:cl.id})});
   }
   var grPlay='',grOpen={},grSig='';
   var GRBIN='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg>';
   function grCanvas(n,clips){
-    var cv=document.createElement('canvas');cv.style.cssText='width:100%;height:170px;display:block;color:var(--muted)';
+    var cv=document.createElement('canvas');cv.style.cssText='width:100%;height:200px;display:block;color:var(--muted)';
     cv.addEventListener('click',function(e){
       var b=cv.getBoundingClientRect(),px=e.clientX-b.left,py=e.clientY-b.top,best=null,bd=20;
       (cv._dots||[]).forEach(function(d){var q=Math.hypot(d.x-px,d.y-py);if(q<bd){bd=q;best=d}});
@@ -4406,14 +4437,22 @@ main>p,main>h1{color:var(--textB)}
     var sig=[g.kept.map(function(n){return n.s+':'+n.slept}).join(),clips.map(function(c){return c.id}).join()].join('|');
     if(sig===grSig&&host.firstChild)return;grSig=sig;host.innerHTML='';
     function note(t){var p=document.createElement('p');p.className='note';p.style.margin='0';p.textContent=t;return p}
-    function card(title,n){var d=document.createElement('div');d.className='q';d.style.cssText='display:flex;flex-direction:column;gap:6px';var b=document.createElement('b');b.textContent=title;d.appendChild(b);d.appendChild(grCanvas(n));host.appendChild(d)}
-    if(g.kept.length){var r=g.kept.slice(-14);card('Average, last 14 nights ('+r.length+' so far)',grAvg(r));card('Average, all nights ('+g.kept.length+')',grAvg(g.kept))}
+    function card(into,title,n){var d=document.createElement('div');d.className='q';d.style.cssText='display:flex;flex-direction:column;gap:6px';var b=document.createElement('b');b.textContent=title;d.appendChild(b);d.appendChild(grCanvas(n));into.appendChild(d)}
+    // both averages under one drop-down, above the nights
+    if(g.kept.length){
+      var av=document.createElement('details');av.setAttribute('data-nostrip','1');
+      var avs=document.createElement('summary');avs.textContent='Averages';av.appendChild(avs);
+      var avb=document.createElement('div');avb.style.cssText='display:flex;flex-direction:column;gap:8px;margin-top:10px';av.appendChild(avb);host.appendChild(av);
+      var fillAv=function(){avb.innerHTML='';var r=g.kept.slice(-14);card(avb,'Last 14 nights ('+r.length+' so far)',grAvg(r));card(avb,'All nights ('+g.kept.length+')',grAvg(g.kept))};
+      if(grOpen.avg){av.open=true;fillAv()}
+      av.addEventListener('toggle',function(){grOpen.avg=av.open;if(av.open)fillAv()});
+    }
     function night(n,title){
       var det=document.createElement('details');det.setAttribute('data-nostrip','1');
-      var sm=document.createElement('summary');sm.textContent=title;det.appendChild(sm);
+      var sm=document.createElement('summary');sm.textContent=title;sm.style.cssText='white-space:nowrap;margin-right:52px;font-size:14px;padding-left:10px;padding-right:6px';det.appendChild(sm);
       var body=document.createElement('div');body.style.marginTop='10px';det.appendChild(body);
-      var row=document.createElement('div');row.style.cssText='display:flex;gap:6px;align-items:flex-start';det.style.cssText='flex:1;min-width:0';
-      var del=document.createElement('button');del.type='button';del.className='ghost small grDel';del.style.cssText='flex:none;width:46px;min-height:44px;padding:6px';
+      var row=document.createElement('div');row.style.cssText='position:relative';
+      var del=document.createElement('button');del.type='button';del.className='ghost small grDel';del.style.cssText='position:absolute;top:0;right:0;width:46px;min-height:44px;padding:6px';
       var armed=0;
       function rest(){clearTimeout(armed);armed=0;del.innerHTML=GRBIN;del.setAttribute('data-two','1');del.setAttribute('aria-label','Delete '+title)}
       del.onclick=function(){if(armed){clearTimeout(armed);grDelete(n.s);return}del.textContent='Sure?';del.setAttribute('data-two','0');del.setAttribute('aria-label','Sure? Delete '+title);armed=setTimeout(rest,2500)};
@@ -4422,8 +4461,8 @@ main>p,main>h1{color:var(--textB)}
       if(grOpen[n.s]){det.open=true;fill()}
       det.addEventListener('toggle',function(){grOpen[n.s]=det.open;if(det.open)fill()});
     }
-    function len(n){var m=Math.round(n.slept/60000);return Math.floor(m/60)+' h '+pad(m%60)+' min'}
-    g.kept.slice().reverse().forEach(function(n){night(n,recDayLabel(n.s)+', '+len(n))});
+    function len(n){var m=Math.round(n.slept/60000);return Math.floor(m/60)+'h '+pad(m%60)+'m'}
+    g.kept.slice().reverse().forEach(function(n){night(n,recDayLabel(n.s).replace('Night of ','')+' \u00b7 '+len(n))});
     if(!g.kept.length)host.appendChild(note('No nights yet. A graph appears after you tap End sleep session with 3 hours or more asleep.'));
   }
   $('grBox').addEventListener('toggle',function(){if(this.open)grRender()});
