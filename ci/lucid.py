@@ -42,6 +42,19 @@ try:
     say('look',p.js('document.documentElement.className'),p.js("document.querySelectorAll('[ck]').length"),'shapes','browser',p.js('navigator.userAgent.match(/Chrome.[0-9]+/)[0]'),'font',p.js("getComputedStyle(document.body).fontFamily"),'size',p.js('innerWidth+"x"+innerHeight'))
     p.js("window.__e=[];addEventListener('error',e=>__e.push(e.message));addEventListener('unhandledrejection',e=>__e.push('P '+e.reason));0")
     p.js("document.querySelector('#secWhen').open=true;document.querySelector('#secWhen').scrollIntoView()"); time.sleep(2); shot('3_open')
+    # a night, started before the buttons below change everything
+    p.js("document.getElementById('addSug').click()"); time.sleep(1)
+    p.js("document.getElementById('start').click()"); time.sleep(60)
+    say('night on',p.js("document.getElementById('running').checkVisibility()"),'phone alarms',p.js("JSON.parse(LucidNative.status()).count")); shot('5_night')
+    # a wake-up alarm of this tab, on a dark phone, its song missing: something must play all the same
+    say('ring set',p.js("LucidNative.setSchedule(JSON.stringify([{id:'ciw',kind:'wbtb',at:Date.now()+45000,fade:0,loop:0}]))"))
+    sh('input keyevent SLEEP'); time.sleep(60); shot('5_wbtb'); w=sh('dumpsys power | grep -m1 mWakefulness=')
+    say('wbtb rings',w,sh("dumpsys audio | grep 'usage=USAGE_ALARM' | grep -c 'state:started'"),sh("dumpsys activity activities | grep -m1 ResumedActivity"))
+    sh('input keyevent WAKEUP; wm dismiss-keyguard'); sh(f"am force-stop {P}"); sh(f'pm clear {P}')
+    for o in ('SYSTEM_ALERT_WINDOW','USE_FULL_SCREEN_INTENT'): sh(f'appops set {P} {o} allow')
+    for g in ('POST_NOTIFICATIONS','READ_CALENDAR','RECORD_AUDIO'): sh(f'pm grant {P} android.permission.{g}')
+    sh(f'monkey -p {P} -c android.intent.category.LAUNCHER 1'); time.sleep(7); tap('Sleep'); time.sleep(25); p=Page()
+    p.js("window.__e=[];addEventListener('error',e=>__e.push(e.message));addEventListener('unhandledrejection',e=>__e.push('P '+e.reason));0")
     # every button, through the real phone functions
     n=p.js("""(async()=>{const skip=/^(bk|start$|verUpdate|verSecurity|enNotes)/,seen=new Set();let n=0;window.confirm=()=>true;window.alert=()=>{};
       HTMLInputElement.prototype.click=(o=>function(){if(this.type!='file')o.call(this)})(HTMLInputElement.prototype.click);
@@ -51,9 +64,11 @@ try:
       return n+' pressed, errors: '+JSON.stringify(__e)})()""")
     say(n); p.js("document.querySelectorAll('details').forEach(d=>d.open=true);document.getElementById('vtOpen').click()"); time.sleep(1); say('vt',p.js("[...document.querySelectorAll('button')].filter(b=>/^vt/.test(b.id)&&b.checkVisibility()).map(b=>b.id+':'+b.textContent)")); p.js("document.getElementById('vtPrev').click()"); time.sleep(6); shot('4_stage'); say('stage',p.js("!document.getElementById('vtStage').classList.contains('hidden')+' '+innerWidth+'x'+innerHeight")); p.js("document.getElementById('vtStage').click();document.getElementById('vtStage').click()"); time.sleep(6); shot('4_after'); say('after stage',p.js('innerWidth+"x"+innerHeight')); say('ringing test off',p.js("window.lucidQuiet&&lucidQuiet()"))
     say('gather for backup',p.js("LucidData.collect().then(()=>'ok',e=>'bad '+e)"))
-    p.js("document.querySelectorAll('details').forEach(d=>d.open=false);document.querySelector('#secWhen').open=true;document.getElementById('addSug').click()"); time.sleep(1)
-    p.js("document.getElementById('start').click()"); time.sleep(50)
-    say('night on',p.js("document.getElementById('running').checkVisibility()"),'phone alarms',p.js("JSON.parse(LucidNative.status()).count")); p.js('scrollTo(0,0)'); time.sleep(1); shot('6_night')
+    # the wheels the buttons opened
+    for _ in range(12):
+        if 'text="Confirm"' not in dump(): break
+        sh('input keyevent BACK'); time.sleep(1)
+    shot('6_after')
 except Exception as e: say('PAGE',repr(e))
 say('alarm at Android:',sh(f"dumpsys alarm | grep -A3 'lucidalarms.AlarmReceiver' | head -8"))
 say(sh(f"dumpsys activity services {P} | grep -E 'ServiceRecord|isForeground' | head"))
