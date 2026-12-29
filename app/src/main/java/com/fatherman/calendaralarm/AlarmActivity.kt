@@ -812,7 +812,7 @@ class AlarmActivity : Activity() {
                 val left = AlarmService.stepTwoAt - System.currentTimeMillis()
                 val coming = AlarmService.stepTwoAt > 0 && left > 0
                 t.visibility = if (coming) android.view.View.VISIBLE else android.view.View.GONE
-                if (coming) t.text = "Step 2 alarm in " + Counting.countdown(left + 999)
+                if (coming) t.text = (if (AlarmService.stopsThen) "Turns off in " else "Step 2 alarm in ") + Counting.countdown(left + 999)
                 if (t.parent != null) t.postDelayed(this, 500L)
             }
         }

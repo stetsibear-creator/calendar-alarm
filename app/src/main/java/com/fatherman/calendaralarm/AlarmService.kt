@@ -47,6 +47,8 @@ class AlarmService : Service() {
 
         /** When step two takes over (System.currentTimeMillis), 0 while none is coming. */
         var stepTwoAt = 0L
+        /** At [stepTwoAt] the alarm turns off instead. */
+        var stopsThen = false
             private set
 
         /** When the current quiet spell ends (elapsedRealtime), or a time already past. */
@@ -325,7 +327,8 @@ class AlarmService : Service() {
             val fresh = first && System.currentTimeMillis() - a.ringingSince < 10_000L
             // Its time runs from when it began to ring, also over a restart of the app.
             val at = if (ring.twoAfter > 0 && ring.stepTwo != null) a.ringingSince + ring.twoAfter * 1000L else 0L
-            val past = at > 0 && at <= System.currentTimeMillis()
+            stopsThen = ring.twoStop
+            val past = at > 0 && at <= System.currentTimeMillis() && !ring.twoStop
             if (past) {
                 ring = ring.stepped().let { it.copy(sound = RandomSound.pick(this, it.sound)) }
             }
@@ -340,7 +343,7 @@ class AlarmService : Service() {
             watchPower(true)
             LightsAhead.rang(this, a, ring)
             stepTwoAt = if (past) 0L else at
-            if (stepTwoAt > 0) stepper.postDelayed({ stepTwo(a) }, stepTwoAt - System.currentTimeMillis())
+            if (stepTwoAt > 0) stepper.postDelayed({ stepTwo(a) }, maxOf(0L, stepTwoAt - System.currentTimeMillis()))
         }
         AlarmEngine.startHeartbeat(this)
         announce()
@@ -386,6 +389,12 @@ class AlarmService : Service() {
         stepTwoAt = 0L
         if (!running || playing != a.id) return
         try {
+            if (ring.twoStop) {
+                AlarmEngine.timeOut(this, a.id)
+                // The usual way from here: the next ringing alarm takes over, or the ringing ends.
+                startService(Intent(this, AlarmService::class.java).setAction(ACTION_SHOW))
+                return
+            }
             val lights = ring.stepTwo?.scene.orEmpty()
             ring = ring.stepped().let { it.copy(sound = RandomSound.pick(this, it.sound)) }
             AlarmLog.add(this, "STEP TWO " + a.title)

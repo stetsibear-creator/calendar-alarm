@@ -75,6 +75,8 @@ data class Ring(
     val twoAfter: Int = 0,
     /** Step two. Only its sound, loudness, fade in, flashlight and lights count. */
     val stepTwo: Ring? = null,
+    /** The alarm turns itself off after [twoAfter] instead of switching to [stepTwo]. */
+    val twoStop: Boolean = false,
     /** Flashlight speed in percent, never past [fastest] for its pattern. */
     val blink: Int = 100
 ) {
@@ -83,7 +85,7 @@ data class Ring(
         val t = stepTwo ?: return this
         return copy(
             sound = t.sound, loudness = t.loudness, fade = t.fade, strobe = t.strobe, flash = t.flash, blink = t.blink,
-            scene = t.scene, lightFade = t.lightFade, lightWhen = "", twoAfter = 0, stepTwo = null
+            scene = t.scene, lightFade = t.lightFade, lightWhen = "", twoAfter = 0, stepTwo = null, twoStop = false
         )
     }
 
@@ -174,6 +176,6 @@ data class Ring(
     fun withOutputOf(o: Ring) = copy(
         sound = o.sound, loudness = o.loudness, fade = o.fade, vibrate = o.vibrate, power = o.power, pace = o.pace,
         strobe = o.strobe, flash = o.flash, blink = o.blink, scene = o.scene, lightFade = o.lightFade, lightWhen = o.lightWhen, lightEnd = o.lightEnd,
-        twoAfter = o.twoAfter, stepTwo = o.stepTwo
+        twoAfter = o.twoAfter, stepTwo = o.stepTwo, twoStop = o.twoStop
     )
 }

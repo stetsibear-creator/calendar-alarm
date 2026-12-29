@@ -282,6 +282,30 @@ object AlarmEngine {
         ringing
     }
 
+    /**
+     * The ringing alarm [id] ran out its own time and turns itself off. Nothing was done by him, so nothing that waits
+     * for a dismiss happens: no music, no lights, no "Are you up?", and "Set alarm reminder" comes back.
+     */
+    fun timeOut(ctx: Context, id: String) = synchronized(lock) {
+        val s = AlarmStore(ctx)
+        val (ringing, rest) = s.load().partition { it.ringing && it.id == id }
+        if (ringing.isEmpty()) return@synchronized
+        val now = System.currentTimeMillis()
+        s.addDone(listOf(id), now)
+        var keep = rest + ringing.filter { AlarmLogic.staysWhenDone(it) }.map { AlarmLogic.spent(it) }
+        for (a in ringing) AlarmLog.add(ctx, "TURNED OFF BY ITSELF: " + a.title, AlarmLog.group(a))
+        val nag = ringing.firstOrNull { it.role == Planner.TOMORROW }
+        val prefs = Prefs(ctx)
+        if (nag != null && prefs.nagMinutes > 0 && !handled(ctx, keep, now)) {
+            val at = now + prefs.nagMinutes * AlarmLogic.MINUTE
+            keep = keep.filter { it.role != Planner.TOMORROW || it.repeatDays > 0 } + nag.copy(
+                id = "nag:$at", fireAt = at, eventStart = at, ringing = false, ringingSince = 0L,
+                snoozeCount = 0, repeatDays = 0, label = "Still not set"
+            )
+        }
+        s.save(keep)
+    }
+
     /** "I'm up": the alarm that asked does not ring again. */
     fun imUp(ctx: Context, all: Boolean = false) {
         synchronized(lock) {

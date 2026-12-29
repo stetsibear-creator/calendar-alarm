@@ -20,7 +20,7 @@ object RingJson {
         .put("lightFade", r.lightFade).put("lightWhen", r.lightWhen).put("lightEnd", r.lightEnd).put("countdown", r.countdown).put("pace", r.pace).put("quiet", r.quiet).put("flash", r.flash).put("blink", r.blink).put("up", r.up)
         .put("notesOn", r.notesOn).put("notes", r.notes).put("notesHush", r.notesHush).put("notesSec", r.notesSec).put("notesSize", r.notesSize)
         .also { if (r.echo != Echo()) it.put("echo", write(r.echo)) }
-        .also { o -> r.stepTwo?.let { o.put("twoAfter", r.twoAfter).put("stepTwo", write(it)) } }
+        .also { o -> r.stepTwo?.let { o.put("twoAfter", r.twoAfter).put("stepTwo", write(it)).put("twoStop", r.twoStop) } }
 
     fun write(e: Echo): JSONObject = JSONObject().put("on", e.on).put("lists", org.json.JSONArray(e.lists)).put("after", e.after).put("pick", e.pick)
 
@@ -52,7 +52,7 @@ object RingJson {
             up = o.optInt("up", -1),
             notesOn = o.optBoolean("notesOn"), notes = o.optString("notes"), notesHush = o.optBoolean("notesHush"),
             notesSec = o.optInt("notesSec"), notesSize = o.optInt("notesSize", d.notesSize),
-            twoAfter = o.optInt("twoAfter"), stepTwo = read(o.optJSONObject("stepTwo"))
+            twoAfter = o.optInt("twoAfter"), stepTwo = read(o.optJSONObject("stepTwo")), twoStop = o.optBoolean("twoStop")
         )
     }
 

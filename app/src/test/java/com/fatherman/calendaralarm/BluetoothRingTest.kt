@@ -318,6 +318,21 @@ class BluetoothRingTest {
         assertTrue(shadowOf(sounding().last()).leftVolume > 0f)
     }
 
+    @Test fun anAlarmSetToTurnOffDoesSoByItself() {
+        val a = alarm(Ring(fade = 0, twoAfter = 30, stepTwo = Ring(), twoStop = true), "rem:off@1")
+        assertTrue("kept when saved", RingJson.parse(RingJson.write(a.ring!!).toString())!!.twoStop)
+        ring(a)
+        pass(25_000)
+        assertEquals(1, sounding().size)
+        pass(6_000)
+        assertTrue(logged("TURNED OFF BY ITSELF"))
+        assertTrue(AlarmEngine.ringing(app).isEmpty())
+        // The service is told to look again, which the test has to pass on.
+        send(AlarmService.ACTION_SHOW, a)
+        pass(1_000)
+        assertEquals(0, sounding().size)
+    }
+
     @Test fun stepTwoGoesOnWhereItMayStillPlay() {
         connect(true)
         for (press in listOf(false, true)) {

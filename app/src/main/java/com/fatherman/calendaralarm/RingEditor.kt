@@ -338,16 +338,20 @@ private var lightsTwo = false
 /** A second set of sound, flashlight and lights, for when nothing is done about the alarm. */
 private fun Ui.stepTwoRow(r: Ring, open: MutableSet<String>, redraw: () -> Unit, set: (Ring) -> Unit) {
     val on = r.twoAfter > 0 && r.stepTwo != null
-    expander("two", "Step two", if (on) "After ${fadeText(r.twoAfter)}" else "Off", open, redraw) {
+    val words = if (!on) "Off" else (if (r.twoStop) "Turns off after " else "After ") + fadeText(r.twoAfter)
+    expander("two", "Step two", words, open, redraw) {
         // It starts as a copy of step one, so only what should differ has to be changed.
         switch("Switch if I don't dismiss or snooze", on) {
             set(r.copy(twoAfter = if (it) 120 else 0, stepTwo = r.stepTwo ?: r.copy(twoAfter = 0, stepTwo = null)))
         }
         val t = r.stepTwo
         if (!on || t == null) return@expander
-        setting("Switches after", fadeText(r.twoAfter)) {
-            askLength("Switches after", r.twoAfter, 60) { set(r.copy(twoAfter = maxOf(it, 5))) }
+        val after = if (r.twoStop) "Turns off after" else "Switches after"
+        setting(after, fadeText(r.twoAfter)) {
+            askLength(after, r.twoAfter, 60) { set(r.copy(twoAfter = maxOf(it, 5))) }
         }
+        switch("Turn the alarm off instead", r.twoStop) { set(r.copy(twoStop = it)) }
+        if (r.twoStop) return@expander
         var two: Ring = t
         fun change(new: Ring) {
             two = new
