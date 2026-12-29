@@ -102,7 +102,7 @@ class SettingsScreen(private val app: MainActivity) {
         }
         one("Ringing alarm screen comes back after", "second", prefs.backSeconds, 3, 60, 10) { prefs.backSeconds = it }
         one("Time to answer \"Are you up?\"", "minute", prefs.answerMinutes, 1, 30, 3) { prefs.answerMinutes = it }
-        one("If the phone was off, alarms still ring up to", "hour", prefs.lateHours, 1, 12, 2) { prefs.lateHours = it }
+        one("If the phone was off, alarms ring late by up to", "hour", prefs.lateHours, 1, 12, 2) { prefs.lateHours = it }
         one("Calendar looks ahead", "day", prefs.lookaheadDays, 2, 90, 30) {
             prefs.lookaheadDays = it
             app.refreshAsync()
