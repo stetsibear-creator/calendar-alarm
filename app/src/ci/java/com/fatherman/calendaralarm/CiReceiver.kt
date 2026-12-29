@@ -101,6 +101,8 @@ class CiReceiver : BroadcastReceiver() {
                 val prefs = Prefs(context)
                 prefs.skipMorning = ""
                 prefs.nagMinutes = 1
+                // Switched off, the reminder would not come back.
+                prefs.tomorrowAt = 12 * 60
                 AlarmEngine.remove(context, AlarmEngine.all(context).map { it.id }.toSet())
                 val at = System.currentTimeMillis() + intent.getIntExtra("s", 10) * 1000L
                 AlarmEngine.put(

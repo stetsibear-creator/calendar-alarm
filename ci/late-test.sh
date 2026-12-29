@@ -103,7 +103,7 @@ check "it can be put off" 'tap "Ask me again in 1 min" && waitlog "DISMISSED: Se
 adb shell input keyevent HOME
 check "and asks again by itself" 'for i in $(seq 90); do [ $(alog | grep -c "RANG: Set tomorrow") -ge 2 ] && break; sleep 1; done; [ $(alog | grep -c "RANG: Set tomorrow") -ge 2 ] && waitsound 10'
 adb shell input keyevent WAKEUP; sleep 3
-check "No wake-up alarm ends the asking" 'tap "No wake-up alarm.*stop reminding me." && waitlog "No alarm tomorrow" 8 && silent && sleep 2 && ! have | grep -q "nag:"'
+check "No wake-up alarm ends the asking" 'tap "No wake-up alarm.*" && waitlog "No alarm tomorrow" 8 && sleep 2 && tap "No reality checks.*" && waitlog "No reality checks tomorrow" 8 && silent && sleep 2 && ! have | grep -q "nag:"'
 adb shell input keyevent HOME; sleep 1
 adb logcat -d | grep -A30 "FATAL EXCEPTION" > $OUT/fatal.txt
 echo "crashes: $(grep -c 'FATAL EXCEPTION' $OUT/fatal.txt), of them on purpose: $(grep -c 'CI crash' $OUT/fatal.txt)" | tee -a $R; grep -E "Exception|at com.fatherman" $OUT/fatal.txt | head -20

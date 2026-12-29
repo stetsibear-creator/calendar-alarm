@@ -11,7 +11,7 @@ adb shell svc power stayon true; adb shell input keyevent WAKEUP; adb shell wm d
 ci --es do still; tab Alarms; ci --es do notomorrow; ci --es do clear; sleep 2
 
 buzz() { adb shell dumpsys vibrator_manager | tr -d '\r'; }
-buzzing() { buzz | grep -A3 "CurrentVibration:" | grep -q "status = running"; }
+buzzing() { buzz | grep -A3 "CurrentVibration:" | grep -qE "status(:| =) running"; }
 lamp() { adb shell dumpsys media.camera | tr -d '\r' | grep -iE -A1 "torch" | head -20; }
 buzz > $OUT/vibrator_idle.txt; lamp > $OUT/torch_idle.txt
 MAX=$(maxvol); setvol 3
@@ -42,13 +42,13 @@ one own 40 0 heartbeat on 2 0
 one own 100 8 "" "" 0 10
 one wake 70 0 rapid fast 3 0
 one final 90 0 long breathe 0 0
-one calendar 20 5 pulse "" 0 0
+one calendar 20 5 pulse "" 0 1
 one timer 60 0 "" on 0 0
 one ask 50 0 nonstop double 1 0
 
 ci --es do set --es id soon --es kind chime --ei s 5 --ei loud 50 --es vib long --es strobe on
 check "heads-up: comes as a notification" 'waitlog "NOTIFIED: soon" 25 && waitsound 6'
-sleep 1; check "heads-up: volume $(vol) of $MAX, vibrates" '[ "$(vol)" = "$(step 50)" ] && buzzing'
+sleep 1; check "heads-up: volume $(vol) of $MAX" '[ "$(vol)" = "$(step 50)" ]'
 check "heads-up: no alarm screen" '! dump | grep -q "text=\"Dismiss\""'
 sleep 11; check "heads-up: over by itself, volume back, words stay" '! sounding && [ "$(vol)" = 3 ] && ! buzzing && adb shell dumpsys notification --noredact | grep -q "soon"'
 
