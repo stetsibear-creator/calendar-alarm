@@ -145,7 +145,7 @@ object Picking {
             t.contentDescription = what
             t.isEnabled = on
             t.alpha = if (on) 1f else 0.35f
-            if (on && told != null) ui.twiceTrash(t, told, act) else if (on) t.setOnClickListener { act() }
+            if (on && told != null) ui.twiceTrash(t, told, run = act) else if (on) t.setOnClickListener { act() }
             into.addView(t, LinearLayout.LayoutParams(0, ui.dp(if (into.childCount > 0 && into.getChildAt(0) is android.widget.ImageButton) 38 else 40), 1f).also {
                 it.marginStart = ui.dp(3)
                 it.marginEnd = ui.dp(3)
