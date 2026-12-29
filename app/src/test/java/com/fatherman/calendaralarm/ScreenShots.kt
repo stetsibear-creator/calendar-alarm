@@ -413,6 +413,9 @@ class ScreenShots {
         }
         ShadowLooper.idleMainLooper(1, java.util.concurrent.TimeUnit.SECONDS)
         dialog("s2_edit", 4200)
+        find(org.robolectric.shadows.ShadowDialog.getLatestDialog().window!!.decorView) { it is android.widget.CompoundButton && it.text.toString() == "Turn the alarm off instead" }!!.performClick()
+        ShadowLooper.idleMainLooper(1, java.util.concurrent.TimeUnit.SECONDS)
+        dialog("s2_off", 4200)
         app.show(MainActivity.SETTINGS)
         app.open.remove(SettingsScreen.SETUP)
         app.open.add(SettingsScreen.LOADOUT)
