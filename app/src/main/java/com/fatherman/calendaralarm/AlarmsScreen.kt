@@ -64,7 +64,9 @@ class AlarmsScreen(private val app: MainActivity) {
                 x += v.left
                 v = v.parent as? View ?: return@addOnLayoutChangeListener
             }
-            val to = ui.box.paddingLeft + ui.dp(60) + half - x
+            // One beside a switch goes only as far as its words are whole.
+            val free = if (title.layoutParams.width == LinearLayout.LayoutParams.WRAP_CONTENT) Float.MAX_VALUE else maxOf(0f, (title.width - wide(title)) / 2)
+            val to = (ui.box.paddingLeft + ui.dp(60) + half - x).coerceIn(-free, free)
             title.translationX = to
             for (a in along) a.translationX = to
         }
@@ -458,9 +460,9 @@ class AlarmsScreen(private val app: MainActivity) {
         val title = label2(name, 24f, light = true)
         title.maxLines = 1
         // Both names in one size, the one that the longer of them fits in.
-        val room = act.resources.displayMetrics.widthPixels - 2 * ui.box.paddingLeft - dp(114)
+        val room = act.resources.displayMetrics.widthPixels - dp(154)
         val need = listOf(prefs.tonightName, CHECK_GENERATOR).maxOf { title.paint.measureText(it) }
-        if (need > room) title.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, title.textSize * maxOf(0.6f, room / need))
+        if (need > room) title.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, title.textSize * room / need * 0.98f)
         title.ellipsize = android.text.TextUtils.TruncateAt.END
         title.gravity = android.view.Gravity.CENTER
         col.addView(title)

@@ -118,6 +118,11 @@ class ScreenShots {
         }
         val group = find(app.window.decorView) { Regex("[A-Z][a-z]{2} [A-Z][a-z]{2} \\d+").matches(it.text.toString()) }.let { it as android.widget.TextView }.text.toString()
         org.junit.Assert.assertEquals(middle("Set alarm reminder"), middle("Alarm sequence generator"), 1.5f)
+        for (name in listOf("Alarm sequence generator", "Reality check generator")) {
+            val t = find(app.window.decorView) { it.text.toString() == name } as android.widget.TextView
+            org.junit.Assert.assertEquals("All of it shows: $name", 0, t.layout.getEllipsisCount(0))
+            org.junit.Assert.assertTrue(kotlin.math.abs(t.translationX) <= (t.width - t.paint.measureText(name)) / 2 + 1)
+        }
         org.junit.Assert.assertEquals(middle("Set alarm reminder"), middle("Reality check generator"), 1.5f)
         org.junit.Assert.assertEquals(middle("Set alarm reminder"), middle(group), 1.5f)
     }
@@ -262,6 +267,8 @@ class ScreenShots {
         fun card() = described(app.window.decorView, "Reality check generator, ") != null && described(app.window.decorView, "Alarm sequence generator, ") != null
         app.show(MainActivity.TONIGHT)
         org.junit.Assert.assertFalse(card())
+        save(app.window.decorView, "rb_page", 1664)
+        org.junit.Assert.assertEquals("The whole name is on two lines", 2, (find(app.window.decorView) { it.text.toString() == "Alarm sequence generator" } as android.widget.TextView).layout.lineCount)
         app.prefs.askCard = coming
         for ((i, tab) in listOf(MainActivity.TONIGHT, MainActivity.LUCID).withIndex()) {
             app.show(tab)

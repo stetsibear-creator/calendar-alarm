@@ -890,8 +890,12 @@ class MainActivity : Activity() {
             val room = resources.displayMetrics.widthPixels - 2 * ui.box.paddingLeft - ui.dp(if (problems.isEmpty()) 168 else 220)
             title.maxWidth = room
             title.maxLines = 2
-            val need = title.paint.measureText(title.text.toString()) + ui.dp(30)
-            if (need > room) title.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, title.textSize * maxOf(0.62f, minOf(1f, 1.6f * room / need)))
+            val words = title.text.toString().split(' ')
+            fun wide(part: List<String>) = title.paint.measureText(part.joinToString(" "))
+            val inside = room - ui.dp(32).toFloat()
+            // Cut where the two lines are most alike.
+            val need = (1 until words.size).minOfOrNull { maxOf(wide(words.take(it)), wide(words.drop(it))) } ?: wide(words)
+            if (wide(words) > inside && need > inside) title.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, title.textSize * inside / need * 0.98f)
         }
         r.addView(title, LinearLayout.LayoutParams(-2, -2))
         val version = ui.label2(Update.text(this), 12f, Theme.dim)

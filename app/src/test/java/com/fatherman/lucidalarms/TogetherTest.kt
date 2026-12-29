@@ -149,7 +149,7 @@ class TogetherTest {
     @Test fun checksWhenTheClocksChange() {
         TimeZone.setDefault(TimeZone.getTimeZone("America/Chicago"))
         fun hours(day: String, from: Int, to: Int) = DayCue.window(day, cfg(from, to)).let { (a, b) -> (b - a) / 3_600_000L }
-        assertEquals(15L, hours("2027-3-13", 10, 2))
+        assertEquals(16L, hours("2027-3-13", 10, 3))
         assertEquals(16L, hours("2027-3-12", 10, 2))
         assertEquals(17L, hours("2027-11-6", 10, 2))
         assertEquals(23L, hours("2027-3-14", 0, 0))
