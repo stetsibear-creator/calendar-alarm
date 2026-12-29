@@ -82,6 +82,8 @@ class AlarmService : Service() {
     }
 
     private var sound: AlarmSound? = null
+    /** The same alarm on a connected Bluetooth device. The phone's own sound never waits for it. */
+    private var blue: BluetoothRing? = null
     private var wakeLock: PowerManager.WakeLock? = null
     private val handler = android.os.Handler(android.os.Looper.getMainLooper())
     /** The alarm whose settings are playing, and those settings. */
@@ -217,6 +219,7 @@ class AlarmService : Service() {
         quietUntil = 0L
         noteUntil = 0L
         sound?.quiet(0)
+        beside { blue?.quiet(0) }
         handler.removeCallbacks(buzzAgain)
         buzzAgain.run()
     }
@@ -229,6 +232,7 @@ class AlarmService : Service() {
         if (again == 0 && now < quietUntil) return
         val seconds = if (again > 0) again else Prefs(this).quietSeconds
         s.quiet(seconds)
+        beside { blue?.quiet(seconds) }
         if (now >= quietUntil) {
             Buzz.stop(this)
             Strobe.stop(this)
@@ -326,8 +330,12 @@ class AlarmService : Service() {
             }
             if (!fresh) ring = ring.copy(fade = 0)
             fadeFrom = android.os.SystemClock.elapsedRealtime()
-            sound = AlarmSound(this, ring).also { it.start() }
+            sound = AlarmSound(this, ring).also {
+                it.pauses(!BluetoothRing.connected(this))
+                it.start()
+            }
             buzzAgain.run()
+            beside { onBluetooth(a) }
             watchPower(true)
             LightsAhead.rang(this, a, ring)
             stepTwoAt = if (past) 0L else at
@@ -337,6 +345,28 @@ class AlarmService : Service() {
         announce()
         val app = applicationContext
         Thread { AlarmEngine.syncSafely(app) }.start()
+    }
+
+    /** For what goes on beside the ringing: it may fail, the alarm not. */
+    private fun beside(what: () -> Unit) {
+        try {
+            what()
+        } catch (t: Throwable) {
+            AlarmLog.add(this, "Bluetooth sound failed, the phone rings on: " + t.javaClass.simpleName)
+        }
+    }
+
+    /** [a] on a Bluetooth device too, now or once one is connected, unless he stopped this very ringing there before. */
+    private fun onBluetooth(a: Alarm) {
+        val s = sound ?: return
+        val id = a.id + "|" + a.ringingSince
+        if (MediaBack.stopped(this, id)) return
+        blue = BluetoothRing(
+            this, s.key, ring.loudness, ring.fade,
+            // Always the sound that plays now: step two brings a new one.
+            here = { sound?.pauses(!it) },
+            ended = { byPress -> if (byPress) MediaBack.stop(this, id) }
+        ).also { it.start() }
     }
 
     /** The soft dream alarm of the Lucid tab wants him to sleep on: it ends where a real alarm begins. */
@@ -358,8 +388,13 @@ class AlarmService : Service() {
             val lights = ring.stepTwo?.scene.orEmpty()
             ring = ring.stepped().let { it.copy(sound = RandomSound.pick(this, it.sound)) }
             AlarmLog.add(this, "STEP TWO " + a.title)
+            val pauses = sound?.pauses != false
             sound?.stop()
-            sound = AlarmSound(this, ring).also { it.start() }
+            sound = AlarmSound(this, ring).also {
+                it.pauses(pauses)
+                it.start()
+            }
+            beside { sound?.let { blue?.change(it.key, ring.loudness, ring.fade) } }
             fadeFrom = android.os.SystemClock.elapsedRealtime()
             Strobe.stop(this)
             // A quiet spell goes on; what follows it is step two.
@@ -406,6 +441,8 @@ class AlarmService : Service() {
         noteUntil = 0L
         sound?.stop()
         sound = null
+        beside { blue?.stop() }
+        blue = null
         Buzz.stop(this)
         Strobe.stop(this)
     }

@@ -23,5 +23,10 @@ class App : Application() {
             com.fatherman.lucidalarms.AlarmVolume.afterCutOff(this)
         } catch (_: Throwable) {
         }
+        // An alarm on a Bluetooth device that was cut off could not put the media volume back.
+        try {
+            if (MediaBack.waiting(this)) MediaBack.soon(this)
+        } catch (_: Throwable) {
+        }
     }
 }

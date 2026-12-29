@@ -23,7 +23,7 @@ class AlarmSound(
 ) {
     private val usage = if (bluetooth) AudioAttributes.USAGE_MEDIA else AudioAttributes.USAGE_ALARM
     /** A notification's sound is heard once, from its own list. */
-    private val key = if (chime) Sounds.notice(ctx, RandomSound.pick(ctx, ring.sound)) else Sounds.played(ctx, Prefs(ctx), RandomSound.pick(ctx, ring.sound))
+    val key = if (chime) Sounds.notice(ctx, RandomSound.pick(ctx, ring.sound)) else Sounds.played(ctx, Prefs(ctx), RandomSound.pick(ctx, ring.sound))
     private val store = AlarmStore(ctx)
     private val audio = ctx.getSystemService(AudioManager::class.java)
     private val handler = Handler(Looper.getMainLooper())
@@ -41,6 +41,9 @@ class AlarmSound(
     private var stalls = 0
     private var focus: AudioFocusRequest? = null
     private var quietUntil = 0L
+    /** Off while a Bluetooth device plays other apps' media: [BluetoothRing] then turns that down instead. */
+    var pauses = true
+        private set
 
     private val unquiet = Runnable {
         quietUntil = 0L
@@ -59,17 +62,7 @@ class AlarmSound(
         handler.postDelayed(unquiet, seconds * 1000L)
     }
 
-    private val sources: List<(MediaPlayer) -> Unit> = buildList {
-        val mine = Sounds.fileFor(ctx, key)
-        if (mine != null) add { it.setDataSource(mine.absolutePath) }
-        val first = Sounds.builtinFor(key)
-        for (b in listOf(first) + (if (chime) Sounds.notices else Sounds.builtins).filter { it.key != first.key }) {
-            add { mp ->
-                ctx.resources.openRawResourceFd(b.resId).use { mp.setDataSource(it.fileDescriptor, it.startOffset, it.length) }
-            }
-        }
-        add { it.setDataSource(ctx, RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)) }
-    }
+    private val sources = playable(ctx, key, chime)
 
     private val tick = object : Runnable {
         override fun run() {
@@ -123,13 +116,20 @@ class AlarmSound(
         handler.postDelayed(watchdog, 2_000L)
     }
 
+    /** Pauses other apps' media while this plays, or lets it go on. */
+    fun pauses(on: Boolean) {
+        pauses = on
+        if (!active) return
+        if (on) pauseOthers() else letOthers()
+    }
+
     fun start() {
         if (active) return
         active = true
         on.add(this)
         AlarmLog.add(ctx, "SOUND on" + if (chime) " (notification)" else "")
         startedAt = SystemClock.elapsedRealtime()
-        pauseOthers()
+        if (pauses) pauseOthers()
         keepVolumeUp()
         play()
         handler.post(tick)
@@ -142,6 +142,10 @@ class AlarmSound(
         handler.removeCallbacksAndMessages(null)
         release()
         restoreVolume()
+        letOthers()
+    }
+
+    private fun letOthers() {
         val f = focus
         focus = null
         if (f != null) audio.abandonAudioFocusRequest(f)
@@ -149,6 +153,7 @@ class AlarmSound(
 
     /** Pauses a video or music still playing in bed. The alarm rings whether or not Android agrees. */
     private fun pauseOthers() {
+        if (focus != null) return
         try {
             val f = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
                 .setAudioAttributes(AudioAttributes.Builder().setUsage(usage).build())
@@ -279,11 +284,25 @@ class AlarmSound(
             }
         }
 
+        /** What can play for [key], best first: the sound itself, then every other one, then the phone's own. */
+        internal fun playable(ctx: Context, key: String, chime: Boolean): List<(MediaPlayer) -> Unit> = buildList {
+            val mine = Sounds.fileFor(ctx, key)
+            if (mine != null) add { it.setDataSource(mine.absolutePath) }
+            val first = Sounds.builtinFor(key)
+            for (b in listOf(first) + (if (chime) Sounds.notices else Sounds.builtins).filter { it.key != first.key }) {
+                add { mp ->
+                    ctx.resources.openRawResourceFd(b.resId).use { mp.setDataSource(it.fileDescriptor, it.startOffset, it.length) }
+                }
+            }
+            add { it.setDataSource(ctx, RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)) }
+        }
+
+        /** The kinds by number: some are newer than the oldest Android this runs on. A2DP, hearing aid, LE headset, LE speaker. */
+        internal val blueKinds = setOf(AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, 23, 26, 27)
+
         /** The Bluetooth speaker or headphones connected now, or null. */
         fun bluetoothOutput(audio: AudioManager): AudioDeviceInfo? {
-            // The kinds by number: some are newer than the oldest Android this runs on. A2DP, hearing aid, LE headset, LE speaker.
-            val kinds = setOf(AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, 23, 26, 27)
-            return audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS).firstOrNull { it.type in kinds }
+            return audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS).firstOrNull { it.type in blueKinds }
         }
     }
 }
