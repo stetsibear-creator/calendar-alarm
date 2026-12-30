@@ -260,6 +260,14 @@ object Planner {
         }
     }
 
+    /** "WAKE UP NOW was 2 min ago" once the alarm a night is about is over, else "". */
+    fun lateWords(plan: List<Planned>, now: Long): String {
+        val main = plan.firstOrNull { it.step.role == WAKE_FINAL && !it.quiet } ?: plan.lastOrNull { !it.quiet } ?: return ""
+        if (main.at > now) return ""
+        val minutes = ((now - main.at) / AlarmLogic.MINUTE).toInt()
+        return main.title + " was " + if (minutes < 1) "just now" else hoursText(minutes) + " ago"
+    }
+
     /** The time whose day names the night. */
     fun dayOf(plan: List<Planned>): Long = (plan.firstOrNull { it.step.role == WAKE_FINAL } ?: plan.last()).at
 }
