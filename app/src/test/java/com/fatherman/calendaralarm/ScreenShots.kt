@@ -60,6 +60,9 @@ class ScreenShots {
         shot(MainActivity.ALARMS, "r_banner")
         app.prefs.hiddenProblems = app.problems.map { it.name }.toSet()
         shot(MainActivity.TONIGHT, "r_tonight", 2400)
+        // Another picture may have left a time picked.
+        Draft.stopNow()
+        Draft.clear()
         // Set for so soon that its first alarms are already over.
         val soon = java.util.Calendar.getInstance().also { it.add(java.util.Calendar.HOUR_OF_DAY, 2) }
         Loadouts.save(app, Loadouts.current(app).copy(readyAt = soon.get(java.util.Calendar.HOUR_OF_DAY) * 60 + soon.get(java.util.Calendar.MINUTE)))
