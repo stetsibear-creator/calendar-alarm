@@ -50,6 +50,8 @@ try:
     say('ring set',p.js("LucidNative.setSchedule(JSON.stringify([{id:'ciw',kind:'wbtb',at:Date.now()+45000,fade:0,loop:0}]))"))
     sh('input keyevent SLEEP'); time.sleep(60); shot('5_wbtb'); w=sh('dumpsys power | grep -m1 mWakefulness=')
     say('wbtb rings',w,sh("dumpsys audio | grep 'usage=USAGE_ALARM' | grep -c 'state:started'"),sh("dumpsys activity activities | grep -m1 ResumedActivity"))
+    say(sh(f"run-as {P} cat /data/user_de/0/{P}/files/alarm_log.txt | tail -8")); say(sh('logcat -d | grep -iE "fullscreen|FSI|RingActivity|ActivityTaskManager: START|Background activity" | tail -25'))
+    if __import__('os').path.exists('ci/short'): raise SystemExit
     sh('input keyevent WAKEUP; wm dismiss-keyguard'); sh(f"am force-stop {P}"); sh(f'pm clear {P}')
     for o in ('SYSTEM_ALERT_WINDOW','USE_FULL_SCREEN_INTENT'): sh(f'appops set {P} {o} allow')
     for g in ('POST_NOTIFICATIONS','READ_CALENDAR','RECORD_AUDIO'): sh(f'pm grant {P} android.permission.{g}')

@@ -182,7 +182,25 @@ class AlarmService : Service() {
         if (!wbtb) h.postDelayed({ stopAll("done") }, 10 * 60 * 1000L)
         else {
             askedFrom = android.os.SystemClock.elapsedRealtime()
+            lightTries = 0
             h.post(unanswered)
+            h.postDelayed(light, 2_000L)
+        }
+    }
+
+    // the notice should have opened the alarm screen by now; on a phone that is still dark it is opened directly
+    private var lightTries = 0
+    private val light = object : Runnable {
+        override fun run() {
+            val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+            if (!ringing || pm.isInteractive || lightTries++ >= 5) return
+            if ((getSystemService(Context.AUDIO_SERVICE) as AudioManager).mode != AudioManager.MODE_IN_CALL) try {
+                com.fatherman.calendaralarm.AlarmLog.add(this@AlarmService, "Sleep tab alarm: screen still dark, lighting it")
+                startActivity(Intent(this@AlarmService, RingActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_USER_ACTION))
+                @Suppress("DEPRECATION")
+                pm.newWakeLock(PowerManager.SCREEN_BRIGHT_WAKE_LOCK or PowerManager.ACQUIRE_CAUSES_WAKEUP or PowerManager.ON_AFTER_RELEASE, "lucid:light").acquire(3_000L)
+            } catch (e: Exception) { }
+            h.postDelayed(this, 5_000L)
         }
     }
 
