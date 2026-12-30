@@ -43,6 +43,44 @@ class ScreenShots {
         save(org.robolectric.shadows.ShadowDialog.getLatestDialog().window!!.decorView, "quick_wheel", 900)
     }
 
+    /** The screens changed after the review of December 29. */
+    @Test
+    @Config(sdk = [34], qualifiers = "w411dp-h891dp-xhdpi")
+    fun reviewDec29() {
+        val app = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        app.prefs.customLook = false
+        Theme.load(app)
+        app.problems = listOf(Health.Item.BATTERY, Health.Item.SYNC, Health.Item.OVERLAY, Health.Item.DND)
+        fun shot(tab: String, name: String, high: Int = 1782) {
+            app.show(tab)
+            app.render()
+            ShadowLooper.idleMainLooper()
+            save(app.window.decorView, name, high)
+        }
+        shot(MainActivity.ALARMS, "r_banner")
+        app.prefs.hiddenProblems = app.problems.map { it.name }.toSet()
+        shot(MainActivity.TONIGHT, "r_tonight", 2400)
+        shot(MainActivity.TIMER, "r_timer")
+        app.open.clear()
+        app.open.add(SettingsScreen.ADVANCED)
+        shot(MainActivity.SETTINGS, "r_settings", 2600)
+        val at = System.currentTimeMillis() + 5_400_000L
+        fun c(before: Int, on: Boolean, quiet: Boolean) = (at - before * 60_000L).let { Alarm("7_${at}_$it", Alarm.SOURCE_CALENDAR, "Dentist", "$before min before", it, at, enabled = on, quiet = quiet) }
+        AlarmStore(app).save(listOf(c(30, false, false), c(10, true, true), c(0, true, false)))
+        app.open.add("cal:7_$at")
+        shot(MainActivity.CALENDAR, "r_calendar")
+        Ui(app, android.widget.LinearLayout(app)).sheet("Alarm") { _, redraw -> ringRows(Ring(sound = Sounds.OFF, vibrate = ""), hashSetOf("sound"), redraw) {} }
+        dialog("r_silent", 2600)
+        CalendarScreen(app).edit(Ui(app, android.widget.LinearLayout(app)), "This reminder", c(0, true, false), true)
+        dialog("r_calendar_edit", 1700)
+        val now = System.currentTimeMillis()
+        fun ring(n: Int, puzzle: String) = Alarm("rem:$n@1", Alarm.SOURCE_REMINDER, if (n == 1) "Wake up" else "Stonks", "Reminder", now, now, ringing = true, ringingSince = now + n, puzzle = puzzle)
+        AlarmStore(app).save(listOf(ring(1, "math"), ring(2, "math+tiles")))
+        val a = Robolectric.buildActivity(AlarmActivity::class.java).setup().get()
+        ShadowLooper.idleMainLooper()
+        save(a.window.decorView, "r_two", 1782)
+    }
+
     /** Step two: its rows in an alarm, its count on the ringing screen, and the end time on the timer. */
     /** A notification of a loadout has its own sounds; a folder has a time left on every line. */
     @Test
