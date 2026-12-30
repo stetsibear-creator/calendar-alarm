@@ -1,0 +1,36 @@
+PASS  power button does not stop a ringing alarm
+PASS  opening the app while an alarm rings shows the alarm screen
+PASS  put to sleep: the first goes on ringing
+PASS  the second one lights the dark screen again
+  mWakefulness=Awake
+PASS  it is quiet while typing
+PASS  typing the sentence turns it off
+PASS  memory puzzle shows on the alarm screen
+PASS  tiles puzzle shows on the alarm screen
+PASS  it is off first
+PASS  Are you up? is asked after a minute
+PASS  the question fills the screen, also over the app itself
+PASS  without an answer it rings again
+PASS  and asks again
+PASS  I'm up ends it
+PASS  daily reminder has tomorrow's alarm waiting
+zone was 'Etc/UTC', hours before 23, after 25
+PASS  reminder keeps its clock time in a new time zone
+PASS  and moves back with the phone
+PASS  planner set the morning
+PASS  first wake-up alarm rings
+PASS  second wake-up alarm rings
+PASS  last wake-up alarm rings
+PASS  last wake-up alarm fills the dark screen
+PASS  no snooze on the last wake-up alarm
+PASS  solving turns the last alarm off
+PASS  snoozed early alarm is dropped after the last one
+PASS  heads-up before leaving is a notification
+PASS  leave alarm is waiting
+PASS  tomorrow question rings
+PASS  it can be put off
+PASS  and asks again by itself
+PASS  No wake-up alarm ends the asking
+crashes: 0, of them on purpose: 0
+PASS  the app did not crash
+FAILED CHECKS IN LATE TEST: 0

@@ -1,0 +1,103 @@
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/8.9/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+> Task :app:preBuild UP-TO-DATE
+> Task :app:preDebugBuild UP-TO-DATE
+> Task :app:mergeDebugNativeDebugMetadata NO-SOURCE
+> Task :app:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :app:generateDebugResValues
+> Task :app:checkDebugAarMetadata
+> Task :app:mapDebugSourceSetPaths
+> Task :app:generateDebugResources
+> Task :app:packageDebugResources
+> Task :app:mergeDebugResources
+> Task :app:createDebugCompatibleScreenManifests
+> Task :app:extractDeepLinksDebug
+> Task :app:parseDebugLocalResources
+> Task :app:processDebugMainManifest
+> Task :app:processDebugManifest
+> Task :app:javaPreCompileDebug
+> Task :app:mergeDebugShaders
+> Task :app:compileDebugShaders NO-SOURCE
+> Task :app:generateDebugAssets UP-TO-DATE
+> Task :app:mergeDebugAssets
+> Task :app:desugarDebugFileDependencies
+> Task :app:processDebugManifestForPackage
+> Task :app:mergeDebugJniLibFolders
+> Task :app:mergeDebugNativeLibs NO-SOURCE
+> Task :app:stripDebugDebugSymbols NO-SOURCE
+> Task :app:validateSigningDebug
+> Task :app:compressDebugAssets
+> Task :app:checkDebugDuplicateClasses
+> Task :app:writeDebugAppMetadata
+> Task :app:mergeLibDexDebug
+> Task :app:writeDebugSigningConfigVersions
+> Task :app:preCiBuild UP-TO-DATE
+> Task :app:mergeCiNativeDebugMetadata NO-SOURCE
+> Task :app:checkCiAarMetadata
+> Task :app:generateCiResValues
+> Task :app:mapCiSourceSetPaths
+> Task :app:generateCiResources
+> Task :app:packageCiResources
+> Task :app:processDebugResources
+> Task :app:parseCiLocalResources
+> Task :app:mergeCiResources
+> Task :app:createCiCompatibleScreenManifests
+> Task :app:extractDeepLinksCi
+> Task :app:processCiMainManifest
+> Task :app:processCiManifest
+> Task :app:processCiManifestForPackage
+> Task :app:javaPreCompileCi
+> Task :app:mergeCiShaders
+> Task :app:compileCiShaders NO-SOURCE
+> Task :app:generateCiAssets UP-TO-DATE
+> Task :app:mergeCiAssets
+> Task :app:mergeExtDexDebug
+> Task :app:processCiResources
+> Task :app:desugarCiFileDependencies
+> Task :app:checkCiDuplicateClasses
+> Task :app:compressCiAssets
+> Task :app:mergeLibDexCi
+> Task :app:mergeExtDexCi
+> Task :app:mergeCiJniLibFolders
+> Task :app:mergeCiNativeLibs NO-SOURCE
+> Task :app:stripCiDebugSymbols NO-SOURCE
+> Task :app:validateSigningCi
+> Task :app:writeCiAppMetadata
+> Task :app:writeCiSigningConfigVersions
+> Task :app:compileDebugKotlin
+> Task :app:compileCiKotlin
+w: file:///home/runner/work/calendar-alarm/calendar-alarm/app/src/main/java/com/fatherman/calendaralarm/AlarmActivity.kt:221:20 'fun setDecorFitsSystemWindows(p0: Boolean): Unit' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/calendar-alarm/calendar-alarm/app/src/main/java/com/fatherman/calendaralarm/RingEditor.kt:348:20 Condition is always 'false'.
+w: file:///home/runner/work/calendar-alarm/calendar-alarm/app/src/main/java/com/fatherman/calendaralarm/SavedColors.kt:41:59 Unchecked cast of 'kotlin.Any!' to 'kotlin.Function0<kotlin.Unit>'.
+w: file:///home/runner/work/calendar-alarm/calendar-alarm/app/src/main/java/com/fatherman/lucidalarms/DayCue.kt:435:15 'fun stopForeground(p0: Boolean): Unit' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/calendar-alarm/calendar-alarm/app/src/main/java/com/fatherman/lucidalarms/NightService.kt:61:61 Java type mismatch: inferred type is 'kotlin.String?', but 'kotlin.String' was expected.
+
+> Task :app:compileDebugKotlin
+w: file:///home/runner/work/calendar-alarm/calendar-alarm/app/src/main/java/com/fatherman/calendaralarm/AlarmActivity.kt:221:20 'fun setDecorFitsSystemWindows(p0: Boolean): Unit' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/calendar-alarm/calendar-alarm/app/src/main/java/com/fatherman/calendaralarm/RingEditor.kt:348:20 Condition is always 'false'.
+w: file:///home/runner/work/calendar-alarm/calendar-alarm/app/src/main/java/com/fatherman/calendaralarm/SavedColors.kt:41:59 Unchecked cast of 'kotlin.Any!' to 'kotlin.Function0<kotlin.Unit>'.
+w: file:///home/runner/work/calendar-alarm/calendar-alarm/app/src/main/java/com/fatherman/lucidalarms/DayCue.kt:435:15 'fun stopForeground(p0: Boolean): Unit' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/calendar-alarm/calendar-alarm/app/src/main/java/com/fatherman/lucidalarms/NightService.kt:61:61 Java type mismatch: inferred type is 'kotlin.String?', but 'kotlin.String' was expected.
+
+> Task :app:compileCiJavaWithJavac NO-SOURCE
+> Task :app:dexBuilderCi
+> Task :app:compileDebugJavaWithJavac NO-SOURCE
+> Task :app:dexBuilderDebug
+> Task :app:mergeDebugGlobalSynthetics
+> Task :app:processDebugJavaRes
+> Task :app:mergeCiGlobalSynthetics
+> Task :app:processCiJavaRes
+> Task :app:mergeDebugJavaResource
+> Task :app:mergeCiJavaResource
+> Task :app:mergeProjectDexDebug
+> Task :app:mergeProjectDexCi
+> Task :app:packageCi
+> Task :app:packageDebug
+> Task :app:createDebugApkListingFileRedirect
+> Task :app:assembleDebug
+> Task :app:createCiApkListingFileRedirect
+> Task :app:assembleCi
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_2-1798588171596.json
+
+BUILD SUCCESSFUL in 1m 34s
+66 actionable tasks: 66 executed
