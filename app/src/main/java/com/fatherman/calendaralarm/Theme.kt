@@ -159,6 +159,7 @@ object Theme {
         cellBorder = prefs.cellBorder.coerceIn(1, 10) / 4f
         cellSize = prefs.cellSize
         gradientSize = prefs.gradientSize
+        gradientSwirl = prefs.gradientSwirl
         ownFill = prefs.ownFill
         depth = prefs.depth
         folderSolid = prefs.folderSolid.coerceIn(0, 100)
@@ -203,6 +204,7 @@ object Theme {
     private var cellBorder = 1f
     private var cellSize = 100
     private var gradientSize = 100
+    private var gradientSwirl = 6
     var folderSolid = 80
         private set
 
@@ -210,8 +212,8 @@ object Theme {
     fun glass(color: Int, solid: Int = folderSolid) = (color and 0x00FFFFFF) or ((solid * 255 / 100) shl 24)
 
     /** [size] is that of its shapes and [spread] that of its gradient, in percent. */
-    fun background(density: Float, size: Int = cellSize, spread: Int = gradientSize) =
-        Honeycomb(gradient, speed, hexSpeed, cell, shape, soft, ownFill, depth, cellBorder, density, size / 100f, spread / 100f)
+    fun background(density: Float, size: Int = cellSize, spread: Int = gradientSize, swirl: Int = gradientSwirl) =
+        Honeycomb(gradient, speed, hexSpeed, cell, shape, soft, ownFill, depth, cellBorder, density, size / 100f, spread / 100f, swirl)
 
     fun gradientOf(ctx: Context): List<Int> {
         val own = Prefs(ctx).gradient.split(',').mapNotNull { it.toIntOrNull() }

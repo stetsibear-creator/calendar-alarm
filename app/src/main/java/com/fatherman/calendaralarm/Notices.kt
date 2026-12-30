@@ -89,6 +89,12 @@ object Notices {
             for (button in intArrayOf(R.id.timer_pause, R.id.timer_cancel))
                 view.setInt(button, "setColorFilter", if (night) -1 else -0x1000000)
             view.setOnClickPendingIntent(R.id.timer_pause, press(if (held) TimerNoticeReceiver.RESUME else TimerNoticeReceiver.PAUSE))
+            // The first tap makes it red, the second one cancels, as in the app.
+            if (TimerNoticeReceiver.asks(id)) {
+                view.setInt(R.id.timer_cancel, "setBackgroundResource", R.drawable.notice_button_sure)
+                view.setInt(R.id.timer_cancel, "setColorFilter", -1)
+                view.setContentDescription(R.id.timer_cancel, "Confirm: cancel timer")
+            }
             view.setOnClickPendingIntent(R.id.timer_cancel, press(TimerNoticeReceiver.CANCEL))
             nm.notify(
                 id, 0, Notification.Builder(ctx, CHANNEL_TIMER)

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The second border inside says that it takes two taps. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@drawable/notice_button" />
+    <item android:bottom="3dp" android:left="3dp" android:right="3dp" android:top="3dp">
+        <shape android:shape="rectangle">
+            <stroke android:width="0.7dp" android:color="#99888888" />
+            <corners android:radius="9dp" />
+        </shape>
+    </item>
+</layer-list>

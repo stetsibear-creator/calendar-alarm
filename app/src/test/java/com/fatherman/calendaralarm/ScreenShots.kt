@@ -1660,6 +1660,20 @@ class ScreenShots {
         org.junit.Assert.assertNotNull(notes.getNotification(id, 0))
         press(TimerNoticeReceiver.RESUME)
         org.junit.Assert.assertTrue(timers().any { it.id == id })
+        fun x() {
+            val page = android.widget.LinearLayout(app)
+            page.setBackgroundColor(android.graphics.Color.LTGRAY)
+            @Suppress("DEPRECATION")
+            page.addView(notes.getNotification(id, 0).contentView.apply(app, page))
+            save(page, if (TimerNoticeReceiver.asks(id)) "t_notice_sure" else "t_notice_again", 200)
+        }
+        press(TimerNoticeReceiver.CANCEL)
+        org.junit.Assert.assertTrue("one tap only asks", timers().any { it.id == id })
+        x()
+        ShadowLooper.idleMainLooper(3, java.util.concurrent.TimeUnit.SECONDS)
+        org.junit.Assert.assertFalse(TimerNoticeReceiver.asks(id))
+        x()
+        press(TimerNoticeReceiver.CANCEL)
         press(TimerNoticeReceiver.CANCEL)
         org.junit.Assert.assertFalse(timers().any { it.id == id })
         org.junit.Assert.assertNull(notes.getNotification(id, 0))
@@ -2117,6 +2131,40 @@ class ScreenShots {
         org.junit.Assert.assertEquals("#204060", hex(Theme.bg))
         Ui(app, android.widget.LinearLayout(app)).pickColor("Bulb color", 0xFF8800, darkness = false) {}
         save(org.robolectric.shadows.ShadowDialog.getLatestDialog().window!!.decorView, "k_bulb", 1700)
+    }
+
+    /** The gradient at four moments, weak and strong, then with a color for each shape. Neighboring moments must be close: it flows, never jumps. */
+    @Test
+    fun gradientSwirls() {
+        val colors = listOf("#17161C", "#4B1E5E", "#1C2C7E", "#127078").map { android.graphics.Color.parseColor(it) }.toIntArray()
+        fun shot(speed: Int, swirl: Int, own: Boolean): android.graphics.Bitmap {
+            val b = android.graphics.Bitmap.createBitmap(384, 832, android.graphics.Bitmap.Config.ARGB_8888)
+            val h = Honeycomb(colors, speed, 0, 0xFF24212E.toInt(), Shapes.HEX, 0.3f, own, false, 0.4f, 1f, swirl = swirl)
+            h.setBounds(0, 0, 384, 832)
+            h.draw(android.graphics.Canvas(b))
+            return b
+        }
+        val out = android.graphics.Bitmap.createBitmap(384 * 4, 832 * 3, android.graphics.Bitmap.Config.ARGB_8888)
+        val c = android.graphics.Canvas(out)
+        for ((row, set) in listOf(6 to false, 10 to false, 6 to true).withIndex()) for (k in 0..3) {
+            val was = shot(10, set.first, set.second)
+            c.drawBitmap(was, 384f * k, 832f * row, null)
+            ShadowLooper.idleMainLooper(40, java.util.concurrent.TimeUnit.MILLISECONDS)
+            val next = shot(10, set.first, set.second)
+            val far = (5 until 830 step 25).sumOf { y -> Math.abs(android.graphics.Color.blue(was.getPixel(190, y)) - android.graphics.Color.blue(next.getPixel(190, y))) } / 33
+            org.junit.Assert.assertTrue("flows, by $far", far < 25)
+            repeat(40) {
+                ShadowLooper.idleMainLooper(100, java.util.concurrent.TimeUnit.MILLISECONDS)
+                Drift.step(10, 0)
+            }
+        }
+        val t = System.nanoTime()
+        repeat(30) { shot(1, 6, false) }
+        println("GRADIENT ms per picture: " + (System.nanoTime() - t) / 30_000_000.0)
+        java.io.File("build/shots").mkdirs()
+        val v = android.widget.ImageView(org.robolectric.RuntimeEnvironment.getApplication())
+        v.setImageBitmap(out)
+        save(v, "z_gradient", 1248)
     }
 
     /** Another size of the shapes or the gradient keeps the middle of the screen where it is, however far they drifted. */

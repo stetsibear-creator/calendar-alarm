@@ -174,4 +174,15 @@ class NeverSilentTest {
         assertEquals(1, AlarmLogic.splitMissed(listOf(a), now, false).missed.size)
         assertEquals(1, AlarmLogic.splitMissed(listOf(a), now, false, 4 * AlarmLogic.HOUR).keep.size)
     }
+
+    /** A loadout set after its time: he is told which alarm is over, nothing moves to another day. */
+    @Test fun aPassedLoadoutSaysSo() {
+        val now = 1_800_000_000_000L
+        val l = Loadout("x", "Mine")
+        val plan = Planner.build(l, now)
+        val main = plan.firstOrNull { it.step.role == Planner.WAKE_FINAL }!!
+        assertEquals("", Planner.lateWords(plan, main.at - 1))
+        assertEquals(main.title + " was just now", Planner.lateWords(plan, main.at))
+        assertEquals(main.title + " was 2 min ago", Planner.lateWords(plan, main.at + 125_000L))
+    }
 }

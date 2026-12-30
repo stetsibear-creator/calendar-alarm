@@ -417,7 +417,12 @@ private fun Ui.gradientControls(app: MainActivity) {
             app.reskin()
         }
     }
-    panel("Gradient size") {
+    panel("Gradient shape") {
+        var swirl = prefs.gradientSwirl
+        slider("Swirls", swirl, 0, 10, { prefs.gradientSwirl = swirl; app.reskin() }, "") {
+            swirl = it
+            app.gradientSwirl(it)
+        }
         var size = prefs.gradientSize
         slider("Size", size, 25, 300, { prefs.gradientSize = size; app.reskin() }) {
             size = it
