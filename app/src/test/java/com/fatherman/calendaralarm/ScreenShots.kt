@@ -371,6 +371,27 @@ class ScreenShots {
         app.open.add("day:" + d.day)
         app.render()
         save(root(), "rc_open", 2600)
+        // Each one opens like a notification of the alarm generator, and the gear changes the rest of the day at once.
+        fun last() = org.robolectric.shadows.ShadowDialog.getLatestDialog()
+        described(root(), "Change the reality check at")!!.performClick()
+        ShadowLooper.idleMainLooper()
+        save(last().window!!.decorView, "rc_one", 2600)
+        org.junit.Assert.assertNotNull(find(last().window!!.decorView) { it.text.toString().startsWith("This reality check was made by") })
+        find(last().window!!.decorView) { it.text.toString() == "Save" }!!.performClick()
+        described(root(), "Change all of")!!.performClick()
+        ShadowLooper.idleMainLooper()
+        save(last().window!!.decorView, "rc_all", 2600)
+        last().dismiss()
+        val before = day.days(app).single()
+        org.junit.Assert.assertTrue(day.changeRest(app, before.day, 0, 0, 60, 60, 70, "n_rc9"))
+        day.days(app).single().let {
+            org.junit.Assert.assertEquals("same times", before.list.map { k -> k.at }, it.list.map { k -> k.at })
+            org.junit.Assert.assertEquals(listOf(70, "n_rc9"), listOf(it.cfg.getInt("vol"), it.cfg.getString("sound")))
+        }
+        val first = day.days(app).single().list.first()
+        day.changeCheck(app, before.day, first.at, first.at + 60_000L, 20, null)
+        day.days(app).single().list.first().let { org.junit.Assert.assertEquals(listOf(first.at + 60_000L, 20), listOf(it.at, it.own!!.getInt("vol"))) }
+        app.render()
         described(root(), "Delete folder")!!.let { it.performClick(); it.performClick() }
         ShadowLooper.idleMainLooper()
         org.junit.Assert.assertTrue(day.days(app).isEmpty())

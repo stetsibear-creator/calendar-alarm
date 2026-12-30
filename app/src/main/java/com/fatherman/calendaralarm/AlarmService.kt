@@ -1,6 +1,7 @@
 package com.fatherman.calendaralarm
 
 import android.app.Notification
+import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
@@ -286,11 +287,29 @@ class AlarmService : Service() {
                         loud = true
                         goForeground()
                     }
-                    if (canTakeOver()) openScreen()
-                } else if (inUse() && canTakeOver()) openScreen()
+                    if (canTakeOver()) openScreen("it had not come up")
+                } else if (lit()) bringBack("it was covered")
             }
             screen.postDelayed(this, back())
         }
+    }
+
+    /**
+     * The phone is lit and the alarm screen is not on it, locked or not. Before, it came back only on a phone that was unlocked,
+     * so one covered by the lock screen stayed a notice. Opened straight away; without "Appear on top" a new notice with the
+     * full screen does it, since Android shows that only for a notice that is new.
+     */
+    private fun bringBack(why: String) {
+        if (!running || onScreen() || onCall()) return
+        if (canTakeOver()) {
+            openScreen(why)
+            return
+        }
+        seen = false
+        loud = true
+        notice = if (notice == NOTIF_ID) NOTIF_ID2 else NOTIF_ID
+        AlarmLog.add(this, "SCREEN brought back by a new notice ($why; Appear on top is off)")
+        goForeground()
     }
 
     /** Empties with the end of the ringing only: a new alarm does not start the 10 seconds over. */
@@ -299,6 +318,11 @@ class AlarmService : Service() {
     /** The power button makes the screen dark but not the alarm quiet; 10 seconds later the alarm screen is back. */
     private val power = object : android.content.BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent?) {
+            if (intent?.action != Intent.ACTION_SCREEN_OFF) {
+                // Lit again, by him or by anything else: the alarm screen is the first thing he sees, over the lock screen too.
+                screen.postDelayed({ bringBack("the phone was lit again") }, 300L)
+                return
+            }
             dark.removeCallbacksAndMessages(null)
             dark.postDelayed(relight, back())
         }
@@ -342,10 +366,15 @@ class AlarmService : Service() {
         watching = on
         dark.removeCallbacksAndMessages(null)
         try {
-            if (on) registerReceiver(power, android.content.IntentFilter(Intent.ACTION_SCREEN_OFF)) else unregisterReceiver(power)
+            if (on) registerReceiver(power, android.content.IntentFilter(Intent.ACTION_SCREEN_OFF).apply {
+                addAction(Intent.ACTION_SCREEN_ON)
+                addAction(Intent.ACTION_USER_PRESENT)
+            }) else unregisterReceiver(power)
         } catch (_: Throwable) {
         }
     }
+
+    private fun lockedNow() = try { getSystemService(android.app.KeyguardManager::class.java).isKeyguardLocked } catch (_: Throwable) { false }
 
     /** Unlocked and lit, which is when Android would show only a banner. */
     private fun inUse() = getSystemService(PowerManager::class.java).isInteractive &&
@@ -362,8 +391,9 @@ class AlarmService : Service() {
     private fun screenIntent() = Intent(this, AlarmActivity::class.java)
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
 
-    private fun openScreen() {
+    private fun openScreen(why: String = "") {
         try {
+            if (why.isNotEmpty()) AlarmLog.add(this, "SCREEN opened again: $why" + if (lockedNow()) ", phone locked" else "")
             startActivity(screenIntent())
         } catch (t: Throwable) {
             AlarmLog.add(this, "Could not open the alarm screen: " + t.javaClass.simpleName)
@@ -505,7 +535,17 @@ class AlarmService : Service() {
             if (callFrom > 0) AlarmLog.add(this, "WAITS for the end of a phone call")
             phone.removeCallbacksAndMessages(null)
             phone.postDelayed(callWatch, 1_000L)
-            safely("Opening the screen") { if (!onScreen() && inUse() && canTakeOver()) openScreen() }
+            if (a.role == Planner.TOMORROW) safely("Reading what is set") {
+                val open = AlarmEngine.open(this)
+                AlarmLog.add(this, "REMINDER: alarms " + (if (open.alarms) "NOT set" else "set") + ", reality checks " +
+                    (if (open.checks) "NOT set" else "set") + " (" + com.fatherman.lucidalarms.DayCue.seen(this) + ")")
+            }
+            safely("Opening the screen") {
+                if (!onScreen() && inUse() && canTakeOver()) openScreen()
+                val full = Build.VERSION.SDK_INT < 34 || getSystemService(NotificationManager::class.java).canUseFullScreenIntent()
+                AlarmLog.add(this, "SCREEN: " + (if (lit()) "lit" else "dark") + (if (lockedNow()) ", locked" else ", unlocked") +
+                    ", full screen " + (if (full) "allowed" else "NOT allowed") + ", Appear on top " + (if (android.provider.Settings.canDrawOverlays(this)) "on" else "off"))
+            }
             screen.removeCallbacksAndMessages(null)
             screen.postDelayed(watchScreen, 1_500L)
             ring = own(a)
@@ -701,7 +741,8 @@ class AlarmService : Service() {
     private fun notification(): Notification {
         val list = AlarmEngine.ringing(this)
         // With the full screen up or about to come up, a banner on top of it would only be in the way.
-        val still = list.isEmpty() || onScreen() || seen || (!loud && inUse() && canTakeOver())
+        // Seen before counts only while he uses the phone: covered by the lock screen it needs the full screen again.
+        val still = list.isEmpty() || onScreen() || (seen && inUse()) || (!loud && inUse() && canTakeOver())
         val open = PendingIntent.getActivity(
             this, 1, screenIntent(),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT

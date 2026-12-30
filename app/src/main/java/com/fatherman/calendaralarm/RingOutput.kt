@@ -63,9 +63,15 @@ object RingJson {
     }
 }
 
-/** The fade in that sound, vibration and flashlight follow: a tenth at the start, all of it after [seconds]. */
+/** The fade in that sound, vibration and flashlight follow: nothing at the start, all of it after [seconds], evenly. */
 internal fun fadeShare(sinceMs: Long, seconds: Int): Float =
-    if (seconds <= 0) 1f else (0.1f + 0.9f * sinceMs / (seconds * 1000f)).coerceIn(0.1f, 1f)
+    if (seconds <= 0) 1f else (sinceMs / (seconds * 1000f)).coerceIn(0f, 1f)
+
+/**
+ * The player's gain for a [share] of the loudness as it is heard. Ears hear about gain to the power of 0.6, so with
+ * this, half way through the fade sounds half as loud.
+ */
+internal fun fadeGain(share: Float): Float = Math.pow(share.toDouble(), 1 / 0.6).toFloat()
 
 /** Vibration of a ringing alarm; repeats until stopped. */
 object Buzz {
@@ -87,8 +93,6 @@ object Buzz {
     const val SLOWEST = 30
     const val FASTEST = 300
 
-    private val ramp by lazy { Handler(android.os.Looper.getMainLooper()) }
-
     /**
      * The one and only: Android ends a vibration only for the same Vibrator that began it, and gives every service and
      * screen another one. Started with one and stopped with another, it went on after the alarm was off.
@@ -101,36 +105,60 @@ object Buzz {
 
     /**
      * [power] is a percent; 100 is Android's own upper limit, so it cannot be pushed past what is safe.
-     * With a [fade] in seconds it grows from a tenth of that, counted from [since]. [rise] takes the place of [power].
+     * With a [fade] in seconds it grows evenly from nothing, counted from [since]. [rise] takes the place of [power].
      */
     fun start(ctx: Context, type: String, power: Int = 100, pace: Int = 100, fade: Int = 0, since: Long = SystemClock.elapsedRealtime(), rise: Rise? = null) {
-        ramp.removeCallbacksAndMessages(null)
         try {
-            var p = timed(type, pace) ?: return
+            val p = timed(type, pace) ?: return
             val attrs = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM)
                 .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
-            val app = ctx.applicationContext
-            val v = motor(app) ?: return
+            val v = motor(ctx.applicationContext) ?: return
             val dims = v.hasAmplitudeControl()
-            val share = if (dims) fadeShare(SystemClock.elapsedRealtime() - since, fade) else 1f
-            val grows = share < 1f || dims && rise?.done == false
-            // One without pauses is cut short while it grows, so that each step can be stronger.
-            if (grows && type == "nonstop") p = longArrayOf(0, 1000)
+            val now = SystemClock.elapsedRealtime()
+            fun strength(later: Long) = (255 * (rise?.level(now + later) ?: power).coerceIn(10, 100) / 100f *
+                fadeShare(now + later - since, fade)).toInt().coerceIn(0, 255)
+            val grows = if (!dims) 0L else maxOf(if (fade > 0) since + fade * 1000L - now else 0L, rise?.left(now) ?: 0L)
+            val effect = if (!dims) VibrationEffect.createWaveform(p, 0)
+            else if (grows > 0) grown(p, grows, ::strength).let { VibrationEffect.createWaveform(it.times, it.strengths, it.again) }
             // Every second length is a pause.
-            val strength = (255 * (rise?.level() ?: power).coerceIn(10, 100) / 100f * share).toInt().coerceIn(1, 255)
-            val effect = if (dims)
-                VibrationEffect.createWaveform(p, IntArray(p.size) { if (it % 2 == 0) 0 else strength }, 0)
-            else VibrationEffect.createWaveform(p, 0)
+            else strength(0L).coerceAtLeast(1).let { full -> VibrationEffect.createWaveform(p, IntArray(p.size) { if (it % 2 == 0) 0 else full }, 0) }
             @Suppress("DEPRECATION")
             v.vibrate(effect, attrs)
-            // Stronger again where the pattern comes round, so it is not cut in the middle.
-            if (grows) {
-                var next = p.sum()
-                while (next < 1000L) next += p.sum()
-                ramp.postDelayed({ start(app, type, power, pace, fade, since, rise) }, next)
-            }
         } catch (_: Throwable) {
         }
+    }
+
+    /** A vibration as Android takes it: lengths, the strength of each, and where it starts over. */
+    internal class Grown(val times: LongArray, val strengths: IntArray, val again: Int)
+
+    /**
+     * One vibration that grows by itself: the pattern [p] round after round until [until] ms have passed, its buzzes cut
+     * into short slices each as strong as its moment, then one round at full strength that repeats.
+     */
+    internal fun grown(p: LongArray, until: Long, strength: (Long) -> Int): Grown {
+        val slice = maxOf(100L, until / 400)
+        val times = ArrayList<Long>()
+        val strengths = ArrayList<Int>()
+        var t = 0L
+        fun add(ms: Long, s: Int) {
+            times.add(ms)
+            strengths.add(s)
+            t += ms
+        }
+        fun round(sliced: Boolean) = p.forEachIndexed { i, length ->
+            if (length == 0L) return@forEachIndexed
+            if (i % 2 == 0) return@forEachIndexed add(length, 0)
+            var left = length
+            while (left > 0) {
+                val n = if (sliced) minOf(slice, left) else left
+                add(n, strength(t + n / 2))
+                left -= n
+            }
+        }
+        do round(true) while (t < until)
+        val again = times.size
+        round(false)
+        return Grown(times.toLongArray(), strengths.toIntArray(), again)
     }
 
     /** Two short buzzes, once, as a notification does; for trying one out. */
@@ -144,7 +172,6 @@ object Buzz {
     }
 
     fun stop(ctx: Context) {
-        ramp.removeCallbacksAndMessages(null)
         try {
             motor(ctx)?.cancel()
         } catch (t: Throwable) {
@@ -163,7 +190,7 @@ object Strobe {
 
     /**
      * [percent] is how bright, where the phone can dim its light. There a [fade] in seconds makes it grow
-     * from a tenth of that, counted from [since].
+     * from dark, counted from [since].
      */
     fun start(ctx: Context, type: String, percent: Int = 100, speed: Int = 100, fade: Int = 0, since: Long = SystemClock.elapsedRealtime(), rise: Rise? = null) {
         if (type.isEmpty()) return
@@ -176,10 +203,20 @@ object Strobe {
             private var at = 0
             private var shown = -1f
             private var shownAt = -1
+            private val smooth = type == "breathe" || type == "beacon"
+            private val began = SystemClock.elapsedRealtime()
 
             override fun run() {
                 if (mine != turn) return
                 val share = fadeShare(SystemClock.elapsedRealtime() - since, fade)
+                // A swell, and every fade in, goes through the brightness between the phone's own steps.
+                if ((smooth || share < 1f) && canFine(app)) {
+                    val t = SystemClock.elapsedRealtime() - began
+                    val level = if (beats.isEmpty()) 1f else levelAt(beats, t, between = type == "breathe")
+                    worker.postDelayed(this, frame(app, level, (rise?.level() ?: percent) * share))
+                    shown = -1f
+                    return
+                }
                 val now = Math.round((rise?.level() ?: percent) * share).coerceAtLeast(1)
                 if (beats.isEmpty()) {
                     // Another app may be using the camera; it is tried again until the alarm is off.
@@ -202,6 +239,78 @@ object Strobe {
                 worker.postDelayed(this, if (ok) b.ms else 2_000L)
             }
         })
+    }
+
+    /** How bright a round of [beats] is [t] ms after it began; with [between] it glides from one step to the next. */
+    internal fun levelAt(beats: List<Ring.Companion.Beat>, t: Long, between: Boolean): Float {
+        var left = t % beats.sumOf { it.ms }.coerceAtLeast(1L)
+        for ((i, b) in beats.withIndex()) {
+            if (left < b.ms) return if (!between) b.level else b.level + (beats[(i + 1) % beats.size].level - b.level) * left / b.ms
+            left -= b.ms
+        }
+        return beats.last().level
+    }
+
+    /** One short stretch of light between two of the phone's steps: [step] + 1 for [on] ms, then [step] for the rest. */
+    internal class Between(val step: Int, val on: Long)
+
+    /** Too short to see and not to be told from flicker: the eye adds up what comes this fast. */
+    const val FRAME = 14L
+
+    /** [want] is the brightness in steps of the light, with its fraction. */
+    internal fun between(want: Float): Between {
+        val low = want.toInt()
+        val on = Math.round((want - low) * FRAME).toLong()
+        return when {
+            // A flash of a millisecond or two cannot be timed.
+            on < 2L -> Between(low, 0L)
+            on > FRAME - 2L -> Between(low + 1, 0L)
+            else -> Between(low, on)
+        }
+    }
+
+    private var most = 0
+    private var slow = 0
+    private var lit = -1
+
+    private fun canFine(app: Context): Boolean = try {
+        if (most == 0) {
+            val cm = app.getSystemService(CameraManager::class.java)
+            most = levels(cm, find(cm))
+            AlarmLog.add(app, "LIGHT: $most steps of brightness")
+        }
+        most > 1 && slow < 10
+    } catch (_: Throwable) {
+        false
+    }
+
+    private fun put(app: Context, step: Int) {
+        if (step == lit) return
+        try {
+            val cm = app.getSystemService(CameraManager::class.java)
+            val from = System.nanoTime()
+            if (step > 0) cm.turnOnTorchWithStrengthLevel(find(cm), step.coerceAtMost(most)) else cm.setTorchMode(find(cm), false)
+            // A light that takes this long to answer would flicker instead: it goes in plain steps from then on.
+            if (System.nanoTime() - from > 6_000_000L && ++slow == 10) AlarmLog.add(app, "LIGHT too slow to fade between its steps")
+            lit = step
+        } catch (_: Throwable) {
+            lit = -1
+        }
+    }
+
+    /** Shows one frame and gives the ms until the next one. */
+    private fun frame(app: Context, level: Float, percent: Float): Long {
+        val top = most * percent.coerceIn(0f, 100f) / 100f
+        // The dim part of a swell stays on the phone's lowest step where it has one to spare, as a blink does.
+        val floor = if (top >= 2f) Math.round(top * LOW).coerceIn(1, top.toInt() - 1) else 0
+        val f = between(maxOf(top * level, floor.toFloat()))
+        if (f.on == 0L) {
+            put(app, f.step)
+            return FRAME
+        }
+        put(app, f.step + 1)
+        worker.postDelayed({ if (lit == f.step + 1) put(app, f.step) }, f.on)
+        return FRAME
     }
 
     fun stop(ctx: Context) {
@@ -246,6 +355,7 @@ object Strobe {
      * switching off made the phone drop its "Flashlight on" notice and add it again on the next flash.
      */
     private fun light(ctx: Context, level: Float, percent: Int, blinking: Boolean): Boolean = try {
+        lit = -1
         val cm = ctx.getSystemService(CameraManager::class.java)
         val id = find(cm)
         val most = levels(cm, id)

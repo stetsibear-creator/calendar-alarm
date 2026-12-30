@@ -265,30 +265,163 @@ class AlarmsScreen(private val app: MainActivity) {
                 app.render()
             })
         }, {
-            if (!app.picking) small(hrow(6), R.drawable.ic_trash, "Delete folder", "Deletes its ${ahead.size} reality checks") {
-                DayCue.delete(c, d.day)
-                reopened(DayCue.window(d.day, d.cfg).first)
-                app.render()
+            if (!app.picking) {
+                val row = hrow(6)
+                small(row, R.drawable.ic_gear, "Change all of $title") { changeChecks(d) }
+                small(row, R.drawable.ic_trash, "Delete folder", "Deletes its ${ahead.size} reality checks") {
+                    DayCue.delete(c, d.day)
+                    reopened(DayCue.window(d.day, d.cfg).first)
+                    app.render()
+                }
             }
         }, {
+            // What it is: a notification, and looks like one.
             for (k in ahead) {
+                val on = k.on && !d.paused
+                val fill = Theme.blend(Theme.accent, Theme.surface, 0.12f)
+                fun face(wide: Int, line: Int) = rounded(fill, 24, Hex.POINTED).apply { setStroke(dp(wide), line) }
                 val card = LinearLayout(act)
                 card.gravity = android.view.Gravity.CENTER_VERTICAL
-                card.background = rounded(Theme.surface, 18).apply { setStroke(dp(1), Theme.line) }
-                card.setPadding(dp(16), dp(6), dp(10), dp(6))
-                box.addView(card, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = dp(8) })
+                card.background = pressable(face(2, Theme.line), Theme.ink(fill), face(2, Theme.line))
+                card.setPadding(dp(18), dp(3), dp(10), dp(3))
+                box.addView(card, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = dp(7) })
                 val at = time.format(Date(k.at))
-                card.addView(label2(at, 24f, if (k.on && !d.paused) Theme.text else Theme.dim), LinearLayout.LayoutParams(0, -2, 1f))
-                card.addView(bareSwitch(k.on, "Reality check at $at on or off") {
-                    DayCue.setCheck(c, d.day, k.at, it)
-                    // With the last one off nothing is set for that day any more.
-                    if (it) AlarmEngine.answeredTomorrow(app) else reopened(DayCue.window(d.day, d.cfg).first)
-                    app.render()
-                })
+                card.contentDescription = "Change the reality check at $at"
+                card.setOnClickListener { if (!app.picking) changeCheck(d, k) }
+                with(Ui(act, card, fill)) {
+                    val col = LinearLayout(act)
+                    col.orientation = LinearLayout.VERTICAL
+                    card.addView(col, LinearLayout.LayoutParams(0, -2, 1f))
+                    val head = LinearLayout(act)
+                    head.gravity = android.view.Gravity.CENTER_VERTICAL
+                    head.addView(label2("Notification", 11.5f, Theme.accent).also { it.typeface = Fonts.bold })
+                    if (on) head.addView(badge(k.at), LinearLayout.LayoutParams(-2, -2).also { it.marginStart = dp(8) })
+                    col.addView(head)
+                    col.addView(label2("$at  Reality check", 14f, if (on) Theme.text else Theme.dim))
+                    card.addView(bareSwitch(k.on, "Reality check at $at on or off") {
+                        DayCue.setCheck(c, d.day, k.at, it)
+                        // With the last one off nothing is set for that day any more.
+                        if (it) AlarmEngine.answeredTomorrow(app) else reopened(DayCue.window(d.day, d.cfg).first)
+                        app.render()
+                    })
+                }
             }
         }, checks = true)
         // Each time that passes leaves the list, and after the last one the folder goes.
         ui.box.postDelayed({ if (ui.box.isAttachedToWindow && !app.sorting && !app.picking) app.render() }, ahead.first().at - now + 500L)
+    }
+
+    /** The orange box on what was made automatically. */
+    private fun Ui.warned(words: String) {
+        val orange = 0xFFF2993A.toInt()
+        val card = LinearLayout(act)
+        card.orientation = LinearLayout.VERTICAL
+        card.background = rounded(orange, 16).apply { setStroke(dp(2), android.graphics.Color.BLACK) }
+        card.setPadding(dp(16), dp(10), dp(16), dp(12))
+        box.addView(card, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = dp(10) })
+        Ui(act, card, orange).run {
+            text("Warning", android.graphics.Color.BLACK, 16f, true)
+            text(words, android.graphics.Color.BLACK, 14f)
+        }
+    }
+
+    /** The sound a day's checks have now, as a notification names it: what was picked by hand, else the generator's. */
+    private fun checkSound(d: DayCue.Day, own: org.json.JSONObject?): String {
+        val set = own?.optString("sound").orEmpty().ifEmpty { d.cfg.optString("sound") }
+        if (set.isNotEmpty()) return set
+        val ids = d.cfg.optJSONArray("ids")
+        val shares = d.cfg.optJSONArray("cw")
+        val list = (0 until (ids?.length() ?: 0)).mapNotNull { i ->
+            val id = ids!!.optString(i)
+            val key = listOf(id, "n_$id").firstOrNull { k -> Sounds.notices.any { it.key == k } } ?: return@mapNotNull null
+            RandomSound.Entry(key, Math.round((shares?.optDouble(i, 0.0) ?: 0.0) * 100).toInt().coerceAtLeast(1))
+        }
+        return when {
+            list.isEmpty() -> Sounds.notices[0].key
+            list.size == 1 -> list[0].key
+            else -> RandomSound.shared(list)
+        }
+    }
+
+    /** One reality check: its time, volume and sound. */
+    private fun changeCheck(d: DayCue.Day, k: DayCue.Check) {
+        val c: android.content.Context = app
+        val clock = Calendar.getInstance().also { it.timeInMillis = k.at }
+        val was = clock.get(Calendar.HOUR_OF_DAY) * 60 + clock.get(Calendar.MINUTE)
+        var minutes = was
+        var vol: Int? = null
+        var sound: String? = null
+        val open = hashSetOf<String>()
+        ui.sheet("Change notification") { dialog, redraw ->
+            warned("This reality check was made by ${prefs.checkName} and belongs to \"Reality checks ${DayCue.name(d.day)}\". A change here is only for this one on this day.")
+            timeWheels(minutes) { minutes = it }
+            val now = vol ?: k.own?.optInt("vol", -1)?.takeIf { it > 0 } ?: d.cfg.optInt("vol", 40)
+            slider("Volume", now, 1, 100, {}) { vol = it }
+            label("SOUND")
+            val heard = sound ?: checkSound(d, k.own)
+            noticeList(heard, open, { Ring(sound = it, loudness = vol ?: now) }, redraw) {
+                sound = it
+                redraw()
+            }
+            pictureRow(
+                Choice(R.drawable.ic_close, "", "Cancel") { dialog.dismiss() },
+                Choice(R.drawable.ic_trash, "", "Delete reality check") {
+                    dialog.dismiss()
+                    DayCue.removeCheck(c, d.day, k.at)
+                    reopened(DayCue.window(d.day, d.cfg).first)
+                    app.render()
+                },
+                Choice(0, "Save", main = true) {
+                    val to = if (minutes == was) k.at else DayCue.timeOn(d.day, d.cfg, minutes)
+                    if (to <= System.currentTimeMillis()) app.toast("That time is already past")
+                    else {
+                        dialog.dismiss()
+                        DayCue.changeCheck(c, d.day, k.at, to, vol, sound)
+                        AlarmEngine.answeredTomorrow(app)
+                        app.render()
+                    }
+                }, high = 56
+            )
+        }
+    }
+
+    /** Every reality check still to come on one day, at once. */
+    private fun changeChecks(d: DayCue.Day) {
+        val c: android.content.Context = app
+        var start = d.cfg.optInt("start", 540)
+        var end = d.cfg.optInt("end", 1260)
+        var lo = d.cfg.optInt("lo", 25)
+        var hi = d.cfg.optInt("hi", 35)
+        var vol: Int? = null
+        var sound: String? = null
+        val open = hashSetOf<String>()
+        fun words(m: Int) = time.format(Date(DayCue.timeOn(d.day, org.json.JSONObject(), m)))
+        ui.sheet("Change reality checks ${DayCue.name(d.day)}") { dialog, redraw ->
+            warned("These were made by ${prefs.checkName}. A change here is for every one still to come on ${DayCue.name(d.day)}, only that day. New hours or gaps pick new times.")
+            setting("From", words(start)) { askTime(start, "From") { start = it; redraw() } }
+            setting("Until", words(end)) { askTime(end, "Until") { end = it; redraw() } }
+            slider("Shortest gap", lo, 1, 180, {}, " min") { lo = it; if (hi < lo) hi = lo }
+            slider("Longest gap", hi, 1, 180, {}, " min") { hi = it; if (lo > hi) lo = hi }
+            val now = vol ?: d.cfg.optInt("vol", 40)
+            slider("Volume", now, 1, 100, {}) { vol = it }
+            label("SOUND")
+            val heard = sound ?: checkSound(d, null)
+            noticeList(heard, open, { Ring(sound = it, loudness = vol ?: now) }, redraw) {
+                sound = it
+                redraw()
+            }
+            pictureRow(
+                Choice(R.drawable.ic_close, "", "Cancel") { dialog.dismiss() },
+                Choice(0, "Save", main = true) {
+                    if (!DayCue.changeRest(c, d.day, start, end, lo, maxOf(lo, hi), vol, sound)) app.toast("No time left within those hours")
+                    else {
+                        dialog.dismiss()
+                        AlarmEngine.answeredTomorrow(app)
+                        app.render()
+                    }
+                }, high = 56
+            )
+        }
     }
 
     /** What was set for a day that has not begun, at [starts], was switched off or deleted: the reminder may have to ask again. */
@@ -510,17 +643,13 @@ class AlarmsScreen(private val app: MainActivity) {
     private fun noticeRow(ui: Ui, a: Alarm) {
         val inner = LinearLayout(ui.act)
         inner.orientation = LinearLayout.VERTICAL
-        val fill = Theme.blend(Theme.accent, Theme.bg, 0.25f)
+        // Nearly the alarms' own color, with a little of the highlight, so it reads as the same list.
+        val fill = Theme.blend(Theme.accent, Theme.surface, 0.12f)
         fun face(wide: Int, line: Int) = ui.rounded(fill, 24, Hex.POINTED).apply { setStroke(ui.dp(wide), line) }
-        inner.background = face(1, Theme.fineLine)
+        inner.background = face(2, Theme.line)
         inner.setPadding(ui.dp(if (Picking.isPlan(a)) 18 else 12), ui.dp(3), ui.dp(10), ui.dp(3))
-        // In the middle, with room at both sides.
-        val side = ui.dp(if (a.folder.isEmpty()) 18 else if (Picking.isPlan(a)) 14 else 6)
-        ui.box.addView(inner, LinearLayout.LayoutParams(-1, -2).also {
-            it.topMargin = ui.dp(7)
-            it.marginStart = side
-            it.marginEnd = side
-        })
+        // As wide as the alarm cards beside it.
+        ui.box.addView(inner, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = ui.dp(7) })
         with(Ui(ui.act, inner, fill)) {
             val r = hrow(0)
             if (!app.picking && !Picking.isPlan(a)) {

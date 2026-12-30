@@ -70,7 +70,7 @@ class AlarmSound(
             if (!active) return
             if (heldAt == 0L) keepVolumeUp()
             applyRamp()
-            handler.postDelayed(this, if (rampLevel() < 1f) 500L else 2_000L)
+            handler.postDelayed(this, if (rampLevel() < 1f) 100L else 2_000L)
         }
     }
 
@@ -272,16 +272,14 @@ class AlarmSound(
     }
 
     private fun rampLevel(): Float {
-        if (ring.fade <= 0) return 1f
-        val seconds = (SystemClock.elapsedRealtime() - startedAt) / 1000f
-        return (0.1f + 0.9f * seconds / ring.fade).coerceIn(0.1f, 1f)
+        return fadeShare(SystemClock.elapsedRealtime() - startedAt, ring.fade)
     }
 
     private fun applyRamp() {
         // On a call the phone may be at someone's ear: a notification stays quiet there. An alarm is on hold meanwhile.
         val onCall = chime && (audio.mode == AudioManager.MODE_IN_CALL || audio.mode == AudioManager.MODE_IN_COMMUNICATION)
         val quiet = SystemClock.elapsedRealtime() < quietUntil
-        val v = if (quiet) 0f else if (onCall) 0.05f else rampLevel()
+        val v = if (quiet) 0f else if (onCall) 0.05f else fadeGain(rampLevel())
         try {
             player?.setVolume(v, v)
         } catch (_: Throwable) {

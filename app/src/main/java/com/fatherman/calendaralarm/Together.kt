@@ -93,6 +93,9 @@ object Together {
 class Rise(private val low: Int, private val high: Int, private val since: Long, private val length: Long) {
     private fun share() = ((SystemClock.elapsedRealtime() - since).toFloat() / length).coerceIn(0f, 1f)
     fun level() = Math.round(low + (high - low) * share())
+    /** The strength it will have at [at] (elapsedRealtime), and how long it still grows from there. */
+    fun level(at: Long) = Math.round(low + (high - low) * ((at - since).toFloat() / length).coerceIn(0f, 1f))
+    fun left(at: Long) = (since + length - at).coerceAtLeast(0L)
     val done get() = share() >= 1f
 }
 

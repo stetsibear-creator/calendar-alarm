@@ -23,6 +23,8 @@ import org.json.JSONArray
 import org.json.JSONObject
 import com.fatherman.calendaralarm.Planner
 import com.fatherman.calendaralarm.Prefs
+import com.fatherman.calendaralarm.RandomSound
+import com.fatherman.calendaralarm.Sounds
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -119,7 +121,10 @@ object DayCue {
 
     // ---------- the folders ----------
 
-    class Check(val at: Long, val on: Boolean)
+    /** One time of a day. [own] has what was changed for this one alone: "vol" and "sound". */
+    class Check(val at: Long, val on: Boolean, val own: JSONObject? = null) {
+        fun with(at: Long = this.at, on: Boolean = this.on, own: JSONObject? = this.own) = Check(at, on, own)
+    }
 
     /** One generated day. [none] was switched off by "No reality checks". The sound files are "dc" and [slot] times ten plus their place. */
     class Day(val day: String, val slot: Int, val cfg: JSONObject, val zone: String, val paused: Boolean, val none: Boolean, val list: List<Check>) {
@@ -130,10 +135,10 @@ object DayCue {
             Day(day, slot, cfg, zone, paused, none, list)
 
         fun json(): JSONObject = JSONObject().put("day", day).put("slot", slot).put("cfg", cfg).put("zone", zone).put("paused", paused).put("none", none)
-            .put("list", JSONArray().also { a -> for (k in list) a.put(JSONObject().put("at", k.at).put("on", k.on)) })
+            .put("list", JSONArray().also { a -> for (k in list) a.put(JSONObject().put("at", k.at).put("on", k.on).putOpt("own", k.own)) })
     }
 
-    private fun checksOf(a: JSONArray?) = (0 until (a?.length() ?: 0)).mapNotNull { a!!.optJSONObject(it) }.map { Check(it.optLong("at"), it.optBoolean("on", true)) }
+    private fun checksOf(a: JSONArray?) = (0 until (a?.length() ?: 0)).mapNotNull { a!!.optJSONObject(it) }.map { Check(it.optLong("at"), it.optBoolean("on", true), it.optJSONObject("own")) }
 
     private fun read(o: JSONObject): Day? {
         if (!o.optString("day").matches(Regex("\\d{4}-\\d{1,2}-\\d{1,2}"))) return null
@@ -245,6 +250,15 @@ object DayCue {
         return Prefs(c).skipChecks == day || Store.prefs(c).getString("dayOver", "") == day || days(c, now).any { it.day == day && it.on(now) }
     }
 
+    /** The coming day has a folder, only it is switched off. */
+    fun switchedOff(c: Context, now: Long = System.currentTimeMillis()): Boolean = coming(now).let { day -> days(c, now).any { it.day == day && !it.on(now) } }
+
+    /** Everything [handled] goes by, for the log. */
+    fun seen(c: Context, now: Long = System.currentTimeMillis()): String = "coming day " + coming(now) + ", none " + Prefs(c).skipChecks.ifEmpty { "-" } +
+        ", over " + (Store.prefs(c).getString("dayOver", "") ?: "").ifEmpty { "-" } + ", folders " + days(c, now).joinToString { d ->
+            d.day + " " + d.list.count { it.on && it.at > now } + " on of " + d.list.size + (if (d.paused) " paused" else "")
+        }.ifEmpty { "none" }
+
     /** "No reality checks" for the coming day, or that taken back: the ones it switched off are on again. */
     fun none(c: Context, on: Boolean) {
         val day = coming()
@@ -252,7 +266,61 @@ object DayCue {
         change(c, day) { if (on && !it.paused) it.with(paused = true, none = true) else if (!on && it.none) it.with(paused = false, none = false) else it }
     }
 
-    fun setCheck(c: Context, day: String, at: Long, on: Boolean) = change(c, day) { d -> d.with(list = d.list.map { if (it.at == at) Check(at, on) else it }) }
+    fun setCheck(c: Context, day: String, at: Long, on: Boolean) = change(c, day) { d -> d.with(list = d.list.map { if (it.at == at) it.with(on = on) else it }) }
+
+    // ---------- changes by hand ----------
+
+    /** When the clock shows [minutes] within [day]: after midnight where its hours run past it. */
+    fun timeOn(day: String, cfg: JSONObject, minutes: Int): Long {
+        val s = cfg.optInt("start", 540)
+        val (y, m, d) = day.split('-').map { it.toInt() }
+        return Calendar.getInstance().also {
+            it.clear()
+            it.set(y, m - 1, d + if (cfg.optInt("end", 1260) <= s && minutes < s) 1 else 0, minutes / 60, minutes % 60)
+        }.timeInMillis
+    }
+
+    private fun owns(old: JSONObject?, vol: Int?, sound: String?): JSONObject? {
+        if (vol == null && sound == null) return old
+        return JSONObject(old?.toString() ?: "{}").also { o ->
+            if (vol != null) o.put("vol", vol)
+            if (sound != null) o.put("sound", sound)
+        }
+    }
+
+    /** One time of [day] moved or given its own volume or sound; null leaves that as it was. */
+    fun changeCheck(c: Context, day: String, at: Long, to: Long, vol: Int?, sound: String?) = change(c, day) { d ->
+        d.with(list = d.list.map { if (it.at == at) it.with(at = to, on = true, own = owns(it.own, vol, sound)) else it }.sortedBy { it.at })
+    }
+
+    fun removeCheck(c: Context, day: String, at: Long) = change(c, day) { d -> d.with(list = d.list.filter { it.at != at }) }
+
+    /**
+     * Everything still to come on [day] at once. New hours or gaps plan the rest anew; a volume or sound counts for all
+     * of them, over what single ones were given. False, with nothing changed, if the new hours leave no time.
+     */
+    fun changeRest(c: Context, day: String, start: Int, end: Int, lo: Int, hi: Int, vol: Int?, sound: String?, now: Long = System.currentTimeMillis()): Boolean {
+        var fits = true
+        change(c, day) { d ->
+            val cfg = JSONObject(d.cfg.toString())
+            val anew = cfg.optInt("start", 540) != start || cfg.optInt("end", 1260) != end || cfg.optInt("lo", 25) != lo || cfg.optInt("hi", 35) != hi
+            cfg.put("start", start).put("end", end).put("lo", lo).put("hi", maxOf(lo, hi))
+            if (vol != null) cfg.put("vol", vol)
+            if (sound != null) cfg.put("sound", sound)
+            val (from, until) = window(day, cfg)
+            val list = if (anew) times(cfg, maxOf(now, from), until).map { Check(it, true) } else d.list.filter { it.at > now }.map { k ->
+                val own = k.own?.let { JSONObject(it.toString()) }
+                if (vol != null) own?.remove("vol")
+                if (sound != null) own?.remove("sound")
+                k.with(own = own)
+            }
+            if (list.isEmpty()) {
+                fits = false
+                d
+            } else d.with(cfg = cfg, list = d.list.filter { it.at <= now } + list)
+        }
+        return fits
+    }
 
     /** The folder's switch. On again, that day has reality checks after all. */
     fun pause(c: Context, day: String, paused: Boolean) {
@@ -299,7 +367,7 @@ object DayCue {
                 val (from, until) = window(d.day, d.cfg)
                 // When it began by the clock he had before.
                 val began = from + here.getOffset(from) - was.getOffset(from)
-                if (began > now) return@map d.with(zone = here.id, list = d.list.map { Check(shift(it.at), it.on) })
+                if (began > now) return@map d.with(zone = here.id, list = d.list.map { it.with(at = shift(it.at)) })
                 d.with(zone = here.id, list = d.list.filter { it.at <= now } + times(d.cfg, maxOf(now, from), until).map { Check(it, true) })
             })
             armNext(c)
@@ -317,9 +385,12 @@ object DayCue {
     fun fired(c: Context) {
         val now = System.currentTimeMillis()
         val d = synchronized(lock) { due(c, now).also { armNext(c) } } ?: return
+        val own = d.list.filter { it.on && it.at in now - 10 * MIN..now + 1500L }.maxByOrNull { it.at }?.own
+        val cfg = JSONObject(d.cfg.toString())
+        for (key in listOf("vol", "sound")) own?.opt(key)?.let { cfg.put(key, it) }
         if (held(c) || AlarmService.ringing || com.fatherman.calendaralarm.AlarmService.running) return
         try {
-            val i = Intent(c, DayCueService::class.java).putExtra("slot", d.slot).putExtra("cfg", d.cfg.toString())
+            val i = Intent(c, DayCueService::class.java).putExtra("slot", d.slot).putExtra("cfg", cfg.toString())
             if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(i) else c.startService(i)
         } catch (e: Exception) { NightService.err(c, "dayCue", e) }
     }
@@ -385,8 +456,10 @@ class DayCueService : Service() {
             pick = cw.length() - 1
             for (i in 0 until cw.length()) { r -= cw.optDouble(i, 0.0); if (r <= 0) { pick = i; break } }
         }
+        // A sound picked by hand on the Alarms tab takes the place of the ones the page made.
+        val key = cfg.optString("sound").takeIf { it.isNotEmpty() }?.let { Sounds.notice(this, RandomSound.pick(this, it)) }
         val f = Store.fileOf(this, "dc" + ((intent?.getIntExtra("slot", 0) ?: 0) * 10 + pick))
-        if (!f.exists()) { finish(); return }
+        if (key == null && !f.exists()) { finish(); return }
         val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
         // not during a phone call
         if (am.mode == AudioManager.MODE_IN_CALL || am.mode == AudioManager.MODE_IN_COMMUNICATION || am.mode == AudioManager.MODE_RINGTONE) { finish(); return }
@@ -409,7 +482,9 @@ class DayCueService : Service() {
                 if (!other) { MediaVol.max(this); raised = true }
                 mp = MediaPlayer().apply {
                     setAudioAttributes(attrs)
-                    setDataSource(f.absolutePath)
+                    if (key == null) setDataSource(f.absolutePath)
+                    else Sounds.fileFor(this@DayCueService, key)?.let { setDataSource(it.absolutePath) }
+                        ?: resources.openRawResourceFd(Sounds.builtinFor(key).resId).use { setDataSource(it.fileDescriptor, it.startOffset, it.length) }
                     prepare()
                     setVolume(g, g)
                     setOnCompletionListener { h.postDelayed({ finish() }, if (other) 1000L else 0L) }

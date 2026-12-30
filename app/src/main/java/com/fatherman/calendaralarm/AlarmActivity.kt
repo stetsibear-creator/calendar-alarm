@@ -799,8 +799,13 @@ class AlarmActivity : Activity() {
         val label = when {
             left == null -> a.label
             !left.any -> "Everything is set"
-            else -> (if (!left.checks) "Alarms" else if (!left.alarms) "Reality checks" else "Alarms and reality checks") + " not set for " +
-                SimpleDateFormat("EEEE", Locale.getDefault()).format(Date(Planner.comingNoon(System.currentTimeMillis())))
+            else -> {
+                // A folder that is there and switched off is not "not set".
+                val off = left.checks && try { com.fatherman.lucidalarms.DayCue.switchedOff(this) } catch (_: Throwable) { false }
+                val what = if (!left.checks) "Alarms not set" else if (!left.alarms) "Reality checks " + (if (off) "switched off" else "not set")
+                else if (off) "Alarms not set, reality checks switched off," else "Alarms and reality checks not set"
+                what + " for " + SimpleDateFormat("EEEE", Locale.getDefault()).format(Date(Planner.comingNoon(System.currentTimeMillis())))
+            }
         }
         if (label.isNotEmpty() && label != "Reminder" && label != "Timer") {
             ui.text(label, Theme.text, 18f).gravity = Gravity.CENTER
