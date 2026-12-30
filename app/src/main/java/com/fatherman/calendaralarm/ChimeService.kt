@@ -13,7 +13,7 @@ import android.os.Looper
 import android.os.PowerManager
 
 /**
- * A notification of a loadout, like the heads-up before leaving: its own short sound and the phone's usual vibration.
+ * A notification, like the heads-up before leaving or one of his own alarms that he made one: its own short sound and the phone's usual vibration.
  * It is not an alarm, so nothing has to be turned off and the notification stays afterwards.
  */
 class ChimeService : Service() {
@@ -23,7 +23,14 @@ class ChimeService : Service() {
         private const val EXTRA_TEXT = "text"
         private const val EXTRA_RING = "ring"
         private const val ACTION_STOP = "com.fatherman.calendaralarm.CHIME_STOP"
-        private const val NOTIF_ID = 46
+        private const val EXTRA_NOTE = "note"
+
+        /** One place per notification, so two of them can stand beside each other. A repeat takes the place of the last one. */
+        fun noteId(a: Alarm) = 100_000 + (a.id.substringBefore('@').hashCode() and 0xffff)
+
+        /** Under its name. How often it repeats is nothing to be told then. */
+        fun words(a: Alarm) = if (a.source == Alarm.SOURCE_REMINDER) "" else a.label
+
         /** The longest fade in, in seconds: the whole sound is over in six. */
         const val MOST_FADE = 5
 
@@ -35,7 +42,7 @@ class ChimeService : Service() {
             try {
                 val ring = a.ring ?: Prefs(ctx).usualRing()
                 ctx.startForegroundService(
-                    Intent(ctx, ChimeService::class.java).putExtra(EXTRA_TITLE, a.title).putExtra(EXTRA_TEXT, a.label)
+                    Intent(ctx, ChimeService::class.java).putExtra(EXTRA_TITLE, a.title).putExtra(EXTRA_TEXT, words(a)).putExtra(EXTRA_NOTE, noteId(a))
                         .putExtra(EXTRA_RING, RingJson.write(ring).toString())
                 )
             } catch (t: Throwable) {
@@ -54,17 +61,23 @@ class ChimeService : Service() {
     private var sound: AlarmSound? = null
     private var wake: PowerManager.WakeLock? = null
     private var note: Notification? = null
+    private var noteId = 0
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) {
+            // An older one was swiped away while a new one plays.
+            if (note != null && intent.getIntExtra(EXTRA_NOTE, noteId) != noteId) return START_NOT_STICKY
             note?.let { foreground(it) }
             silence()
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf()
             return START_NOT_STICKY
         }
+        // The one before it stays where it is.
+        if (note != null) stopForeground(STOP_FOREGROUND_DETACH)
+        noteId = intent?.getIntExtra(EXTRA_NOTE, 0)?.takeIf { it != 0 } ?: 100_000
         val n = build(intent?.getStringExtra(EXTRA_TITLE) ?: "Heads-up", intent?.getStringExtra(EXTRA_TEXT) ?: "")
         note = n
         foreground(n)
@@ -90,7 +103,7 @@ class ChimeService : Service() {
         val open = MainActivity.opening(this)
         // Swiping it away also ends the sound.
         val stop = PendingIntent.getService(
-            this, 8, Intent(this, ChimeService::class.java).setAction(ACTION_STOP),
+            this, noteId, Intent(this, ChimeService::class.java).setAction(ACTION_STOP).putExtra(EXTRA_NOTE, noteId),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
         return Notification.Builder(this, Notices.CHANNEL_CHIME).appIcon(this)
@@ -100,8 +113,8 @@ class ChimeService : Service() {
 
     private fun foreground(n: Notification) {
         try {
-            if (Build.VERSION.SDK_INT >= 34) startForeground(NOTIF_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SYSTEM_EXEMPTED)
-            else startForeground(NOTIF_ID, n)
+            if (Build.VERSION.SDK_INT >= 34) startForeground(noteId, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SYSTEM_EXEMPTED)
+            else startForeground(noteId, n)
         } catch (t: Throwable) {
             AlarmLog.add(this, "Heads-up notice refused: " + t.javaClass.simpleName)
         }

@@ -184,7 +184,7 @@ object Planner {
 
     /** The alarm a night is about: WAKE UP NOW, or the last one that rings. */
     fun mainOf(list: List<Alarm>): Alarm? =
-        list.firstOrNull { it.role == WAKE_FINAL } ?: list.filter { !it.quiet }.maxByOrNull { it.eventStart }
+        list.firstOrNull { it.role == WAKE_FINAL && !it.quiet } ?: list.filter { !it.quiet }.maxByOrNull { it.eventStart }
 
     /** The alarm that says to get in bed; without the normal one, the last before the night's long gap. */
     fun bedOf(list: List<Alarm>): Alarm? = list.firstOrNull { it.role == BED_WIND }

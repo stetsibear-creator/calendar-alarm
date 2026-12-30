@@ -1184,7 +1184,7 @@ class ScreenShots {
         app.open.add(nights().single())
         app.render()
         shot("b_now_list", 4600)
-        org.junit.Assert.assertNotNull(find(app.window.decorView) { it.text.toString() == "Notifies 5 min before" })
+        org.junit.Assert.assertNotNull(find(app.window.decorView) { it.text.toString() == "Notification" })
         AlarmStore(app).save(emptyList())
         app.show(MainActivity.TONIGHT)
         // A deleted alarm next to the night's long gap: told in orange and red, and not saved until he says so.
@@ -2499,5 +2499,70 @@ class ScreenShots {
         app.show(MainActivity.STOPWATCH)
         ShadowLooper.idleMainLooper()
         save(app.window.decorView, "c_old_version", 900)
+    }
+
+    /** Notifications among his alarms and in a wake-up folder, and the warning before an alarm becomes one. */
+    @Test
+    fun notifications() {
+        val app = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        app.prefs.hiddenProblems = app.problems.map { it.name }.toSet()
+        val now = System.currentTimeMillis()
+        val at = Planner.nextClock(now, 7 * 60)
+        val ring = app.prefs.usualRing()
+        fun own(id: String, name: String, m: Int, quiet: Boolean, every: Int = 0, folder: String = "", on: Boolean = true) = (at + m * 60_000L).let {
+            Alarm("rem:$id@$it", Alarm.SOURCE_REMINDER, name, AlarmLogic.repeatLabel(every), it, it, repeatDays = every, repeatAt = if (every > 0) 7 * 60 + m else -1, ring = ring, quiet = quiet, folder = folder, enabled = on)
+        }
+        val day = Planner.comingMorning(now)
+        fun wake(role: String, name: String, m: Int, quiet: Boolean) = (at + m * 60_000L).let {
+            Alarm("$day:$role:$it", Alarm.SOURCE_PLAN, name, if (quiet) "Leave in 5 min" else "", it, it, group = day, role = role, ring = ring, quiet = quiet)
+        }
+        Folders.save(app, Folder("f1", "Morning things"))
+        AlarmStore(app).save(listOf(
+            wake(Planner.WAKE, "Wake 1/2", -30, false), wake(Planner.WAKE_FINAL, "WAKE UP NOW", 0, false), wake(Planner.LEAVE_SOON, "Heads-up before leaving", 55, true), wake(Planner.LEAVE, "Leave now", 60, false),
+            own("a", "Work", 15, false, 1), own("b", "Take the trash out", 75, true, 1), own("c", "Water the plants in the living room and the kitchen", 90, true, on = false),
+            own("d", "Call mom", 100, false, folder = "f1"), own("e", "Laundry", 120, true, folder = "f1")
+        ))
+        app.show(MainActivity.ALARMS)
+        app.open.addAll(listOf(day, "folder:f1"))
+        app.render()
+        ShadowLooper.idleMainLooper()
+        save(app.window.decorView, "n_list", 3600)
+        app.picking = true
+        app.picked.add(AlarmEngine.all(app).single { it.title == "Take the trash out" }.id)
+        app.render()
+        ShadowLooper.idleMainLooper()
+        save(app.window.decorView, "n_pick", 3600)
+        Picking.stop(app)
+        app.render()
+        ShadowLooper.idleMainLooper()
+        fun top() = org.robolectric.shadows.ShadowDialog.getLatestDialog().window!!.decorView
+        fun tap(words: String) {
+            find(top()) { it.text.toString() == words && it.hasOnClickListeners() }!!.performClick()
+            ShadowLooper.idleMainLooper()
+        }
+        fun open(title: String) {
+            var v: View? = find(app.window.decorView) { it.text.toString().startsWith(title) }
+            while (v != null && !v.hasOnClickListeners()) v = v.parent as? View
+            v!!.performClick()
+            ShadowLooper.idleMainLooper()
+        }
+        fun saved(title: String) = AlarmEngine.all(app).single { it.title == title }
+        open("Work")
+        val editor = org.robolectric.shadows.ShadowDialog.getLatestDialog()
+        save(top(), "n_edit_alarm", 3000)
+        tap("Notification")
+        save(top(), "n_warning", 1300)
+        // One tap is not enough, and nothing has changed yet.
+        tap("Make it a notification")
+        save(top(), "n_warning_sure", 1300)
+        org.junit.Assert.assertTrue(editor.isShowing)
+        org.junit.Assert.assertFalse(saved("Work").quiet)
+        tap("Tap again: it won't ring")
+        save(editor.window!!.decorView, "n_edit_notice", 2600)
+        val yes = find(editor.window!!.decorView) { it.text.toString() == "Save" }!!
+        yes.performClick()
+        ShadowLooper.idleMainLooper()
+        org.junit.Assert.assertTrue(saved("Work").quiet)
+        org.junit.Assert.assertEquals(1, saved("Work").repeatDays)
     }
 }

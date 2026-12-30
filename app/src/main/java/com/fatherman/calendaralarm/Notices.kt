@@ -169,7 +169,7 @@ object Notices {
     }
 
     /** A normal notification with the phone's notification sound, not a ringing alarm. */
-    fun headsUp(ctx: Context, a: Alarm) = post(ctx, 1000 + (a.role.hashCode() and 0xff), a.title, a.label, CHANNEL_HEADS_UP, false)
+    fun headsUp(ctx: Context, a: Alarm) = post(ctx, ChimeService.noteId(a), a.title, ChimeService.words(a), CHANNEL_HEADS_UP, false)
 
     /** Warns as soon as a phone setting could stop alarms, and clears itself once fixed. */
     fun health(ctx: Context) {

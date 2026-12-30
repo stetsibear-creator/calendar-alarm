@@ -71,8 +71,11 @@ class CalendarScreen(private val app: MainActivity) {
         ui.sheet(title) { d, redraw ->
             special {
                 chips(listOf("on" to "Alarm", "quiet" to "Notification", "off" to "Off"), if (now.off) "off" else if (now.quiet) "quiet" else "on") {
-                    change(now.copy(ring = ring(), off = it == "off", quiet = if (it == "off") now.quiet else it == "quiet"))
-                    redraw()
+                    fun set() {
+                        change(now.copy(ring = ring(), off = it == "off", quiet = if (it == "off") now.quiet else it == "quiet"))
+                        redraw()
+                    }
+                    if (it == "quiet" && !now.quiet) warnQuiet(a.title) { set() } else set()
                 }
             }
             if (now.off) {
