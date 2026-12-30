@@ -2117,7 +2117,7 @@ class ScreenShots {
         java.io.File("build/shots").mkdirs()
         val v = android.widget.ImageView(org.robolectric.RuntimeEnvironment.getApplication())
         v.setImageBitmap(out)
-        save(v, "z_gradient", 832 * 3)
+        save(v, "z_gradient", 1248)
     }
 
     /** Another size of the shapes or the gradient keeps the middle of the screen where it is, however far they drifted. */

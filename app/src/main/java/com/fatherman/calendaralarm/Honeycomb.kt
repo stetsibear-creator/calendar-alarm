@@ -88,7 +88,8 @@ class Honeycomb(
         val h = b.height()
         if (w <= 0 || h <= 0 || colors.isEmpty()) return
         Drift.step(speed, cellSpeed, size, spread)
-        field.freeze(spread)
+        // With one color a shape, swirls no wider than a shape would look like loose tiles.
+        field.freeze(if (own) spread * (1f + size).coerceIn(1.4f, 2.6f) else spread)
 
         if (own) {
             // Only the tiny spots where rounded corners meet are left to see.
