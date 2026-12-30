@@ -390,7 +390,7 @@ class ScreenShots {
         }
         val first = day.days(app).single().list.first()
         day.changeCheck(app, before.day, first.at, first.at + 60_000L, 20, null)
-        day.days(app).single().list.first().let { org.junit.Assert.assertEquals(listOf(first.at + 60_000L, 20), listOf(it.at, it.own!!.getInt("vol"))) }
+        day.days(app).single().let { now -> org.junit.Assert.assertEquals("was ${first.at} ${first.own}, is ${now.json()}", "${first.at + 60_000L} 20", now.list.first().let { "${it.at} ${it.own?.optInt("vol")}" }) }
         app.render()
         described(root(), "Delete folder")!!.let { it.performClick(); it.performClick() }
         ShadowLooper.idleMainLooper()
