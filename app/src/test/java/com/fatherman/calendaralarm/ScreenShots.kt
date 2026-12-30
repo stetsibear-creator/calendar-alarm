@@ -2115,7 +2115,7 @@ class ScreenShots {
         repeat(30) { shot(1, 6, false) }
         println("GRADIENT ms per picture: " + (System.nanoTime() - t) / 30_000_000.0)
         java.io.File("build/shots").mkdirs()
-        val v = android.widget.ImageView(RuntimeEnvironment.getApplication())
+        val v = android.widget.ImageView(org.robolectric.RuntimeEnvironment.getApplication())
         v.setImageBitmap(out)
         save(v, "z_gradient", 832 * 3)
     }
