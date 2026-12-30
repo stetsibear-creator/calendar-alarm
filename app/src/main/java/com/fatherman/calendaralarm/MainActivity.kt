@@ -723,6 +723,11 @@ class MainActivity : Activity() {
         page.background = Theme.background(resources.displayMetrics.density, spread = size)
     }
 
+    /** The same with a gradient that swirls by [swirl]. */
+    fun gradientSwirl(swirl: Int) {
+        page.background = Theme.background(resources.displayMetrics.density, swirl = swirl)
+    }
+
     /** New colors or a new pace: the background is made again and the screen redrawn. */
     fun reskin() {
         Theme.load(this)

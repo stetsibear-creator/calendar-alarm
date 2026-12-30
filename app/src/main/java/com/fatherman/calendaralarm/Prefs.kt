@@ -546,6 +546,11 @@ class Prefs(context: Context) {
         set(v) = sp.edit().putInt("cellSize", v).apply()
 
     /** How large the background's gradient is, in percent of normal: how far its colors lie apart. */
+    /** How strongly the gradient folds and swirls, 0 to 10. */
+    var gradientSwirl: Int
+        get() = if (!customLook) 6 else sp.getInt("gradientSwirl", 6).coerceIn(0, 10)
+        set(v) = sp.edit().putInt("gradientSwirl", v).apply()
+
     var gradientSize: Int
         get() = if (!customLook) 100 else sp.getInt("gradientSize", 100).coerceIn(25, 300)
         set(v) = sp.edit().putInt("gradientSize", v).apply()
@@ -579,7 +584,7 @@ class Prefs(context: Context) {
 
     /** Everything set under "Appearance", but not the app icon. */
     private val look = listOf("surface", "raised", "field", "line", "line2", "line3", "accent", "bg", "cell", "alarmTop", "alarmBottom", "inside").map { "color_$it" } +
-        listOf("scheme", "gradient", "gradientLight", "gradientSize", "gradientSpeed", "hexSpeed", "ownFill", "font", "boldness", "fontSize")
+        listOf("scheme", "gradient", "gradientLight", "gradientSize", "gradientSwirl", "gradientSpeed", "hexSpeed", "ownFill", "font", "boldness", "fontSize")
     private val forms = listOf("shape", "softness", "borderWidth", "fineBorder", "thickBorder", "cellBorder", "cellSize", "folderSolid", "depth", "zeroHour") +
         Shapes.all.map { "depth_" + it.first }
 

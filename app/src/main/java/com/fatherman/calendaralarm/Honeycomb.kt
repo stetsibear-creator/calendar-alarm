@@ -16,7 +16,6 @@ import android.os.SystemClock
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
-import kotlin.math.exp
 import kotlin.math.floor
 import kotlin.math.hypot
 import kotlin.math.max
@@ -25,7 +24,7 @@ import kotlin.math.sqrt
 import kotlin.random.Random
 
 /**
- * The page background. Below, a gradient through [colors] that slides, turns, bends and twists; above, a
+ * The page background. Below, a gradient through [colors] that folds and swirls differently in every part; above, a
  * pattern of [kind] shapes that drifts, turns, leans and breathes. Both wander at random and neither follows
  * the other. With [own] every shape takes the one color behind its middle, with a slight fade inside.
  * With [depth] each shape gets the shade its pattern has for it, which makes it look solid (see Shapes.sides).
@@ -35,7 +34,7 @@ class Honeycomb(
     private var colors: IntArray, private val speed: Int, private val cellSpeed: Int, private val border: Int,
     private val kind: String, private val soft: Float, private val own: Boolean, private val depth: Boolean, lineScale: Float, density: Float,
     /** How large the shapes and the gradient are; 1 is normal. Both grow around the middle of the screen. */
-    private val size: Float = 1f, private val spread: Float = 1f
+    private val size: Float = 1f, private val spread: Float = 1f, swirl: Int = 6
 ) : Drawable(), Runnable {
     private val tiling = Shapes.ground(kind, depth)
     private val sides = Shapes.sides(kind)
@@ -81,7 +80,7 @@ class Honeycomb(
     private val dense = density
     private var small: Bitmap? = null
     private var dots = IntArray(0)
-    private val field = Field()
+    private val field = Field(swirl)
 
     override fun draw(canvas: Canvas) {
         val b = bounds
@@ -176,8 +175,8 @@ class Honeycomb(
 
     /** The smooth version, worked out on a small picture and stretched. */
     private fun gradient(canvas: Canvas, b: Rect) {
-        val across = 40
-        val down = (across * b.height() / b.width()).coerceIn(8, 120)
+        val across = 56
+        val down = (across * b.height() / b.width()).coerceIn(8, 140)
         var pic = small
         if (pic == null || pic.height != down) {
             pic = Bitmap.createBitmap(across, down, Bitmap.Config.ARGB_8888)
@@ -212,54 +211,45 @@ class Honeycomb(
     private fun over(glow: Int, light: Float): Int =
         (if (light > 0) glow and 0x00FFFFFF else 0) or ((abs(light) * 255).toInt() shl 24)
 
-    /** The gradient's shape right now. Coordinates are in screen heights from the middle of the screen. */
-    private class Field {
+    /**
+     * The gradient's shape right now: smooth noise that is itself pushed out of place by smooth noise, twice, so its colors
+     * fold, curl, close into eyes and open again, and no part follows another. Coordinates are in screen heights from the
+     * middle of the screen.
+     */
+    private class Field(swirl: Int) {
+        private val first = 0.21f * swirl
+        private val second = 0.135f * swirl
+        private val steep = 1.2f + 0.12f * swirl
         private var c0 = 1f
         private var s0 = 0f
+        private var ox = 0.0
+        private var oy = 0.0
         private var slide = 0f
-        private var twist = 0f
-        private var cx = 0f
-        private var cy = 0f
-        private var bend1 = 0f
-        private var bend2 = 0f
-        private var phase1 = 0f
-        private var phase2 = 0f
-        private var bulge = 0f
-        private var fine = 1f
 
         fun freeze(spread: Float) {
-            fine = 1 / spread
-            c0 = (Drift.fieldZoom * cos(Drift.turn)).toFloat()
-            s0 = (Drift.fieldZoom * sin(Drift.turn)).toFloat()
-            // Its colors run there and back over 2, and its waves over a full circle, so only the rest matters.
-            slide = (Drift.fieldY - 2 * floor(Drift.fieldY / 2)).toFloat()
-            phase1 = ((Drift.fieldX * WIDE1) % TURN).toFloat() + 3f * Drift.wander(18)
-            phase2 = ((Drift.fieldX * WIDE2) % TURN).toFloat() + 3f * Drift.wander(19)
-            twist = 2.4f * Drift.wander(11)
-            cx = 0.45f * Drift.wander(12)
-            cy = 0.9f * Drift.wander(13)
-            bend1 = 0.17f * Drift.wander(14)
-            bend2 = 0.1f * Drift.wander(15)
-            bulge = 0.35f * Drift.wander(20)
+            val z = Drift.fieldZoom * WIDE
+            c0 = (z / spread * cos(Drift.turn)).toFloat()
+            s0 = (z / spread * sin(Drift.turn)).toFloat()
+            ox = Drift.fieldX * WIDE
+            oy = Drift.fieldY * WIDE
+            slide = Drift.shift
+            Flow.freeze()
         }
 
         fun at(x: Float, y: Float): Float {
-            val dx = x * fine - cx
-            val dy = y * fine - cy
-            val near = exp(-(dx * dx + dy * dy) * 3.2f)
-            val s = sin(twist * near)
-            val c = cos(twist * near)
-            val tx = cx + c * dx - s * dy
-            val ty = cy + s * dx + c * dy
-            val px = c0 * tx - s0 * ty
-            val py = s0 * tx + c0 * ty
-            return py + bend1 * sin(px * WIDE1 + phase1) + bend2 * sin(px * WIDE2 + phase2) + bulge * near + slide
+            val px = ox + c0 * x - s0 * y
+            val py = oy + s0 * x + c0 * y
+            val ax = Flow.at(0, px * 0.9, py * 0.9)
+            val ay = Flow.at(1, px * 0.9 + 7.3, py * 0.9 + 3.1)
+            val qx = px + first * ax
+            val qy = py + first * ay
+            val bx = Flow.at(2, qx * 1.3, qy * 1.3)
+            val by = Flow.at(3, qx * 1.3 + 5.7, qy * 1.3 + 9.2)
+            return steep * Flow.at(4, qx + second * bx, qy + second * by) + 0.35f * ax + slide
         }
 
         private companion object {
-            const val WIDE1 = 4.2f
-            const val WIDE2 = 8f
-            const val TURN = 2 * Math.PI
+            const val WIDE = 1.4
         }
     }
 
@@ -345,8 +335,12 @@ internal object Drift {
         return (one(n, t) + 0.45 * one(n + 100, t * 2.17 + 0.37)) / 1.45
     }
 
-    /** Curve [n] of the gradient, at its own pace. */
-    fun wander(n: Int) = curve(n, time * (0.06 + 0.012 * (n % 5))).toFloat()
+    /** How far the colors have moved on through the gradient, 0 to 2; they run there and back over 2. */
+    val shift: Float get() = (time * 0.05).let { it - 2 * floor(it / 2) }.toFloat()
+
+    /** The gradient's clock and seed, for [Flow]. */
+    val clock get() = time
+    val start get() = seed
 
     fun part(v: Double) = (v - floor(v)).toFloat()
 
@@ -419,4 +413,60 @@ internal object Drift {
         moveField(0.0)
         moveCells(0.0)
     }
+}
+
+/**
+ * Smooth noise that churns in place: every point of an endless grid has a slope of its own, which keeps turning at its own
+ * pace and in its own direction. Worked out for each picture of the background, so it is kept light.
+ */
+internal object Flow {
+    private const val N = 32
+    private const val LAYERS = 5
+    private val from = FloatArray(LAYERS * N * N)
+    private val pace = FloatArray(LAYERS * N * N)
+    private val gx = FloatArray(LAYERS * N * N)
+    private val gy = FloatArray(LAYERS * N * N)
+    private var done = Double.NaN
+
+    init {
+        val r = Random(Drift.start)
+        for (i in from.indices) {
+            from[i] = r.nextFloat() * 6.2831855f
+            // Never quite still, never two neighbors alike.
+            pace[i] = (0.35f + 0.65f * r.nextFloat()) * if (r.nextBoolean()) 1 else -1
+        }
+    }
+
+    /** Turns all slopes to where they are now. */
+    fun freeze() {
+        if (Drift.clock == done) return
+        done = Drift.clock
+        for (i in from.indices) {
+            val a = from[i] + done * pace[i] * PACE
+            gx[i] = cos(a).toFloat()
+            gy[i] = sin(a).toFloat()
+        }
+    }
+
+    /** About -1 to 1. */
+    fun at(layer: Int, x: Double, y: Double): Float {
+        val fx = floor(x)
+        val fy = floor(y)
+        val u = (x - fx).toFloat()
+        val v = (y - fy).toFloat()
+        val i = fx.toLong().toInt()
+        val j = fy.toLong().toInt()
+        val base = layer * N * N
+        fun slope(di: Int, dj: Int): Float {
+            val k = base + ((j + dj) and (N - 1)) * N + ((i + di) and (N - 1))
+            return gx[k] * (u - di) + gy[k] * (v - dj)
+        }
+        val a = u * u * u * (u * (u * 6 - 15) + 10)
+        val b = v * v * v * (v * (v * 6 - 15) + 10)
+        val top = slope(0, 0).let { it + (slope(1, 0) - it) * a }
+        val low = slope(0, 1).let { it + (slope(1, 1) - it) * a }
+        return (top + (low - top) * b) * 1.5f
+    }
+
+    private const val PACE = 0.3
 }
