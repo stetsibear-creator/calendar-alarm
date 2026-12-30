@@ -117,7 +117,7 @@ a.ext{color:inherit;text-decoration:underline dotted}
 #awakeTime{font-size:44px;font-weight:300;text-align:center;font-variant-numeric:tabular-nums}
 #cueCard{gap:12px}
 .cuein{display:flex;flex-direction:column;gap:12px;margin-top:14px}
-.chips{display:flex;gap:6px;flex-wrap:nowrap;align-items:flex-start;margin-top:2px}.chipC{display:flex;flex-direction:column;align-items:center;gap:2px;flex:0 1 auto}.chipC>.chip{white-space:nowrap}.dtc{font-size:9px;line-height:1.15;color:var(--muted);text-align:center}#numPick{position:fixed;inset:0;z-index:90;background:rgba(0,0,0,.6);display:flex;align-items:flex-end}#numPick>div{width:100%;background:var(--surface);color:var(--text);border-radius:20px 20px 0 0;padding:16px 20px 20px;display:flex;flex-direction:column;gap:10px;text-align:center}#numList{height:176px;overflow-y:auto;scroll-snap-type:y mandatory;padding:66px 0;box-sizing:border-box}#numList>div{height:44px;line-height:44px;font-size:22px;scroll-snap-align:center;position:relative;opacity:.55}#numList>div.sel{opacity:1;font-size:30px}#numList>div.best{color:#7ee08a;opacity:1}#numList small{position:absolute;right:calc(50% + 34px);font-size:13px}
+.chips{display:flex;gap:6px;flex-wrap:nowrap;align-items:flex-start;margin-top:2px}.chips>.chip{white-space:nowrap}#numPick{position:fixed;inset:0;z-index:90;background:rgba(0,0,0,.6);display:flex;align-items:flex-end}#numPick>div{width:100%;background:var(--surface);color:var(--text);border-radius:20px 20px 0 0;padding:16px 20px 20px;display:flex;flex-direction:column;gap:10px;text-align:center}#numList{height:176px;overflow-y:auto;scroll-snap-type:y mandatory;padding:66px 0;box-sizing:border-box}#numList>div{height:44px;line-height:44px;font-size:22px;scroll-snap-align:center;position:relative;opacity:.55}#numList>div.sel{opacity:1;font-size:30px}#numList>div.best{color:#7ee08a;opacity:1}#numList small{position:absolute;right:calc(50% + 34px);font-size:13px}
 .chip{padding:6px 10px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--text);font-size:13px;min-width:0;font-weight:var(--w5,500)}
 .chip[aria-pressed=true]{background:var(--accent);color:var(--bg);border-color:var(--accT)}
 .why{margin-top:2px}
@@ -229,7 +229,7 @@ input.seek{--tw:20px}.nvTk{position:absolute;top:0;bottom:0;width:3px;margin-lef
 #lagRow{flex-wrap:nowrap;gap:5px;white-space:nowrap}#lagRow input{width:52px;min-width:0;padding:8px 2px;text-align:center}#lagRow .stepB{width:34px;min-width:34px;padding:6px 0}
 #timerBox,#regTimeRow,#drTimeRow{flex-wrap:nowrap!important;gap:6px;white-space:nowrap}#timerBox input,#regTimeRow input,#drTimeRow input{width:50px;min-width:0;padding:10px 2px;text-align:center}#timerBox span,#regTimeRow span,#drTimeRow span,#relagRow span,#lagRow span{font-size:15px}#relagRow{gap:4px}
 #relagRow{flex-wrap:nowrap!important;gap:5px;white-space:nowrap}#relagRow span:first-child{font-size:15px}#relagRow input,#lagRow input,#timerBox input,#regTimeRow input,#drTimeRow input{flex:none}#relagRow input{width:52px;min-width:0;padding:8px 2px;text-align:center}#relagRow .stepB{width:34px;min-width:34px;padding:6px 0}
-#lagPre{flex-wrap:nowrap;gap:8px;margin-top:10px;align-items:flex-start}#lagPre>span{padding-top:7px}#lagPre .chips{margin-top:0}
+#lagCard{gap:8px}#lagPre{flex-wrap:nowrap;gap:8px;align-items:center}#lagPre .chips{margin-top:0}
 #cuePractice{background-color:#22887d!important;box-shadow:none!important;margin-top:28px}
 #regCard,#drCard,#cueCard,#catchCard{margin-top:-10px}#recTestOv{position:fixed;inset:0;z-index:9000;background:var(--bg);overflow-y:auto;padding:18px}#recTestOv.hidden{display:none}#recTestOv .rtIn{display:flex;flex-direction:column;gap:16px;max-width:560px;margin:0 auto;padding-bottom:40px}#rtBar{position:relative;height:38px;background:var(--surface);border:1px solid var(--line);border-radius:10px;overflow:hidden}#rtFill{height:100%;width:0;background:#6c8cff}#rtFloor{position:absolute;top:0;bottom:0;width:2px;background:#8a93b8}#rtTrig{position:absolute;top:0;bottom:0;width:4px;background:#ff8a3d}#rtLow{position:absolute;top:0;bottom:0;width:2px;background:#ffd166;opacity:.85}#catchOv{position:fixed;inset:0;background:#000;z-index:9000;display:flex;align-items:center;justify-content:center;text-align:center;padding:30px;color:rgba(255,255,255,.28);font-size:16px;line-height:1.5}#catchOv.hidden{display:none}#catchCard{display:none!important}
 #vtBox:not(.hidden){display:flex;flex-direction:column;gap:14px}#vtStage{position:fixed;inset:0;z-index:20000;background:#000;overflow:hidden;touch-action:none;user-select:none}#vtStage.hidden{display:none}#vtRot{position:absolute}.vtEye{position:absolute}.vtEye svg{display:block;width:100%;height:100%}#cueOnlyWrap{display:flex;flex-direction:column;gap:2px;margin-top:-14px}
@@ -3665,7 +3665,7 @@ main>p,main>h1{color:var(--textB)}
   }
   function cuePlacePaint(p){
     var P=PLACES[p],root=$(P.root),mx=$(P.mix);if(!root||!mx)return;
-    var all=0,sl=P.get(),used={},many=sl.length>1,pin=S.cuePin||[];sl.forEach(function(x,i){used[x.id]=i});
+    var sl=P.get(),used={},many=sl.length>1,pin=S.cuePin||[];sl.forEach(function(x,i){used[x.id]=i});
     TITLES.forEach(function(T){
       var box=$(p+'L_'+T[0]),ids=cueSide(T[0]),on=0,h='';if(!box)return;
       ids.forEach(function(id){
@@ -3673,9 +3673,9 @@ main>p,main>h1{color:var(--textB)}
         h+='<div class="cueRow'+(isOn?' on':'')+'" data-id="'+id+'" data-group="'+(isP?'pin':'other')+'"><div class="cTop"><span class="grip" role="button" tabindex="0" aria-label="Drag to move '+nm+'. Or press the up and down arrow keys.">\u283F</span><button class="star" data-cpin="'+id+'" aria-pressed="'+isP+'" aria-label="'+(isP?'Remove star: ':'Star: ')+nm+'">'+(isP?'\u2605':'\u2606')+'</button><label class="chk cUse"><input type="checkbox" data-cu="'+id+'"'+(isOn?' checked':'')+'><span class="nmBox"><span class="nm">'+nm+'</span><span class="cPl">'+cueLenTxt(id)+' <small class="cPv tVol"></small></span></span></label><button class="ghost small dcPlay" data-ch="'+id+'" aria-label="Test '+nm+'">\u25B6</button><button class="ghost small binBtn" data-cren="'+id+'" aria-expanded="'+!!ed+'" aria-label="Edit '+nm+'">'+ICO.pen+'</button></div>'+(ed?cueEdHtml(id):'')+'</div>';
       });
       box.innerHTML=h;
-      $(p+'S_'+T[0]).textContent=T[1]+' ('+on+' of '+ids.length+')';all+=ids.length;
+      $(p+'S_'+T[0]).textContent=T[1]+' ('+on+' of '+ids.length+')'
     });
-    $(p+'S_all').textContent='Sounds ('+all+')';
+    $(p+'S_all').textContent='Sounds ('+sl.length+')';
     var hm='<b class="note">Ticked ('+sl.length+' of 8)</b>';
     sl.forEach(function(x,i){var nm=esc(cueName(x.id));hm+='<div class="mixRow'+(x.lk?' lk':'')+'" data-mid="'+x.id+'"><div class="row" style="justify-content:space-between;align-items:center;gap:8px;flex-wrap:nowrap"><span class="nm">'+nm+'</span><b class="csP"></b>'+(many?'<button class="ghost small mixLk" data-clk="'+i+'" aria-pressed="'+!!x.lk+'" aria-label="'+(x.lk?'Unlock ':'Lock ')+nm+'">'+(x.lk?'\uD83D\uDD12':'\uD83D\uDD13')+'</button><button class="ghost small mixOff" data-cmx="'+x.id+'" aria-label="Remove '+nm+'">'+ICO.x+'</button>':'')+'</div>'+(many?'<input type="range" min="1" max="100" step="1" value="'+x.p+'" data-cp="'+i+'"'+(x.lk?' disabled':'')+' aria-label="Share of '+nm+'">':'')+'</div>'});
     mx.innerHTML=hm+'<p class="note warnLine hidden mixWarn" style="margin:0"></p>';mixLabels(sl,mx);tsPaint();
@@ -3752,7 +3752,11 @@ main>p,main>h1{color:var(--textB)}
         l.push({id:id,p:Math.round(100/(l.length+1))});l=normSlots(l,l.length-1)}
       else{if(ix<0)return;if(l.length<=1){t.checked=true;$('ownCueNote').textContent='Keep at least one sound ticked.';return}l=cueOut(l,ix)}
       if(l.length&&slotTot(l)!==100){l.forEach(function(x){delete x.lk});normSlots(l,-1)}
-      $('ownCueNote').textContent='';P.set(l);P.saved();
+      $('ownCueNote').textContent='';
+      // what grows above the list moves up and away, not the row under his finger
+      var was=t.getBoundingClientRect().top;P.set(l);P.saved();
+      var now=R.querySelector('[data-cu="'+id+'"]');if(now){var sc=now.parentNode;while(sc&&sc!==document.body&&!(sc.scrollHeight>sc.clientHeight+1&&/auto|scroll/.test(getComputedStyle(sc).overflowY)))sc=sc.parentNode;
+        var d=now.getBoundingClientRect().top-was;if(sc&&sc!==document.body)sc.scrollTop+=d;else window.scrollBy(0,d)}
     });
     R.addEventListener('input',function(e){
       if(e.target.classList&&e.target.classList.contains('cRenIn')){if(cueEd)cueNameLive(cueEd.id,e.target.value);return}
@@ -6330,9 +6334,9 @@ main>p,main>h1{color:var(--textB)}
         var k=b.getAttribute('data-set')||b.getAttribute('data-ctk')||(b.classList.contains('lagP')?'lag':b.classList.contains('enP')?'enMin':'');
         if(!QC[k])return;
         var q={b:b,k:k,i:i,c:QC[k],attr:attr,def:+b.getAttribute(attr)};all.push(q);
-        var col=document.createElement('span');col.className='chipC';row.insertBefore(col,b);col.appendChild(b);
-        var t=document.createElement('small');t.className='dtc';t.textContent='Double tap to change';col.appendChild(t);
+        // the second border says it takes a double tap; no words under it
         b.setAttribute('data-two','1');show(q);
+        b.setAttribute('aria-description','Double tap to change');
         b.addEventListener('click',function(){
           if(quiet)return;
           if(waiting===q){rest();wheel(q);return}
@@ -6340,8 +6344,6 @@ main>p,main>h1{color:var(--textB)}
           if(q.c.own)use(q,num(q));
         });
       });
-      // the column goes by its button's place in the row
-      var same=row.querySelector('.chip[data-v="0"]');if(same){var s=document.createElement('span');s.className='chipC';row.insertBefore(s,same);s.appendChild(same)}
     });
     $('lag').addEventListener('input',paintPre);$('lag').addEventListener('change',paintPre);
     paintPre();paintEnPre();paintCue();catchPaint();

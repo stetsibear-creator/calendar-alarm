@@ -1,5 +1,8 @@
 package com.fatherman.calendaralarm
 
+import android.widget.ScrollView
+import android.view.ViewGroup
+import android.view.View
 import android.content.Context
 import android.util.Base64
 import android.view.Gravity
@@ -247,6 +250,31 @@ object SoundShare {
     }
 }
 
+/**
+ * Runs [act], which draws the list again, and scrolls so that [row] is where it was on the screen: what grows
+ * above it moves up and away, not the button under his finger. Done before anything is drawn.
+ */
+private fun holdStill(row: View, act: () -> Unit) {
+    val root = row.rootView
+    val tag = row.tag
+    fun all(v: View, out: MutableList<View>) {
+        if (v.tag == tag) out.add(v)
+        if (v is ViewGroup) for (i in 0 until v.childCount) all(v.getChildAt(i), out)
+    }
+    // The same list can be open twice, so it is the same one of them.
+    fun same() = mutableListOf<View>().also { all(root, it) }
+    fun top(v: View) = IntArray(2).also { v.getLocationOnScreen(it) }[1]
+    val which = same().indexOf(row)
+    val was = top(row)
+    act()
+    root.beforeDraw {
+        val now = same().getOrNull(which) ?: return@beforeDraw
+        var up = now.parent
+        while (up != null && up !is ScrollView) up = up.parent
+        (up as? ScrollView)?.scrollBy(0, top(now) - was)
+    }
+}
+
 /** The shared list, for a notification: a card with what is ticked and its share, and one drop-down with every sound under its title. */
 fun Ui.noticeList(picked: String, open: MutableSet<String>, ringOf: (String) -> Ring, redraw: () -> Unit, onPick: (String) -> Unit) {
     val app = act as MainActivity
@@ -333,18 +361,19 @@ fun Ui.noticeList(picked: String, open: MutableSet<String>, ringOf: (String) -> 
     fun Ui.fill(key: String, r: LinearLayout) {
         val playing = RingTest.what == RingTest.SOUND && RingTest.key == key
         val stars = prefs.favoriteSounds
+        r.tag = "nts:$key"
         soundCells(r, listOf(name(key), SoundShare.length(app, key)).filter { it.isNotEmpty() }.joinToString(" \u00B7 "), ticked.any { it.key == key }, key in stars, {
             prefs.favoriteSounds = if (key in stars) stars - key else stars + key
             SoundShare.changed(prefs)
             redraw()
-        }, { tick(key) }, { edit(key) }, playing) {
+        }, { holdStill(r) { tick(key) } }, { edit(key) }, playing) {
             if (playing) RingTest.stop() else playRow(ringOf(key), true, false, redraw)
         }
     }
 
     // The title of notifications stands first.
     val (starred, others) = Sounds.ordered(app, true).partition { it in prefs.favoriteSounds }
-    expander("nts_all", "Sounds", "${starred.size + others.size}", open, redraw) {
+    expander("nts_all", "Sounds", "${ticked.size}", open, redraw, plain = true) {
         for ((t, words) in SoundShare.TITLES) {
             val mine = (starred + others).filter { SoundShare.title(prefs, it) == t }
             text("$words (${mine.count { k -> ticked.any { it.key == k } }} of ${mine.size})", Theme.text, 16f, true).setPadding(0, dp(14), 0, dp(2))

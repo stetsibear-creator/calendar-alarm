@@ -33,6 +33,33 @@ class ScreenShots {
         if (v.contentDescription?.toString()?.startsWith(start) == true) v
         else (v as? android.view.ViewGroup)?.let { g -> (0 until g.childCount).firstNotNullOfOrNull { described(g.getChildAt(it), start) } }
 
+    /** Ticking a sound grows the card above the list; the tapped button must not move on the screen. */
+    @Test
+    @Config(sdk = [34], qualifiers = "w384dp-h832dp-xhdpi")
+    fun tickedSoundStaysPut() {
+        val app = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        var ring = Ring(loudness = 60, sound = "n_ding")
+        val open = hashSetOf("sound", "nts_all")
+        val sheet = Ui(app, android.widget.LinearLayout(app)).sheet("Heads-up") { _, redraw -> ringRows(ring, open, redraw, chime = true) { ring = it } }
+        ShadowLooper.idleMainLooper()
+        val view = sheet.window!!.decorView
+        fun chime() = find(view) { it.text.toString().startsWith("Chime ") }!!
+        fun top() = IntArray(2).also { chime().getLocationOnScreen(it) }[1]
+        var up = chime().parent
+        while (up !is android.widget.ScrollView) up = up.parent
+        up.scrollBy(0, top() - 700)
+        for (round in listOf("tick", "untick")) {
+            val was = top()
+            val scrolled = up.scrollY
+            chime().performClick()
+            ShadowLooper.idleMainLooper(1, java.util.concurrent.TimeUnit.SECONDS)
+            view.viewTreeObserver.dispatchOnPreDraw()
+            org.junit.Assert.assertEquals(round, was, top())
+            // The card did change above it, so staying put took a scroll.
+            org.junit.Assert.assertNotEquals(round, scrolled, up.scrollY)
+        }
+    }
+
     /** The wheel of one quick button of the Sleep tab: the best number in green, named, only here. */
     @Test
     @Config(sdk = [34], qualifiers = "w384dp-h832dp-xhdpi")
