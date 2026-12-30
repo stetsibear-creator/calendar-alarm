@@ -45,7 +45,7 @@ class ScreenShots {
 
     /** The screens changed after the review of December 29. */
     @Test
-    @Config(sdk = [34], qualifiers = "w411dp-h891dp-xhdpi")
+    @Config(sdk = [34], qualifiers = "w384dp-h832dp-xhdpi")
     fun reviewDec29() {
         val app = Robolectric.buildActivity(MainActivity::class.java).setup().get()
         app.prefs.customLook = false
@@ -60,6 +60,12 @@ class ScreenShots {
         shot(MainActivity.ALARMS, "r_banner")
         app.prefs.hiddenProblems = app.problems.map { it.name }.toSet()
         shot(MainActivity.TONIGHT, "r_tonight", 2400)
+        // Set for so soon that its first alarms are already over.
+        val soon = java.util.Calendar.getInstance().also { it.add(java.util.Calendar.HOUR_OF_DAY, 2) }
+        Loadouts.save(app, Loadouts.current(app).copy(readyAt = soon.get(java.util.Calendar.HOUR_OF_DAY) * 60 + soon.get(java.util.Calendar.MINUTE)))
+        shot(MainActivity.TONIGHT, "r_past", 1782)
+        org.junit.Assert.assertNotNull(find(app.window.decorView) { it.isShown && it.text.contains("will not ring: its time was") })
+        app.timerSeconds = 600
         shot(MainActivity.TIMER, "r_timer")
         app.open.clear()
         app.open.add(SettingsScreen.ADVANCED)

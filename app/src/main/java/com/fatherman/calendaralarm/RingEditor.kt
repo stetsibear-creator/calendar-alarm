@@ -129,7 +129,7 @@ fun soundName(ui: Ui, key: String): String {
 
 /** Fade, volume, and as much of the song's name as fits. */
 fun Ui.soundWords(r: Ring, chime: Boolean = false, fade: Boolean = true) = if (r.silent && !chime) "Off" else
-    (if (fade) "fade ${fadeText(r.fade)} \u00B7 " else "") + "${r.loudness}% \u00B7 " +
+    (if (fade && r.fade > 0) "fade ${fadeText(r.fade)} \u00B7 " else "") + "${r.loudness}% \u00B7 " +
     if (!chime) soundName(this, r.sound)
     else if (RandomSound.on(r.sound)) "Random (${RandomSound.ticked(r.sound).size})"
     else Sounds.label(act, Prefs(act), Sounds.notice(act, r.sound))
