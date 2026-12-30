@@ -99,7 +99,7 @@ class TogetherTest {
             .putExtra(AlarmService.EXTRA_SHOWN, arrayOf(*ids))).startCommand(0, 1)
     }
 
-    private fun wait(seconds: Long) = ShadowLooper.idleMainLooper(seconds, TimeUnit.SECONDS)
+    private fun pass(seconds: Long) = ShadowLooper.idleMainLooper(seconds, TimeUnit.SECONDS)
     private fun volume() = audio.getStreamVolume(AudioManager.STREAM_ALARM)
     private fun step(percent: Int) = AlarmLogic.volumeStep(audio.getStreamMaxVolume(AudioManager.STREAM_ALARM), percent)
     private fun plays() = players.count { shadowOf(it).isReallyPlaying }
@@ -109,14 +109,14 @@ class TogetherTest {
         val s = service()
         send(s, AlarmService.ACTION_RING, "rem:1@1")
         assertEquals(step(60), volume())
-        wait(20)
+        pass(20)
         AlarmEngine.put(app, alarm("rem:2@2", Ring(loudness = 15)))
         send(s, AlarmService.ACTION_RING, "rem:2@2")
         assertEquals(step(15), volume())
         assertEquals(1, plays())
-        wait(33)
+        pass(33)
         assertEquals("merged", step(60), volume())
-        wait(155)
+        pass(155)
         assertEquals("louder", step(90), volume())
         assertEquals(1, plays())
         send(s, AlarmService.ACTION_DISMISS, "rem:1@1", "rem:2@2")
@@ -129,9 +129,9 @@ class TogetherTest {
         val s = service()
         send(s, AlarmService.ACTION_RING, "rem:1@1")
         AlarmEngine.put(app, alarm("rem:2@2", Ring(loudness = 15)))
-        wait(1)
+        pass(1)
         send(s, AlarmService.ACTION_RING, "rem:2@2")
-        wait(35)
+        pass(35)
         assertEquals(step(90), volume())
         s.withIntent(Intent(app, AlarmService::class.java).setAction(AlarmService.ACTION_NOT_DONE).putExtra(AlarmService.EXTRA_SHOWN, arrayOf("rem:1@1"))
             .putExtra(AlarmService.EXTRA_MINUTES, 5)).startCommand(0, 1)
@@ -146,14 +146,14 @@ class TogetherTest {
         val s = service()
         send(s, AlarmService.ACTION_RING, "rem:1@1")
         val buzz = shadowOf(s.get().getSystemService(Vibrator::class.java))
-        wait(10)
+        pass(10)
         assertTrue(AlarmService.running)
         assertEquals(0, plays())
         assertEquals("the volume is left alone", 2, volume())
         assertTrue(buzz.isVibrating)
         AlarmService.quietNow()
         assertFalse(buzz.isVibrating)
-        wait(Prefs(app).quietSeconds + 1L)
+        pass(Prefs(app).quietSeconds + 1L)
         assertTrue(buzz.isVibrating)
         // One with a sound joins it.
         AlarmEngine.put(app, alarm("rem:2@2", Ring(sound = "sunrise_bells", loudness = 40)))
@@ -168,25 +168,25 @@ class TogetherTest {
         val s = service()
         send(s, AlarmService.ACTION_RING, "rem:1@1")
         val buzz = shadowOf(s.get().getSystemService(Vibrator::class.java))
-        wait(5)
+        pass(5)
         for (mode in listOf(AudioManager.MODE_RINGTONE, AudioManager.MODE_IN_CALL)) {
             audio.mode = mode
-            wait(if (mode == AudioManager.MODE_IN_CALL) 600 else 20)
+            pass(if (mode == AudioManager.MODE_IN_CALL) 600 else 20)
             assertEquals("quiet in mode $mode", 0, plays())
             assertFalse(buzz.isVibrating)
             assertTrue(AlarmService.running)
         }
         audio.mode = AudioManager.MODE_NORMAL
-        wait(2)
+        pass(2)
         assertEquals(1, plays())
         assertEquals(step(80), volume())
         assertTrue(buzz.isVibrating)
         // An app that forgot to end its call does not silence it, and nor does a phone stuck in ringing.
         audio.mode = AudioManager.MODE_IN_COMMUNICATION
-        wait(5)
+        pass(5)
         assertEquals(1, plays())
         audio.mode = AudioManager.MODE_RINGTONE
-        wait(130)
+        pass(130)
         assertEquals(1, plays())
         audio.mode = AudioManager.MODE_NORMAL
         s.destroy()
@@ -197,11 +197,11 @@ class TogetherTest {
         AlarmStore(app).save(listOf(alarm("rem:1@1", Ring(loudness = 80, vibrate = Ring.PULSE, twoAfter = 10, twoStop = true, stepTwo = Ring()))))
         val s = service()
         send(s, AlarmService.ACTION_RING, "rem:1@1")
-        wait(60)
+        pass(60)
         assertEquals(0, plays())
         assertTrue("it does not turn itself off unheard", AlarmService.running)
         audio.mode = AudioManager.MODE_NORMAL
-        wait(2)
+        pass(2)
         assertEquals(1, plays())
         s.destroy()
     }
