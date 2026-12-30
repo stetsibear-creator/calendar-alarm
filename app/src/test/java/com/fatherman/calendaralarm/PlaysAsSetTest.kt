@@ -109,12 +109,12 @@ class PlaysAsSetTest {
         val p = shadowOf(players.last())
         check("$w sound plays", true, p.isReallyPlaying)
         check("$w volume", AlarmLogic.volumeStep(audio.getStreamMaxVolume(AudioManager.STREAM_ALARM), r.loudness), audio.getStreamVolume(AudioManager.STREAM_ALARM))
-        check("$w starts at", if (r.fade > 0) 10 else 100, Math.round(p.leftVolume * 100))
+        check("$w starts at", if (r.fade > 0) 0 else 100, Math.round(p.leftVolume * 100))
         check("$w vibrates", r.vibrate.isNotEmpty(), buzz.isVibrating)
         check("$w flashlight", r.strobe.isNotEmpty(), torch())
         if (r.fade > 0) {
             ShadowLooper.idleMainLooper(r.fade * 500L, java.util.concurrent.TimeUnit.MILLISECONDS)
-            check("$w half way", 55, Math.round(shadowOf(players.last()).leftVolume * 20) * 5)
+            check("$w half way sounds half as loud", 30, Math.round(shadowOf(players.last()).leftVolume * 20) * 5)
             ShadowLooper.idleMainLooper(r.fade * 500L + 600L, java.util.concurrent.TimeUnit.MILLISECONDS)
             check("$w after the fade", 100, Math.round(shadowOf(players.last()).leftVolume * 100))
         }
@@ -206,7 +206,7 @@ class PlaysAsSetTest {
     /** The song of a timer repeats until it is dismissed, and only its very first start is quiet. */
     @Test fun aTimerRepeatsWithoutFadingInAgain() {
         val t = kinds(Ring(fade = 300, snoozes = 0)).getValue("timer")
-        for ((since, percent) in listOf(0L to 10, 60_000L to 100)) {
+        for ((since, percent) in listOf(0L to 0, 60_000L to 100)) {
             players.clear()
             AlarmStore(app).save(listOf(t.copy(ringing = true, ringingSince = System.currentTimeMillis() - since)))
             // Android closed the app while it rang, and it goes on.
@@ -238,18 +238,35 @@ class PlaysAsSetTest {
         val r = Ring(fade = 30)
         fun loud() = Math.round(shadowOf(players.last()).leftVolume * 100)
         RingTest.start(app, r, RingTest.SOUND) {}
-        assertEquals("the sound alone fades in too", 10, loud())
+        assertEquals("the sound alone fades in too", 0, loud())
         ShadowLooper.idleMainLooper(31, java.util.concurrent.TimeUnit.SECONDS)
         assertEquals(100, loud())
         RingTest.volume(40)
         assertEquals("the bar counts while it plays", AlarmLogic.volumeStep(audio.getStreamMaxVolume(AudioManager.STREAM_ALARM), 40), audio.getStreamVolume(AudioManager.STREAM_ALARM))
         RingTest.start(app, r, RingTest.ALL) {}
-        assertEquals(10, loud())
+        assertEquals(0, loud())
         ShadowLooper.idleMainLooper(31, java.util.concurrent.TimeUnit.SECONDS)
         assertEquals(100, loud())
         assertEquals("goes on until the fade is over", RingTest.ALL, RingTest.what)
         ShadowLooper.idleMainLooper(10, java.util.concurrent.TimeUnit.SECONDS)
         assertEquals(null, RingTest.what)
+    }
+
+    @Test fun theFadeInGoesEvenlyFromNothing() {
+        assertEquals(listOf(0f, 0.25f, 0.5f, 1f, 1f), listOf(0L, 5_000L, 10_000L, 20_000L, 30_000L).map { fadeShare(it, 20) })
+        assertEquals("no fade is full at once", 1f, fadeShare(0L, 0))
+        // Vibration: one waveform that is stronger with every slice, and ends in a full round that repeats.
+        val g = Buzz.grown(Buzz.timed("nonstop", 100)!!, 15_000L) { (255 * fadeShare(it, 15)).toInt() }
+        val on = g.strengths.take(g.again).filter { it > 0 }
+        assertEquals(on.sorted(), on)
+        assertEquals("begins at nothing", true, on.first() <= 2)
+        assertEquals("no jumps", true, on.zipWithNext().all { (a, b) -> b - a <= 3 })
+        assertEquals(255, g.strengths.drop(g.again).max())
+        // Flashlight: the brightness between two of the phone's steps is made by switching fast between them.
+        assertEquals(listOf(1 to 7L, 1 to 0L, 2 to 0L), listOf(1.5f, 1.05f, 1.95f).map { Strobe.between(it).let { f -> f.step to f.on } })
+        val breathe = Ring.beats("breathe")
+        val levels = (0L..1_800L step Strobe.FRAME).map { Strobe.levelAt(breathe, it, between = true) }
+        assertEquals("a swell glides", true, levels.zipWithNext().all { (a, b) -> b >= a && b - a < 0.03f })
     }
 
     @Test fun vibrationFollowsItsSpeed() {

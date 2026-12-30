@@ -3101,7 +3101,7 @@ main>p,main>h1{color:var(--textB)}
   var CUE_OPTS=[['A','Harp tune, up and down'],['B','Harp tune, falling'],['bl','Singing Bowl, big low'],['bm','Singing Bowl, Nepalese'],['bh','Singing Bowl, small high'],['bc','Crystal Bowl'],['bs','Singing Bowl, stick tap'],['bd','Singing Bowl, deep'],['bx','Singing Bowl, deepest'],['br','Singing Bowl, clear ring'],['bq','Singing Bowl, side strike']];
   // the short sounds of notifications and the newer reality check sounds, shared with the rest of the app (tools/make_cues.py)
   var MORE={n_chime:'Chime',n_ding:'Ding',n_double_ding:'Double Ding',n_marimba:'Marimba',n_kalimba:'Kalimba',n_drop:'Water Drop',n_pop:'Pop',n_glass:'Glass',n_harp:'Harp',n_wood:'Wood Block',n_rise:'Rising',n_fall:'Falling',
-    rc5:'Coming closer',rc6:'Rising hum',rc7:'Uneven taps',rc8:'Question',rc9:'Far bird',rc10:'Uneven drops',rc11:'Bending bell',rc12:'Unfinished tune',rc13:'Whoosh and ping',rc14:'Slow wobble'};
+    rc1:'Singing bowl',rc2:'Two soft bells',rc3:'Rising tones',rc4:'Low marimba',rc5:'Kalimba',rc6:'Soft harp',rc7:'Warm swell',rc8:'Soft rain',rc9:'Ocean wave',rc10:'Wind in trees',rc11:'Stream',rc12:'Campfire',rc13:'Slow water drops',rc14:'Rain on leaves'};
   var BOWLF={bl:'low',bm:'mid',bh:'high',bc:'crystal',bs:'stick',bd:'deep',bx:'deeper',br:'ring',bq:'ring2'},BOWL={};
   // the bowl recordings ship with the app (assets/cues), 22050 Hz mono, already trimmed and faded
   Object.keys(BOWLF).concat(Object.keys(MORE)).forEach(function(k){
@@ -3109,21 +3109,6 @@ main>p,main>h1{color:var(--textB)}
       var v=new DataView(ab),n=(ab.byteLength-44)>>1,f=new Float32Array(n);for(var i=0;i<n;i++)f[i]=v.getInt16(44+i*2,true)/32768;BOWL[k]=f;if(typeof cueSlotsPaint==='function')cueSlotsPaint();
     }).catch(function(){})}catch(e){}
   });
-  // reality check sounds: 4 built in (made here), bright and short so they feel different from the dream cues
-  var RCNAME={rc1:'Bright chime',rc2:'Glass ping',rc3:'Soft double tap',rc4:'Sparkle'},RCS={};
-  function rcMake(k){
-    var T={rc1:1.9,rc2:1.9,rc3:1.0,rc4:1.2}[k],n=Math.round(T*SR),b=new Float32Array(n),i;
-    function hit(t0,f,dec,amp,pr){var s0=Math.round(t0*SR);for(i=s0;i<n;i++){var t=(i-s0)/SR,e=Math.exp(-t/dec);if(e<.003)break;var v=0;for(var q=0;q<pr.length;q++)v+=pr[q][1]*Math.sin(2*Math.PI*f*pr[q][0]*t)*Math.exp(-t*(q*2.2)/dec);b[i]+=amp*e*Math.min(1,t/.004)*v}}
-    var bell=[[1,1],[2.76,.35],[5.4,.12]],glass=[[1,1],[2.32,.3],[4.1,.1]],mar=[[1,1],[3.9,.25]],ping=[[1,1],[2.7,.15]];
-    if(k==='rc1'){hit(0,1046.5,.55,1,bell);hit(.28,1318.5,.55,1,bell);hit(.56,1568,.75,1,bell)}
-    if(k==='rc2'){hit(0,2093,.7,1,glass);hit(.4,2637,.6,.55,glass)}
-    if(k==='rc3'){hit(0,784,.14,1,mar);hit(.2,1175,.18,1,mar)}
-    if(k==='rc4'){[2637,2349,2093,1760,1568].forEach(function(f,j){hit(j*.1,f,.16,1,ping)})}
-    var pk=0,fd=Math.round(.02*SR);for(i=0;i<n;i++){if(i>n-1-fd)b[i]*=(n-1-i)/fd;var a=Math.abs(b[i]);if(a>pk)pk=a}
-    if(pk>0){var g=.8/pk;for(i=0;i<n;i++)b[i]*=g}
-    return b;
-  }
-  Object.keys(RCNAME).forEach(function(k){RCS[k]=rcMake(k)});
   var TITLES=[['note','Notification noises'],['cue','Dream cue noises'],['rc','Reality check noises']];
   // the title a sound stands under; what he picked for it comes first
   function titleOf(id){
@@ -3133,7 +3118,7 @@ main>p,main>h1{color:var(--textB)}
     return /^rc/.test(id)?'rc':/^n_/.test(id)?'note':'cue';
   }
   function isRc(id){return titleOf(id)==='rc'}
-  function okCue(id){return id==='A'||id==='B'||!!BOWLF[id]||!!MORE[id]||!!RCS[id]||!!(typeof OWN!=='undefined'&&OWN[id])}
+  function okCue(id){return id==='A'||id==='B'||!!BOWLF[id]||!!MORE[id]||!!(typeof OWN!=='undefined'&&OWN[id])}
 
   // ---------- up to 4 cue sounds, a random slot, and my own cues ----------
   var OWN={},ownDel='',ownLoaded=false,OWNMAX=7,OWNREC=4,OWNHARD=30,RAWMAX=300,ownNext='cue',ownVer=0;
@@ -3177,7 +3162,7 @@ main>p,main>h1{color:var(--textB)}
   function cuePickP(){var f=cueFlat().filter(function(x){return !isRc(x.id)}),t=0;if(!f.length)return 'A';f.forEach(function(x){t+=x.w});var r=Math.random()*t;for(var i=0;i<f.length;i++){r-=f[i].w;if(r<=0)return f[i].id}return f[f.length-1].id}
   function cueRare(){return null}
   function cuePick(){var f=cueFlat(),t=0;f.forEach(function(x){t+=x.w});var r=Math.random()*t;for(var i=0;i<f.length;i++){r-=f[i].w;if(r<=0)return f[i].id}return f[f.length-1].id}
-  function cuePcm(id){return BOWLF[id]||MORE[id]?BOWL[id]:(RCS[id]?RCS[id]:(OWN[id]?OWN[id].pcm:null))}
+  function cuePcm(id){return BOWLF[id]||MORE[id]?BOWL[id]:(OWN[id]?OWN[id].pcm:null)}
   function cueLen(id){var p=cuePcm(id);return p?p.length/SR:3.2}
   // a soft harp tune, about 3 seconds, fading in and out (the home study moved from beeps to fading harp tunes)
   function cueSound(id){
@@ -3192,7 +3177,7 @@ main>p,main>h1{color:var(--textB)}
     try{
       if(!CUEREF){var bs=[],all=true,k;
         for(k in BOWLF){if(!BOWL[k]||!BOWL[k].length){all=false;break}bs.push(BOWL[k])}
-        if(all){for(k in RCS){if(RCS[k]&&RCS[k].length)bs.push(RCS[k])}
+        if(all){for(k=1;k<=4;k++){if(BOWL["rc"+k]&&BOWL["rc"+k].length)bs.push(BOWL["rc"+k])}
           var ls=bs.map(function(q){return loud90(q)}).filter(function(v){return typeof v==='number'});
           if(ls.length)CUEREF=ls.reduce(function(a,b){return a+b},0)/ls.length}}
       if(CUEREF==null)return 1;
@@ -3628,9 +3613,9 @@ main>p,main>h1{color:var(--textB)}
     q:{root:'cueSnds',mix:'cueMix',get:function(){return cueSlotsNow()},set:function(l){S.cueSlots=cleanSlots(l)},saved:function(){cueSave()}},
     d:{root:'dcSnds',mix:'dcMix',get:function(){return dcMixNow()},set:function(l){S.dcSnd='rnd';S.dcMix=l.map(function(x){return {id:x.id,p:x.p,lk:!!x.lk}})},saved:function(){dcChanged();cueSlotsPaint()}}
   };
-  function cueBaseNm(id){if(OWN[id])return OWN[id].name;if(RCNAME[id])return RCNAME[id];if(MORE[id])return MORE[id];var o=CUE_OPTS.filter(function(x){return x[0]===id})[0];return o?o[1]:'Cue'}
+  function cueBaseNm(id){if(OWN[id])return OWN[id].name;if(MORE[id])return MORE[id];var o=CUE_OPTS.filter(function(x){return x[0]===id})[0];return o?o[1]:'Cue'}
   function cueName(id){var n=S.cueNames&&S.cueNames[id];return (!OWN[id]&&typeof n==='string'&&n)?n:cueBaseNm(id)}
-  function cueAllIds(){return CUE_OPTS.map(function(o){return o[0]}).concat(Object.keys(RCNAME)).concat(Object.keys(MORE)).concat(Object.keys(OWN))}
+  function cueAllIds(){return CUE_OPTS.map(function(o){return o[0]}).concat(Object.keys(MORE)).concat(Object.keys(OWN))}
   function cueSort(all){
     var pin=S.cuePin||[],ord=S.cueOrder||[],base=cueAllIds(),ix={};ord.forEach(function(id,i){ix[id]=i});
     return all.slice().sort(function(a,b){var pa=pin.indexOf(a)>=0?0:1,pb=pin.indexOf(b)>=0?0:1;if(pa!==pb)return pa-pb;var ia=ix[a],ib=ix[b];if(ia===undefined)ia=1e5+base.indexOf(a);if(ib===undefined)ib=1e5+base.indexOf(b);return ia-ib});

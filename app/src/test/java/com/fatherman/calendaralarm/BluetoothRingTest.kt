@@ -196,14 +196,14 @@ class BluetoothRingTest {
         val (phone, device) = sounding()
         assertEquals(8, volume)
         assertNull("other apps go on", shadowOf(audio).lastAudioFocusRequest)
-        assertEquals(0.1f, shadowOf(phone).leftVolume, 0.01f)
+        assertEquals("from nothing", 0f, shadowOf(phone).leftVolume, 0.01f)
         // As loud as 30 % of the media volume would be, although that is on step 8.
         val at = { step: Int -> audio.getStreamVolumeDb(AudioManager.STREAM_MUSIC, step, AudioDeviceInfo.TYPE_BLUETOOTH_A2DP) }
         val most = 10.0.pow(((at(4) + at(5)) / 2 - at(8)) / 20.0).toFloat()
-        assertEquals(0.1f * most, shadowOf(device).leftVolume, 0.0005f)
+        assertEquals(0f, shadowOf(device).leftVolume, 0.0005f)
         pass(61_000)
         assertEquals("the phone is all the way up", 1f, shadowOf(phone).leftVolume, 0f)
-        assertEquals("the device is half way", 0.55f * most, shadowOf(device).leftVolume, 0.002f)
+        assertEquals("the device is half way", fadeGain(0.5f) * most, shadowOf(device).leftVolume, 0.002f)
         pass(60_000)
         assertEquals(most, shadowOf(device).leftVolume, 0.0005f)
         assertEquals("still both", listOf(phone, device), sounding())

@@ -324,7 +324,7 @@ class BluetoothRing(
             if (over) return
             safely { look() }
             // Something that fails every time is not tried all night.
-            if (!over && fails < 6) own.postDelayed(this, TICK)
+            if (!over && fails < 6) own.postDelayed(this, if (SystemClock.elapsedRealtime() - fadeFrom < BlueRules.fade(fade) * 1000L) 100L else TICK)
         }
     }
 
@@ -461,7 +461,7 @@ class BluetoothRing(
     private fun apply() {
         val now = SystemClock.elapsedRealtime()
         // Never into a call.
-        val v = if (now < quietUntil || onCall()) 0f else gain * fadeShare(now - fadeFrom, BlueRules.fade(fade))
+        val v = if (now < quietUntil || onCall()) 0f else gain * fadeGain(fadeShare(now - fadeFrom, BlueRules.fade(fade)))
         player?.setVolume(v, v)
     }
 
