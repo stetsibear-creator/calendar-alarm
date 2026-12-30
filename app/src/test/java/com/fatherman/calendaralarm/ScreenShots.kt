@@ -2504,6 +2504,13 @@ class ScreenShots {
     /** Notifications among his alarms and in a wake-up folder, and the warning before an alarm becomes one. */
     @Test
     fun notifications() {
+        val me = Thread.currentThread()
+        kotlin.concurrent.thread(isDaemon = true) {
+            Thread.sleep(60_000)
+            File("build/shots").mkdirs()
+            File("build/shots/n_stack.txt").writeText(me.stackTrace.joinToString("\n"))
+            if (me.stackTrace.any { it.methodName == "notifications" }) Runtime.getRuntime().halt(3)
+        }
         val app = Robolectric.buildActivity(MainActivity::class.java).setup().get()
         app.prefs.hiddenProblems = app.problems.map { it.name }.toSet()
         val now = System.currentTimeMillis()
