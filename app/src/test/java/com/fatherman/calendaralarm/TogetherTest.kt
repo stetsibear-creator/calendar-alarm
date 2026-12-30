@@ -26,7 +26,6 @@ import org.robolectric.android.controller.ServiceController
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowLooper
 import org.robolectric.shadows.ShadowMediaPlayer
-import org.robolectric.shadows.ShadowSystemClock
 
 /** Alarms that ring together, during a call, without a sound, and what they ask for. */
 @RunWith(RobolectricTestRunner::class)
@@ -61,12 +60,13 @@ class TogetherTest {
         assertEquals(90, m.target.power)
         assertEquals("it has no light of its own", "fast", m.target.strobe)
         assertEquals(70, m.target.flash)
-        assertEquals("", m.plays(s(139)).strobe)
-        assertEquals("fast", m.plays(s(140)).strobe)
+        assertEquals("the light goes on as it was", "fast", m.begins.strobe)
+        assertEquals(70, m.begins.flash)
+        assertEquals(30, m.begins.power)
     }
 
     @Test fun aThirdGoesByTheFirstTwoMerged() {
-        val a = one(0, Ring(loudness = 50))
+        val a = one(0, Ring(loudness = 50, power = 60))
         val b = one(10, Ring(loudness = 20, power = 80))
         val soon = Together.mix(listOf(a, b, one(60, Ring(loudness = 10, power = 10))), s(60))!!
         assertEquals(50, soon.target.loudness)
@@ -79,7 +79,7 @@ class TogetherTest {
 
     @Test fun oneWithoutSoundTakesTheOthers() {
         val m = Together.mix(listOf(one(0, Ring(sound = "a", loudness = 80)), one(10, Ring(sound = Sounds.OFF))), s(10))!!
-        assertEquals(0, m.loudness(s(10)))
+        assertEquals("the other one's just goes on", 80, m.loudness(s(10)))
         assertTrue(m.own.silent)
         assertEquals("a", m.target.sound)
         assertEquals(80, m.loudness(s(40)))
@@ -181,6 +181,14 @@ class TogetherTest {
         assertEquals(1, plays())
         assertEquals(step(80), volume())
         assertTrue(buzz.isVibrating)
+        // A call nobody ended does not hold it forever.
+        audio.mode = AudioManager.MODE_IN_CALL
+        pass(5)
+        assertEquals(0, plays())
+        pass(Calls.LONGEST_CALL / 1000)
+        assertEquals(1, plays())
+        audio.mode = AudioManager.MODE_NORMAL
+        pass(2)
         // An app that forgot to end its call does not silence it, and nor does a phone stuck in ringing.
         audio.mode = AudioManager.MODE_IN_COMMUNICATION
         pass(5)
@@ -270,8 +278,9 @@ class TogetherTest {
         val a = Robolectric.buildActivity(AlarmActivity::class.java).setup().get()
         ShadowLooper.idleMainLooper()
         a.tap("Dismiss: Scan")
-        ShadowSystemClock.advanceBy(1, TimeUnit.MILLISECONDS)
-        ShadowLooper.idleMainLooper(10 * 60 + 2, TimeUnit.SECONDS)
+        AlarmStore(app).save(AlarmStore(app).load().map { it.copy(ringingSince = now - 10 * AlarmLogic.MINUTE) })
+        app.sendBroadcast(Intent(AlarmService.ACTION_UPDATE).setPackage(app.packageName))
+        ShadowLooper.idleMainLooper()
         assertTrue(a.shows("Dismiss"))
         a.tap("Dismiss")
         assertNotNull(dismissed())

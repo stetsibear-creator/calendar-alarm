@@ -278,7 +278,8 @@ class PlaysAsSetTest {
         val buzz = shadowOf(s.get().getSystemService(Vibrator::class.java))
         fun now() = listOf(audio.getStreamVolume(AudioManager.STREAM_ALARM), buzz.isVibrating, torch(), players.count { shadowOf(it).isReallyPlaying })
         val top = audio.getStreamMaxVolume(AudioManager.STREAM_ALARM)
-        assertEquals(listOf(AlarmLogic.volumeStep(top, 90), true, false, 1), now())
+        // It has no flashlight of its own, so the first one's goes on.
+        assertEquals(listOf(AlarmLogic.volumeStep(top, 90), true, true, 1), now())
         send(s, AlarmService.ACTION_DISMISS, two)
         light()
         assertEquals("The first one goes on as it was", listOf(AlarmLogic.volumeStep(top, 30), false, true, 1), now())

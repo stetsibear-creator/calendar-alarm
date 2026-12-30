@@ -373,7 +373,7 @@ class ScreenShots {
         app.show(MainActivity.TONIGHT)
         org.junit.Assert.assertFalse(card())
         save(app.window.decorView, "rb_page", 1664)
-        org.junit.Assert.assertEquals("The whole name is on two lines", 2, (find(app.window.decorView) { it.text.toString() == "Alarm sequence generator" } as android.widget.TextView).layout.lineCount)
+        org.junit.Assert.assertEquals("The whole name is on one line", 1, (find(app.window.decorView) { it.text.toString() == "Alarm sequence generator" } as android.widget.TextView).layout.lineCount)
         app.prefs.askCard = coming
         for ((i, tab) in listOf(MainActivity.TONIGHT, MainActivity.LUCID).withIndex()) {
             app.show(tab)

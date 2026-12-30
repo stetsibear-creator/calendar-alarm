@@ -961,8 +961,11 @@ class AlarmActivity : Activity() {
             puzzleViews = PuzzleViews(this, middle, middleBack) {
                 done.add(task)
                 current = null
-                // An alarm that joined in the meantime has puzzles of its own.
-                if (open(tasks(sample?.let { listOf(it) } ?: AlarmEngine.ringing(this))).isNotEmpty()) {
+                val now = sample?.let { listOf(it) } ?: AlarmEngine.ringing(this)
+                val still = open(tasks(now)).isNotEmpty()
+                // An alarm that joined in the meantime has puzzles of its own, and maybe a note nobody has seen yet.
+                if (still || unread(now)) {
+                    if (!still) stage = Stage.MAIN
                     getSystemService(android.view.inputmethod.InputMethodManager::class.java)?.hideSoftInputFromWindow(window.decorView.windowToken, 0)
                     stopPuzzle()
                     render()

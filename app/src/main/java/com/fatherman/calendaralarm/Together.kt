@@ -55,16 +55,21 @@ object Together {
         val ends = louderFrom + length
 
         private fun share(now: Long, start: Long) = ((now - start).toFloat() / length).coerceIn(0f, 1f)
-        private fun volume(r: Ring) = if (r.silent) 0 else r.loudness
+        private val top = if (target.silent) 0 else target.loudness
+        /** Without a sound of its own it never silences one that already rings. */
+        private val first = if (own.silent) top else own.loudness
 
         fun loudness(now: Long): Int {
-            val top = volume(target)
-            val merged = volume(own) + (top - volume(own)) * share(now, from)
+            val merged = first + (top - first) * share(now, from)
             return Math.round(merged + (louder(top) - top) * share(now, louderFrom))
         }
 
-        /** Whose sound and patterns there are now: those the newest does not have come in with the merging. */
-        fun plays(now: Long): Ring = if (now >= from) target else own
+        /** What sounds, shakes and flashes from the start: its own settings, and what it does not have goes on as it was. */
+        val begins: Ring = own.copy(
+            sound = if (own.silent) target.sound else own.sound, loudness = first,
+            vibrate = target.vibrate, power = if (own.vibrate.isEmpty()) target.power else own.power, pace = target.pace,
+            strobe = target.strobe, flash = if (own.strobe.isEmpty()) target.flash else own.flash, blink = target.blink
+        )
     }
 
     /** What the alarms in [list] make of each other at [now], or null for a single one. */
@@ -97,15 +102,26 @@ object Calls {
     private const val LONGEST_RING = 120_000L
     /** AudioManager.MODE_CALL_SCREENING, from Android 11 on. */
     private const val SCREENING = 4
+    /** So long a call holds an alarm. Past it the call has been forgotten, or the phone is stuck in it. */
+    const val LONGEST_CALL = 60 * 60_000L
     private var ringingFrom = 0L
+    private var callFrom = 0L
+
+    /** For the next alarm all of it counts anew. */
+    fun forget() {
+        ringingFrom = 0L
+        callFrom = 0L
+    }
 
     fun now(ctx: Context): Boolean {
         val audio = ctx.getSystemService(AudioManager::class.java)
         val mode = audio.mode
+        val t = SystemClock.elapsedRealtime()
         if (mode != AudioManager.MODE_RINGTONE) ringingFrom = 0L
+        if (mode == AudioManager.MODE_NORMAL) callFrom = 0L else if (callFrom == 0L) callFrom = t
+        if (callFrom > 0 && t - callFrom >= LONGEST_CALL) return false
         return when (mode) {
             AudioManager.MODE_RINGTONE -> {
-                val t = SystemClock.elapsedRealtime()
                 if (ringingFrom == 0L) ringingFrom = t
                 t - ringingFrom < LONGEST_RING
             }

@@ -101,13 +101,13 @@ class AlarmService : Service() {
         if (running && callFrom == 0L) {
             val m = mix
             val t = now()
-            // The stronger settings of an alarm that still rang when this one came.
-            val merging = m != null && t >= m.from
-            val r = if (m != null && merging) m.target else ring
+            // What this one does not have goes on as it was in the one that still rang when it came.
+            val r = m?.begins ?: ring
             val since = android.os.SystemClock.elapsedRealtime() - (if (m != null) t - m.from else 0L)
-            fun rise(had: Boolean, low: Int, high: Int) = if (m != null && merging) Rise(if (had) low else 1, high, since, m.length) else null
-            Buzz.start(this, r.vibrate, r.power, r.pace, ring.fade, fadeFrom, rise(ring.vibrate.isNotEmpty(), ring.power, r.power))
-            Strobe.start(this, r.strobe, r.flash, r.blink, ring.fade, fadeFrom, rise(ring.strobe.isNotEmpty(), ring.flash, r.flash))
+            // Its strength grows to that of the stronger one.
+            fun rise(low: Int, high: Int) = if (m != null && t >= m.from) Rise(low, high, since, m.length) else null
+            Buzz.start(this, r.vibrate, r.power, r.pace, if (ring.vibrate.isEmpty()) 0 else ring.fade, fadeFrom, rise(r.power, m?.target?.power ?: r.power))
+            Strobe.start(this, r.strobe, r.flash, r.blink, if (ring.strobe.isEmpty()) 0 else ring.fade, fadeFrom, rise(r.flash, m?.target?.flash ?: r.flash))
         }
     }
 
@@ -122,8 +122,12 @@ class AlarmService : Service() {
     /** The patterns of [Together.Mix.target] have begun. */
     private var merged = false
 
-    /** The clock of the merging, which stands still during a phone call. */
-    private fun now() = System.currentTimeMillis() - heldMs
+    /** The clock and the time since the phone started, both from when the leading alarm took over. */
+    private var clockAt = 0L
+    private var upAt = 0L
+
+    /** The time for the merging: it stands still during a phone call and does not jump when the phone's clock is set. */
+    private fun now() = clockAt + android.os.SystemClock.elapsedRealtime() - upAt - heldMs
 
     /** The settings of [a] with its random sound already picked. */
     private fun own(a: Alarm): Ring = Ring.of(a, Prefs(this).usualRing()).let { r ->
@@ -146,8 +150,8 @@ class AlarmService : Service() {
     private fun heard(): Ring {
         val m = mix ?: return ring
         val t = now()
-        val sound = if (ring.silent && t >= m.from) RandomSound.pick(this, m.target.sound) else ring.sound
-        // Another alarm's sound has the merging for its fade.
+        val sound = if (ring.silent) RandomSound.pick(this, m.target.sound) else ring.sound
+        // Another alarm's sound just goes on.
         return ring.copy(sound = sound, loudness = m.loudness(t).coerceAtLeast(1), fade = if (ring.silent) 0 else ring.fade)
     }
 
@@ -238,6 +242,8 @@ class AlarmService : Service() {
         fadeFrom += held
         AlarmLog.add(this, "RESUMED after the phone call")
         safely("The sound after a call") { sound?.hold(false) }
+        // Another alarm may have been put off meanwhile.
+        safely("Merging the alarms") { level() }
         safely("Vibration or flashlight") { buzz() }
         if (stepTwoAt > 0) stepTwoAt += held
         planStepTwo()
@@ -351,7 +357,7 @@ class AlarmService : Service() {
         return !onCall() && (MainActivity.showing || android.provider.Settings.canDrawOverlays(this))
     }
 
-    private fun onCall() = getSystemService(android.media.AudioManager::class.java).mode != android.media.AudioManager.MODE_NORMAL
+    private fun onCall() = Calls.now(this)
 
     private fun screenIntent() = Intent(this, AlarmActivity::class.java)
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
@@ -493,6 +499,8 @@ class AlarmService : Service() {
             safely("Ending the sound before") { hushOutput() }
             playing = a.id
             heldMs = 0L
+            clockAt = System.currentTimeMillis()
+            upAt = android.os.SystemClock.elapsedRealtime()
             callFrom = if (try { Calls.now(this) } catch (_: Throwable) { false }) android.os.SystemClock.elapsedRealtime() else 0L
             if (callFrom > 0) AlarmLog.add(this, "WAITS for the end of a phone call")
             phone.removeCallbacksAndMessages(null)
@@ -504,8 +512,10 @@ class AlarmService : Service() {
             // Only an alarm that just began fades in, not one that goes on after Android had closed the app.
             val fresh = System.currentTimeMillis() - a.ringingSince < 10_000L
             // Its time runs from when it began to ring, also over a restart of the app.
-            val at = if (ring.twoAfter > 0 && ring.stepTwo != null) a.ringingSince + ring.twoAfter * 1000L else 0L
+            val planned = if (ring.twoAfter > 0 && ring.stepTwo != null) a.ringingSince + ring.twoAfter * 1000L else 0L
             stopsThen = ring.twoStop
+            // One that is to turn itself off gets its whole time again after a restart: a call may have kept it silent.
+            val at = if (ring.twoStop && planned in 1..System.currentTimeMillis()) System.currentTimeMillis() + ring.twoAfter * 1000L else planned
             val past = at > 0 && at <= System.currentTimeMillis() && !ring.twoStop
             if (past) {
                 ring = ring.stepped().let { it.copy(sound = RandomSound.pick(this, it.sound)) }
@@ -559,6 +569,9 @@ class AlarmService : Service() {
             here = { sound?.pauses(!it) },
             ended = { byPress -> if (byPress) MediaBack.stop(this, id) }
         ).also { it.start() }
+        // A quiet spell that goes on counts there too.
+        val left = quietUntil - android.os.SystemClock.elapsedRealtime()
+        if (left > 0) blue?.quiet(((left + 999) / 1000).toInt())
     }
 
     /** The soft dream alarm of the Lucid tab wants him to sleep on: it ends where a real alarm begins. */
@@ -593,10 +606,7 @@ class AlarmService : Service() {
             val plays = heard()
             val pauses = sound?.pauses != false
             sound?.stop()
-            sound = AlarmSound(this, plays).also {
-                it.pauses(pauses)
-                it.start()
-            }
+            sound = sounding(plays)?.also { it.pauses(pauses) }
             beside {
                 val s = sound
                 if (s == null || s.mute || blue == null) {
@@ -640,6 +650,7 @@ class AlarmService : Service() {
         playing = ""
         picked.clear()
         phone.removeCallbacksAndMessages(null)
+        Calls.forget()
         callFrom = 0L
         heldMs = 0L
         among = emptySet()
