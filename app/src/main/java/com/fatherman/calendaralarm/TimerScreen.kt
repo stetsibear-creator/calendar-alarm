@@ -415,7 +415,7 @@ class TimerScreen(private val app: MainActivity) {
     }
 
     /** Hour, minute and second wheels. */
-    private fun durationWheels(ui: Ui, seconds: Int, under: TextView? = null, onChange: (Int) -> Unit): Unit = with(ui) {
+    private fun durationWheels(ui: Ui, seconds: Int, onChange: (Int) -> Unit): Unit = with(ui) {
         var h = seconds / 3600
         var m = seconds / 60 % 60
         var s = seconds % 60
@@ -425,9 +425,6 @@ class TimerScreen(private val app: MainActivity) {
             t.gravity = Gravity.CENTER
             names.addView(t, LinearLayout.LayoutParams(0, -2, 1f))
         }
-        // [under] lies over the empty top of the wheels, so nothing gets taller.
-        (under?.parent as? android.view.ViewGroup)?.removeView(under)
-        if (under != null) box.addView(under, LinearLayout.LayoutParams(-1, dp(16)).also { it.bottomMargin = -dp(16) })
         val r = columns()
         val two = { n: Int -> (if (n < 10) "0" else "") + n }
         fun told() = onChange(h * 3600 + m * 60 + s)
@@ -439,12 +436,12 @@ class TimerScreen(private val app: MainActivity) {
 
     private fun picker(ui: Ui) = ui.card {
         // When it would go off if started now.
-        val ends = label2("", 12f, Theme.dim)
+        val ends = label2("", 15f, Theme.dim)
         ends.gravity = Gravity.CENTER
         ends.includeFontPadding = false
         fun told() {
             val s = app.timerSeconds
-            ends.text = if (s > 0) ClockFormat("h:mm a").format(java.util.Date(System.currentTimeMillis() + s * 1000L)) else ""
+            ends.text = if (s > 0) "Goes off at " + ClockFormat("h:mm a").format(java.util.Date(System.currentTimeMillis() + s * 1000L)) else " "
         }
         val tick = object : Runnable {
             override fun run() {
@@ -456,9 +453,11 @@ class TimerScreen(private val app: MainActivity) {
         val wheels = LinearLayout(act)
         wheels.orientation = LinearLayout.VERTICAL
         box.addView(wheels, LinearLayout.LayoutParams(-1, -2))
+        // Under all three wheels, so it belongs to none of them.
+        box.addView(ends, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = dp(4) })
         fun turn() {
             wheels.removeAllViews()
-            durationWheels(Ui(act, wheels, back), app.timerSeconds, ends) { app.timerSeconds = it; told() }
+            durationWheels(Ui(act, wheels, back), app.timerSeconds) { app.timerSeconds = it; told() }
             told()
         }
         turn()

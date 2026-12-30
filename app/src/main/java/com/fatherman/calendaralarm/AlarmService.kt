@@ -98,13 +98,159 @@ class AlarmService : Service() {
     /** What an alarm that just began to ring starts with it. */
     private var music: Echo? = null
     private val buzzAgain = Runnable {
-        if (running) {
-            Buzz.start(this, ring.vibrate, ring.power, ring.pace, ring.fade, fadeFrom)
-            Strobe.start(this, ring.strobe, ring.flash, ring.blink, ring.fade, fadeFrom)
+        if (running && callFrom == 0L) {
+            val m = mix
+            val t = now()
+            // The stronger settings of an alarm that still rang when this one came.
+            val merging = m != null && t >= m.from
+            val r = if (m != null && merging) m.target else ring
+            val since = android.os.SystemClock.elapsedRealtime() - (if (m != null) t - m.from else 0L)
+            fun rise(had: Boolean, low: Int, high: Int) = if (m != null && merging) Rise(if (had) low else 1, high, since, m.length) else null
+            Buzz.start(this, r.vibrate, r.power, r.pace, ring.fade, fadeFrom, rise(ring.vibrate.isNotEmpty(), ring.power, r.power))
+            Strobe.start(this, r.strobe, r.flash, r.blink, ring.fade, fadeFrom, rise(ring.strobe.isNotEmpty(), ring.flash, r.flash))
         }
     }
 
     private val stepper = android.os.Handler(android.os.Looper.getMainLooper())
+
+    // ---------- several alarms at once ----------
+
+    /** What the ringing alarms make of each other; null while only one rings. */
+    private var mix: Together.Mix? = null
+    /** The alarms [mix] was made of. */
+    private var among = emptySet<String>()
+    /** The patterns of [Together.Mix.target] have begun. */
+    private var merged = false
+
+    /** The clock of the merging, which stands still during a phone call. */
+    private fun now() = System.currentTimeMillis() - heldMs
+
+    /** The settings of [a] with its random sound already picked. */
+    private fun own(a: Alarm): Ring = Ring.of(a, Prefs(this).usualRing()).let { r ->
+        r.copy(sound = picked.getOrPut(a.id + "|" + a.ringingSince) { RandomSound.pick(this, r.sound) })
+    }
+
+    /** Works out [mix] for the alarms that ring now, with [a] as the one that leads. */
+    private fun remix(a: Alarm) {
+        val list = AlarmEngine.ringing(this)
+        among = list.map { it.id + "|" + it.ringingSince }.toSet()
+        merged = false
+        mix = null
+        safely("Merging the alarms") {
+            val all = list.filter { it.id != a.id }.sortedBy { it.ringingSince } + a
+            mix = Together.mix(all.map { Together.One(it.ringingSince, own(it)) }, now())?.let { Together.Mix(ring, Together.stronger(it.target, ring), it.from, it.length) }
+        }
+    }
+
+    /** What is to be heard now. */
+    private fun heard(): Ring {
+        val m = mix ?: return ring
+        val t = now()
+        val sound = if (ring.silent && t >= m.from) RandomSound.pick(this, m.target.sound) else ring.sound
+        // Another alarm's sound has the merging for its fade.
+        return ring.copy(sound = sound, loudness = m.loudness(t).coerceAtLeast(1), fade = if (ring.silent) 0 else ring.fade)
+    }
+
+    /** Brings the sound to what [heard] says. */
+    private fun level() {
+        val h = heard()
+        val s = sound
+        if (s == null || s.mute != h.silent) {
+            s?.stop()
+            sound = sounding(h)
+            stayQuiet()
+            beside {
+                blue?.stop()
+                blue = null
+            }
+            AlarmEngine.ringing(this).firstOrNull { it.id == playing }?.let { a -> beside { onBluetooth(a) } }
+        } else if (!h.silent && s.loudness != h.loudness) {
+            s.loudness = h.loudness
+            beside { blue?.loudness(h.loudness) }
+        }
+    }
+
+    /** Vibration and flashlight anew, unless it is quiet just now. */
+    private fun buzz() {
+        Buzz.stop(this)
+        Strobe.stop(this)
+        handler.removeCallbacks(buzzAgain)
+        val left = quietUntil - android.os.SystemClock.elapsedRealtime()
+        if (left > 0) handler.postDelayed(buzzAgain, left) else buzzAgain.run()
+    }
+
+    /** A new sound joins a quiet spell that goes on. */
+    private fun stayQuiet() {
+        val left = quietUntil - android.os.SystemClock.elapsedRealtime()
+        if (left > 0) sound?.quiet(((left + 999) / 1000).toInt())
+    }
+
+    private val mixer = object : Runnable {
+        override fun run() {
+            val m = mix ?: return
+            if (!running || callFrom > 0) return
+            safely("Merging the alarms") {
+                level()
+                if (!merged && now() >= m.from) {
+                    merged = true
+                    AlarmLog.add(this@AlarmService, "MERGED with an alarm that still rang, volume to ${m.loudness(m.from + m.length)}%")
+                    buzz()
+                }
+            }
+            if (now() <= m.ends) stepper.postDelayed(this, 1_000L)
+        }
+    }
+
+    // ---------- phone calls ----------
+
+    private val phone = android.os.Handler(android.os.Looper.getMainLooper())
+    /** Since when a phone call holds the alarm (elapsedRealtime), 0 while none does. */
+    private var callFrom = 0L
+    /** How long calls have held the alarm that leads. */
+    private var heldMs = 0L
+
+    private val callWatch = object : Runnable {
+        override fun run() {
+            if (!running) return
+            safely("Looking for a call") { checkCall() }
+            phone.postDelayed(this, 1_000L)
+        }
+    }
+
+    /** A call puts sound, vibration, flashlight and step two on hold; afterwards they go on where they were. */
+    private fun checkCall() {
+        val on = Calls.now(this)
+        if (on == callFrom > 0) return
+        val t = android.os.SystemClock.elapsedRealtime()
+        if (on) {
+            callFrom = t
+            AlarmLog.add(this, "PAUSED for a phone call")
+            stepper.removeCallbacksAndMessages(null)
+            handler.removeCallbacks(buzzAgain)
+            Buzz.stop(this)
+            Strobe.stop(this)
+            sound?.hold(true)
+            return
+        }
+        val held = t - callFrom
+        callFrom = 0L
+        heldMs += held
+        fadeFrom += held
+        AlarmLog.add(this, "RESUMED after the phone call")
+        safely("The sound after a call") { sound?.hold(false) }
+        safely("Vibration or flashlight") { buzz() }
+        if (stepTwoAt > 0) stepTwoAt += held
+        planStepTwo()
+        if (mix != null) stepper.post(mixer)
+        // The call may have covered or closed the alarm screen.
+        screen.removeCallbacksAndMessages(null)
+        screen.postDelayed(watchScreen, 1_500L)
+    }
+
+    private fun planStepTwo() {
+        val a = AlarmEngine.ringing(this).firstOrNull { it.id == playing } ?: return
+        if (stepTwoAt > 0 && callFrom == 0L) stepper.postDelayed({ stepTwo(a) }, maxOf(0L, stepTwoAt - System.currentTimeMillis()))
+    }
 
     /** Separate from [handler], which is emptied whenever the sound changes. */
     private val screen = android.os.Handler(android.os.Looper.getMainLooper())
@@ -321,6 +467,7 @@ class AlarmService : Service() {
         for (one in listOf(r, Ring(sound = Sounds.builtins[0].key, loudness = r.loudness))) try {
             return AlarmSound(this, one).also {
                 it.pauses(try { !BluetoothRing.connected(this) } catch (_: Throwable) { true })
+                it.hold(callFrom > 0)
                 it.start()
             }
         } catch (t: Throwable) {
@@ -334,7 +481,7 @@ class AlarmService : Service() {
         running = true
         acquireWake()
         live = this
-        // The newest alarm's own settings play. Switching never drops back to a quiet fade-in.
+        // The newest alarm leads, with its own fade in; what is stronger in the ones before it joins in after that.
         val a = AlarmEngine.ringing(this).maxByOrNull { it.ringingSince }
         if (a != null && (first || a.id != playing)) {
             if (first) {
@@ -345,14 +492,17 @@ class AlarmService : Service() {
             }
             safely("Ending the sound before") { hushOutput() }
             playing = a.id
+            heldMs = 0L
+            callFrom = if (try { Calls.now(this) } catch (_: Throwable) { false }) android.os.SystemClock.elapsedRealtime() else 0L
+            if (callFrom > 0) AlarmLog.add(this, "WAITS for the end of a phone call")
+            phone.removeCallbacksAndMessages(null)
+            phone.postDelayed(callWatch, 1_000L)
             safely("Opening the screen") { if (!onScreen() && inUse() && canTakeOver()) openScreen() }
             screen.removeCallbacksAndMessages(null)
             screen.postDelayed(watchScreen, 1_500L)
-            ring = Ring.of(a, Prefs(this).usualRing()).let { r ->
-                r.copy(sound = picked.getOrPut(a.id + "|" + a.ringingSince) { RandomSound.pick(this, r.sound) })
-            }
-            // Only the very first start fades in, not one that goes on after Android had closed the app.
-            val fresh = first && System.currentTimeMillis() - a.ringingSince < 10_000L
+            ring = own(a)
+            // Only an alarm that just began fades in, not one that goes on after Android had closed the app.
+            val fresh = System.currentTimeMillis() - a.ringingSince < 10_000L
             // Its time runs from when it began to ring, also over a restart of the app.
             val at = if (ring.twoAfter > 0 && ring.stepTwo != null) a.ringingSince + ring.twoAfter * 1000L else 0L
             stopsThen = ring.twoStop
@@ -362,13 +512,26 @@ class AlarmService : Service() {
             }
             if (!fresh) ring = ring.copy(fade = 0)
             fadeFrom = android.os.SystemClock.elapsedRealtime()
-            sound = sounding(ring)
+            remix(a)
+            sound = sounding(try { heard() } catch (_: Throwable) { ring })
             safely("Vibration or flashlight") { buzzAgain.run() }
             beside { onBluetooth(a) }
             watchPower(true)
             safely("Lights") { LightsAhead.rang(this, a, ring) }
             stepTwoAt = if (past) 0L else at
-            if (stepTwoAt > 0) stepper.postDelayed({ stepTwo(a) }, maxOf(0L, stepTwoAt - System.currentTimeMillis()))
+            planStepTwo()
+            if (mix != null) stepper.postDelayed(mixer, 1_000L)
+        } else if (a != null && AlarmEngine.ringing(this).map { it.id + "|" + it.ringingSince }.toSet() != among) {
+            // One of the others was put off: what it brought goes with it.
+            remix(a)
+            safely("Merging the alarms") {
+                stepper.removeCallbacks(mixer)
+                if (callFrom == 0L) {
+                    level()
+                    buzz()
+                    if (mix != null) stepper.postDelayed(mixer, 1_000L)
+                }
+            }
         }
         announce()
         val app = applicationContext
@@ -387,10 +550,11 @@ class AlarmService : Service() {
     /** [a] on a Bluetooth device too, now or once one is connected, unless he stopped this very ringing there before. */
     private fun onBluetooth(a: Alarm) {
         val s = sound ?: return
+        if (s.mute) return
         val id = a.id + "|" + a.ringingSince
         if (MediaBack.stopped(this, id)) return
         blue = BluetoothRing(
-            this, s.key, ring.loudness, ring.fade,
+            this, s.key, s.loudness, heard().fade,
             // Always the sound that plays now: step two brings a new one.
             here = { sound?.pauses(!it) },
             ended = { byPress -> if (byPress) MediaBack.stop(this, id) }
@@ -410,6 +574,8 @@ class AlarmService : Service() {
 
     /** Nothing was done about [a] for long enough: step two's sound, flashlight and lights take over. */
     private fun stepTwo(a: Alarm) {
+        // It waits for the end of a call.
+        if (callFrom > 0) return
         stepTwoAt = 0L
         if (!running || playing != a.id) return
         try {
@@ -422,13 +588,24 @@ class AlarmService : Service() {
             val lights = ring.stepTwo?.scene.orEmpty()
             ring = ring.stepped().let { it.copy(sound = RandomSound.pick(this, it.sound)) }
             AlarmLog.add(this, "STEP TWO " + a.title)
+            stepper.removeCallbacks(mixer)
+            remix(a)
+            val plays = heard()
             val pauses = sound?.pauses != false
             sound?.stop()
-            sound = AlarmSound(this, ring).also {
+            sound = AlarmSound(this, plays).also {
                 it.pauses(pauses)
                 it.start()
             }
-            beside { sound?.let { blue?.change(it.key, ring.loudness, ring.fade) } }
+            beside {
+                val s = sound
+                if (s == null || s.mute || blue == null) {
+                    blue?.stop()
+                    blue = null
+                    onBluetooth(a)
+                } else blue?.change(s.key, s.loudness, plays.fade)
+            }
+            if (mix != null) stepper.postDelayed(mixer, 1_000L)
             fadeFrom = android.os.SystemClock.elapsedRealtime()
             Strobe.stop(this)
             // A quiet spell goes on; what follows it is step two.
@@ -462,6 +639,10 @@ class AlarmService : Service() {
         live = null
         playing = ""
         picked.clear()
+        phone.removeCallbacksAndMessages(null)
+        callFrom = 0L
+        heldMs = 0L
+        among = emptySet()
         screen.removeCallbacksAndMessages(null)
         watchPower(false)
         hushOutput()
@@ -471,6 +652,8 @@ class AlarmService : Service() {
         handler.removeCallbacksAndMessages(null)
         stepper.removeCallbacksAndMessages(null)
         stepTwoAt = 0L
+        mix = null
+        merged = false
         quietUntil = 0L
         noteUntil = 0L
         sound?.stop()

@@ -211,14 +211,19 @@ object Planner {
         return "plan:" + c.get(Calendar.YEAR) + "-" + (c.get(Calendar.MONTH) + 1) + "-" + c.get(Calendar.DAY_OF_MONTH)
     }
 
-    /** The morning that setting alarms is about: today before noon, otherwise tomorrow. */
+    const val NOON = 12 * 60
+    /** From this minute of the day on, it is about tomorrow. A copy of [Prefs.dayTurn]. */
+    @Volatile
+    var turn = NOON
+
+    /** The morning that setting alarms is about: today before [turn], otherwise tomorrow. */
     fun comingMorning(now: Long, zone: TimeZone = TimeZone.getDefault()): String = group(comingNoon(now, zone), zone)
 
     /** Noon of that day, to name it by. */
     fun comingNoon(now: Long, zone: TimeZone = TimeZone.getDefault()): Long {
         val c = Calendar.getInstance(zone)
         c.timeInMillis = now
-        if (c.get(Calendar.HOUR_OF_DAY) >= 12) c.add(Calendar.DAY_OF_MONTH, 1)
+        if (c.get(Calendar.HOUR_OF_DAY) * 60 + c.get(Calendar.MINUTE) >= turn) c.add(Calendar.DAY_OF_MONTH, 1)
         c.set(Calendar.HOUR_OF_DAY, 12)
         c.set(Calendar.MINUTE, 0)
         c.set(Calendar.SECOND, 0)

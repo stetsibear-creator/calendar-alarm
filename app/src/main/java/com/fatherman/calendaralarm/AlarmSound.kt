@@ -21,6 +21,8 @@ class AlarmSound(
 ) {
     /** A notification's sound is heard once, from its own list. */
     val key = if (chime) Sounds.notice(ctx, RandomSound.pick(ctx, ring.sound)) else Sounds.played(ctx, Prefs(ctx), RandomSound.pick(ctx, ring.sound))
+    /** An alarm without a sound: nothing is played, paused or turned up. */
+    val mute = !chime && key == Sounds.OFF
     private val store = AlarmStore(ctx)
     private val audio = ctx.getSystemService(AudioManager::class.java)
     private val handler = Handler(Looper.getMainLooper())
@@ -30,7 +32,7 @@ class AlarmSound(
     var loudness = ring.loudness
         set(v) {
             field = v
-            if (active) keepVolumeUp()
+            if (active && !mute && heldAt == 0L) keepVolumeUp()
         }
     private var sourceIndex = 0
     private var active = false
@@ -38,6 +40,8 @@ class AlarmSound(
     private var stalls = 0
     private var focus: AudioFocusRequest? = null
     private var quietUntil = 0L
+    /** When a phone call put it on hold (elapsedRealtime), 0 while it is not. */
+    private var heldAt = 0L
     /** Off while a Bluetooth device plays other apps' media: [BluetoothRing] then turns that down instead. */
     var pauses = true
         private set
@@ -64,7 +68,7 @@ class AlarmSound(
     private val tick = object : Runnable {
         override fun run() {
             if (!active) return
-            keepVolumeUp()
+            if (heldAt == 0L) keepVolumeUp()
             applyRamp()
             handler.postDelayed(this, if (rampLevel() < 1f) 500L else 2_000L)
         }
@@ -73,6 +77,10 @@ class AlarmSound(
     private val watchdog = object : Runnable {
         override fun run() {
             if (!active) return
+            if (heldAt > 0) {
+                handler.postDelayed(this, 2_000L)
+                return
+            }
             val before = position()
             handler.postDelayed({ checkMoved(before) }, 300L)
         }
@@ -100,6 +108,11 @@ class AlarmSound(
 
     private fun checkMoved(before: Int) {
         if (!active) return
+        // A call came in between the two looks.
+        if (heldAt > 0) {
+            handler.postDelayed(watchdog, 2_000L)
+            return
+        }
         if (before >= 0 && position() != before) {
             stalls = 0
         } else {
@@ -116,18 +129,53 @@ class AlarmSound(
     /** Pauses other apps' media while this plays, or lets it go on. */
     fun pauses(on: Boolean) {
         pauses = on
-        if (!active) return
+        if (!active || mute || heldAt > 0) return
         if (on) pauseOthers() else letOthers()
+    }
+
+    /** Pauses it for a phone call; afterwards it goes on where it was, its fade in too. */
+    fun hold(on: Boolean) {
+        val t = SystemClock.elapsedRealtime()
+        if (on) {
+            if (heldAt > 0) return
+            heldAt = t
+            if (!active || mute) return
+            try {
+                player?.pause()
+            } catch (_: Throwable) {
+            }
+            letOthers()
+        } else {
+            if (heldAt == 0L) return
+            if (active) startedAt += t - maxOf(heldAt, startedAt)
+            heldAt = 0L
+            if (!active || mute) return
+            if (pauses) pauseOthers()
+            stalls = 0
+            keepVolumeUp()
+            applyRamp()
+            val p = player
+            if (p == null) play() else try {
+                p.start()
+            } catch (_: Throwable) {
+                release()
+                play()
+            }
+        }
     }
 
     fun start() {
         if (active) return
         active = true
+        if (mute) {
+            startedAt = SystemClock.elapsedRealtime()
+            return
+        }
         on.add(this)
         AlarmLog.add(ctx, "SOUND on" + if (chime) " (notification)" else "")
         startedAt = SystemClock.elapsedRealtime()
-        if (pauses) pauseOthers()
-        keepVolumeUp()
+        if (pauses && heldAt == 0L) pauseOthers()
+        if (heldAt == 0L) keepVolumeUp()
         play()
         handler.post(tick)
         if (!chime) handler.postDelayed(watchdog, 4_000L)
@@ -140,6 +188,7 @@ class AlarmSound(
         release()
         restoreVolume()
         letOthers()
+        heldAt = 0L
     }
 
     private fun letOthers() {
@@ -190,7 +239,7 @@ class AlarmSound(
                 }
                 player = mp
                 applyRamp()
-                mp.start()
+                if (heldAt == 0L) mp.start()
                 return
             } catch (t: Throwable) {
                 AlarmLog.add(ctx, "Could not play sound " + (sourceIndex + 1) + ": " + t.javaClass.simpleName)
@@ -229,12 +278,10 @@ class AlarmSound(
     }
 
     private fun applyRamp() {
-        // On a call the phone may be at someone's ear, so stay quiet for the first minute. Not longer:
-        // some apps leave the phone stuck in call mode, and that must not mute an alarm.
-        val onCall = audio.mode == AudioManager.MODE_IN_CALL || audio.mode == AudioManager.MODE_IN_COMMUNICATION
-        val firstMinute = SystemClock.elapsedRealtime() - startedAt < 60_000L
+        // On a call the phone may be at someone's ear: a notification stays quiet there. An alarm is on hold meanwhile.
+        val onCall = chime && (audio.mode == AudioManager.MODE_IN_CALL || audio.mode == AudioManager.MODE_IN_COMMUNICATION)
         val quiet = SystemClock.elapsedRealtime() < quietUntil
-        val v = if (quiet) 0f else if (onCall && firstMinute) 0.05f else rampLevel()
+        val v = if (quiet) 0f else if (onCall) 0.05f else rampLevel()
         try {
             player?.setVolume(v, v)
         } catch (_: Throwable) {

@@ -119,7 +119,8 @@ object AlarmLogic {
                 continue
             }
             val f = freshById[a.id]
-            val busy = a.ringing || a.snoozeCount > 0 || a.fireAt <= now
+            // One that is off has nothing left to do once its time has passed.
+            val busy = a.ringing || a.snoozeCount > 0 || a.enabled && a.fireAt <= now
             when {
                 busy -> out.add(a)
                 f != null -> out.add(f)
@@ -270,10 +271,27 @@ object AlarmLogic {
         ringing = false, ringingSince = 0L
     )
 
-    /** The puzzle to solve when several alarms ring at once: the last wake-up's if it is there. */
-    fun puzzleFor(ringing: List<Alarm>): String =
-        (ringing.firstOrNull { it.role == Planner.WAKE_FINAL && it.puzzle.isNotEmpty() }
-            ?: ringing.firstOrNull { it.puzzle.isNotEmpty() })?.puzzle ?: ""
+    /** Minutes of ringing after which a puzzle that can only be solved in one place is no longer asked. */
+    const val PLACE_MINUTES = 10
+
+    /** When [a] stops asking for a code to be scanned, or null if it does not ask for one. */
+    fun placeEnds(a: Alarm, minutes: Int = PLACE_MINUTES): Long? =
+        if (a.ringingSince > 0 && Puzzles.has(a.puzzle, Puzzles.SCAN)) a.ringingSince + minutes * MINUTE else null
+
+    /**
+     * What [a] asks at [now], one puzzle after another. [away] from home there is no code to scan, so if that was all
+     * it asks for, a memory pattern takes its place.
+     */
+    fun puzzles(a: Alarm, now: Long, away: Boolean = false, minutes: Int = PLACE_MINUTES): List<String> {
+        val all = Puzzles.split(a.puzzle)
+        val rest = all.filter { Puzzles.type(it) != Puzzles.SCAN }
+        return when {
+            rest.size == all.size -> all
+            away -> if (rest.isEmpty() && a.read.isEmpty()) listOf(Puzzles.AWAY) else rest
+            placeEnds(a, minutes)?.let { it <= now } == true -> rest
+            else -> all
+        }
+    }
 
     /** After the last wake-up is turned off, snoozed earlier ones of that morning are dropped. */
     fun leftoverWakes(remaining: List<Alarm>, dismissed: List<Alarm>): Set<String> {

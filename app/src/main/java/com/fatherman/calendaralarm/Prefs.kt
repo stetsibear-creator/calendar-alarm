@@ -65,6 +65,24 @@ class Prefs(context: Context) {
         get() = sp.getInt("lateHours", 2)
         set(v) { sp.edit().putInt("lateHours", v).apply() }
 
+    /** Minutes of ringing after which a code no longer has to be scanned. */
+    var placeMinutes: Int
+        get() = sp.getInt("placeMinutes", AlarmLogic.PLACE_MINUTES)
+        set(v) { sp.edit().putInt("placeMinutes", v).apply() }
+
+    /** The minute of the day from which on the next day's alarms and reality checks are set; noon at first. */
+    var dayTurn: Int
+        get() = sp.getInt("dayTurn", Planner.NOON)
+        set(v) {
+            sp.edit().putInt("dayTurn", v).apply()
+            Planner.turn = v
+        }
+
+    /** The problems in the red banner he has put away until they are fixed. */
+    var hiddenProblems: Set<String>
+        get() = sp.getStringSet("hiddenProblems", null)?.toSet() ?: emptySet()
+        set(v) { sp.edit().putStringSet("hiddenProblems", v).apply() }
+
     var lookaheadDays: Int
         get() = sp.getInt("lookaheadDays", 30)
         set(v) { sp.edit().putInt("lookaheadDays", v).apply() }
@@ -439,8 +457,9 @@ class Prefs(context: Context) {
     /** The morning he chose to have no alarms (see Planner.comingMorning). */
     /** The loadout whose next set of alarms starts ticked "Away from home"; empty for none. */
     var awayNext: String
-        get() = sp.getString("awayNext", "") ?: ""
-        set(v) { sp.edit().putString("awayNext", v).apply() }
+        // Ticked for another day, it no longer counts.
+        get() = if (sp.getString("awayDay", "") == Planner.comingMorning(System.currentTimeMillis())) sp.getString("awayNext", "") ?: "" else ""
+        set(v) { sp.edit().putString("awayNext", v).putString("awayDay", Planner.comingMorning(System.currentTimeMillis())).apply() }
     var skipMorning: String
         get() = sp.getString("skipMorning", "") ?: ""
         set(v) { sp.edit().putString("skipMorning", v).apply() }

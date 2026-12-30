@@ -48,10 +48,8 @@ class SettingsScreen(private val app: MainActivity) {
 
     fun render(ui: Ui) {
         val problems = app.problems
-        if (problems.isNotEmpty()) app.open.add(SETUP)
-        ui.fold(SETUP, (if (problems.isEmpty()) "" else "\u26A0  ") + SETUP,
-            if (problems.isEmpty()) "" else "${problems.size} to fix", app.open, app::render,
-            good = if (problems.isEmpty()) "All Good" else "") {
+        ui.fold(SETUP, SETUP, "", app.open, app::render,
+            good = if (problems.isEmpty()) "All Good" else "", bad = if (problems.isEmpty()) "" else "${problems.size} to fix") {
             for (item in Health.Item.entries) {
                 // Not a permission: only there while it is off.
                 if (item in Health.rare && item !in problems) continue
@@ -103,6 +101,13 @@ class SettingsScreen(private val app: MainActivity) {
         one("Ringing alarm screen comes back after", "second", prefs.backSeconds, 3, 60, 10) { prefs.backSeconds = it }
         one("Time to answer \"Are you up?\"", "minute", prefs.answerMinutes, 1, 30, 3) { prefs.answerMinutes = it }
         one("If the phone was off, alarms ring late by up to", "hour", prefs.lateHours, 1, 12, 2) { prefs.lateHours = it }
+        one("Scan puzzle goes away after", "minute", prefs.placeMinutes, 1, 60, AlarmLogic.PLACE_MINUTES) { prefs.placeMinutes = it }
+        ui.setting("Generators set the next day from", clockText(prefs.dayTurn)) {
+            ui.askTime(prefs.dayTurn, "Generators set the next day from") {
+                prefs.dayTurn = it
+                app.render()
+            }
+        }
         one("Calendar looks ahead", "day", prefs.lookaheadDays, 2, 90, 30) {
             prefs.lookaheadDays = it
             app.refreshAsync()

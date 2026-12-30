@@ -7,7 +7,7 @@ import android.widget.TextView
 /** Pieces several screens share. */
 
 /** One row of a timeline: the clock time on the left, what happens on the right. */
-fun Ui.line(left: String, right: String, under: String = "", onClick: (() -> Unit)? = null) {
+fun Ui.line(left: String, right: String, under: String = "", end: android.view.View? = null, onClick: (() -> Unit)? = null) {
     val r = LinearLayout(act)
     r.orientation = LinearLayout.HORIZONTAL
     r.gravity = Gravity.CENTER_VERTICAL
@@ -33,6 +33,7 @@ fun Ui.line(left: String, right: String, under: String = "", onClick: (() -> Uni
         col.addView(small)
     }
     r.addView(col, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+    if (end != null) r.addView(end, LinearLayout.LayoutParams(-2, -2).also { it.marginStart = dp(8) })
     if (onClick != null) {
         r.background = pressable(frame(), Theme.ink(back))
         r.setPadding(dp(12), dp(8), dp(8), dp(8))
@@ -46,9 +47,9 @@ fun Ui.line(left: String, right: String, under: String = "", onClick: (() -> Uni
 /** A panel with a title that opens and closes; [key] keeps two panels with one title apart. */
 fun Ui.fold(
     key: String, title: String, under: String, open: MutableSet<String>, redraw: () -> Unit,
-    tag: TextView? = null, good: String = "", build: Ui.() -> Unit
+    tag: TextView? = null, good: String = "", bad: String = "", build: Ui.() -> Unit
 ) = card {
-    foldHead(title, under, key in open, tag, good) {
+    foldHead(title, under, key in open, tag, good, bad = bad) {
         if (!open.remove(key)) open.add(key)
         redraw()
     }
@@ -157,7 +158,7 @@ private fun Ui.lightUp(v: android.view.View) {
 /** The title of a dropdown, always with its arrow. Open, it has the border of something selected. Gives back the view of [picture]. */
 fun Ui.foldHead(
     title: String, under: String, isOpen: Boolean, tag: TextView? = null, good: String = "",
-    picture: android.graphics.drawable.Drawable? = null, toggle: () -> Unit
+    picture: android.graphics.drawable.Drawable? = null, bad: String = "", toggle: () -> Unit
 ): android.view.View? {
     val r = hrow()
     r.minimumHeight = dp(46)
@@ -171,11 +172,12 @@ fun Ui.foldHead(
     top.gravity = Gravity.CENTER_VERTICAL
     top.addView(label2(title, 17f))
     if (good.isNotEmpty()) top.addView(label2(good, 13f, Theme.good).also { it.setPadding(dp(10), 0, 0, 0) })
+    if (bad.isNotEmpty()) top.addView(label2(bad, 17f, Theme.bad).also { it.setPadding(dp(10), 0, 0, 0) })
     col.addView(top)
     if (under.isNotEmpty()) col.addView(label2(under, 13f, Theme.dim))
     if (tag != null) r.addView(tag, LinearLayout.LayoutParams(-2, -2).also { it.marginEnd = dp(10) })
     r.addView(arrow(isOpen))
-    r.contentDescription = title + (if (under.isEmpty()) "" else ", $under") + if (isOpen) ", open" else ", closed"
+    r.contentDescription = title + (if (bad.isEmpty()) "" else ", $bad") + (if (under.isEmpty()) "" else ", $under") + if (isOpen) ", open" else ", closed"
     if (isOpen) r.tag = Folding.HEAD
     r.setOnClickListener { Folding.turn(r, isOpen) { toggle() } }
     return shown

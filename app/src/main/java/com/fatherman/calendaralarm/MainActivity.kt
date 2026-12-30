@@ -929,18 +929,19 @@ class MainActivity : Activity() {
         title.background = ui.rounded(Theme.glass(Theme.ink(Theme.ink(Theme.page))), 16)
         title.setPadding(ui.dp(14), ui.dp(2), ui.dp(16), ui.dp(4))
         if (tab == TONIGHT) {
-            // Beside the two buttons, the version and maybe the warning: a long name goes onto two smaller lines.
-            val room = resources.displayMetrics.widthPixels - 2 * ui.box.paddingLeft - ui.dp(if (problems.isEmpty()) 168 else 220)
+            // Beside the two buttons and maybe the warning, on one line; the version goes under it.
+            val room = resources.displayMetrics.widthPixels - 2 * ui.box.paddingLeft - ui.dp(if (problems.isEmpty()) 116 else 176)
             title.maxWidth = room
-            title.maxLines = 2
-            val words = title.text.toString().split(' ')
-            fun wide(part: List<String>) = title.paint.measureText(part.joinToString(" "))
+            title.maxLines = 1
             val inside = room - ui.dp(32).toFloat()
-            // Cut where the two lines are most alike.
-            val need = (1 until words.size).minOfOrNull { maxOf(wide(words.take(it)), wide(words.drop(it))) } ?: wide(words)
-            if (wide(words) > inside && need > inside) title.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, title.textSize * inside / need * 0.98f)
+            val need = title.paint.measureText(title.text.toString())
+            if (need > inside) title.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, title.textSize * inside / need * 0.98f)
         }
-        r.addView(title, LinearLayout.LayoutParams(-2, -2))
+        val names = if (tab == TONIGHT) LinearLayout(this).also { it.orientation = LinearLayout.VERTICAL } else null
+        if (names != null) {
+            names.addView(title, LinearLayout.LayoutParams(-2, -2))
+            r.addView(names, LinearLayout.LayoutParams(-2, -2))
+        } else r.addView(title, LinearLayout.LayoutParams(-2, -2))
         val version = ui.label2(Update.text(this), 12f, Theme.dim)
         version.background = ui.rounded(Theme.glass(Theme.ink(Theme.ink(Theme.page))), 10)
         version.setPadding(ui.dp(6), ui.dp(1), ui.dp(6), ui.dp(2))
@@ -978,28 +979,35 @@ class MainActivity : Activity() {
             line.addView(security, LinearLayout.LayoutParams(-2, -2).also { it.marginStart = ui.dp(6) })
             (r.parent as android.view.ViewGroup).addView(line, LinearLayout.LayoutParams(-2, -2).also { it.topMargin = ui.dp(4) })
         }
+        else if (names != null) names.addView(version, LinearLayout.LayoutParams(-2, -2).also { it.topMargin = ui.dp(2); it.marginStart = ui.dp(8) })
         else r.addView(version, LinearLayout.LayoutParams(-2, -2).also { it.marginStart = ui.dp(6) })
         r.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
-        if (tab != SETTINGS) warnKnob(ui, r)
+        warnKnob(ui, r)
         val closing = tab == SETTINGS
         r.addView(knob(ui, if (closing) R.drawable.ic_close else R.drawable.ic_gear,
             if (closing) "Close settings" else "Open settings") { show(if (closing) before else SETTINGS) },
             LinearLayout.LayoutParams(ui.dp(52), ui.dp(56)))
     }
 
-    /** The warning beside the gear while a phone setting is off. */
+    /** The warning beside the gear while a phone setting is off, with how many. A tap puts the banner away or brings it back. */
     private fun warnKnob(ui: Ui, r: LinearLayout) {
         if (problems.isEmpty()) return
-        val warn = ui.label2("\u26A0", 20f, Theme.warn)
+        val warn = ui.label2("\u26A0\u200A${problems.size}", 18f, Theme.warn)
         // It lies on its own dark or light button, not on the background.
         warn.setTextColor(Theme.fit(Theme.warn, Theme.under))
         warn.setShadowLayer(0f, 0f, 0f, 0)
         warn.gravity = Gravity.CENTER
         warn.includeFontPadding = false
-        warn.contentDescription = "Permissions need attention"
+        warn.maxLines = 1
+        warn.typeface = Fonts.bold
+        warn.contentDescription = "${problems.size} to fix, " + if (bannerHidden()) "show them" else "hide them"
         warn.background = pressable(ui.frame(10, Hex.REGULAR).apply { setStroke(ui.dp(3), Theme.thickLine, Hex.ROUND) }, Theme.ink(Theme.under))
-        warn.setOnClickListener { settings(SettingsScreen.SETUP) }
-        r.addView(warn, LinearLayout.LayoutParams(ui.dp(44), ui.dp(48)).also { it.marginEnd = ui.dp(8) })
+        warn.setOnClickListener {
+            prefs.hiddenProblems = if (bannerHidden()) emptySet() else problems.map { it.name }.toSet()
+            warn.contentDescription = "${problems.size} to fix, " + if (bannerHidden()) "show them" else "hide them"
+            renderBanner()
+        }
+        r.addView(warn, LinearLayout.LayoutParams(ui.dp(52), ui.dp(48)).also { it.marginEnd = ui.dp(8) })
     }
 
     /** A filled hexagon of its own, like a cell of the background that can be pressed. */
@@ -1072,7 +1080,16 @@ class MainActivity : Activity() {
 
     /** What is wrong in the phone's settings. Asking Android takes a moment, so not every drawing does it. */
     var problems: List<Health.Item> = emptyList()
-        internal set
+        internal set(v) {
+            field = v
+            // Fixed ones are forgotten, so the banner is back should they come back.
+            val hidden = prefs.hiddenProblems
+            val still = hidden.filter { name -> v.any { it.name == name } }.toSet()
+            if (still != hidden) prefs.hiddenProblems = still
+        }
+
+    /** He put the banner away, and nothing new is wrong since. */
+    private fun bannerHidden() = problems.all { it.name in prefs.hiddenProblems }
 
     /** Fills [into] with the screen called [name]. */
     private fun draw(name: String, into: LinearLayout) {
@@ -1144,8 +1161,9 @@ class MainActivity : Activity() {
     /** Red and pinned above every tab while any phone setting could stop an alarm. */
     private fun renderBanner() {
         banner.removeAllViews()
-        banner.visibility = if (problems.isEmpty() || staged) View.GONE else View.VISIBLE
-        if (problems.isEmpty() || staged) return
+        val gone = problems.isEmpty() || staged || bannerHidden()
+        banner.visibility = if (gone) View.GONE else View.VISIBLE
+        if (gone) return
         val ui = Ui(this, banner, Theme.alert)
         ui.text(Health.title(problems), Color.WHITE, 17f, true)
         // The rest move up as these are fixed, so the banner never covers the whole screen.

@@ -411,7 +411,7 @@ fun Ui.setting(name: String, value: String, under: String = "", onClick: () -> U
     if (under.isNotEmpty()) col.addView(label2(under, 13f, Theme.dim))
     var shown: TextView? = null
     if (value.isNotEmpty()) {
-        val v = label2(value, 16f, Theme.accent)
+        val v = label2(value, 16f, if (value == "Off") Theme.bad else Theme.accent)
         shown = v
         v.gravity = Gravity.END
         v.maxWidth = dp(170)

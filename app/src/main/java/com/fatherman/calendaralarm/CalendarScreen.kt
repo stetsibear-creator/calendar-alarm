@@ -18,16 +18,17 @@ class CalendarScreen(private val app: MainActivity) {
         )
         if (prefs.lastError.isNotEmpty()) ui.text("Problem: " + prefs.lastError, Theme.bad)
 
-        val waiting = AlarmEngine.all(app).filter { it.source == Alarm.SOURCE_CALENDAR && !it.ringing }.sortedBy { it.fireAt }
+        val waiting = AlarmEngine.all(app).filter { it.source == Alarm.SOURCE_CALENDAR && !it.ringing && (it.enabled || it.fireAt > System.currentTimeMillis()) }.sortedBy { it.fireAt }
         if (waiting.isEmpty()) ui.empty(R.drawable.ic_tab_calendar, "No calendar alarms")
         // An id is event, start and ring time; the first two name the event.
         val events = waiting.groupBy { it.id.substringBeforeLast('_') }.entries.toList()
         for ((key, list) in events.take(60)) {
             val first = list[0]
-            ui.fold("cal:$key", first.title + " (" + list.size + ")", fmt.format(Date(first.eventStart)), app.open, app::render, tag = ui.badge(first.fireAt, true)) {
+            ui.fold("cal:$key", first.title + " (" + list.size + ")", fmt.format(Date(first.eventStart)), app.open, app::render, tag = list.firstOrNull { it.enabled }?.let { ui.badge(it.fireAt, true) }) {
                 for (a in list) line(ClockFormat("h:mm a").format(Date(a.fireAt)), a.label,
                     SimpleDateFormat("EEE MMM d", Locale.getDefault()).format(Date(a.fireAt)) +
-                        if (CalendarExtras.has(prefs, a)) " · own settings" else "") {
+                        (if (a.quiet) " · Notification" else "") + if (CalendarExtras.has(prefs, a)) " · own settings" else "",
+                    end = bareSwitch(a.enabled, a.title + " on or off") { switch(ui, a, it) }) {
                     edit(this, "This reminder", a, true)
                 }
                 button(if (list.size == 1) "Alarm settings for this event" else "Alarm settings for all ${list.size}") {
@@ -36,6 +37,18 @@ class CalendarScreen(private val app: MainActivity) {
             }
         }
         if (events.size > 60) ui.note("${events.size - 60} more later events not shown.")
+    }
+
+    /** The switch of one alarm. For an event that repeats it asks which dates are meant. */
+    private fun switch(ui: Ui, a: Alarm, on: Boolean) {
+        fun save(all: Boolean) {
+            CalendarExtras.switch(app.prefs, a, on, all)
+            // Put off with "Not yet", it no longer follows the calendar.
+            if (!on && a.snoozeCount > 0) AlarmEngine.remove(app, setOf(a.id))
+            AlarmLog.add(app, (if (on) "SWITCHED ON: " else "SWITCHED OFF: ") + a.title, AlarmLog.group(a))
+            app.refreshAsync()
+        }
+        if (!CalendarExtras.repeats(app.prefs, a)) save(true) else askWhich(ui, a, app::render, app::render) { save(it) }
     }
 
     /**
@@ -56,7 +69,18 @@ class CalendarScreen(private val app: MainActivity) {
         }
         fun ring() = now.ring ?: prefs.calendarDefault.ring!!
         ui.sheet(title) { d, redraw ->
-            ringRows(ring(), openRows, redraw, puzzle = {
+            special {
+                chips(listOf("on" to "Alarm", "quiet" to "Notification", "off" to "Off"), if (now.off) "off" else if (now.quiet) "quiet" else "on") {
+                    change(now.copy(ring = ring(), off = it == "off", quiet = if (it == "off") now.quiet else it == "quiet"))
+                    redraw()
+                }
+            }
+            if (now.off) {
+                button("Done", true) { d.dismiss() }
+                return@sheet
+            }
+            ringRows(ring(), openRows, redraw, chime = now.quiet, puzzle = {
+                if (!now.quiet)
                 puzzleRow(now.puzzle, now.read, openRows, redraw, now.ring?.quiet ?: true, { q ->
                     change(now.copy(ring = ring().copy(quiet = q)))
                 }) { p, r -> change(now.copy(puzzle = p, read = r)) }
@@ -64,7 +88,7 @@ class CalendarScreen(private val app: MainActivity) {
             copyTo(CopyTargets.events(app, a), {
                 val c = java.util.Calendar.getInstance().also { it.timeInMillis = a.fireAt }
                 Twin(a.title, c.get(java.util.Calendar.HOUR_OF_DAY) * 60 + c.get(java.util.Calendar.MINUTE), date = a.fireAt)
-            }, { now.copy(ring = ring()) }) {
+            }, { now.copy(ring = ring()) }, puzzle = !now.quiet, chime = now.quiet) {
                 app.refreshAsync()
                 ""
             }
@@ -86,7 +110,7 @@ class CalendarScreen(private val app: MainActivity) {
     }
 
     /** Tapping beside it goes [back] to the settings. */
-    private fun askWhich(ui: Ui, a: Alarm, back: () -> Unit, save: (Boolean) -> Unit) {
+    private fun askWhich(ui: Ui, a: Alarm, back: () -> Unit, none: () -> Unit = {}, save: (Boolean) -> Unit) {
         var chosen = false
         ui.sheet("This event repeats. Change:") { d, _ ->
             fun pick(words: String, main: Boolean, act: () -> Unit) = button(words, main) {
@@ -96,7 +120,7 @@ class CalendarScreen(private val app: MainActivity) {
             }
             pick("Only " + SimpleDateFormat("EEE MMM d", Locale.getDefault()).format(Date(a.eventStart)), false) { save(false) }
             pick("All upcoming ones", true) { save(true) }
-            pick("Don't change", false) {}
+            pick("Don't change", false) { none() }
         }.setOnDismissListener { if (!chosen) back() }
     }
 }

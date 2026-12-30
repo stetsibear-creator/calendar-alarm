@@ -20,7 +20,7 @@ internal fun Ui.testRow(name: String, ring: () -> Ring, mine: () -> Boolean, sta
     val t = label2("", 12f, Theme.dim)
     t.gravity = Gravity.CENTER
     box.addView(t, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = dp(2) })
-    val show = { t.text = "Volume: ${ring().loudness}%" }
+    val show = { t.text = "Volume: " + if (ring().silent) "Off" else "${ring().loudness}%" }
     show()
     return show
 }
@@ -128,7 +128,7 @@ fun soundName(ui: Ui, key: String): String {
 }
 
 /** Fade, volume, and as much of the song's name as fits. */
-fun Ui.soundWords(r: Ring, chime: Boolean = false, fade: Boolean = true) =
+fun Ui.soundWords(r: Ring, chime: Boolean = false, fade: Boolean = true) = if (r.silent && !chime) "Off" else
     (if (fade) "fade ${fadeText(r.fade)} \u00B7 " else "") + "${r.loudness}% \u00B7 " +
     if (!chime) soundName(this, r.sound)
     else if (RandomSound.on(r.sound)) "Random (${RandomSound.ticked(r.sound).size})"
@@ -138,6 +138,8 @@ private fun flashWords(r: Ring, dims: Boolean) = Ring.name(Ring.strobes, r.strob
     (if (r.strobe.isNotEmpty() && r.strobe != "on" && minOf(r.blink, Ring.fastest(r.strobe)) != 100) " \u00B7 speed ${minOf(r.blink, Ring.fastest(r.strobe))}%" else "")
 
 private fun fadeText(seconds: Int) = Counting.countdown(seconds * 1000L)
+
+private fun fadeWord(seconds: Int) = if (seconds <= 0) "Off" else fadeText(seconds)
 
 /**
  * Sound, vibration, flashlight, Govee lights and snooze. [onChange] only has to save; [redraw] draws again.
@@ -168,7 +170,7 @@ fun Ui.ringRows(
     fun set(new: Ring, part: String = "") {
         val again = part.isNotEmpty() && RingTest.what == part
         save(new)
-        val off = (part == RingTest.VIBRATION && new.vibrate.isEmpty()) || (part == RingTest.FLASH && new.strobe.isEmpty())
+        val off = (part == RingTest.SOUND && new.silent) || (part == RingTest.VIBRATION && new.vibrate.isEmpty()) || (part == RingTest.FLASH && new.strobe.isEmpty())
         // Nothing is left to test once it is switched off.
         if (again && off) RingTest.stop()
         if (again && !off) test(part, RingTest.bluetooth) else redraw()
@@ -189,14 +191,17 @@ fun Ui.ringRows(
     ).also { if (testingTwo == null && RingTest.what == part) Testing.mark(it) }
     fun soundText() = soundWords(r, chime, fade = false)
 
-    expander("sound", if (usual) "Usual sound" else "Sound", soundText(), open, redraw) { shown ->
-        slider("Volume", r.loudness, 10, 100, { save(r) }) {
-            r = r.copy(loudness = it)
-            shown.text = soundText()
-            if (testingTwo == null) RingTest.volume(it)
-            for (v in volumes) v()
+    expander("sound", if (usual) "Usual sound" else "Sound", soundText(), open, redraw,
+        warn = if (!chime && r.silent && r.vibrate.isEmpty() && r.strobe.isEmpty() && r.scene.isEmpty()) "No sound, vibration or light" else "") { shown ->
+        if (chime || !r.silent) {
+            slider("Volume", r.loudness, 1, 100, { save(r) }) {
+                r = r.copy(loudness = it)
+                shown.text = soundText()
+                if (testingTwo == null) RingTest.volume(it)
+                for (v in volumes) v()
+            }
+            testButtons(RingTest.SOUND, "Test")
         }
-        testButtons(RingTest.SOUND, "Test")
         if (usual) {
             label("TAP A SOUND TO MAKE IT THE USUAL ONE. EVERY ALARM SET TO \"USUAL\" PLAYS IT.")
             val prefs = Prefs(act)
@@ -218,7 +223,7 @@ fun Ui.ringRows(
     // One fade in for the sound, the vibration and the flashlight; what is off stays off.
     // A notification is only its sound, and over soon, so it has a few seconds at most to get loud.
     if (chime) {
-        setting("Fade in", fadeText(r.fade)) {
+        setting("Fade in", fadeWord(r.fade)) {
             askSeconds("Fade in", r.fade, ChimeService.MOST_FADE) { set(r.copy(fade = minOf(it, ChimeService.MOST_FADE))) }
         }
         testButtons(RingTest.ALL, "Test")
@@ -258,7 +263,7 @@ fun Ui.ringRows(
         if (r.strobe.isNotEmpty()) testButton(RingTest.FLASH, "Test flashlight")
     }
 
-    setting("Fade in", fadeText(r.fade)) {
+    setting("Fade in", fadeWord(r.fade)) {
         askLength("Fade in", r.fade, 30) { set(r.copy(fade = it)) }
     }
 
@@ -370,13 +375,13 @@ private fun Ui.stepTwoRow(r: Ring, open: MutableSet<String>, redraw: () -> Unit,
         fun words() = soundWords(two, fade = false)
         expander("twoSound", "Sound", words(), open, redraw) { shown ->
             var volume = {}
-            slider("Volume", two.loudness, 10, 100, { set(r.copy(stepTwo = two)) }) {
+            if (!two.silent) slider("Volume", two.loudness, 1, 100, { set(r.copy(stepTwo = two)) }) {
                 two = two.copy(loudness = it)
                 shown.text = words()
                 if (testingTwo != null) RingTest.volume(it)
                 volume()
             }
-            volume = testRow("Test", { two }, { testingTwo != null && RingTest.what == RingTest.SOUND }) { bt ->
+            if (!two.silent) volume = testRow("Test", { two }, { testingTwo != null && RingTest.what == RingTest.SOUND }) { bt ->
                 testingTwo = two
                 RingTest.start(act, two, RingTest.SOUND, onBluetooth = bt) { redraw() }
                 redraw()
@@ -397,7 +402,7 @@ private fun Ui.stepTwoRow(r: Ring, open: MutableSet<String>, redraw: () -> Unit,
             }
             if (two.strobe.isNotEmpty()) test(RingTest.FLASH, "Test flashlight")
         }
-        setting("Fade in", fadeText(two.fade)) { askLength("Fade in", two.fade, 30) { change(two.copy(fade = it)) } }
+        setting("Fade in", fadeWord(two.fade)) { askLength("Fade in", two.fade, 30) { change(two.copy(fade = it)) } }
         val scenes = Govee.scenes(act)
         val scene = scenes.firstOrNull { it.id == two.scene }
         val fade = if (two.lightFade >= 0) two.lightFade else (scene?.fadeMinutes ?: 0) * 60
@@ -612,6 +617,7 @@ fun Ui.soundList(
 
     // In settings there is no test button above the list, so the slider comes with it.
     if (!usual && RingTest.what == RingTest.SOUND) seekBar()
+    if (usual) wider(SOUND_ROOM) { soundCells(hrow(6), "Off", selected == Sounds.OFF, null, {}, { onPick(Sounds.OFF) }, null, false, null) }
     if (usual) randomRow(selected, chosen, open, redraw, onPick)
     wider(SOUND_ROOM) {
         if (usual) fill("", hrow(6))
@@ -633,7 +639,7 @@ private fun Ui.randomRow(selected: String, chosen: String, open: MutableSet<Stri
     wider(SOUND_ROOM) { soundCells(hrow(6), (if (ticked.isEmpty()) "Random" else "Random (${ticked.size})") + if (shown) "  \u25BE" else "  \u25B8", random, null, {}, {
         // The first tap picks it and opens it; after that a tap opens and closes it.
         if (random && shown) open.remove(RANDOM) else open.add(RANDOM)
-        if (random) redraw() else onPick(RandomSound.of(listOf(chosen).filter { it.isNotEmpty() }))
+        if (random) redraw() else onPick(RandomSound.of(listOf(chosen).filter { it.isNotEmpty() && it != Sounds.OFF }))
     }, null, false, null) }
     if (!shown) return
     val prefs = Prefs(act)

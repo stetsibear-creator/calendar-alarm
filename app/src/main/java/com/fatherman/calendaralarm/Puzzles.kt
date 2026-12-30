@@ -174,6 +174,8 @@ object Puzzles {
 
     /** Asked when the code is out of reach: the memory pattern, hard, 4 times. */
     const val BACKUP = "$MEMORY:hard:4"
+    /** Asked away from home when the code was the only puzzle. */
+    const val AWAY = "$MEMORY:hard:1"
     const val MOST_WAIT = 60
 
     /** Ids of the ticked codes, any one of which will do. */

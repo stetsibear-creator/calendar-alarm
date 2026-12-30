@@ -202,8 +202,10 @@ class Ui(val act: Activity, val box: LinearLayout, val back: Int = Theme.bg) {
         }
     }
 
-    fun switch(s: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    /** [calm]: off is the normal state, so it is grey instead of red. */
+    fun switch(s: String, checked: Boolean, calm: Boolean = false, onChange: (Boolean) -> Unit) {
         val w = HexSwitch(act, this, false)
+        w.calm = calm
         w.text = s
         w.setTextColor(Theme.fit(Theme.text, back))
         w.textSize = 15f

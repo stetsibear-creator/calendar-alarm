@@ -102,8 +102,24 @@ class AlarmActivity : Activity() {
         }
     }
     private var shownPuzzle: String? = null
-    /** Which of its puzzles is being solved. */
-    private var step = 0
+    /** One puzzle of one ringing alarm, with that alarm's own reminders for the typing one. */
+    private data class Task(val spec: String, val lines: List<String>)
+
+    /** What has been solved for this ringing, and what is being solved. */
+    private val done = ArrayList<Task>()
+    private var current: Task? = null
+
+    /** Everything the alarms in [list] ask for, the oldest alarm's first. */
+    private fun tasks(list: List<Alarm>): List<Task> = list.sortedBy { it.ringingSince }.flatMap { a ->
+        val lines = Reminders.forAlarms(this, listOf(a))
+        Puzzles.steps(Puzzles.join(AlarmEngine.puzzles(this, a)), lines.isNotEmpty()).map { Task(it, if (Puzzles.type(it) == Puzzles.TYPE) lines else emptyList()) }
+    }
+
+    /** What of [all] is still to be solved. Two alarms with the same puzzle ask for it twice. */
+    private fun open(all: List<Task>): List<Task> = all.toMutableList().also { left -> for (t in done) left.remove(t) }
+
+    /** Draws again when a code no longer has to be scanned. */
+    private val placeOver = Runnable { render() }
     private var shownIds: Array<String> = emptyArray()
     private var puzzleViews: PuzzleViews? = null
     private var middleBack = 0
@@ -448,26 +464,42 @@ class AlarmActivity : Activity() {
         val ids = list.map { it.id }.toTypedArray()
         // Another alarm starts as its kind does.
         if (!ids.contentEquals(shownIds)) later = null
+        val same = ids.any { it in shownIds }
         shownIds = ids
-        val puzzle = AlarmLogic.puzzleFor(list)
-        val reading = Reminders.forAlarms(this, list)
+        val all = tasks(list)
         val asksTomorrow = list.any { it.role == Planner.TOMORROW }
-        val wanted = puzzle + "|" + reading.joinToString("\n") + "|" + asksTomorrow
-        // Only started over when what is asked changes, so a new alarm does not reset progress.
-        if (wanted != shownPuzzle) {
-            shownPuzzle = wanted
+        val wanted = all.toString() + "|" + asksTomorrow
+        if (shownPuzzle == null || !same) {
             stage = Stage.MAIN
             broken = false
-            step = 0
+            done.clear()
+            current = null
             stopPuzzle()
+        } else if (wanted != shownPuzzle) {
+            // Another alarm joined, one was put off, or a code need not be scanned any more: what is solved stays solved.
+            broken = false
+            val still = all.toMutableList()
+            done.retainAll { still.remove(it) }
+            val left = open(all)
+            if (stage == Stage.SOLVED && left.isNotEmpty()) stage = Stage.MAIN
+            if (stage == Stage.PUZZLE && current !in left) {
+                stopPuzzle()
+                current = null
+                if (left.isEmpty()) stage = Stage.MAIN
+            }
         }
-        val locked = !broken && stage != Stage.SOLVED && (puzzle.isNotEmpty() || reading.isNotEmpty())
+        shownPuzzle = wanted
+        val locked = !broken && stage != Stage.SOLVED && open(all).isNotEmpty()
+        handler.removeCallbacks(placeOver)
+        val now = System.currentTimeMillis()
+        val minutes = Prefs(this).placeMinutes
+        list.mapNotNull { AlarmLogic.placeEnds(it, minutes) }.filter { it > now }.minOrNull()?.let { handler.postDelayed(placeOver, it - now + 200L) }
         header(list)
         if (sample != null) Ui(this, top, Theme.alarmTop).text("Preview \u00B7 Back or Dismiss closes it", Theme.ink(Theme.alarmTop), 14f).gravity = Gravity.CENTER
         if (stage == Stage.PUZZLE) {
             noteCard = null
             noteScroll = null
-            if (puzzleViews == null) puzzle(list, reading)
+            if (puzzleViews == null) puzzle(list)
             // It broke or was solved while being built, and that already drew the screen again.
             if (stage != Stage.PUZZLE) return
         } else {
@@ -727,8 +759,8 @@ class AlarmActivity : Activity() {
         val part = if (a.parts > 1) "${a.part}/${a.parts}" else ""
         if (stage == Stage.PUZZLE) {
             val panel = oneLine(name, part)
-            val all = steps(list).size
-            if (all > 1) Ui(this, panel, Theme.surface).text("Puzzle ${step + 1} of $all", Theme.text, 16f).gravity = Gravity.CENTER
+            val all = done.size + open(tasks(list)).size
+            if (all > 1) Ui(this, panel, Theme.surface).text("Puzzle ${done.size + 1} of $all", Theme.text, 16f).gravity = Gravity.CENTER
             return
         }
         val panel = panel(top)
@@ -903,11 +935,9 @@ class AlarmActivity : Activity() {
 
     /** What has to be solved, in the order it will be asked. */
     private fun puzzleName(list: List<Alarm>): String {
-        val all = steps(list)
+        val all = open(tasks(list)).map { it.spec }
         return if (all.size > 2) "${all.size} puzzles" else Puzzles.name(Puzzles.join(all))
     }
-
-    private fun steps(list: List<Alarm>) = Puzzles.steps(AlarmLogic.puzzleFor(list), Reminders.forAlarms(this, list).isNotEmpty())
 
     private fun solved(asksTomorrow: Boolean) {
         if (!asksTomorrow) return turnOff()
@@ -917,16 +947,24 @@ class AlarmActivity : Activity() {
     }
 
     /** Builds the one that is due. After it comes the next, and after the last one the alarm goes off. */
-    private fun puzzle(list: List<Alarm>, reading: List<String>) {
-        val all = steps(list)
-        val more = step < all.size - 1
+    private fun puzzle(list: List<Alarm>) {
+        val still = open(tasks(list))
+        // The last one may be gone since the screen was drawn.
+        val task = still.firstOrNull() ?: return run {
+            stage = Stage.MAIN
+            render()
+        }
+        current = task
+        val more = still.size > 1
         try {
             stopPuzzle()
             puzzleViews = PuzzleViews(this, middle, middleBack) {
-                if (more) {
+                done.add(task)
+                current = null
+                // An alarm that joined in the meantime has puzzles of its own.
+                if (open(tasks(sample?.let { listOf(it) } ?: AlarmEngine.ringing(this))).isNotEmpty()) {
                     getSystemService(android.view.inputmethod.InputMethodManager::class.java)?.hideSoftInputFromWindow(window.decorView.windowToken, 0)
                     stopPuzzle()
-                    step++
                     render()
                 } else solved(AlarmEngine.ringing(this).any { it.role == Planner.TOMORROW })
             }
@@ -937,10 +975,11 @@ class AlarmActivity : Activity() {
                 finishState = Triple(label, ready, onTap)
                 showFinish()
             }
-            puzzleViews?.show(all[step], reading)
+            puzzleViews?.show(task.spec, task.lines)
         } catch (t: Throwable) {
             AlarmLog.add(this, "Puzzle failed: " + t.javaClass.simpleName)
             stopPuzzle()
+            current = null
             broken = true
             stage = Stage.MAIN
             render()

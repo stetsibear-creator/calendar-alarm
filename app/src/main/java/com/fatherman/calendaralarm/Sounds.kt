@@ -100,9 +100,12 @@ object Sounds {
         else -> null
     }?.takeIf { it.exists() && it.length() > 0 }
 
+    /** The sound of an alarm that has none. */
+    const val OFF = "off"
+
     /** The sound that really plays for [key]: the usual one for "" and for a file that was deleted since. */
     fun played(context: Context, prefs: Prefs, key: String): String =
-        listOf(key, prefs.soundKey).firstOrNull { k -> builtins.any { it.key == k } || fileFor(context, k) != null } ?: builtins[0].key
+        if (key == OFF) OFF else listOf(key, prefs.soundKey).firstOrNull { k -> builtins.any { it.key == k } || fileFor(context, k) != null } ?: builtins[0].key
 
     fun builtinFor(key: String): Builtin = (builtins + notices).firstOrNull { it.key == key } ?: builtins[0]
 
@@ -111,6 +114,7 @@ object Sounds {
         file.replace(Regex("\\.(mp3|mp4|m4a|m4v|wav|ogg|oga|opus|aac|flac|amr|3gp|webm|mkv|mov)$", RegexOption.IGNORE_CASE), "").ifBlank { file }
 
     fun label(context: Context, prefs: Prefs, key: String): String = when {
+        key == OFF -> "Off"
         prefs.soundName(key).isNotEmpty() -> prefs.soundName(key)
         key == "custom" -> plain(prefs.customSoundName ?: "my sound")
         key.startsWith("file:") || key.startsWith(NOTE) -> plain(key.substringAfter('~'))

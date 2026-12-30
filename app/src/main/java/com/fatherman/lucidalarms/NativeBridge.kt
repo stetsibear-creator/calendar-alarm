@@ -34,6 +34,10 @@ class NativeBridge(private val tab: LucidTab) {
     @JavascriptInterface
     fun zeroHour(): Boolean = com.fatherman.calendaralarm.Hours.zero
 
+    /** The minute of the day from which on the next day is generated. */
+    @JavascriptInterface
+    fun dayTurn(): Int = com.fatherman.calendaralarm.Planner.turn
+
     /** Clock's scroll wheels for one of the page's times. */
     @JavascriptInterface
     fun pickTime(key: String, minutes: Int, title: String) = tab.pickTime(key, minutes, title)

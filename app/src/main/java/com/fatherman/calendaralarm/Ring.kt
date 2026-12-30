@@ -80,6 +80,9 @@ data class Ring(
     /** Flashlight speed in percent, never past [fastest] for its pattern. */
     val blink: Int = 100
 ) {
+    /** Vibration or light only. */
+    val silent get() = sound == Sounds.OFF
+
     /** What plays once step two has begun: these settings with step two's sound, light and lights. */
     fun stepped(): Ring {
         val t = stepTwo ?: return this

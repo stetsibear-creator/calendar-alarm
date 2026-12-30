@@ -27,6 +27,7 @@ class App : Application() {
         }
         try {
             Hours.zero = Prefs(this).zeroHour
+            Planner.turn = Prefs(this).dayTurn
             com.fatherman.lucidalarms.AlarmVolume.afterCutOff(this)
         } catch (_: Throwable) {
         }

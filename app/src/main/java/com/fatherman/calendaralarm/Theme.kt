@@ -148,6 +148,7 @@ object Theme {
         val prefs = Prefs(ctx)
         gradient = lit(gradientOf(ctx), prefs.gradientLight)
         Hours.zero = prefs.zeroHour
+        Planner.turn = prefs.dayTurn
         speed = prefs.gradientSpeed
         hexSpeed = prefs.hexSpeed
         shape = prefs.shape

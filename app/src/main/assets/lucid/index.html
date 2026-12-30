@@ -5946,8 +5946,8 @@ main>p,main>h1{color:var(--textB)}
   function dcI(v,a,b,d){v=Math.round(+v);return isFinite(v)?Math.max(a,Math.min(b,v)):d}
   // a minute of the day, or null while none is picked
   function dcM(v){return v===null||v===undefined||v===''||!isFinite(+v)?null:dcI(v,0,1439,0)}
-  // the coming day, like the alarm generator's: today before noon, otherwise tomorrow
-  function dcDay(){var d=new Date(),h=d.getHours();return new Date(d.getFullYear(),d.getMonth(),d.getDate()+(h>=12?1:0))}
+  // the coming day, like the alarm generator's: today before the time set in Settings (noon at first), otherwise tomorrow
+  function dcDay(){var d=new Date(),t=720;try{if(NAT&&NAT.dayTurn)t=NAT.dayTurn()}catch(e){}return new Date(d.getFullYear(),d.getMonth(),d.getDate()+(d.getHours()*60+d.getMinutes()>=t?1:0))}
   function dcAt(d,m){return new Date(d.getFullYear(),d.getMonth(),d.getDate(),0,m).getTime()}
   // when the active hours begin and end on that day; ending no later than they begin, they end on the day after
   function dcSpan(a,b){var d=dcDay();return [dcAt(d,a),dcAt(d,b<=a?b+1440:b)]}

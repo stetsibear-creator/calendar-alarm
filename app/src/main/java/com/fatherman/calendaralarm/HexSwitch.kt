@@ -12,6 +12,8 @@ class HexSwitch(context: Context, private val ui: Ui, private val big: Boolean) 
     private val gap = ui.dp(if (big) 4 else 3)
     private val rim = ui.dp(2)
     private var endPad = 0
+    /** Grey while off, not red. */
+    var calm = false
 
     init {
         isClickable = true
@@ -42,7 +44,7 @@ class HexSwitch(context: Context, private val ui: Ui, private val big: Boolean) 
         super.onDraw(canvas)
         if (!Theme.custom) return pill(canvas)
         // A calm green when on, a calm red when off.
-        val color = Theme.blend(android.graphics.Color.parseColor(if (isChecked) "#28B854" else "#D63E3A"), Theme.surface, 0.6f)
+        val color = Theme.blend(android.graphics.Color.parseColor(if (isChecked) "#28B854" else if (calm) "#8A8A94" else "#D63E3A"), Theme.surface, 0.6f)
         val left = width - endPad - wide
         val top = (height - high) / 2
         val track = ui.rounded(color, 40, Hex.POINTED)
@@ -73,8 +75,8 @@ class HexSwitch(context: Context, private val ui: Ui, private val big: Boolean) 
             canvas.drawRoundRect(left + line / 2, top + line / 2, left + wide - line / 2, top + high - line / 2, high / 2f, high / 2f, paint)
         }
         paint.strokeWidth = line
-        track(if (isChecked) "#3F7F62" else "#7F4B54", android.graphics.Paint.Style.FILL)
-        track(if (isChecked) "#5C957C" else "#9C6A72", android.graphics.Paint.Style.STROKE)
+        track(if (isChecked) "#3F7F62" else if (calm) "#55555F" else "#7F4B54", android.graphics.Paint.Style.FILL)
+        track(if (isChecked) "#5C957C" else if (calm) "#777783" else "#9C6A72", android.graphics.Paint.Style.STROKE)
         val round = high / 2f - gap - line
         paint.style = android.graphics.Paint.Style.FILL
         paint.color = android.graphics.Color.parseColor("#DAD8E4")

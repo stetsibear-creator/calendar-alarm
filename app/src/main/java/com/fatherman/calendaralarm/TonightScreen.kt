@@ -19,13 +19,12 @@ class TonightScreen(private val app: MainActivity) {
      */
     private fun skip(ui: Ui, saved: List<Alarm>) {
         // Named by its day: after midnight, "tomorrow" would be unclear.
-        val c = java.util.Calendar.getInstance()
-        if (c.get(java.util.Calendar.HOUR_OF_DAY) >= 12) c.add(java.util.Calendar.DAY_OF_MONTH, 1)
-        val name = day.format(c.time)
+        val name = day.format(Date(Planner.comingNoon(System.currentTimeMillis())))
         val morning = Planner.comingMorning(System.currentTimeMillis())
         val over = AlarmLogic.finishedNights(saved, System.currentTimeMillis())
         val set = saved.filter { Picking.isPlan(it) && it.group !in over && Planner.sameDay(it.group, morning) && !it.ringing }
-        ui.switch("No wake-up alarm $name", prefs.skipMorning == morning) { on ->
+        // Off is how it should be on most nights, so not red.
+        ui.switch("No wake-up alarm $name", prefs.skipMorning == morning, calm = true) { on ->
             val running = set.filter { it.enabled }
             when {
                 !on -> AlarmEngine.alarmTomorrowAfterAll(app)
@@ -245,6 +244,11 @@ class TonightScreen(private val app: MainActivity) {
                     // The choices are further down.
                     app.toast(clash)
                 }
+            }
+            // "Start now from" leaves the ones before it out on purpose.
+            if (!asking) rings.filter { it.at <= now }.maxByOrNull { it.at }?.let {
+                val ago = ((now - it.at) / AlarmLogic.MINUTE).toInt()
+                text("\"" + l.nameOf(it.step) + "\" will not ring: its time was " + (if (ago < 1) "just now" else hoursText(ago) + " ago"), Theme.bad, 14f, true).gravity = Gravity.CENTER
             }
             // Up there it has been tapped once already, so one more is enough here too.
             if (asking && app.askedNight != night) button("Set these " + count(rings.size), true) { settle() }

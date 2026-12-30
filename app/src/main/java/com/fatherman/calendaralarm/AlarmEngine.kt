@@ -67,6 +67,11 @@ object AlarmEngine {
     /** Nothing about the alarms changes, and none starts to ring, while [run] does its work. */
     fun <T> alone(run: () -> T): T = synchronized(lock) { run() }
 
+    /** The puzzles [a] asks for now, see [AlarmLogic.puzzles]. */
+    fun puzzles(ctx: Context, a: Alarm, now: Long = System.currentTimeMillis()): List<String> = Prefs(ctx).let {
+        AlarmLogic.puzzles(a, now, a.source == Alarm.SOURCE_PLAN && a.group in it.awayGroups, it.placeMinutes)
+    }
+
     // ---------- changing ----------
 
     /** Saves [alarm] in the place of the waiting ones in [old], in one step: a crash in between can't lose it. */
@@ -261,7 +266,7 @@ object AlarmEngine {
         val usual = Prefs(ctx).usualRing()
         // Notes are marked as read on the alarm screen, so only that screen may turn such an alarm off.
         val notes = ringing.any { a -> Ring.of(a, usual).let { it.notesOn && it.notes.isNotBlank() } }
-        if (!solved && (notes || AlarmLogic.puzzleFor(ringing).isNotEmpty() || Reminders.forAlarms(ctx, ringing).isNotEmpty())) {
+        if (!solved && (notes || ringing.any { puzzles(ctx, it, System.currentTimeMillis()).isNotEmpty() } || Reminders.forAlarms(ctx, ringing).isNotEmpty())) {
             AlarmLog.add(ctx, "Not turned off: solve the puzzle or do the reading first")
             return null
         }

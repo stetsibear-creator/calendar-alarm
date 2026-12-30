@@ -101,9 +101,9 @@ object Buzz {
 
     /**
      * [power] is a percent; 100 is Android's own upper limit, so it cannot be pushed past what is safe.
-     * With a [fade] in seconds it grows from a tenth of that, counted from [since].
+     * With a [fade] in seconds it grows from a tenth of that, counted from [since]. [rise] takes the place of [power].
      */
-    fun start(ctx: Context, type: String, power: Int = 100, pace: Int = 100, fade: Int = 0, since: Long = SystemClock.elapsedRealtime()) {
+    fun start(ctx: Context, type: String, power: Int = 100, pace: Int = 100, fade: Int = 0, since: Long = SystemClock.elapsedRealtime(), rise: Rise? = null) {
         ramp.removeCallbacksAndMessages(null)
         try {
             var p = timed(type, pace) ?: return
@@ -113,20 +113,21 @@ object Buzz {
             val v = motor(app) ?: return
             val dims = v.hasAmplitudeControl()
             val share = if (dims) fadeShare(SystemClock.elapsedRealtime() - since, fade) else 1f
+            val grows = share < 1f || dims && rise?.done == false
             // One without pauses is cut short while it grows, so that each step can be stronger.
-            if (share < 1f && type == "nonstop") p = longArrayOf(0, 1000)
+            if (grows && type == "nonstop") p = longArrayOf(0, 1000)
             // Every second length is a pause.
-            val strength = (255 * power.coerceIn(10, 100) / 100f * share).toInt().coerceIn(1, 255)
+            val strength = (255 * (rise?.level() ?: power).coerceIn(10, 100) / 100f * share).toInt().coerceIn(1, 255)
             val effect = if (dims)
                 VibrationEffect.createWaveform(p, IntArray(p.size) { if (it % 2 == 0) 0 else strength }, 0)
             else VibrationEffect.createWaveform(p, 0)
             @Suppress("DEPRECATION")
             v.vibrate(effect, attrs)
             // Stronger again where the pattern comes round, so it is not cut in the middle.
-            if (share < 1f) {
+            if (grows) {
                 var next = p.sum()
                 while (next < 1000L) next += p.sum()
-                ramp.postDelayed({ start(app, type, power, pace, fade, since) }, next)
+                ramp.postDelayed({ start(app, type, power, pace, fade, since, rise) }, next)
             }
         } catch (_: Throwable) {
         }
@@ -164,7 +165,7 @@ object Strobe {
      * [percent] is how bright, where the phone can dim its light. There a [fade] in seconds makes it grow
      * from a tenth of that, counted from [since].
      */
-    fun start(ctx: Context, type: String, percent: Int = 100, speed: Int = 100, fade: Int = 0, since: Long = SystemClock.elapsedRealtime()) {
+    fun start(ctx: Context, type: String, percent: Int = 100, speed: Int = 100, fade: Int = 0, since: Long = SystemClock.elapsedRealtime(), rise: Rise? = null) {
         if (type.isEmpty()) return
         used = true
         val app = ctx.applicationContext
@@ -179,11 +180,11 @@ object Strobe {
             override fun run() {
                 if (mine != turn) return
                 val share = fadeShare(SystemClock.elapsedRealtime() - since, fade)
-                val now = Math.round(percent * share).coerceAtLeast(1)
+                val now = Math.round((rise?.level() ?: percent) * share).coerceAtLeast(1)
                 if (beats.isEmpty()) {
                     // Another app may be using the camera; it is tried again until the alarm is off.
                     if (!light(app, 1f, now, blinking = false)) worker.postDelayed(this, 2_000L)
-                    else if (share < 1f) worker.postDelayed(this, 500L)
+                    else if (share < 1f || rise?.done == false) worker.postDelayed(this, 500L)
                     return
                 }
                 if (at >= beats.size) {
@@ -294,7 +295,7 @@ object RingTest {
         ended = onEnd
         what = part
         bluetooth = onBluetooth
-        val heard = part == ALL || part == SOUND
+        val heard = (part == ALL || part == SOUND) && (chime || !r.silent)
         // One of the random ones is picked here, so its row in the list shows that it plays.
         key = if (chime) Sounds.notice(c, RandomSound.pick(c, r.sound)) else if (heard) RandomSound.pick(c, r.sound) else r.sound
         if (heard && onBluetooth) {

@@ -192,6 +192,6 @@ object CopyTargets {
         val prefs = app.prefs
         return AlarmEngine.all(app).filter { it.source == Alarm.SOURCE_CALENDAR && !it.ringing }.sortedBy { it.fireAt }
             .distinctBy { CalendarExtras.main(prefs, it) }.filter { CalendarExtras.main(prefs, it) != CalendarExtras.main(prefs, but) }.take(60)
-            .map { a -> CopyTarget("Calendar events", a.title + ", " + day.format(Date(a.eventStart))) { c -> CalendarExtras.save(prefs, a, false, true, c.e) } }
+            .map { a -> CopyTarget("Calendar events", a.title + ", " + day.format(Date(a.eventStart))) { c -> CalendarExtras.save(prefs, a, false, true, c.e.like(CalendarExtras.whole(prefs, a))) } }
     }
 }
