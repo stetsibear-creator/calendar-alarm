@@ -267,7 +267,7 @@ class AlarmsScreen(private val app: MainActivity) {
         }, {
             if (!app.picking) {
                 val row = hrow(6)
-                small(row, R.drawable.ic_gear, "Change all of $title") { changeChecks(d) }
+                small(row, R.drawable.ic_gear, "Change all of $title") { changeChecks(ui, d) }
                 small(row, R.drawable.ic_trash, "Delete folder", "Deletes its ${ahead.size} reality checks") {
                     DayCue.delete(c, d.day)
                     reopened(DayCue.window(d.day, d.cfg).first)
@@ -287,7 +287,7 @@ class AlarmsScreen(private val app: MainActivity) {
                 box.addView(card, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = dp(7) })
                 val at = time.format(Date(k.at))
                 card.contentDescription = "Change the reality check at $at"
-                card.setOnClickListener { if (!app.picking) changeCheck(d, k) }
+                card.setOnClickListener { if (!app.picking) changeCheck(ui, d, k) }
                 with(Ui(act, card, fill)) {
                     val col = LinearLayout(act)
                     col.orientation = LinearLayout.VERTICAL
@@ -344,7 +344,7 @@ class AlarmsScreen(private val app: MainActivity) {
     }
 
     /** One reality check: its time, volume and sound. */
-    private fun changeCheck(d: DayCue.Day, k: DayCue.Check) {
+    private fun changeCheck(ui: Ui, d: DayCue.Day, k: DayCue.Check) {
         val c: android.content.Context = app
         val clock = Calendar.getInstance().also { it.timeInMillis = k.at }
         val was = clock.get(Calendar.HOUR_OF_DAY) * 60 + clock.get(Calendar.MINUTE)
@@ -386,7 +386,7 @@ class AlarmsScreen(private val app: MainActivity) {
     }
 
     /** Every reality check still to come on one day, at once. */
-    private fun changeChecks(d: DayCue.Day) {
+    private fun changeChecks(ui: Ui, d: DayCue.Day) {
         val c: android.content.Context = app
         var start = d.cfg.optInt("start", 540)
         var end = d.cfg.optInt("end", 1260)
