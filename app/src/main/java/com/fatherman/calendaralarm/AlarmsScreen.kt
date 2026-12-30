@@ -510,12 +510,12 @@ class AlarmsScreen(private val app: MainActivity) {
     private fun noticeRow(ui: Ui, a: Alarm) {
         val inner = LinearLayout(ui.act)
         inner.orientation = LinearLayout.VERTICAL
-        val fill = Theme.blend(Theme.accent, Theme.bg, 0.12f)
+        val fill = Theme.blend(Theme.accent, Theme.bg, 0.25f)
         fun face(wide: Int, line: Int) = ui.rounded(fill, 24, Hex.POINTED).apply { setStroke(ui.dp(wide), line) }
         inner.background = face(1, Theme.fineLine)
-        inner.setPadding(ui.dp(18), ui.dp(3), ui.dp(14), ui.dp(3))
+        inner.setPadding(ui.dp(if (Picking.isPlan(a)) 18 else 12), ui.dp(3), ui.dp(10), ui.dp(3))
         // In the middle, with room at both sides.
-        val side = ui.dp(if (Picking.isPlan(a)) 16 else 22)
+        val side = ui.dp(if (a.folder.isEmpty()) 18 else if (Picking.isPlan(a)) 14 else 6)
         ui.box.addView(inner, LinearLayout.LayoutParams(-1, -2).also {
             it.topMargin = ui.dp(7)
             it.marginStart = side
@@ -540,10 +540,10 @@ class AlarmsScreen(private val app: MainActivity) {
             if (a.enabled) head.addView(badge(a.fireAt), LinearLayout.LayoutParams(-2, -2).also { it.marginStart = dp(8) })
             col.addView(head)
             val at = clockText(AlarmLogic.clockMinutes(a))
-            // Its day is only worth a word where it is not the folder's.
-            val day = if (Picking.isPlan(a)) "" else " \u00B7 " + if (a.repeatDays > 0 || !a.enabled) AlarmLogic.shortRepeat(a) else dayText(a.fireAt)
+            // The time left tells the day of one that comes once.
+            val day = if (a.repeatDays > 0) " \u00B7 " + AlarmLogic.shortRepeat(a) else ""
             col.addView(label2(at + "  " + a.title + day, 14f, if (a.enabled) Theme.text else Theme.dim).also {
-                it.maxLines = 2
+                it.maxLines = 3
                 it.ellipsize = android.text.TextUtils.TruncateAt.END
             })
             ending(this, r, a) { box.background = face(4, Theme.accent) }
@@ -560,11 +560,21 @@ class AlarmsScreen(private val app: MainActivity) {
             if (on) mark()
             r.contentDescription = a.title + if (on) ", selected" else ", not selected"
         } else {
-            r.addView(bareSwitch(a.enabled, a.title + " on or off") {
+            val switch = bareSwitch(a.enabled, a.title + " on or off") {
                 if (it && Picking.isPlan(a) && a.fireAt <= System.currentTimeMillis()) app.toast("That time is already over")
                 AlarmEngine.setEnabled(app, a.id, it)
                 app.render()
-            })
+            }
+            r.addView(switch)
+            // As much smaller as the card is.
+            if (a.quiet) {
+                switch.scaleX = 0.76f
+                switch.scaleY = 0.76f
+                (switch.layoutParams as LinearLayout.LayoutParams).let {
+                    it.marginStart = -dp(6)
+                    it.marginEnd = -dp(8)
+                }
+            }
         }
         box.setOnClickListener { if (picking) toggle() else edit(this, a) }
         box.setOnLongClickListener {

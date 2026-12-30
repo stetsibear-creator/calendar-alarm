@@ -20,7 +20,7 @@ class KindTest {
     private val app get() = RuntimeEnvironment.getApplication()
 
     private fun own(id: String, every: Int = 0) = System.currentTimeMillis().let {
-        Alarm("rem:$id@$it", Alarm.SOURCE_REMINDER, "Trash $id", "Every day", it, it, quiet = true, repeatDays = every, ring = Ring(loudness = 40), puzzle = "math:easy:add:3")
+        Alarm("rem:$id@$it", Alarm.SOURCE_REMINDER, "Trash $id", "Every day", it, it, quiet = true, repeatDays = every, repeatAt = if (every > 0) 600 else -1, ring = Ring(loudness = 40), puzzle = "math:easy:add:3")
     }
 
     /** It never starts an alarm, and one that repeats is there again for the next day, still a notification. */

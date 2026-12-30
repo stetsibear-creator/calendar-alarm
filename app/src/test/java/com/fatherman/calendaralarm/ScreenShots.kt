@@ -2561,6 +2561,7 @@ class ScreenShots {
         save(editor.window!!.decorView, "n_edit_notice", 2600)
         val yes = find(editor.window!!.decorView) { it.text.toString() == "Save" }!!
         yes.performClick()
+        yes.performClick()
         ShadowLooper.idleMainLooper()
         org.junit.Assert.assertTrue(saved("Work").quiet)
         org.junit.Assert.assertEquals(1, saved("Work").repeatDays)
