@@ -63,7 +63,7 @@ class EchoTest {
     @Test fun oldAlarmsLoadUnchanged() {
         val old = """{"sound":"a","loudness":70,"fade":5,"snoozeMinutes":9,"snoozes":2,"again":0,"vibrate":"rapid","power":50,"strobe":"fast","scene":"x","lightFade":60,"quiet":false}"""
         val r = RingJson.parse(old)!!
-        assertEquals(Ring("a", 70, 5, 9, 2, 0, "rapid", 50, "fast", "x", 60, false), r)
+        assertEquals(Ring("a", 70, 5, 9, 2, false, "rapid", 50, "fast", "x", 60, false), r)
         assertEquals(100, r.flash)
         assertEquals(Echo(), r.echo)
         assertFalse(RingJson.write(r).has("echo"))
