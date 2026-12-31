@@ -562,6 +562,7 @@ private fun Ui.savedReminders(open: MutableSet<String>, redraw: () -> Unit, onTa
             r.addView(words, LinearLayout.LayoutParams(0, -2, 1f))
             r.addView(iconButton(R.drawable.ic_edit, "Change " + Rich.clean(item.text), Theme.dim, size = 36) { editSaved(item, redraw) }, LinearLayout.LayoutParams(dp(34), dp(36)).also { it.marginStart = dp(4) })
         }
+    space(4)
     if (starred.isNotEmpty()) part(starred) { it + others }
     val many = shownOf("saved", others.size, open)
     if (others.isNotEmpty()) part(others.take(many)) { starred + it + others.drop(many) }
