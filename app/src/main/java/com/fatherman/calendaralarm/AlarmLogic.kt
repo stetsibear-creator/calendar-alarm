@@ -250,6 +250,24 @@ object AlarmLogic {
      * What a snooze puts off: all that ring if every one of them can be snoozed. Else those whose time he picks himself;
      * the others go on ringing, so none is dropped.
      */
+    /**
+     * The words under a ringing wake-up alarm: what rings next and how long from [now] that is. The last one of a night
+     * says how early he is instead, while that is still so. "" when there is nothing left to say.
+     */
+    fun nextWords(a: Alarm, all: List<Alarm>, now: Long): String {
+        // Its place in the night is the time it was set for, which a snooze does not change.
+        val set = a.id.substringAfterLast(':').toLongOrNull() ?: a.fireAt
+        val next = all.filter { it.source == Alarm.SOURCE_PLAN && it.group == a.group && it.id != a.id && it.enabled && !it.ringing && it.fireAt > now && it.fireAt > set }
+            .minByOrNull { it.fireAt }
+        fun left(to: Long) = hoursText(((to - now + MINUTE - 1) / MINUTE).toInt())
+        if (next != null) return next.title + " in " + left(next.fireAt)
+        if (!a.label.startsWith("You will be ")) return ""
+        val hours = Regex("(\\d+) h").find(a.label)?.groupValues?.get(1)?.toInt() ?: 0
+        val minutes = Regex("(\\d+) min").find(a.label)?.groupValues?.get(1)?.toInt() ?: 0
+        val due = set + (hours * 60 + minutes) * MINUTE
+        return if (due - now >= MINUTE) "You will be " + hoursText(((due - now) / MINUTE).toInt()) + " early" else ""
+    }
+
     fun snoozable(ringing: List<Alarm>, usual: Ring): List<Alarm> =
         if (canSnooze(ringing, usual)) ringing else ringing.filter { a -> Ring.of(a, usual).let { it.choose && a.snoozeCount < it.snoozes } }
 

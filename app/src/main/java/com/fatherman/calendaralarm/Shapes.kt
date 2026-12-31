@@ -354,6 +354,26 @@ object Shapes {
         }
     }
 
+    /**
+     * How bright one side of the hexagon cubes is, as a part of the cube's own color: the side that faces [facing]
+     * degrees once the pattern is turned by [turn]. The light stands high, a little right of the top, so of the
+     * three sides one is bright, one in half shade and one dark, the way a real block is lit.
+     */
+    fun cubeLight(facing: Double, turn: Double): Float {
+        // A side of a cube seen corner on leans this much away from him.
+        val flat = sqrt(2.0 / 3)
+        val towards = sqrt(1.0 / 3)
+        val lit = flat * 0.75 * cos(Math.toRadians(facing + turn - CUBE_LIGHT)) + towards * 0.66
+        return (0.44 + 0.86 * lit.coerceAtLeast(0.0)).toFloat()
+    }
+
+    private const val CUBE_LIGHT = -68.0
+    /** The dent where cubes meet, as a part of its color: darker than any side, so the corners around it stand out. */
+    const val CUBE_GAP = 0.3f
+
+    /** Which way each of the three sides of [cubes] points. */
+    val cubeFacing = doubleArrayOf(-90.0, 150.0, 30.0)
+
     /** Squares can't be made to look solid by their shades: they stay flat and have no switch for it. */
     fun solid(kind: String) = kind != SQUARE && kind != WAVY
 

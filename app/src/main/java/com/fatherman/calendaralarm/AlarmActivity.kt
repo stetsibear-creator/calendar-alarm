@@ -812,7 +812,7 @@ class AlarmActivity : Activity() {
     }
 
     /** "Went off 2 min ago", counted on by itself; red and bold once it is more than [LONG_AGO] minutes. */
-    private fun agoLine(into: LinearLayout, at: Long) {
+    private fun agoLine(into: LinearLayout, at: Long, gap: Int = dp(4)): TextView {
         val t = TextView(this)
         t.textSize = 13f
         t.gravity = Gravity.CENTER
@@ -835,7 +835,45 @@ class AlarmActivity : Activity() {
                 t.postDelayed(this, 60_000L - since % 60_000L + 50L)
             }
         }
-        into.addView(t, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = dp(4) })
+        into.addView(t, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = gap })
+        tick.run()
+        return t
+    }
+
+    /**
+     * How far down [under] goes so that [space] is seen between its letters and those of [over] above it: the room a
+     * font keeps over and under its letters is taken out.
+     */
+    private fun closeUp(over: TextView, under: TextView, space: Int = dp(8)): Int {
+        fun inked(t: TextView) = android.graphics.Rect().also { t.paint.getTextBounds(t.text.toString(), 0, t.text.length, it) }
+        val below = over.paint.fontMetricsInt.descent - inked(over).bottom
+        val above = inked(under).top - under.paint.fontMetricsInt.ascent
+        return space - maxOf(below, 0) - maxOf(above, 0)
+    }
+
+    /** What rings next and in how long, counted from now, on a small card of its own. */
+    private fun nextCard(a: Alarm) {
+        fun words(): String = if (sample != null || trying) a.label else AlarmLogic.nextWords(a, AlarmEngine.all(this), System.currentTimeMillis())
+        if (words().isEmpty()) return
+        val t = TextView(this)
+        t.textSize = 14f
+        t.gravity = Gravity.CENTER
+        t.setTextColor(Theme.ink(Theme.surface))
+        t.typeface = Fonts.regular
+        t.background = Ui(this, top).rounded(Theme.surface, 18).apply { setStroke(dp(2), Theme.thickLine) }
+        t.setPadding(dp(12), dp(7), dp(12), dp(7))
+        val tick = object : Runnable {
+            private var first = true
+            override fun run() {
+                if (!first && !t.isAttachedToWindow) return
+                first = false
+                val now = words()
+                t.text = now
+                t.visibility = if (now.isEmpty()) android.view.View.GONE else android.view.View.VISIBLE
+                t.postDelayed(this, 60_000L - System.currentTimeMillis() % 60_000L + 50L)
+            }
+        }
+        top.addView(t, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = dp(6) })
         tick.run()
     }
 
@@ -902,10 +940,12 @@ class AlarmActivity : Activity() {
         fitAcross(hours to "12:00", half to " PM")
         r.addView(hours)
         r.addView(half)
-        agoLine(panel, at)
         val date = clock(at, "EEEE, MMMM d", 26f, false)
         fitAcross(date to "Wednesday, September 30")
-        panel.addView(date, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = dp(8) })
+        // The date and how long ago sit close under the time, with about the same little space over each.
+        panel.addView(date, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = closeUp(hours, date) })
+        val ago = agoLine(panel, at)
+        (ago.layoutParams as LinearLayout.LayoutParams).topMargin = closeUp(date, ago)
         val title = ui.text(name, Theme.text, if (name.length > 40) 32f else 44f, true)
         title.gravity = Gravity.CENTER
         title.maxLines = 4
@@ -932,7 +972,9 @@ class AlarmActivity : Activity() {
                 what + " for " + SimpleDateFormat("EEEE", Locale.getDefault()).format(Date(Planner.comingNoon(System.currentTimeMillis())))
             }
         }
-        if (label.isNotEmpty() && label != "Reminder" && label != "Timer") {
+        // A wake-up alarm names the one after it, which gets a card of its own.
+        if (a.source == Alarm.SOURCE_PLAN && left == null) nextCard(a)
+        else if (label.isNotEmpty() && label != "Reminder" && label != "Timer") {
             ui.text(label, Theme.text, 18f).gravity = Gravity.CENTER
         }
     }

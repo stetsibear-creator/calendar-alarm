@@ -37,6 +37,7 @@ class Honeycomb(
     private val size: Float = 1f, private val spread: Float = 1f, swirl: Int = 6
 ) : Drawable(), Runnable {
     private val tiling = Shapes.ground(kind, depth)
+    private val cubes = depth && kind == Shapes.HEX
     private val sides = Shapes.sides(kind)
     private val span = Shapes.span(kind)
     /** Pixels for one unit of the pattern, so that every kind of shape covers about the same area. */
@@ -143,6 +144,10 @@ class Honeycomb(
                 at[1] = y + my
                 place.mapPoints(at)
                 if (at[0] < b.left - clear || at[0] > b.right + clear || at[1] < b.top - clear || at[1] > b.bottom + clear) continue
+                if (cubes) {
+                    cube(canvas, k, i, j, x, y, ux, uy, vx, vy, turn, spotX, spotY, furthest)
+                    continue
+                }
                 canvas.save()
                 canvas.translate(x, y)
                 // Each shape is lit from where it is now: its sides facing the spot are bright, and all of it dims further off.
@@ -172,6 +177,51 @@ class Honeycomb(
         canvas.restore()
         unscheduleSelf(this)
         if ((speed > 0 || cellSpeed > 0) && isVisible) scheduleSelf(this, SystemClock.uptimeMillis() + 40)
+    }
+
+    /**
+     * One shape of the hexagon cubes. The three sides of a cube all have the color behind the cube's middle and differ
+     * only in how the light falls on them, so they read as one solid block; the small hexagons between are dents.
+     */
+    private fun cube(
+        canvas: Canvas, k: Int, i: Int, j: Int, x: Float, y: Float, ux: Float, uy: Float, vx: Float, vy: Float,
+        turn: Double, spotX: Float, spotY: Float, furthest: Float
+    ) {
+        val side = k < 3
+        val (mx, my) = middles[k]
+        if (side) {
+            // The third side belongs to the cube one step back.
+            val ci = if (k == 2) i - 1 else i
+            at[0] = ci * ux + j * vx + ux / 2
+            at[1] = ci * uy + j * vy + ux / 3.4641016f
+        } else {
+            at[0] = x + mx
+            at[1] = y + my
+        }
+        place.mapPoints(at)
+        val b = bounds
+        val color = palette(field.at((at[0] - b.exactCenterX()) / b.height(), (at[1] - b.exactCenterY()) / b.height()))
+        // A whole cube is a little brighter near the light, never one side of it alone.
+        val near = 1f + Shapes.SPOT_FALL * (0.5f - hypot(spotX - at[0], spotY - at[1]) / furthest)
+        val light = (if (side) Shapes.cubeLight(Shapes.cubeFacing[k], turn) else Shapes.CUBE_GAP) * near - 1f
+        canvas.save()
+        canvas.translate(x, y)
+        val glow = if (light > 0) Theme.glow(color) else Color.BLACK
+        if (own) {
+            fill.color = Theme.blend(glow, color, minOf(1f, abs(light)))
+            canvas.drawPath(paths[k], fill)
+            if (side) {
+                // Lightest at the cube's near corner and falling off outwards, which brings that corner forward.
+                aim.setRotate((Shapes.cubeFacing[k] - 53).toFloat(), mx, my)
+                fades[k].shader.setLocalMatrix(aim)
+                canvas.drawPath(paths[k], fades[k])
+            }
+        } else {
+            fill.color = over(glow, if (light > 0) light else light.coerceAtLeast(-0.85f))
+            canvas.drawPath(paths[k], fill)
+        }
+        canvas.drawPath(paths[k], edge)
+        canvas.restore()
     }
 
     /** The smooth version, worked out on a small picture and stretched. */

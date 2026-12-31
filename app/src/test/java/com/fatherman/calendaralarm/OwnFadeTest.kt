@@ -40,3 +40,29 @@ class UpSoundTest {
         org.junit.Assert.assertEquals(r.upRing, RingJson.parse(RingJson.write(r).toString())!!.upRing)
     }
 }
+
+class NextWordsTest {
+    private val m = AlarmLogic.MINUTE
+    private fun plan(i: Int, at: Long, title: String, label: String = "x", on: Boolean = true) =
+        Alarm("2026-12-31:wake:$i:$at", Alarm.SOURCE_PLAN, title, label, at, at, group = "2026-12-31", enabled = on)
+
+    @org.junit.Test
+    fun countedFromNowAndTrueWhenLate() {
+        val a = plan(0, 100 * m, "Sleep time")
+        val b = plan(1, 620 * m, "Wake-up warning 1/3")
+        org.junit.Assert.assertEquals("Wake-up warning 1/3 in 8 h 40 min", AlarmLogic.nextWords(a, listOf(a, b), 100 * m))
+        org.junit.Assert.assertEquals("Wake-up warning 1/3 in 8 h 20 min", AlarmLogic.nextWords(a, listOf(a, b), 120 * m))
+        org.junit.Assert.assertEquals("", AlarmLogic.nextWords(a, listOf(a, b), 700 * m))
+        val last = plan(2, 100 * m, "Leave", "You will be 5 min early")
+        org.junit.Assert.assertEquals("You will be 3 min early", AlarmLogic.nextWords(last, listOf(last), 102 * m))
+        org.junit.Assert.assertEquals("", AlarmLogic.nextWords(last, listOf(last), 110 * m))
+    }
+
+    @org.junit.Test
+    fun theCubeSidesDiffer() {
+        for (turn in 0 until 360 step 15) {
+            val all = Shapes.cubeFacing.map { Shapes.cubeLight(it, turn.toDouble()) }
+            org.junit.Assert.assertTrue("$turn $all", all.max() - all.min() > 0.35f && all.all { it in 0.4f..1.4f })
+        }
+    }
+}
