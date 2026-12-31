@@ -47,8 +47,8 @@ class AlarmService : Service() {
 
         /** When step two takes over (System.currentTimeMillis), 0 while none is coming. */
         var stepTwoAt = 0L
-        /** At [stepTwoAt] the alarm turns off instead. */
-        var stopsThen = false
+        /** What happens at [stepTwoAt] (see [Ring.twoWord]). */
+        var stepTwoWord = ""
             private set
 
         /** When the current quiet spell ends (elapsedRealtime), or a time already past. */
@@ -532,7 +532,7 @@ class AlarmService : Service() {
             val fresh = System.currentTimeMillis() - a.ringingSince < 10_000L
             // Its time runs from when it began to ring, also over a restart of the app.
             val planned = if (ring.twoAfter > 0 && ring.stepTwo != null) a.ringingSince + ring.twoAfter * 1000L else 0L
-            stopsThen = ring.twoStop
+            stepTwoWord = ring.twoWord
             // One that is to turn itself off gets its whole time again after a restart: a call may have kept it silent.
             val at = if (ring.twoStop && planned in 1..System.currentTimeMillis()) System.currentTimeMillis() + ring.twoAfter * 1000L else planned
             val past = at > 0 && at <= System.currentTimeMillis() && !ring.twoStop

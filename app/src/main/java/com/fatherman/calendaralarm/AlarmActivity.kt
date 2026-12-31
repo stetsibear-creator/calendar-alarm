@@ -688,7 +688,8 @@ class AlarmActivity : Activity() {
             mark.isEnabled = false
             mark.setTextColor(Theme.fit(Theme.good, Theme.raised))
         }
-        row.addView(mark, LinearLayout.LayoutParams(-2, dp(34)))
+        // Clear of the card's cut corner.
+        row.addView(mark, LinearLayout.LayoutParams(-2, dp(34)).also { it.marginEnd = dp(16) })
         fun mark() {
             more.visibility = if (scroll.canScrollVertically(1)) android.view.View.VISIBLE else android.view.View.INVISIBLE
             box.invalidate()
@@ -1159,9 +1160,9 @@ class AlarmActivity : Activity() {
     private fun stepWords(): String {
         if (sample != null && !trying) return ""
         val at = if (sample != null) sampleTwoAt else AlarmService.stepTwoAt
-        val stops = if (sample != null) sample?.ring?.twoStop == true else AlarmService.stopsThen
+        val word = if (sample != null) sample?.ring?.twoWord.orEmpty() else AlarmService.stepTwoWord
         val left = at - System.currentTimeMillis()
-        return if (at > 0 && left > 0) (if (stops) "Turns off in " else "Switches in ") + Counting.countdown(left + 999) else ""
+        return if (at > 0 && left > 0) word + " in " + Counting.countdown(left + 999) else ""
     }
 
     // ---------- puzzle ----------

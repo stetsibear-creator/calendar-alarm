@@ -735,7 +735,11 @@ class ScreenShots {
         service.startCommand(0, 1)
         val screen = Robolectric.buildActivity(AlarmActivity::class.java).setup().get()
         ShadowLooper.idleMainLooper()
-        org.junit.Assert.assertNotNull(find(screen.window.decorView) { it.text.toString().contains("Switches in ") })
+        org.junit.Assert.assertNotNull(find(screen.window.decorView) { it.text.toString().contains(ring.twoWord + " in ") })
+        val loud = Ring(loudness = 60)
+        fun word(then: Ring, stop: Boolean = false) = loud.copy(twoAfter = 60, stepTwo = then, twoStop = stop).twoWord
+        org.junit.Assert.assertEquals(listOf("Amplifies", "Amplifies", "Softens", "Softens", "Turns off"),
+            listOf(word(Ring(loudness = 90)), word(loud), word(Ring(loudness = 30)), word(Ring(sound = Sounds.OFF, loudness = 100)), word(loud, true)))
         save(screen.window.decorView, "s2_ringing", 1660)
         ShadowLooper.idleMainLooper(130, java.util.concurrent.TimeUnit.SECONDS)
         AlarmStore(app).save(emptyList())

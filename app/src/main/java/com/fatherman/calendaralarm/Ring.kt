@@ -121,6 +121,13 @@ data class Ring(
     /** Vibration or light only. */
     val silent get() = sound == Sounds.OFF
 
+    /** What the ringing screen says of step two: it is quieter than now, else it is there to wake him harder. */
+    val twoWord: String get() {
+        val then = stepTwo ?: return ""
+        fun loud(r: Ring) = if (r.silent) 0 else r.loudness
+        return if (twoStop) "Turns off" else if (loud(then) < loud(this)) "Softens" else "Amplifies"
+    }
+
     /** Switched on for the first time, "Notify before" starts as [from] says: the default settings of its kind, best first. */
     fun withAhead(on: Boolean, vararg from: Ring): Ring {
         if (!on || aheadRing != null) return copy(ahead = on)
