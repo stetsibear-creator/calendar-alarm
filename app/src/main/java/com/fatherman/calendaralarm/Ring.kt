@@ -3,7 +3,7 @@ package com.fatherman.calendaralarm
 /** What one alarm plays after it is dismissed. */
 data class Echo(
     val on: Boolean = false,
-    /** Ids of the files ticked for "Random" (see Alexa); one of them is picked each time. */
+    /** Ids of the files ticked for "Random" (see PlayFiles); one of them is picked each time. */
     val lists: List<String> = emptyList(),
     /** Waits until the alarm is dismissed. */
     val after: Boolean = true,

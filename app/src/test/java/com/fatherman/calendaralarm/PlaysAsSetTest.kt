@@ -45,7 +45,7 @@ class PlaysAsSetTest {
         shadowOf(camera).addCamera("0", c)
         camera.setTorchMode("0", false)
         audio.setStreamVolume(AudioManager.STREAM_ALARM, 2, 0)
-        Alexa.save(app, Music("song", "Song", "https://a.b/1"))
+        PlayFiles.save(app, Music("song", "Song", Clip(0, 500)))
         Prefs(app).nagMinutes = 30
         // Has its own tests; here an alarm that is turned off is over.
         Prefs(app).upCheck = false

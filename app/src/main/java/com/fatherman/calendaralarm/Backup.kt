@@ -52,12 +52,11 @@ object Backup {
 
     // ---------- saving ----------
 
-    /** The settings files as text. [whole] is for the copy on the phone: snoozed alarms and web addresses are in it too. */
+    /** The settings files as text. [whole] is for the copy on the phone: snoozed alarms are in it too. */
     private fun texts(ctx: Context, whole: Boolean): Map<String, String> = BackupData.files.associateWith { file ->
         var values: Map<String, Any?> = prefs(ctx, file).all.filterKeys { it !in BackupData.here(file) }
         if (!whole) values = when (file) {
             BackupData.ALARMS -> AlarmStore(ctx).let { s -> values + ("list" to s.text(BackupData.settled(s.load()))) }
-            "alexa" -> values + ("music" to BackupData.withoutAddresses(values["music"] as? String ?: ""))
             "stopwatch" -> BackupData.stopped(values, System.currentTimeMillis())
             else -> values
         }
@@ -180,9 +179,6 @@ object Backup {
         val zone = (alarms["zone"] as? String)?.takeIf { it.isNotEmpty() }?.let { TimeZone.getTimeZone(it) } ?: here
         val list = BackupData.restored(store.parse(alarms["list"] as? String ?: "[]"), store.load(), System.currentTimeMillis(), zone, here)
         new[BackupData.ALARMS] = alarms + ("list" to store.text(list)) + ("zone" to here.id)
-        val music = new.getValue("alexa")
-        val mine = Alexa.all(ctx).filter { it.url.isNotEmpty() }
-        if (mine.isNotEmpty()) new["alexa"] = music + ("music" to BackupData.withAddresses(music["music"] as? String ?: "", prefs(ctx, "alexa").getString("music", "") ?: ""))
 
         val tmp = File(dir, TMP)
         tmp.deleteRecursively()

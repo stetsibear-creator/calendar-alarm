@@ -427,7 +427,7 @@ private fun Ui.defaultButton(r: Ring, base: Ring?, template: Boolean, set: (Ring
 private fun Ui.stepTwoRow(r: Ring, open: MutableSet<String>, redraw: () -> Unit, base: Ring?, template: Boolean, set: (Ring) -> Unit) {
     val on = r.twoAfter > 0 && r.stepTwo != null
     val words = if (!on) "Off" else (if (r.twoStop) "Turns off after " else "After ") + fadeText(r.twoAfter)
-    expander("two", "Step two", words, open, redraw) {
+    expander("two", "If I don't get up", words, open, redraw) {
         // It starts as a copy of step one, so only what should differ has to be changed.
         switch("Switch if I don't dismiss or snooze", on) {
             set(r.withTwo(it, base))

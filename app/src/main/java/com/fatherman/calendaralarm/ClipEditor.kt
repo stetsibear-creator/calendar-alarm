@@ -16,7 +16,7 @@ fun Ui.editClip(app: MainActivity, old: Music, changed: () -> Unit) {
     val whole = Clips.read(Clips.original(app, old.id))
     if (whole == null) {
         confirm("The file \"${old.name}\" is missing. Remove it from the list?", "Remove") {
-            Alexa.delete(app, old.id)
+            PlayFiles.delete(app, old.id)
             changed()
         }
         return
@@ -24,7 +24,7 @@ fun Ui.editClip(app: MainActivity, old: Music, changed: () -> Unit) {
     ClipPlayer.stopTest()
     val peaks = Clips.peaks(whole, 90)
     var name = old.name
-    var clip = (old.clip ?: Clip(0, whole.ms)).let { it.copy(to = it.to.coerceAtMost(whole.ms)) }
+    var clip = old.clip.let { it.copy(to = it.to.coerceAtMost(whole.ms)) }
     var since = 0L
     fun at(ms: Int) = (ms / 60_000).toString() + String.format(Locale.US, ":%04.1f", ms % 60_000 / 1000f)
     val d = sheet("Sound settings") { d, redraw ->
@@ -69,14 +69,14 @@ fun Ui.editClip(app: MainActivity, old: Music, changed: () -> Unit) {
             Choice(R.drawable.ic_close, "", "Cancel") { d.dismiss() },
             Choice(R.drawable.ic_trash, "", "Delete ${old.name}", told = "Alarms that use it stop playing it") {
                 d.dismiss()
-                Alexa.delete(app, old.id)
+                PlayFiles.delete(app, old.id)
                 changed()
             },
             Choice(0, "Save", main = true) {
                 val saved = try {
                     Clips.save(app, old.id, whole, clip)
                     // An empty name keeps the one it had.
-                    Alexa.save(app, old.copy(name = name.trim().ifEmpty { old.name }, clip = clip))
+                    PlayFiles.save(app, old.copy(name = name.trim().ifEmpty { old.name }, clip = clip))
                     true
                 } catch (_: Exception) {
                     app.toast("Could not save it. Is the phone's storage full?")

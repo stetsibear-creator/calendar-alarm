@@ -119,7 +119,7 @@ class SettingsScreen(private val app: MainActivity) {
 
     /** Show, hide and rename the fixed entries. One that is on cannot be hidden. */
     private fun topEntries(ui: Ui) = ui.fold(
-        "Top of the alarm list", "Top of the alarm list", prefs.tonightName + ", " + prefs.checkName + ", " + prefs.reminderName, app.open, app::render
+        "Top of the alarm list", "Show or hide generators", prefs.tonightName + ", " + prefs.checkName + ", " + prefs.reminderName, app.open, app::render
     ) {
         fun entry(key: String, name: String, shown: Boolean, on: Boolean, why: String, show: (Boolean) -> Unit, rename: (String) -> Unit) =
             subfold("top:$key", name, app.open, app::render) {

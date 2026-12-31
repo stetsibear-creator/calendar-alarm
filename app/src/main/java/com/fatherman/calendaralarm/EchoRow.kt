@@ -4,7 +4,7 @@ package com.fatherman.calendaralarm
 
 fun Ui.echoRow(r: Ring, open: MutableSet<String>, redraw: () -> Unit, set: (Echo) -> Unit) {
     val e = r.echo
-    val files = Alexa.files(act)
+    val files = PlayFiles.files(act)
     val drawn = files.filter { it.id in e.lists }
     val random = e.on && e.pick.isEmpty()
     val short = when {
@@ -44,12 +44,12 @@ private fun Ui.fileList(files: List<Music>, picked: String, redraw: () -> Unit, 
     val app = act as? MainActivity ?: return
     val (starred, others) = files.partition { it.star }
     fun Ui.part(list: List<Music>, all: (List<Music>) -> List<Music>) = dragList(list, {
-        Alexa.arrange(app, all(it))
+        PlayFiles.arrange(app, all(it))
         redraw()
     }, SmallCell().high, small = SmallCell()) { m, r ->
         val playing = ClipPlayer.testing == m.id
         soundCells(r, m.name, m.id == picked, m.star, {
-            Alexa.save(app, m.copy(star = !m.star))
+            PlayFiles.save(app, m.copy(star = !m.star))
             redraw()
         }, { onPick(m) }, { editClip(app, m, redraw) }, playing) {
             if (playing) ClipPlayer.stopTest() else {

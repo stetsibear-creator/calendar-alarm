@@ -55,6 +55,15 @@ object Loadouts {
         Prefs(ctx).defaultLoadout = toJson(l).toString()
     }
 
+    /** His own order, and which ones stay on top. Kept beside the loadouts, so an unsaved change can't bring an old one back. */
+    fun arrange(ctx: Context, ids: List<String>) = store(ctx, all(ctx).sortedBy { ids.indexOf(it.id) })
+
+    fun pinned(ctx: Context): Set<String> = Prefs(ctx).pinnedLoadouts.split(',').filter { it.isNotEmpty() }.toSet()
+
+    fun pin(ctx: Context, id: String, on: Boolean) {
+        Prefs(ctx).pinnedLoadouts = (if (on) pinned(ctx) + id else pinned(ctx) - id).joinToString(",")
+    }
+
     fun delete(ctx: Context, id: String) = store(ctx, all(ctx).filter { it.id != id })
 
     private fun store(ctx: Context, list: List<Loadout>) {

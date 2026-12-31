@@ -96,6 +96,10 @@ class TonightScreen(private val app: MainActivity) {
         return t
     }
 
+    private companion object {
+        const val LOADOUTS = "nightLoadouts"
+    }
+
     /** True while the default loadout in Settings is being changed, not one of his own. */
     private var template = false
 
@@ -103,7 +107,7 @@ class TonightScreen(private val app: MainActivity) {
     fun defaultLoadout(ui: Ui) {
         template = true
         val l = shown()
-        settings(ui, l, Planner.nextReady(System.currentTimeMillis(), l), 1)
+        settings(ui, l, Planner.nextReady(System.currentTimeMillis(), l))
         ui.defaultBar(app.loadoutDraft == null, save = {
             Loadouts.keepFresh(app, shown())
             app.loadoutDraft = null
@@ -129,41 +133,7 @@ class TonightScreen(private val app: MainActivity) {
 
         skip(ui, saved)
 
-        // On a plate, so it can be read over the moving background.
-        ui.label("LOADOUTS").let {
-            it.background = ui.rounded(Theme.surface, 10)
-            it.setTextColor(Theme.ink(Theme.surface))
-            it.setShadowLayer(0f, 0f, 0f, 0)
-            it.setPadding(ui.dp(12), ui.dp(5), ui.dp(12), ui.dp(5))
-            it.layoutParams = LinearLayout.LayoutParams(-2, -2).also { p -> p.topMargin = ui.dp(8) }
-        }
-        val choices: List<Pair<String, CharSequence>> = all.map { it.id to (if (it.id == l.id) l.name else it.name) } +
-            ("" to ui.pictured(R.drawable.ic_add, "New", Theme.ink(Theme.raised), 18))
-        ui.chips(choices, l.id, { if (it.isEmpty()) "New loadout" else null }) { id ->
-            fun go() {
-                Draft.clear()
-                prefs.lastLoadout = id
-                app.editingLoadout = null
-                app.render()
-            }
-            when {
-                id.isEmpty() -> saveAsNew(ui, Loadouts.fresh(app), true)
-                id == l.id -> {}
-                unsaved() -> ui.sheet("\"${l.name}\" is not saved") { d, _ ->
-                    button("Save loadout", true) {
-                        d.dismiss()
-                        saveDraft()
-                        go()
-                    }
-                    button("Don't save") {
-                        d.dismiss()
-                        go()
-                    }
-                    closeButton(d)
-                }.setOnDismissListener { app.render() }
-                else -> go()
-            }
-        }
+        loadouts(ui, all, l)
 
         val group = Planner.group(Planner.dayOf(plan))
         // The groups this day already has, by name.
@@ -275,10 +245,98 @@ class TonightScreen(private val app: MainActivity) {
             }
             // Closed, the title says whether it is saved; open, the line under "Save loadout" does.
             foldHead("Edit loadout", "", editing, tag = if (editing) null else label2("", 12.5f).also { it.text = statusWords(back) }) { toggle() }
-            if (editing) settings(this, l, ready, all.size)
+            if (editing) settings(this, l, ready)
             closeTab(box, "loadout:edit", "Edit loadout", editing) { toggle() }
         }
     }
+
+    /** Pick, save, rename and arrange them, the same as everywhere else. "Edit loadout" below changes the alarms in the one on screen. */
+    private fun loadouts(ui: Ui, all: List<Loadout>, l: Loadout) = ui.card(slim = LOADOUTS !in app.open) {
+        val on = Loadouts.pinned(app)
+        val slots = all.map { Slot(it.id, it.name, alarms(it), it.id in on, it.id == l.id, it.id == l.id && unsaved()) }
+        val open = LOADOUTS in app.open
+        fun toggle() {
+            if (!app.open.remove(LOADOUTS)) app.open.add(LOADOUTS)
+            app.render()
+        }
+        foldHead(LoadoutList.title(slots), "", open) { toggle() }
+        if (open) {
+            loadoutList("night", slots, !unsaved(), false, app::render, object : LoadoutActions() {
+                override fun save(name: String): Boolean {
+                    val new = shown().copy(id = UUID.randomUUID().toString(), name = name)
+                    Loadouts.save(app, new)
+                    Draft.clear()
+                    prefs.lastLoadout = new.id
+                    return true
+                }
+
+                override fun load(s: Slot) {
+                    fun go() {
+                        Draft.clear()
+                        prefs.lastLoadout = s.id
+                        app.editingLoadout = null
+                        app.render()
+                    }
+                    if (!unsaved()) return go()
+                    sheet("\"${l.name}\" is not saved") { d, _ ->
+                        button("Save loadout", true) {
+                            d.dismiss()
+                            saveDraft()
+                            go()
+                        }
+                        button("Don't save") {
+                            d.dismiss()
+                            go()
+                        }
+                        closeButton(d)
+                    }.setOnDismissListener { app.render() }
+                }
+
+                override fun update(s: Slot) {
+                    Loadouts.save(app, shown().copy(id = s.id, name = s.name))
+                    if (s.id == l.id) Draft.clear()
+                    app.toast("Loadout saved")
+                    app.render()
+                }
+
+                override fun rename(s: Slot, name: String) {
+                    Loadouts.all(app).firstOrNull { it.id == s.id }?.let { old ->
+                        // What is being changed keeps going under the new name.
+                        val draft = Draft.of(old)?.copy(name = name)
+                        Loadouts.save(app, old.copy(name = name))
+                        if (draft != null) Draft.keep(draft, old.copy(name = name))
+                    }
+                    app.render()
+                }
+
+                override fun delete(s: Slot) {
+                    if (Loadouts.all(app).size == 1) return app.toast("Keep at least one loadout")
+                    if (s.id == l.id) {
+                        Draft.clear()
+                        app.editingLoadout = null
+                    }
+                    Loadouts.pin(app, s.id, false)
+                    Loadouts.delete(app, s.id)
+                    app.render()
+                }
+
+                override fun arrange(ids: List<String>) {
+                    Loadouts.arrange(app, ids)
+                    app.render()
+                }
+
+                override fun pin(s: Slot, on: Boolean) {
+                    Loadouts.pin(app, s.id, on)
+                    app.render()
+                }
+            }, hint = "Name these alarms")
+            wideButton(R.drawable.ic_add, "New from default", "New loadout") { saveAsNew(this, Loadouts.fresh(app)) }
+        }
+        closeTab(box, LOADOUTS, "Loadouts", open) { toggle() }
+    }
+
+    /** "9 alarms, 6:55 AM". */
+    private fun alarms(l: Loadout) = count(l.steps.count { !it.notify }) + ", " + clockText(l.readyAt)
 
     private fun count(n: Int) = if (n == 1) "1 alarm" else "$n alarms"
 
@@ -408,12 +466,11 @@ class TonightScreen(private val app: MainActivity) {
         if (extras.isNotEmpty()) col.addView(row.label2(extras.joinToString(", "), 13f, Theme.dim))
     }
 
-    /** "New" starts from the default loadout as it is; "Save as new" from the one on screen, with the normal alarm names. */
-    private fun saveAsNew(ui: Ui, from: Loadout, asIs: Boolean = false) = ui.askText("Name for the new loadout", "") { name ->
+    /** "New from default" starts from the default loadout as it is. */
+    private fun saveAsNew(ui: Ui, from: Loadout) = ui.askText("Name for the new loadout", "") { name ->
         if (name.isEmpty()) return@askText
-        val new = if (asIs) from.copy(id = UUID.randomUUID().toString(), name = name) else from.copy(id = UUID.randomUUID().toString(), name = name, from = "", steps = from.steps.map {
-            it.copy(name = if (it.role == Planner.ADDED) it.name else "")
-        })
+        if (Loadouts.all(app).any { it.name.equals(name, true) }) return@askText app.toast("That name is used")
+        val new = from.copy(id = UUID.randomUUID().toString(), name = name)
         Loadouts.save(app, new)
         Draft.clear()
         prefs.lastLoadout = new.id
@@ -421,11 +478,9 @@ class TonightScreen(private val app: MainActivity) {
         app.render()
     }
 
-    /** Everything a loadout holds: its name and its alarms in order, with the time between them. */
-    private fun settings(ui: Ui, l: Loadout, ready: Long, count: Int) = with(ui) {
-        if (!template) setting("Name", l.name) {
-            askText("Loadout name", l.name) { n -> if (n.isNotEmpty()) changed { it.copy(name = n) } }
-        } else {
+    /** Everything a loadout holds: its alarms in order, with the time between them. Its name, a copy and deleting are in "Loadouts" above. */
+    private fun settings(ui: Ui, l: Loadout, ready: Long) = with(ui) {
+        if (template) {
             // What one of his own picks at the top of Tonight.
             val last = l.nameOf(l.steps.last())
             setting("$last time", clock(ready)) { askTime(minutes(ready), last) { m -> changed { it.copy(readyAt = m) } } }
@@ -485,17 +540,6 @@ class TonightScreen(private val app: MainActivity) {
         if (unsaved()) wideButton(R.drawable.ic_undo, "Undo changes") {
             Draft.clear()
             app.render()
-        }
-        wideButton(R.drawable.ic_copy, "Save as new", "Save as a new loadout") { saveAsNew(this, l) }
-        val delete = wideButton(R.drawable.ic_trash, "Delete loadout") {
-            Draft.clear()
-            Loadouts.delete(app, l.id)
-            app.editingLoadout = null
-            app.render()
-        }
-        if (count == 1) {
-            delete.twice(false)
-            delete.setOnClickListener { app.toast("Keep at least one loadout") }
         }
         button("Save loadout", true) {
             saveDraft()

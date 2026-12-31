@@ -17,7 +17,7 @@ fun Ui.settingsWords(r: Ring, chime: Boolean = false, timer: Boolean = false, pu
         val count = Puzzles.split(puzzle).size
         if (count > 0 || reads) out.add(if (count > 1) "$count puzzles" else "Puzzle")
         if (!timer && r.snoozes > 0) out.add("Snooze" + if (r.snoozeMinutes > 0) " " + spanText(r.snoozeMinutes) else "")
-        if (!timer && r.twoAfter > 0 && r.stepTwo != null) out.add("Step two")
+        if (!timer && r.twoAfter > 0 && r.stepTwo != null) out.add("If not up")
         if ((if (r.up >= 0) r.up else up) > 0) out.add("Are you up")
         if (!timer && r.notesOn) out.add("Notes")
     }

@@ -290,36 +290,37 @@ class TimerScreen(private val app: MainActivity) {
         }
     }
 
-    private fun loadoutCard(ui: Ui) = ui.section("Loadouts", app.open, app::render, LOADOUTS) {
+    private fun loadoutCard(ui: Ui) {
         val all = savedOnes("loadouts")
-        button("+ Save as a new loadout") { addLoadout(ui, app.timerRing ?: usual) }
-        if (all.isEmpty()) note("None yet")
+        val ring = app.timerRing ?: usual
+        fun now(t: Saved) = t.seconds == app.timerSeconds && t.ring == ring
+        val slots = all.map { Slot(it.id, it.name, pinned = it.pinned, used = it === all.firstOrNull(::now)) }
         fun change(new: List<Saved>) {
             keep("loadouts", new)
             app.render()
         }
-        fun Ui.buttons(t: Saved, r: LinearLayout) {
-            fun cell() = LinearLayout.LayoutParams(dp(38), dp(42)).also { it.marginStart = dp(4) }
-            r.addView(iconButton(if (t.pinned) R.drawable.ic_pin_on else R.drawable.ic_pin, (if (t.pinned) "Unpin " else "Pin ") + title(t),
-                if (t.pinned) Theme.accent else Theme.text, 38) {
-                // A newly pinned one goes under the others that are pinned.
-                val rest = all.filter { it.id != t.id }
-                change(rest.filter { it.pinned } + t.copy(pinned = !t.pinned) + rest.filter { !it.pinned })
-            }, cell())
-            r.addView(iconButton(R.drawable.ic_trash, "Delete " + title(t), Theme.dim, 38) {
-                change(savedOnes("loadouts").filter { it.id != t.id })
-            }, cell())
+        fun one(s: Slot, new: (Saved) -> Saved) = change(savedOnes("loadouts").map { if (it.id == s.id) new(it) else it })
+        ui.section(LoadoutList.title(slots), app.open, app::render, LOADOUTS) {
+            loadoutList("timer", slots, if (app.timerSeconds <= 0) null else slots.any { it.used }, app.timerRing != null && slots.none { it.used }, app::render,
+                object : LoadoutActions() {
+                    // The time tells two of the same name apart.
+                    override val anyName get() = true
+
+                    override fun save(name: String) = addLoadout(name, app.timerRing ?: usual)
+                    override fun load(s: Slot) {
+                        all.firstOrNull { it.id == s.id }?.let(::load)
+                    }
+
+                    override fun update(s: Slot) =
+                        if (app.timerSeconds <= 0) app.toast("Set a time first") else one(s) { it.copy(seconds = app.timerSeconds, ring = app.timerRing ?: usual) }
+                    override fun rename(s: Slot, name: String) = one(s) { it.copy(name = name) }
+                    override fun delete(s: Slot) = change(savedOnes("loadouts").filter { it.id != s.id })
+                    override fun arrange(ids: List<String>) = change(savedOnes("loadouts").sortedBy { ids.indexOf(it.id) })
+                    override fun pin(s: Slot, on: Boolean) = one(s) { it.copy(pinned = on) }
+                }, app.timerName.trim(), "Name (can be blank)",
+                // A tap on the words offers "Load" and "Play timer".
+                { s, r -> describe(this, all.first { it.id == s.id }, r) }, { s -> question(this, all.first { it.id == s.id }) })
         }
-        val (pinned, loose) = all.partition { it.pinned }
-        // Pinned and other ones are moved among themselves.
-        fun part(list: List<Saved>, whole: (List<Saved>) -> List<Saved>) {
-            if (list.isNotEmpty()) dragList(list, { change(whole(it)) }, 42, { frame(14).also { f -> f.twice = true } }, null, { question(this, it) }) { t, r ->
-                describe(this, t, r)
-                buttons(t, r)
-            }
-        }
-        part(pinned) { it + loose }
-        part(loose) { pinned + it }
     }
 
     private fun recents(ui: Ui) = ui.card {
@@ -329,8 +330,22 @@ class TimerScreen(private val app: MainActivity) {
         for (t in list) thin(this, t)
     }
 
-    /** Asks for a name, then keeps the timer as it is set right now: its time and every setting. */
-    private fun addLoadout(ui: Ui, ring: Ring) {
+    /** Keeps the timer as it is set right now: its time and every setting. False if it is there already or has no time. */
+    private fun addLoadout(name: String, ring: Ring): Boolean {
+        val seconds = app.timerSeconds
+        val all = savedOnes("loadouts")
+        if (seconds <= 0) app.toast("Set a time first")
+        else if (all.any { it.name == name && it.seconds == seconds && it.ring == ring }) app.toast("Already in Loadouts")
+        else {
+            keep("loadouts", all + Saved(newId(), name, seconds, ring, false))
+            app.toast("Added to Loadouts")
+            return true
+        }
+        return false
+    }
+
+    /** Asks for a name, then adds it. */
+    private fun askLoadout(ui: Ui, ring: Ring) {
         val seconds = app.timerSeconds
         if (seconds <= 0) return app.toast("Set a time first")
         ui.sheet("Save as a new loadout") { d, _ ->
@@ -339,13 +354,8 @@ class TimerScreen(private val app: MainActivity) {
             time.gravity = Gravity.CENTER
             val input = field(app.timerName.trim(), "Name (can be blank)")
             pictureRow(Choice(R.drawable.ic_close, "", "Cancel") { d.dismiss() }, Choice(0, "Save", main = true) {
-                val name = input.text.toString().trim()
-                val all = savedOnes("loadouts")
-                if (all.any { it.name == name && it.seconds == seconds && it.ring == ring }) app.toast("Already in Loadouts")
-                else {
-                    keep("loadouts", all + Saved(newId(), name, seconds, ring, false))
+                if (addLoadout(input.text.toString().trim(), ring)) {
                     d.dismiss()
-                    app.toast("Added to Loadouts")
                     app.render()
                 }
             }, high = 56)
@@ -408,7 +418,7 @@ class TimerScreen(private val app: MainActivity) {
                 line.text = ui.settingsWords(it, timer = true)
                 if ((it == usual) != same) app.renderSoon()
             }
-            wideButton(R.drawable.ic_add, "Add to loadouts") { addLoadout(ui, r) }
+            wideButton(R.drawable.ic_add, "Add to loadouts") { askLoadout(ui, r) }
             defaultBar(r == usual, save = {
                 usual = r
                 app.timerRing = null

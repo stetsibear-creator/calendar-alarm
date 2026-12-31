@@ -1161,7 +1161,7 @@ class AlarmActivity : Activity() {
         val at = if (sample != null) sampleTwoAt else AlarmService.stepTwoAt
         val stops = if (sample != null) sample?.ring?.twoStop == true else AlarmService.stopsThen
         val left = at - System.currentTimeMillis()
-        return if (at > 0 && left > 0) (if (stops) "Turns off in " else "Step 2 in ") + Counting.countdown(left + 999) else ""
+        return if (at > 0 && left > 0) (if (stops) "Turns off in " else "Switches in ") + Counting.countdown(left + 999) else ""
     }
 
     // ---------- puzzle ----------

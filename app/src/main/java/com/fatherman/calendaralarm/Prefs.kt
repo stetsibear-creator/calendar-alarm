@@ -318,6 +318,10 @@ class Prefs(context: Context) {
         get() = sp.getString("loadouts", "") ?: ""
         set(v) { sp.edit().putString("loadouts", v).apply() }
 
+    var pinnedLoadouts: String
+        get() = sp.getString("pinnedLoadouts", "") ?: ""
+        set(v) { sp.edit().putString("pinnedLoadouts", v).apply() }
+
     var lastLoadout: String
         get() = sp.getString("lastLoadout", "") ?: ""
         set(v) { sp.edit().putString("lastLoadout", v).apply() }

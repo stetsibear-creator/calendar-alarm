@@ -94,14 +94,6 @@ class BackupTest {
         assertEquals(mapOf("running" to false, "before" to 6000L, "laps" to "7"), out)
     }
 
-    @Test fun webAddressesStayOnThePhone() {
-        val list = """[{"id":"a","name":"A","url":"https://secret/1"},{"id":"b","name":"B","url":"","from":0,"to":5,"volume":100}]"""
-        val out = BackupData.withoutAddresses(list)
-        assertFalse(out.contains("secret"))
-        assertTrue(out.contains("\"b\""))
-        assertEquals(2, org.json.JSONArray(BackupData.withAddresses(out, list)).length())
-    }
-
     // ---------- the file ----------
 
     private val prefs get() = Prefs(app)

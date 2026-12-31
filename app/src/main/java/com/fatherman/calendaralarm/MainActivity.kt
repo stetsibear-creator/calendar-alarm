@@ -1312,7 +1312,7 @@ class MainActivity : Activity() {
         if (requestCode == REQ_SAVE_ALL) withLucid { Backup.save(this, files[0], it) }
         if (requestCode == REQ_LOAD_ALL) Backup.open(this, files[0])
         if (requestCode == REQ_CLIP) importAll(files, "Adding", this::readClip) { m ->
-            if (m.clip!!.to >= Clips.MAX_SECONDS * 1000) toast("Added the first 5 minutes of " + m.name)
+            if (m.clip.to >= Clips.MAX_SECONDS * 1000) toast("Added the first 5 minutes of " + m.name)
             val then = onClip
             if (then != null) then(m) else render()
         }
@@ -1374,10 +1374,10 @@ class MainActivity : Activity() {
         return try {
             contentResolver.openInputStream(uri)?.use { i -> copy.outputStream().use { o -> i.copyTo(o) } }
             Clips.decode(copy.absolutePath)?.let { s ->
-                val m = Music(java.util.UUID.randomUUID().toString().take(8), Sounds.plain(nameOf(uri, "My file")), "", Clip(0, s.ms))
+                val m = Music(java.util.UUID.randomUUID().toString().take(8), Sounds.plain(nameOf(uri, "My file")), Clip(0, s.ms))
                 Clips.write(Clips.original(this, m.id), s)
-                Clips.save(this, m.id, s, m.clip!!)
-                Alexa.save(this, m)
+                Clips.save(this, m.id, s, m.clip)
+                PlayFiles.save(this, m)
                 m
             }
         } catch (t: Throwable) {

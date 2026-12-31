@@ -622,7 +622,7 @@ class ScreenShots {
         org.junit.Assert.assertEquals(0, ring.stepped().twoAfter)
         AlarmStore(app).save(listOf(Alarm("rem:s@$now", Alarm.SOURCE_REMINDER, "Laundry", "Reminder", now + 3_600_000L, now + 3_600_000L, ring = ring)))
         AlarmsScreen(app).edit(Ui(app, android.widget.LinearLayout(app)), AlarmEngine.all(app).single())
-        for (row in listOf("Step two,", "Flashlight, Fast", "Sound, 100%")) {
+        for (row in listOf("If I don't get up,", "Flashlight, Fast", "Sound, 100%")) {
             ShadowLooper.idleMainLooper(1, java.util.concurrent.TimeUnit.SECONDS)
             described(org.robolectric.shadows.ShadowDialog.getLatestDialog().window!!.decorView, row)?.performClick()
         }
@@ -687,7 +687,7 @@ class ScreenShots {
         service.startCommand(0, 1)
         val screen = Robolectric.buildActivity(AlarmActivity::class.java).setup().get()
         ShadowLooper.idleMainLooper()
-        org.junit.Assert.assertNotNull(find(screen.window.decorView) { it.text.toString().contains("Step 2 in ") })
+        org.junit.Assert.assertNotNull(find(screen.window.decorView) { it.text.toString().contains("Switches in ") })
         save(screen.window.decorView, "s2_ringing", 1660)
         ShadowLooper.idleMainLooper(130, java.util.concurrent.TimeUnit.SECONDS)
         AlarmStore(app).save(emptyList())
@@ -1629,12 +1629,14 @@ class ScreenShots {
             find(sheet.window!!.decorView) { it.text.toString() == "Save" }!!.let { it.performClick(); it.performClick() }
             ShadowLooper.idleMainLooper()
         }
-        saveLoadout("Add to loadouts")
+        saveLoadout("Add to loadouts", "b_timer_save")
         app.timerName = "Tea"
         app.timerSeconds = 240
         app.open.add(TimerScreen.LOADOUTS)
         app.render()
-        saveLoadout("Save as a new loadout", "b_timer_save")
+        // The same with the box in the list itself.
+        find(app.window.decorView) { it.text.toString() == "Save" }!!.let { it.performClick(); it.performClick() }
+        ShadowLooper.idleMainLooper()
         val kept = org.json.JSONArray(Storage.ctx(app).getSharedPreferences("timers", android.content.Context.MODE_PRIVATE).getString("loadouts", "[]"))
         org.junit.Assert.assertEquals(listOf("Pasta 300", "Tea 240"), List(kept.length()) { kept.getJSONObject(it).let { o -> o.getString("name") + " " + o.getInt("s") } })
         org.junit.Assert.assertEquals("calm_kalimba", RingJson.parse(kept.getJSONObject(1).getString("ring"))!!.sound)
@@ -2395,37 +2397,82 @@ class ScreenShots {
         p.saveDefaultLook()
         app.open.addAll(listOf(SettingsScreen.COLORS, "look:loadouts"))
         app.show(MainActivity.SETTINGS)
-        fun top() = org.robolectric.shadows.ShadowDialog.getLatestDialog().window!!.decorView
         fun wait() = ShadowLooper.idleMainLooper(50, java.util.concurrent.TimeUnit.MILLISECONDS)
         fun words(v: View, s: String) = find(v) { it.text.toString() == s }
         val page = app.window.decorView
-        org.junit.Assert.assertNotNull(words(page, "Default\nStatus: in use"))
+        org.junit.Assert.assertNotNull(words(page, "Loadouts: Default"))
         p.softness = 9
         p.setColorOverride("surface", "#3A203F")
         Theme.load(app)
         app.render()
         wait()
-        words(page, "+ Save as a new loadout")!!.performClick()
-        words(top(), "Loadout 1")!!.let { (it as android.widget.EditText).setText("Purple") }
-        words(top(), "Save")!!.let { it.performClick(); it.performClick() }
+        org.junit.Assert.assertNotNull(words(page, "Status: Unsaved"))
+        find(page) { it is android.widget.EditText }!!.let { (it as android.widget.EditText).setText("Purple") }
+        words(page, "Save")!!.let { it.performClick(); it.performClick() }
         wait()
-        org.junit.Assert.assertNotNull(words(page, "Default\nStatus: not in use"))
-        org.junit.Assert.assertNotNull(words(page, "Purple\nStatus: in use"))
+        org.junit.Assert.assertNotNull(words(page, "Loadouts: Purple"))
+        org.junit.Assert.assertNotNull(words(page, "Status: Saved"))
         p.softness = 5
         app.render()
         wait()
-        val card = words(page, "Purple\nStatus: not in use")!!.parent.parent as View
-        val pic = Bitmap.createBitmap(card.width, card.height, Bitmap.Config.ARGB_8888)
-        card.draw(Canvas(pic))
-        File("build/shots/l_looks.jpg").outputStream().use { pic.compress(Bitmap.CompressFormat.JPEG, 90, it) }
-        words(page, "Purple\nStatus: not in use")!!.performClick()
-        words(page, "Load \"Purple\"?")!!.performClick()
-        org.junit.Assert.assertEquals(9, p.softness)
-        org.junit.Assert.assertEquals("#3A203F", p.colorOverride("surface"))
+        org.junit.Assert.assertNotNull(words(page, "Loadouts"))
+        save(page, "l_looks", 3000)
+        find(page) { it.contentDescription == "Load Purple" }!!.let { it.performClick(); it.performClick() }
         p.loadDefaultLook()
         org.junit.Assert.assertEquals(3, p.softness)
         org.junit.Assert.assertEquals("", p.colorOverride("surface"))
         org.junit.Assert.assertEquals("Purple", Looks.all(app).single().name)
+    }
+
+    /** The alarm loadouts: saved, renamed, pinned, dragged, updated, loaded and deleted from their list; an unsaved change is asked about. */
+    @Test
+    @Config(sdk = [34], qualifiers = "w384dp-h832dp-xhdpi")
+    fun nightLoadouts() {
+        val app = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        app.open.add("nightLoadouts")
+        app.show(MainActivity.TONIGHT)
+        val page = app.window.decorView
+        fun wait() = ShadowLooper.idleMainLooper(50, java.util.concurrent.TimeUnit.MILLISECONDS)
+        fun on(what: String, times: Int = 1) {
+            val v = find(page) { it.contentDescription?.toString() == what } ?: picture(page, what)!!
+            repeat(times) { v.performClick() }
+            wait()
+        }
+        fun top() = org.robolectric.shadows.ShadowDialog.getLatestDialog()
+        wait()
+        val first = Loadouts.current(app)
+        find(page) { it is android.widget.EditText }!!.let { (it as android.widget.EditText).setText("Day off") }
+        find(page) { it.text.toString() == "Save" }!!.let { it.performClick(); it.performClick() }
+        wait()
+        org.junit.Assert.assertEquals(listOf(first.name, "Day off"), Loadouts.all(app).map { it.name })
+        org.junit.Assert.assertEquals("Day off", Loadouts.current(app).name)
+        on("Pin Day off")
+        org.junit.Assert.assertEquals(setOf(Loadouts.current(app).id), Loadouts.pinned(app))
+        on("Rename Day off")
+        find(top().window!!.decorView) { it is android.widget.EditText }!!.let { (it as android.widget.EditText).setText("Weekend") }
+        find(top().window!!.decorView) { it.text.toString() == "Save" }!!.let { it.performClick(); it.performClick() }
+        wait()
+        org.junit.Assert.assertEquals("Weekend", Loadouts.current(app).name)
+        save(page, "b_night_loadouts", 3000)
+        // A change that is not saved is kept when he says so.
+        val now = Loadouts.current(app)
+        Draft.keep(now.copy(steps = now.steps.drop(1)), now)
+        app.render()
+        wait()
+        org.junit.Assert.assertNotNull(find(page) { it.text.toString() == "Loadouts: Weekend (edited)" })
+        on("Load " + first.name)
+        find(top().window!!.decorView) { it.text.toString() == "Save loadout" }!!.let { it.performClick(); it.performClick() }
+        wait()
+        org.junit.Assert.assertEquals(first.id, Loadouts.current(app).id)
+        org.junit.Assert.assertEquals(now.steps.size - 1, Loadouts.all(app).first { it.id == now.id }.steps.size)
+        on("Update Weekend", 2)
+        org.junit.Assert.assertEquals(first.steps, Loadouts.all(app).first { it.id == now.id }.let { it.steps })
+        org.junit.Assert.assertEquals("Weekend", Loadouts.all(app).first { it.id == now.id }.name)
+        on("Delete Weekend", 2)
+        org.junit.Assert.assertEquals(listOf(first.id), Loadouts.all(app).map { it.id })
+        // The last one stays.
+        on("Delete " + first.name, 2)
+        org.junit.Assert.assertEquals(1, Loadouts.all(app).size)
     }
 
     /** Ten saved colors above every wheel: one tap uses, two change the button and leave the color being edited alone. */
@@ -2807,14 +2854,14 @@ class ScreenShots {
         for ((i, n) in listOf("Morning coffee", "Alexa, shuffle my morning playlist on Spotify, recorded in the car", "20261224_201530", "Piano").withIndex()) {
             Clips.write(Clips.original(app, "m$i"), tone)
             Clips.save(app, "m$i", tone, Clip(500, 4200))
-            Alexa.save(app, Music("m$i", n, "", Clip(500, 4200, 140), star = i == 3))
+            PlayFiles.save(app, Music("m$i", n, Clip(500, 4200, 140), star = i == 3))
         }
         settings("e_settings_ready")
         rows("e_row_off", "echo", Ring(), 2000)
         rows("e_row_one", "echo", Ring(echo = Echo(true, pick = "m1")), 2000)
         ui.sheet("Change alarm") { _, redraw -> ringRows(Ring(echo = Echo(true, listOf("m0", "m1", "m3"))), hashSetOf("echo", "echoRandom"), redraw) {} }
         dialog("e_row_random", 2400)
-        ui.editClip(app, Alexa.all(app).first { it.id == "m1" }) {}
+        ui.editClip(app, PlayFiles.all(app).first { it.id == "m1" }) {}
         dialog("e_clip", 1500)
         // An imported sound with a long name, in his shape and font.
         val file = java.io.File(Sounds.dir(app), "123~My Own Summer (Shove It) - Deftones, sped up reverb nightcore version.mp3")

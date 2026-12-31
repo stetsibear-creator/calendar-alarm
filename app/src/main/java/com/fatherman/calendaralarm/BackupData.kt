@@ -118,23 +118,4 @@ object BackupData {
         val ran = if (running) maxOf(0L, now - (values["startWall"] as? Long ?: now)) else 0L
         return values - "startUp" - "startWall" + ("running" to false) + ("before" to ((values["before"] as? Long ?: 0L) + ran))
     }
-
-    /** The web addresses of Alexa routines work like a key, so entries that have one stay out of the file... */
-    fun withoutAddresses(music: String): String = filter(music) { it.optString("url").isEmpty() }.toString()
-
-    /** ...and the ones on the phone stay on it. */
-    fun withAddresses(saved: String, current: String): String {
-        val all = filter(saved) { true }
-        val ids = (0 until all.length()).map { all.getJSONObject(it).optString("id") }.toSet()
-        val more = filter(current) { it.optString("url").isNotEmpty() && it.optString("id") !in ids }
-        for (i in 0 until more.length()) all.put(more.getJSONObject(i))
-        return all.toString()
-    }
-
-    private fun filter(list: String, which: (JSONObject) -> Boolean): JSONArray {
-        val a = JSONArray(list.ifEmpty { "[]" })
-        val out = JSONArray()
-        for (i in 0 until a.length()) a.getJSONObject(i).let { if (which(it)) out.put(it) }
-        return out
-    }
 }

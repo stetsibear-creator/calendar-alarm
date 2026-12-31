@@ -2,14 +2,11 @@ package com.fatherman.calendaralarm
 
 import android.app.Application
 import android.content.Intent
-import java.util.Collections
 import kotlin.random.Random
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
-import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -23,18 +20,8 @@ import org.robolectric.shadows.ShadowLooper
 @Config(sdk = [34])
 class EchoTest {
     private val app: Application get() = RuntimeEnvironment.getApplication()
-    private val wire = Alexa.wire
     private val now = System.currentTimeMillis()
     private val list = "m1"
-
-    @Before fun start() {
-        // Nothing here may ever go online.
-        Alexa.wire = { 500 to "" }
-    }
-
-    @After fun back() {
-        Alexa.wire = wire
-    }
 
     // ---------- the rules ----------
 
@@ -151,7 +138,7 @@ class EchoTest {
         s.destroy()
     }
 
-    // ---------- with a pretend trigger service ----------
+    // ---------- the service ----------
 
     private fun waitFor(what: String, ok: () -> Boolean) {
         val end = System.nanoTime() + 40_000_000_000L
@@ -171,50 +158,9 @@ class EchoTest {
     private fun failed() = shadowOf(app.getSystemService(android.app.NotificationManager::class.java)).allNotifications
         .any { it.extras.getString("android.text")?.startsWith("It did not play") == true }
 
-    @Test fun triesAgainUntilTheServiceAnswersAndThenOnlyOnce() {
-        Alexa.save(app, Music("m1", "Morning", "https://a.b/1"))
-        val asked = Collections.synchronizedList(ArrayList<String>())
-        Alexa.wire = {
-            asked.add(it)
-            when (asked.size) { 1 -> throw java.net.UnknownHostException(); 2 -> 503 to ""; else -> 200 to "{\"success\":true}" }
-        }
+    @Test fun aDeletedFileIsTold() {
         run(after)
-        assertEquals(List(3) { "https://a.b/1" }, asked)
-        assertFalse(failed())
-    }
-
-    @Test fun aWrongAddressIsToldAtOnce() {
-        Alexa.save(app, Music("m1", "Morning", "https://a.b/1"))
-        var n = 0
-        Alexa.wire = { n++; 404 to "" }
-        run(after)
-        assertEquals(1, n)
         assertTrue(failed())
-    }
-
-    @Test fun picksOnlyTickedMusicThatStillExists() {
-        for (i in 1..3) Alexa.save(app, Music("m$i", "M$i", "https://a.b/$i"))
-        Alexa.delete(app, "m2")
-        val asked = Collections.synchronizedSet(HashSet<String>())
-        Alexa.wire = { asked.add(it); 200 to "" }
-        repeat(6) { run(after.copy(lists = listOf("m1", "m2"))) }
-        assertEquals(setOf("https://a.b/1"), asked)
-        assertFalse(failed())
-        run(after.copy(lists = listOf("m2")))
-        assertTrue(failed())
-    }
-
-    @Test fun addressesAreCheckedAndAnswersRead() {
-        assertEquals("https://x.y/z?a=1&b=2", Alexa.address("  Url: https://x.y/z?a=1&b=2 \n"))
-        assertEquals("https://x.y/z?a=1&b=2", Alexa.address("curl 'https://x.y/z?a=1&b=2'"))
-        assertEquals("https://x.y/z?a=1&b=2", Alexa.address("curl -X GET \"https://x.y/z?a=1&b=2\""))
-        assertEquals("https://www.virtualsmarthome.xyz/a.php?trigger=1&token=2&response=json",
-            Alexa.address("https://www.virtualsmarthome.xyz/a.php?trigger=1&token=2&response=html"))
-        for (bad in listOf("", "http://x.y/z", "x.y/z", "https://", "https://localhost/a")) assertNull(bad, Alexa.address(bad))
-        assertTrue(Alexa.saysNo("{\"success\": false}"))
-        assertTrue(Alexa.saysNo("{\"URLRoutineTrigger\":{\"triggerActivationStatus\":\"error\"}}"))
-        assertFalse(Alexa.saysNo("{\"URLRoutineTrigger\":{\"triggerActivationStatus\":\"success\"}}"))
-        assertFalse(Alexa.saysNo("<html>ok</html>"))
     }
 
     // ---------- recordings ----------
@@ -241,21 +187,23 @@ class EchoTest {
     }
 
     private fun recording(id: String): Music {
-        val m = Music(id, "Say $id", "", Clip(500, 1_500, 80))
+        val m = Music(id, "Say $id", Clip(500, 1_500, 80))
         Clips.write(Clips.original(app, id), whole)
-        Clips.save(app, id, whole, m.clip!!)
-        Alexa.save(app, m)
+        Clips.save(app, id, whole, m.clip)
+        PlayFiles.save(app, m)
         return m
     }
 
     @Test fun recordingsAreKeptRenamedAndDeleted() {
         val m = recording("c1")
-        assertEquals(m, Alexa.all(app).single())
-        Alexa.save(app, m.copy(name = "New"))
-        assertEquals("New", Alexa.all(app).single().name)
-        Alexa.save(app, Music("m1", "Old kind", "https://a.b/1"))
-        assertNull(Alexa.all(app).last().clip)
-        Alexa.delete(app, "c1")
+        assertEquals(m, PlayFiles.all(app).single())
+        PlayFiles.save(app, m.copy(name = "New"))
+        assertEquals("New", PlayFiles.all(app).single().name)
+        // An entry from when this could be a web address is left out.
+        app.getSharedPreferences("alexa", 0).edit().putString("music", "[{\"id\":\"m1\",\"name\":\"Old kind\",\"url\":\"https://a.b/1\"}," +
+            app.getSharedPreferences("alexa", 0).getString("music", "")!!.removePrefix("[")).commit()
+        assertEquals(listOf("c1"), PlayFiles.all(app).map { it.id })
+        PlayFiles.delete(app, "c1")
         assertFalse(Clips.file(app, "c1").exists() || Clips.original(app, "c1").exists())
     }
 
@@ -294,9 +242,9 @@ class EchoTest {
 
     @Test fun filesKeepTheirOrderAndSoundsTheirNames() {
         for (id in listOf("c1", "c2", "c3")) recording(id)
-        Alexa.arrange(app, Alexa.files(app).reversed())
-        Alexa.save(app, Alexa.all(app).first { it.id == "c1" }.copy(star = true))
-        assertEquals(listOf("c1", "c3", "c2"), Alexa.files(app).map { it.id })
+        PlayFiles.arrange(app, PlayFiles.files(app).reversed())
+        PlayFiles.save(app, PlayFiles.all(app).first { it.id == "c1" }.copy(star = true))
+        assertEquals(listOf("c1", "c3", "c2"), PlayFiles.files(app).map { it.id })
         val p = Prefs(app)
         val key = "file:123~My Own Summer.mp3"
         assertEquals("My Own Summer", Sounds.label(app, p, key))

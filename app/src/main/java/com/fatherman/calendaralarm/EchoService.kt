@@ -15,7 +15,7 @@ import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
 
-/** Asks Alexa to start an alarm's music. Its own service, so nothing about the music can hold up or stop an alarm. */
+/** Plays his file after an alarm is dismissed. Its own service, so nothing about it can hold up or stop an alarm. */
 class EchoService : Service() {
 
     companion object {
@@ -25,8 +25,6 @@ class EchoService : Service() {
         private const val CHANNEL = "echo_line"
         private const val NOTIF_ID = 48
         private const val NOTIF_FAILED = 47
-        /** The phone can be without internet for a moment after waking up. */
-        private const val KEEP_TRYING = 90_000L
         /** How long a recording waits for other alarms to stop ringing. */
         private const val KEEP_WAITING = 600_000L
         /** A moment of silence after the alarm, so the Echo hears the recording from its first word. */
@@ -102,7 +100,7 @@ class EchoService : Service() {
             try {
                 ask(e)
             } catch (t: Throwable) {
-                val words = "It did not play. " + Alexa.why(t)
+                val words = "It did not play. " + PlayFiles.why(t)
                 AlarmLog.add(this, "PLAY AFTER DISMISS: $words")
                 tell(this, words)
             } finally {
@@ -116,41 +114,21 @@ class EchoService : Service() {
     }
 
     private fun ask(e: Echo) {
-        val there = Alexa.all(this).filter { it.id in e.ids }
-        val m = there.randomOrNull() ?: throw Alexa.Refused(0, "Its file was deleted")
-        if (m.clip != null) {
-            speak(m)
-            return
-        }
-        val until = SystemClock.elapsedRealtime() + KEEP_TRYING
-        var wait = 2_000L
-        while (true) {
-            try {
-                Alexa.start(m)
-                break
-            } catch (x: Alexa.Refused) {
-                // Asking again cannot help when the address itself is wrong.
-                if (x.code in 400..499 || SystemClock.elapsedRealtime() > until) throw x
-            } catch (x: java.io.IOException) {
-                if (SystemClock.elapsedRealtime() > until) throw x
-            }
-            Thread.sleep(wait)
-            wait = minOf(wait * 2, 15_000L)
-        }
-        AlarmLog.add(this, "ROUTINE asked for: " + m.name)
-        getSystemService(NotificationManager::class.java).cancel(NOTIF_FAILED)
+        val there = PlayFiles.all(this).filter { it.id in e.ids }
+        val m = there.randomOrNull() ?: throw PlayFiles.Refused("Its file was deleted")
+        speak(m)
     }
 
     /** Plays his recording once nothing rings any more. */
     private fun speak(m: Music) {
         val f = Clips.file(this, m.id)
-        if (!f.exists()) throw Alexa.Refused(0, "The file \"${m.name}\" is missing")
+        if (!f.exists()) throw PlayFiles.Refused("The file \"${m.name}\" is missing")
         val until = SystemClock.elapsedRealtime() + KEEP_WAITING
         val asked = stops
         do {
             Thread.sleep(pause)
             if (stops != asked) return
-            if (SystemClock.elapsedRealtime() > until) throw Alexa.Refused(0, "Another alarm kept ringing")
+            if (SystemClock.elapsedRealtime() > until) throw PlayFiles.Refused("Another alarm kept ringing")
         } while (AlarmService.running)
         val over = java.util.concurrent.CountDownLatch(1)
         var whole = false
@@ -168,7 +146,7 @@ class EchoService : Service() {
         val ended = over.await(Clips.MAX_SECONDS + 15L, java.util.concurrent.TimeUnit.SECONDS)
         if (!ended) main.post { ClipPlayer.stop() }
         if (stops != asked) return
-        if (!whole) throw Alexa.Refused(0, "\"${m.name}\" did not play to its end")
+        if (!whole) throw PlayFiles.Refused("\"${m.name}\" did not play to its end")
         AlarmLog.add(this, "PLAYED after dismiss: " + m.name)
         getSystemService(NotificationManager::class.java).cancel(NOTIF_FAILED)
     }
