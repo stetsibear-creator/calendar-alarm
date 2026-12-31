@@ -1,6 +1,9 @@
 package com.fatherman.calendaralarm
 
 import android.content.Context
+import android.graphics.Color
+import android.view.Gravity
+import android.widget.LinearLayout
 
 /** "Test screen": the ringing screen of an alarm with everything on it that its kind can have. Nothing of it is saved. */
 object TestScreen {
@@ -37,3 +40,27 @@ fun Ui.testScreen(alarm: () -> Alarm, ring: () -> Ring, defaults: CalendarExtras
     wideButton(R.drawable.ic_play, "Test screen", "Test the screen when it rings") {
         AlarmActivity.test(act, TestScreen.filled(act, alarm(), ring(), defaults))
     }
+
+/** The orange bar over a screen that is only tried out, with the way out. */
+fun testStrip(act: android.app.Activity, into: LinearLayout) {
+    val orange = 0xFFF2993A.toInt()
+    val s = LinearLayout(act)
+    val ui = Ui(act, s, orange)
+    s.setBackgroundColor(orange)
+    s.gravity = Gravity.CENTER_VERTICAL
+    s.setPadding(ui.dp(14), ui.dp(4), ui.dp(8), ui.dp(4))
+    val t = ui.label2("TEST: this orange bar is not on the real screen", 13f, Color.BLACK)
+    t.typeface = Fonts.bold
+    t.maxLines = 2
+    s.addView(t, LinearLayout.LayoutParams(0, -2, 1f))
+    val b = ui.plainButton("Exit", false)
+    b.textSize = 14f
+    b.minWidth = 0
+    b.minimumWidth = 0
+    b.minHeight = ui.dp(40)
+    b.minimumHeight = ui.dp(40)
+    b.setPadding(ui.dp(14), 0, ui.dp(14), 0)
+    b.setOnClickListener { act.finish() }
+    s.addView(b, LinearLayout.LayoutParams(-2, ui.dp(40)).also { it.marginStart = ui.dp(8) })
+    into.addView(s, LinearLayout.LayoutParams(-1, -2))
+}

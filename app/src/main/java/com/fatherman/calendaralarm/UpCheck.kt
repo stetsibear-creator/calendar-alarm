@@ -180,6 +180,21 @@ class CheckReceiver : BroadcastReceiver() {
 
 /** The question over the lock screen, with one big button. */
 class UpActivity : Activity() {
+    companion object {
+        private const val TEST = "test"
+
+        /** The same screen to try out: nothing is asked, and the button only closes it. */
+        fun test(ctx: Context) = ctx.startActivity(Intent(ctx, UpActivity::class.java).putExtra(TEST, true))
+    }
+
+    private val trying get() = intent?.getBooleanExtra(TEST, false) == true
+
+    /** The real question while the test is open takes its place. */
+    override fun onNewIntent(new: Intent?) {
+        super.onNewIntent(new)
+        setIntent(new)
+        render()
+    }
 
     override fun attachBaseContext(base: Context) {
         super.attachBaseContext(base)
@@ -230,6 +245,7 @@ class UpActivity : Activity() {
         } catch (_: Throwable) {
         }
         super.onStop()
+        if (trying && !isChangingConfigurations) finish()
     }
 
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
@@ -242,7 +258,8 @@ class UpActivity : Activity() {
             finish()
             return
         }
-        val a = UpCheck.asked(AlarmEngine.all(this)).minByOrNull { it.fireAt }
+        val a = if (trying) (System.currentTimeMillis() + 3 * 60_000L).let { Alarm("preview", Alarm.SOURCE_REMINDER, "Your alarm", "", it, it) }
+        else UpCheck.asked(AlarmEngine.all(this)).minByOrNull { it.fireAt }
         if (a == null) {
             finish()
             return
@@ -250,6 +267,7 @@ class UpActivity : Activity() {
         // Not left behind once its time is over.
         handler.postDelayed(::render, maxOf(a.fireAt - System.currentTimeMillis(), 0L) + 3_000L)
         root.removeAllViews()
+        if (trying) testStrip(this, root)
         val side = dp(20)
         val panel = LinearLayout(this)
         panel.orientation = LinearLayout.VERTICAL
@@ -260,7 +278,7 @@ class UpActivity : Activity() {
         ui.text("Are you up?", Theme.text, 44f, true).gravity = Gravity.CENTER
         ui.text(UpCheck.again(a), Theme.text, 18f).gravity = Gravity.CENTER
         val b = Ui(this, root, Theme.alarmBottom).button("I'm up", true) {
-            AlarmEngine.imUp(this)
+            if (!trying) AlarmEngine.imUp(this)
             finish()
         }
         b.textSize = 40f

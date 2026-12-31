@@ -94,28 +94,31 @@ data class Ring(
     /** The settings of puzzles that are not ticked, and the reminders of theirs. */
     val spare: String = "",
     val spareRead: List<String> = emptyList(),
-    /** Each one's own fade in seconds, used while [fade], the one for all three, is off. */
+    /** Each one's own fade in seconds, used while they don't share [fade] (see [shared]). */
     val soundFade: Int = 0,
     val buzzFade: Int = 0,
     val flashFade: Int = 0,
+    /** "Fade in" is switched on: sound, vibration and flashlight all take [fade]. */
+    val synced: Boolean = false,
     /** The sound of "Are you up?": its sound, volume and fade in. Null is what the default notification settings say. */
     val upRing: Ring? = null
 ) {
     /** How long the sound, the vibration and the flashlight each take to come up. */
-    val soundIn: Int get() = if (fade > 0) fade else soundFade
-    val buzzIn: Int get() = if (fade > 0) fade else buzzFade
-    val flashIn: Int get() = if (fade > 0) fade else flashFade
+    val soundIn: Int get() = if (shared) fade else soundFade
+    val buzzIn: Int get() = if (shared) fade else buzzFade
+    val flashIn: Int get() = if (shared) fade else flashFade
     /** The longest of those that are on. */
     val slowest: Int get() = maxOf(if (silent) 0 else soundIn, if (vibrate.isEmpty()) 0 else buzzIn, if (strobe.isEmpty()) 0 else flashIn)
 
-    /**
-     * One fade of [seconds] for all three, or with 0 each its own again. Then, if none ever had its own,
-     * each starts from the one they shared.
-     */
-    fun sync(seconds: Int): Ring = when {
-        seconds > 0 -> copy(fade = seconds)
-        fade > 0 && soundFade == 0 && buzzFade == 0 && flashFade == 0 -> copy(fade = 0, soundFade = fade, buzzFade = fade, flashFade = fade)
-        else -> copy(fade = 0)
+    /** Whether the three share [fade]. Alarms from before the switch share it when it is above 0. */
+    val shared: Boolean get() = synced || fade > 0
+
+    /** Shared or not. Switched on, it starts from the longest of the three; off again, each has what it had, or else what they shared. */
+    fun share(on: Boolean): Ring = when {
+        on == shared -> this
+        on -> copy(synced = true, fade = maxOf(soundFade, buzzFade, flashFade))
+        soundFade == 0 && buzzFade == 0 && flashFade == 0 -> copy(synced = false, fade = 0, soundFade = fade, buzzFade = fade, flashFade = fade)
+        else -> copy(synced = false, fade = 0)
     }
 
     /** Vibration or light only. */
@@ -156,7 +159,7 @@ data class Ring(
     fun stepped(): Ring {
         val t = stepTwo ?: return this
         return copy(
-            sound = t.sound, loudness = t.loudness, fade = t.fade, soundFade = t.soundFade, flashFade = t.flashFade, strobe = t.strobe, flash = t.flash, blink = t.blink,
+            sound = t.sound, loudness = t.loudness, fade = t.fade, synced = t.synced, soundFade = t.soundFade, buzzFade = buzzIn, flashFade = t.flashFade, strobe = t.strobe, flash = t.flash, blink = t.blink,
             scene = t.scene, lightFade = t.lightFade, lightWhen = "", twoAfter = 0, stepTwo = null, twoStop = false
         )
     }
@@ -257,7 +260,7 @@ data class Ring(
 
     /** Everything that is heard, felt or seen from [o]; snoozing stays as it is here. */
     fun withOutputOf(o: Ring) = copy(
-        sound = o.sound, loudness = o.loudness, fade = o.fade, soundFade = o.soundFade, buzzFade = o.buzzFade, flashFade = o.flashFade, vibrate = o.vibrate, power = o.power, pace = o.pace,
+        sound = o.sound, loudness = o.loudness, fade = o.fade, synced = o.synced, soundFade = o.soundFade, buzzFade = o.buzzFade, flashFade = o.flashFade, vibrate = o.vibrate, power = o.power, pace = o.pace,
         strobe = o.strobe, flash = o.flash, blink = o.blink, scene = o.scene, lightFade = o.lightFade, lightWhen = o.lightWhen, lightEnd = o.lightEnd,
         twoAfter = o.twoAfter, stepTwo = o.stepTwo, twoStop = o.twoStop
     )

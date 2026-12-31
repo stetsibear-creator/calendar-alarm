@@ -539,7 +539,7 @@ class AlarmService : Service() {
             if (past) {
                 ring = ring.stepped().let { it.copy(sound = RandomSound.pick(this, it.sound)) }
             }
-            if (!fresh) ring = ring.copy(fade = 0, soundFade = 0, buzzFade = 0, flashFade = 0)
+            if (!fresh) ring = ring.copy(fade = 0, synced = false, soundFade = 0, buzzFade = 0, flashFade = 0)
             fadeFrom = android.os.SystemClock.elapsedRealtime()
             remix(a)
             sound = sounding(try { heard() } catch (_: Throwable) { ring })

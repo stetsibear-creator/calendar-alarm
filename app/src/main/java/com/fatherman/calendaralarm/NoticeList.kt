@@ -242,10 +242,10 @@ object SoundShare {
 
     fun without(list: List<RandomSound.Entry>, key: String) = whole(list.filter { it.key != key }, -1)
 
-    /** [key] ticked as well, with an even share; null when [MOST] are. */
-    fun with(list: List<RandomSound.Entry>, key: String): List<RandomSound.Entry>? = when {
+    /** [key] ticked as well, with an even share; null when [most] are. */
+    fun with(list: List<RandomSound.Entry>, key: String, most: Int = MOST): List<RandomSound.Entry>? = when {
         list.any { it.key == key } -> list
-        list.size >= MOST -> null
+        list.size >= most -> null
         else -> whole(list + RandomSound.Entry(key, maxOf(1, 100 / (list.size + 1))), list.size)
     }
 }
@@ -275,23 +275,11 @@ private fun holdStill(row: View, act: () -> Unit) {
     }
 }
 
-/** The shared list, for a notification: a card with what is ticked and its share, and one drop-down with every sound under its title. */
-fun Ui.noticeList(picked: String, open: MutableSet<String>, ringOf: (String) -> Ring, redraw: () -> Unit, onPick: (String) -> Unit) {
-    val app = act as MainActivity
-    val prefs = app.prefs
-    val selected = SoundShare.own(prefs, picked)
-    val there = Sounds.noticeImports(app)
-    fun exists(key: String) = Sounds.notices.any { it.key == key } || key in there
-    val ticked: List<RandomSound.Entry> = when {
-        RandomSound.on(selected) -> RandomSound.entries(selected).filter { exists(it.key) }
-        else -> listOf(RandomSound.Entry(Sounds.notice(app, selected), 100))
-    }.ifEmpty { listOf(RandomSound.Entry(Sounds.notices[0].key, 100)) }
-    fun put(list: List<RandomSound.Entry>) = onPick(if (list.size == 1) list[0].key else RandomSound.shared(list))
-    fun name(key: String) = Sounds.label(app, prefs, key)
-    fun most() = android.widget.Toast.makeText(app, "${SoundShare.MOST} sounds at once is the most", android.widget.Toast.LENGTH_SHORT).show()
-
+/** What is ticked, each with its share, its lock and an X; the shares always add up to 100. */
+internal fun Ui.mixCard(title: String, ticked: List<RandomSound.Entry>, put: (List<RandomSound.Entry>) -> Unit) {
+    fun name(key: String) = Sounds.label(act, Prefs(act), key)
     innerCard {
-        note("Ticked (${ticked.size} of ${SoundShare.MOST})")
+        note(title)
         for ((i, x) in ticked.withIndex()) {
             if (ticked.size == 1) { text(name(x.key) + ": 100%"); continue }
             var share = x.share
@@ -314,6 +302,24 @@ fun Ui.noticeList(picked: String, open: MutableSet<String>, ringOf: (String) -> 
             }) { share = it }
         }
     }
+}
+
+/** The shared list, for a notification: a card with what is ticked and its share, and one drop-down with every sound under its title. */
+fun Ui.noticeList(picked: String, open: MutableSet<String>, ringOf: (String) -> Ring, redraw: () -> Unit, onPick: (String) -> Unit) {
+    val app = act as MainActivity
+    val prefs = app.prefs
+    val selected = SoundShare.own(prefs, picked)
+    val there = Sounds.noticeImports(app)
+    fun exists(key: String) = Sounds.notices.any { it.key == key } || key in there
+    val ticked: List<RandomSound.Entry> = when {
+        RandomSound.on(selected) -> RandomSound.entries(selected).filter { exists(it.key) }
+        else -> listOf(RandomSound.Entry(Sounds.notice(app, selected), 100))
+    }.ifEmpty { listOf(RandomSound.Entry(Sounds.notices[0].key, 100)) }
+    fun put(list: List<RandomSound.Entry>) = onPick(if (list.size == 1) list[0].key else RandomSound.shared(list))
+    fun name(key: String) = Sounds.label(app, prefs, key)
+    fun most() = android.widget.Toast.makeText(app, "${SoundShare.MOST} sounds at once is the most", android.widget.Toast.LENGTH_SHORT).show()
+
+    mixCard("Ticked (${ticked.size} of ${SoundShare.MOST})", ticked) { put(it) }
 
     fun tick(key: String) {
         if (ticked.any { it.key == key }) {

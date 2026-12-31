@@ -204,10 +204,7 @@ fun Ui.ringRows(
                 if (testingTwo == null) RingTest.volume(it)
                 for (v in volumes) v()
             }
-            // Its own, while the three don't share one.
-            if (!chime && r.fade <= 0) setting("Fade in", fadeWord(r.soundFade)) {
-                askLength("Sound fade in", r.soundFade, 30) { set(r.copy(soundFade = it)) }
-            }
+            if (!chime) ownFade("Sound", r, r.soundFade, { r.copy(soundFade = it) }) { set(it) }
             if (chime || !r.silent) testButtons(RingTest.SOUND, "Test")
         }
         if (usual) {
@@ -252,9 +249,7 @@ fun Ui.ringRows(
                 r = r.copy(pace = it)
                 shown.text = buzzText()
             }
-            if (r.fade <= 0) setting("Fade in", fadeWord(r.buzzFade)) {
-                askLength("Vibration fade in", r.buzzFade, 30) { set(r.copy(buzzFade = it)) }
-            }
+            ownFade("Vibration", r, r.buzzFade, { r.copy(buzzFade = it) }) { set(it) }
             if (r.vibrate.isNotEmpty()) testButton(RingTest.VIBRATION, "Test vibration")
         }
     }
@@ -274,16 +269,11 @@ fun Ui.ringRows(
             r = r.copy(blink = it)
             shown.text = flashText()
         }
-        if (r.fade <= 0 && dims) setting("Fade in", fadeWord(r.flashFade)) {
-            askLength("Flashlight fade in", r.flashFade, 30) { set(r.copy(flashFade = it)) }
-        }
+        if (dims) ownFade("Flashlight", r, r.flashFade, { r.copy(flashFade = it) }) { set(it) }
         if (r.strobe.isNotEmpty()) testButton(RingTest.FLASH, "Test flashlight")
     }
 
-    // Green with a time: one fade for sound, vibration and flashlight. Red "Off": each has its own, in its drop-down.
-    setting("Fade in", fadeWord(r.fade)) {
-        askLength("One fade in for all (0 is off)", r.fade, 30) { set(r.sync(it)) }
-    }
+    fadeRow("fade", "Sync sound, vibration and flashlight", r, open, redraw, template) { set(it) }
 
     val scenes = Govee.scenes(act)
     val scene = scenes.firstOrNull { it.id == r.scene }
@@ -357,6 +347,7 @@ fun Ui.ringRows(
                 askNumber("Time until it asks (minutes)", length, 1, 60, listOf(3, 5, 10, 15, 30)) { set(if (up > 0) r.copy(up = it) else r.copy(upSet = it)) }
             }
             if (up > 0 || template) noticeSound(r.upRing ?: Prefs(act).noticeDefault, "upSound", open, redraw, { save(r.copy(upRing = it)) }) { set(r.copy(upRing = it)) }
+            if (up > 0 || template) wideButton(R.drawable.ic_play, "Test screen", "Test the screen of Are you up?") { UpActivity.test(act) }
         }
     }
 
@@ -423,6 +414,24 @@ private fun Ui.defaultButton(r: Ring, base: Ring?, template: Boolean, set: (Ring
     }
 }
 
+/** The "Fade in" inside "Sound", "Vibration" or "Flashlight": its [own], or the one all share, which is then set from here too. */
+private fun Ui.ownFade(name: String, r: Ring, own: Int, put: (Int) -> Ring, set: (Ring) -> Unit) {
+    if (r.shared) setting("Fade in", "Synced " + fadeText(r.fade)) { askLength("Fade in, synced", r.fade, 30) { set(r.copy(synced = true, fade = it)) } }
+    else setting("Fade in", fadeWord(own)) { askLength("$name fade in", own, 30) { set(put(it)) } }
+}
+
+/** "Fade in" for all at once: green with its time while it syncs them, red "Off" while each has its own. */
+private fun Ui.fadeRow(key: String, words: String, r: Ring, open: MutableSet<String>, redraw: () -> Unit, template: Boolean, set: (Ring) -> Unit) =
+    expander(key, "Fade in", if (r.shared) "Synced " + fadeText(r.fade) else "Off", open, redraw) {
+        switch(words, r.shared) { set(r.share(it)) }
+        if (r.shared) setting("Time", fadeText(r.fade)) { askLength("Fade in, synced", r.fade, 30) { set(r.copy(synced = true, fade = it)) } }
+        else if (template) {
+            whenOn()
+            val next = r.share(true).fade
+            setting("Time", fadeText(next)) { askLength("Fade in, synced", next, 30) { set(r.copy(synced = true, fade = it)) } }
+        }
+    }
+
 /** A second set of sound, flashlight and lights, for when nothing is done about the alarm. */
 private fun Ui.stepTwoRow(r: Ring, open: MutableSet<String>, redraw: () -> Unit, base: Ring?, template: Boolean, set: (Ring) -> Unit) {
     val on = r.twoAfter > 0 && r.stepTwo != null
@@ -466,6 +475,7 @@ private fun Ui.stepTwoRow(r: Ring, open: MutableSet<String>, redraw: () -> Unit,
                 if (testingTwo != null && !testingAhead) RingTest.volume(it)
                 volume()
             }
+            if (!two.silent) ownFade("Sound", two, two.soundFade, { two.copy(soundFade = it) }) { change(it) }
             if (!two.silent) volume = testRow("Test", { two }, { testingTwo != null && !testingAhead && RingTest.what == RingTest.SOUND }) { bt ->
                 testingTwo = two
                 RingTest.start(act, two, RingTest.SOUND, onBluetooth = bt) { redraw() }
@@ -487,9 +497,10 @@ private fun Ui.stepTwoRow(r: Ring, open: MutableSet<String>, redraw: () -> Unit,
                 two = two.copy(blink = it)
                 shown.text = flash()
             }
+            if (dims) ownFade("Flashlight", two, two.flashFade, { two.copy(flashFade = it) }) { change(it) }
             if (two.strobe.isNotEmpty()) test(RingTest.FLASH, "Test flashlight")
         }
-        setting("Fade in", fadeWord(two.soundIn)) { askLength("Fade in", two.soundIn, 30) { change(two.copy(fade = it, soundFade = 0, flashFade = 0)) } }
+        fadeRow("twoFade", "Sync sound and flashlight", two, open, redraw, template) { change(it) }
         val scenes = Govee.scenes(act)
         val scene = scenes.firstOrNull { it.id == two.scene }
         val fade = if (two.lightFade >= 0) two.lightFade else (scene?.fadeMinutes ?: 0) * 60
@@ -779,9 +790,16 @@ private fun Ui.randomRow(selected: String, chosen: String, open: MutableSet<Stri
     if (!shown) return
     val prefs = Prefs(act)
     val all = Sounds.ordered(act)
+    val entries = RandomSound.entries(selected).filter { it.key in ticked }
+    fun put(list: List<RandomSound.Entry>) = onPick(RandomSound.shared(list))
+    // Until he sets a share, all come equally often.
+    val even = if (entries.any { it.share > 0 }) entries else SoundShare.shares(entries.map { it.copy(share = maxOf(1, 100 / entries.size)) }, -1)
+    if (even.size > 1) mixCard("Ticked (${even.size})", even) { put(it) }
     for (key in all) check(Sounds.label(act, prefs, key), key in ticked) { on ->
         // Deleted ones go by themselves.
-        onPick(RandomSound.of(all.filter { if (it == key) on else it in ticked }))
+        // Once he has set shares, the ticks keep them.
+        if (entries.none { it.share > 0 }) onPick(RandomSound.of(all.filter { if (it == key) on else it in ticked }))
+        else put(if (on) SoundShare.with(entries, key, Int.MAX_VALUE) ?: entries else SoundShare.without(entries, key))
     }
 }
 

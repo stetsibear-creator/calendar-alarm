@@ -254,6 +254,15 @@ class NativeBridge(private val tab: LucidTab) {
         return "ok"
     }
 
+    // the ringing screen of one kind of alarm to try out, without sound: "deild", "wbtb" or "recall"
+    @JavascriptInterface
+    fun testScreen(kind: String) = test {
+        if (!busy() && LucidTab.visible) {
+            Reopen.grace()
+            RingActivity.test(act, kind)
+        }
+    }
+
     @JavascriptInterface
     fun testVol(v: Double) = test { PageTest.volume(v) }
 

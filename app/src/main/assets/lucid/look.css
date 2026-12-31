@@ -65,3 +65,9 @@ html.ckp input[type=range]::-webkit-slider-runnable-track,html.ckp .dTrack,html.
 #cueBox>.cuein,#cueBox .secin{gap:12px!important}#cueBox .cuegrp{gap:12px}#cuePractice{margin-top:12px}
 html.ck #loSave,html.ck #dcLoSave,html.ck #dcLoAdd{background-color:#1f8a4c;color:#fff}.grp>summary,#secDay>summary,#secShake>summary{font-size:19px!important}#cueCard,#regCard,#drCard{margin-top:0}
 html.ck .grpIn>.card>details>summary:not(#hnTog){font-size:17px!important;letter-spacing:-.1px}
+
+.ckEdge{position:fixed;left:0;right:0;top:0;height:36px;pointer-events:none;z-index:3;transition:opacity .15s;background:linear-gradient(var(--bg),transparent)}
+.ckEdge.low{top:auto;bottom:0;background:linear-gradient(transparent,var(--bg))}
+#enNList{--u:0px;--d:0px;-webkit-mask-image:linear-gradient(transparent,#000 var(--u),#000 calc(100% - var(--d)),transparent)}
+#enNList.upMore{--u:24px}#enNList.lowMore{--d:24px}
+.ckScr{align-self:center}

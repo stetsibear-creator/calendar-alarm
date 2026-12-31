@@ -470,6 +470,7 @@ main>p,main>h1{color:var(--textB)}
       <div class="row" style="margin-top:14px;flex-wrap:wrap"><button id="addAudio" class="ghost">Add your own audio</button><input id="audioFile" type="file" accept="audio/*" multiple style="display:none"><button id="restoreSnd" class="ghost hidden">Restore deleted songs</button></div>
       <p class="note" id="audioNote">Add MP3, M4A or WAV files (up to 10 minutes each). They repeat if shorter than the alarm.</p>
       </div></details>
+      <button type="button" class="ghost small ckScr hidden" data-scr="deild">Test screen</button>
       <details class="sec" id="secVol" open><summary>Volume and timing</summary><div class="secin">
       <div>
         <div class="row"><span class="val" id="volT"></span></div>
@@ -479,7 +480,7 @@ main>p,main>h1{color:var(--textB)}
       <div class="tgrp">
       <div>
         <div class="row"><span class="val" id="fadeT"></span></div>
-        <input id="fade" type="range" min="0" max="200" step="5" aria-label="Slow rise seconds">
+        <input id="fade" type="range" min="0" max="200" step="5" aria-label="Fade in seconds">
       </div>
       <div>
         <div class="row"><span class="val" id="holdT"></span></div>
@@ -536,9 +537,10 @@ main>p,main>h1{color:var(--textB)}
       <div class="row" style="margin-top:14px;flex-wrap:wrap"><button id="addAudio2" class="ghost">Add your own audio</button></div>
       <p class="note" id="audioNote2">Add MP3, M4A or WAV files (up to 10 minutes each). They repeat if shorter than the alarm.</p>
       </div></details>
+      <button type="button" class="ghost small ckScr hidden" data-scr="wbtb">Test screen</button>
       <details class="sec" id="secRegVol" open><summary>Volume and timing</summary><div class="secin">
       <div class="cset"><div class="row"><span class="val" id="regVolT"></span></div><input id="regVol" type="range" min="1" max="125" step="1" aria-label="Regular alarm volume"><div data-tlhost="Lr"></div></div>
-      <div class="cset"><div class="row"><span class="val" id="regFadeT"></span></div><input id="regFade" type="range" min="0" max="240" step="5" aria-label="Regular alarm slow rise seconds"></div>
+      <div class="cset"><div class="row"><span class="val" id="regFadeT"></span></div><input id="regFade" type="range" min="0" max="240" step="5" aria-label="Regular alarm fade in seconds"></div>
       <div class="cset"><div class="row"><span class="val" id="stayT"></span></div>
         <div class="stayWrap"><input id="stay" type="range" min="1" max="120" step="1" data-snap="5" aria-label="Minutes to stay up after the regular alarm">
           <span class="stayMk" style="left:calc(14px + (100% - 28px) * 0.2437)"><span class="dot" style="background:#6f8f6f"></span>30</span>
@@ -673,9 +675,10 @@ main>p,main>h1{color:var(--textB)}
       <div id="drList" style="display:flex;flex-direction:column;gap:8px"></div>
       <div class="row" style="margin-top:14px;flex-wrap:wrap"><button id="addAudio3" class="ghost">Add your own audio</button></div>
       </div></details>
+      <button type="button" class="ghost small ckScr hidden" data-scr="recall">Test screen</button>
       <details class="sec" id="secDrVol" open><summary>Volume and timing</summary><div class="secin">
       <div class="cset"><div class="row"><span class="val" id="drVolT"></span></div><input id="drVol" type="range" min="1" max="125" step="1" aria-label="Note prompt alarm volume"><div data-tlhost="Lc"></div></div>
-      <div class="cset"><div class="row"><span class="val" id="drFadeT"></span></div><input id="drFade" type="range" min="0" max="240" step="5" aria-label="Note prompt alarm slow rise seconds"></div>
+      <div class="cset"><div class="row"><span class="val" id="drFadeT"></span></div><input id="drFade" type="range" min="0" max="240" step="5" aria-label="Note prompt alarm fade in seconds"></div>
       <p class="note defStat" id="stDr"></p>
       <div class="row defRow"><button class="ghost small" id="drSaveDef">Save as default</button><button class="ghost small" id="drResetDef">Load default</button><button class="ghost small" id="drRev">Revert</button></div>
       </div></details>
@@ -1319,7 +1322,7 @@ main>p,main>h1{color:var(--textB)}
     }
     for(i=0;i<n;i++){
       var t=i/SR,g=vol*vol*vt;
-      if(fade>0&&t<fade)g*=(fade>=3?dbRamp(t/fade):Math.pow(t/fade,1.6));
+      if(fade>0&&t<fade)g*=Math.pow(t/fade,1/.6); // even to the ear from nothing, as Clock's own alarms
       if(tail>0&&L-t<tail)g*=(tail>3?dbRamp((L-t)/tail):(L-t)/tail);
       var val=Math.tanh(y[i]*norm*drv)*g*sgn;if(add)val+=add[i];
       val=Math.max(-1,Math.min(1,val));
@@ -1384,7 +1387,7 @@ main>p,main>h1{color:var(--textB)}
     $('volT').textContent='Volume: '+S.vol+'%';
     syncPv();
     var old=document.querySelectorAll('.pvn');for(var pk=0;pk<old.length;pk++)old[pk].parentNode.removeChild(old[pk]);
-    $('fadeT').textContent=S.fade===0?'Slow rise <: off (starts at full volume)':'Slow rise <: '+S.fade+' seconds';
+    $('fadeT').textContent=S.fade===0?'Fade in: off (starts at full volume)':'Fade in: '+S.fade+' seconds';
     $('holdT').textContent=S.hold===0?'Hold at full volume \u2014: none':'Hold at full volume \u2014: '+S.hold+' seconds';
     $('outT').textContent=S.out===0?'Slow fade out >: off (stops after a short 2 second fade)':'Slow fade out >: '+S.out+' seconds';
     $('awAl').value=S.awakeAlarm;$('awAlT').textContent=S.awakeAlarm>0?'After I\u2019m awake: skip dream re-entry alarms for '+S.awakeAlarm+' min':'After I\u2019m awake: dream re-entry alarms still ring';
@@ -3384,7 +3387,7 @@ main>p,main>h1{color:var(--textB)}
       if(r.state==='ring'&&r.mutedUntil&&now>=r.mutedUntil){r.mutedUntil=0;r.started=now;$('ringMsg').textContent=ringSay(r);if(!(r.nat&&natOn))ring(r)}
       if(r.state==='ring'&&!r.a.reg&&now-r.started>(r.a.len+4)*1000){r.state='done';silent()}
       if(r.state==='ring')ringing=true;
-      if(r.state==='ring'&&r.a.reg){var rtE=$('ringTime'),rrE=$('ringRamp');if(rtE){var pl=r.pl||0,rp=r.rp||0;if(!r.mutedUntil){var d0=now-r.started;pl+=d0;rp+=Math.min(d0,(r.a.fade||0)*1000)}rtE.textContent='Ringing for '+fmtT(pl/1000);rrE.textContent=(r.a.fade>0)?fmtT(rp/1000)+' of that was the slow rise (still getting louder)':'No slow rise: full volume from the start'}}
+      if(r.state==='ring'&&r.a.reg){var rtE=$('ringTime'),rrE=$('ringRamp');if(rtE){var pl=r.pl||0,rp=r.rp||0;if(!r.mutedUntil){var d0=now-r.started;pl+=d0;rp+=Math.min(d0,(r.a.fade||0)*1000)}rtE.textContent='Ringing for '+fmtT(pl/1000);rrE.textContent=(r.a.fade>0)?fmtT(rp/1000)+' of that was the fade in (still getting louder)':'No fade in: full volume from the start'}}
       if(r.state==='wait'&&(!next||r.target<next.target))next=r;
     });
     planSessions(now);trainStep(now);sessionStep(now);natSync(false);natPlan(false);paintAlVol();slPaint();
@@ -4799,7 +4802,7 @@ main>p,main>h1{color:var(--textB)}
     $('regVol').value=S.regVol;$('regVolT').textContent='Volume: '+S.regVol+'%';
     syncPv();
     paintRegList();
-    $('regFade').value=S.regFade;$('regFadeT').textContent=S.regFade===0?'Slow rise <: off (starts at full volume). It never fades out.':'Slow rise <: '+S.regFade+' seconds. It never fades out.';
+    $('regFade').value=S.regFade;$('regFadeT').textContent=S.regFade===0?'Fade in: off (starts at full volume). It never fades out.':'Fade in: '+S.regFade+' seconds. It never fades out.';
     $('stay').value=S.stay;$('stayT').textContent='Stay up for '+S.stay+' min after it';
     $('regMove').value=S.regMove;$('regMoveT').textContent=S.regMove>0?'Pause after the phone moves: '+S.regMove+' min':'Pause after the phone moves: off';
     $('awAl2').value=S.regAwake;$('awAlT2').textContent=S.regAwake>0?'After I\u2019m awake: skip wake back to bed alarms for '+S.regAwake+' min':'After I\u2019m awake: wake back to bed alarms still ring';
@@ -4844,7 +4847,7 @@ main>p,main>h1{color:var(--textB)}
     if(sel.getAttribute('data-sig')!==sig){sel.innerHTML='';opts.forEach(function(o){var op=document.createElement('option');op.value=o[0];op.textContent=o[1];sel.appendChild(op)});sel.setAttribute('data-sig',sig)}
     sel.value=drSndId();paintDrList();if(typeof syncPv==='function')syncPv();
     $('drVol').value=S.drVol;$('drVolT').textContent='Volume: '+S.drVol+'%';
-    $('drFade').value=S.drFade;$('drFadeT').textContent=+S.drFade?'Slow rise: '+S.drFade+' s':'Slow rise: off';
+    $('drFade').value=S.drFade;$('drFadeT').textContent=+S.drFade?'Fade in: '+S.drFade+' s':'Fade in: off';
   }
   function drSave(){S.drOn=S.drList.length>0;touched=true;save();paintDr();if(typeof renderRank==='function')renderRank();if(typeof renderQ==='function')renderQ();if(window.dmPaint)window.dmPaint('dr')}
   function drSetTime(){S.drH=Math.max(0,Math.min(12,parseInt($('drH').value)||0));S.drM=Math.max(0,Math.min(59,parseInt($('drM').value)||0));if(S.drH*60+S.drM<5)S.drM=5;$('drH').value=S.drH;$('drM').value=S.drM;drSave()}
@@ -5633,7 +5636,7 @@ main>p,main>h1{color:var(--textB)}
     resetAll();
     var tu=build(S.sound,9,3,S.vol/100,.3);setUrl(tu);
     testing=true;testY=window.scrollY;
-    show('ringing');$('ringMsg').textContent='Test: 3 second rise, then 6 seconds at your set volume, then it stops.';
+    show('ringing');$('ringMsg').textContent='Test: 3 second fade in, then 6 seconds at your set volume, then it stops.';
     testPlay(tu);
   };
 

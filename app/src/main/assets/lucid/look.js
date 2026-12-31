@@ -63,3 +63,30 @@
   };
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){window.ckRoom(N.head())});else window.ckRoom(N.head());
 })();
+// "Test screen" of each kind of alarm; only the phone has those screens.
+(function(){
+  var N=window.LucidNative;
+  if(!N||!N.testScreen)return;
+  function start(){document.querySelectorAll('.ckScr').forEach(function(b){b.classList.remove('hidden');b.addEventListener('click',function(){N.testScreen(b.getAttribute('data-scr'))})})}
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
+})();
+// Full-screen pages fade at the top and bottom while there is more that way, like every other list.
+(function(){
+  function start(){
+    ['endNotes','endAwake','recTestOv','trimOv'].forEach(function(id){
+      var o=document.getElementById(id);if(!o)return;
+      var a=document.createElement('div'),z=document.createElement('div');a.className='ckEdge';z.className='ckEdge low';
+      function look(){
+        if(a.parentNode!==o){o.appendChild(a);o.appendChild(z)}
+        a.style.opacity=o.scrollTop>2?1:0;z.style.opacity=o.scrollTop+o.clientHeight<o.scrollHeight-2?1:0;
+      }
+      o.addEventListener('scroll',look,{passive:true});
+      new ResizeObserver(look).observe(o);
+      new MutationObserver(function(l){if(l.some(function(m){return m.target!==a&&m.target!==z}))look()}).observe(o,{subtree:true,childList:true,attributes:true,attributeFilter:['class','open','hidden']});
+      look();
+    });
+    var n=document.getElementById('enNList');
+    if(n){var f=function(){n.classList.toggle('upMore',n.scrollTop>2);n.classList.toggle('lowMore',n.scrollTop+n.clientHeight<n.scrollHeight-2)};n.addEventListener('scroll',f,{passive:true});new ResizeObserver(f).observe(n);new MutationObserver(f).observe(n,{childList:true})}
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
+})();

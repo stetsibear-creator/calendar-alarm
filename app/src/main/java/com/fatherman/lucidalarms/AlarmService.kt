@@ -50,7 +50,7 @@ class AlarmService : Service() {
         @Volatile var curRecall = false
         @Volatile var startedAt = 0L
         @Volatile var mutedUntil = 0L
-        // how long this ring has played (quiet spells not counted) and how much of it was the slow rise
+        // how long this ring has played (quiet spells not counted) and how much of it was the fade in
         @Volatile var playedMs = 0L
         @Volatile var rampMs = 0L
         @Volatile var riseSec = 0
@@ -265,7 +265,7 @@ class AlarmService : Service() {
             if (k > 1f) try {
                 boost = LoudnessEnhancer(mp.audioSessionId).apply { setTargetGain((2000 * kotlin.math.log10(k * k)).toInt()); enabled = true }
             } catch (e: Exception) { }
-            val v0 = if (fadeMs > 0) 0.02f else 1f
+            val v0 = if (fadeMs > 0) 0f else 1f
             mp.setVolume(v0 * night, v0 * night)
             mp.start()
             player = mp
@@ -300,7 +300,7 @@ class AlarmService : Service() {
             if (fadeMs <= 0) return
             val t = System.currentTimeMillis() - started
             val x = (t.toFloat() / fadeMs).coerceIn(0f, 1f)
-            val v = (0.02f + 0.98f * x * x).coerceIn(0f, 1f)
+            val v = com.fatherman.calendaralarm.fadeGain(x)
             try { pl.setVolume(v * night, v * night) } catch (e: Exception) { }
             if (x < 1f) h.postDelayed(this, 100)
         }

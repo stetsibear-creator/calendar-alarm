@@ -15,7 +15,7 @@ import org.json.JSONObject
 object RingJson {
     fun write(r: Ring): JSONObject = JSONObject()
         .put("sound", r.sound).put("loudness", r.loudness).put("fade", r.fade)
-        .put("soundFade", r.soundFade).put("buzzFade", r.buzzFade).put("flashFade", r.flashFade)
+        .put("soundFade", r.soundFade).put("buzzFade", r.buzzFade).put("flashFade", r.flashFade).put("synced", r.synced)
         .put("snoozeMinutes", r.snoozeMinutes).put("snoozes", r.snoozes).put("choose", r.choose)
         .put("vibrate", r.vibrate).put("power", r.power).put("strobe", r.strobe).put("scene", r.scene)
         .put("lightFade", r.lightFade).put("lightWhen", r.lightWhen).put("lightEnd", r.lightEnd).put("countdown", r.countdown).put("pace", r.pace).put("quiet", r.quiet).put("flash", r.flash).put("blink", r.blink).put("up", r.up)
@@ -60,7 +60,7 @@ object RingJson {
         val minutes = o.optInt("snoozeMinutes", d.snoozeMinutes)
         return Ring(
             sound = o.optString("sound", d.sound), loudness = o.optInt("loudness", d.loudness),
-            fade = o.optInt("fade", d.fade), soundFade = o.optInt("soundFade"), buzzFade = o.optInt("buzzFade"), flashFade = o.optInt("flashFade"), snoozeMinutes = if (old && snoozes == 0) 0 else minutes,
+            fade = o.optInt("fade", d.fade), soundFade = o.optInt("soundFade"), buzzFade = o.optInt("buzzFade"), flashFade = o.optInt("flashFade"), synced = o.optBoolean("synced"), snoozeMinutes = if (old && snoozes == 0) 0 else minutes,
             snoozes = if (old) Ring.NO_LIMIT else snoozes, choose = old || o.optBoolean("choose"),
             vibrate = o.optString("vibrate", d.vibrate), power = o.optInt("power", d.power),
             strobe = o.optString("strobe", d.strobe), scene = o.optString("scene", d.scene),

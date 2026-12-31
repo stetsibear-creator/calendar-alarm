@@ -975,15 +975,19 @@ class ScreenShots {
             Fonts.dress(page)
             save(page, name, 2400)
         }
-        for ((ring, name) in listOf(Ring(up = 5, vibrate = Ring.PULSE) to "q_up", Ring(strobe = "slow", vibrate = Ring.PULSE).sync(0) to "q_fades")) {
+        for ((ring, name) in listOf(Ring(up = 5, vibrate = Ring.PULSE) to "q_up", Ring(strobe = "slow", vibrate = Ring.PULSE, soundFade = 20) to "q_fades", Ring(strobe = "slow", vibrate = Ring.PULSE, fade = 45, synced = true, sound = RandomSound.of(listOf("soft_chimes", "calm_kalimba", "sunrise_bells"))) to "q_synced")) {
             val page = android.widget.LinearLayout(app)
             page.orientation = android.widget.LinearLayout.VERTICAL
             page.setPadding(30, 30, 30, 30)
             page.setBackgroundColor(Theme.surface)
-            val opened = if (name == "q_up") mutableSetOf("up", "upSound") else mutableSetOf("vibration", "flash", "sound")
+            val opened = if (name == "q_up") mutableSetOf("up", "upSound") else mutableSetOf("vibration", "flash", "sound", "fade", "soundRandom")
             Ui(app, page, Theme.surface).ringRows(ring, opened, {}, upNow = if (name == "q_up") 5 else null) {}
             Fonts.dress(page)
             save(page, name, 3600)
+            if (name == "q_synced") {
+                org.junit.Assert.assertTrue(count(page) { it.text.toString() == "Synced 0:45" } >= 3)
+                org.junit.Assert.assertEquals(3, count(page) { it.text.toString().startsWith("Share") })
+            }
         }
         // Its settings: how each is read, their order, and the mistakes as one row.
         val reads = listOf("Take out the trash", "Call mom before noon", "Take the laundry out of the dryer and fold it")
@@ -1430,6 +1434,9 @@ class ScreenShots {
         ShadowLooper.idleMainLooper()
         save(app.window.decorView, "c_settings_floret", 4600)
     }
+
+    private fun count(v: View, match: (android.widget.TextView) -> Boolean): Int =
+        (if (v is android.widget.TextView && match(v)) 1 else 0) + if (v is ViewGroup) (0 until v.childCount).sumOf { count(v.getChildAt(it), match) } else 0
 
     private fun find(v: View, match: (android.widget.TextView) -> Boolean): View? {
         if (v is android.widget.TextView && match(v)) return v
@@ -3043,12 +3050,31 @@ class ScreenShots {
         val next = now + 6 * 24 * AlarmLogic.HOUR
         AlarmStore(app).save(listOf(
             Alarm("rem:t@$next", Alarm.SOURCE_REMINDER, "Trim BodEE", "", next, next, repeatDays = 7, repeatAt = AlarmLogic.clockMinutes(Alarm("x", Alarm.SOURCE_REMINDER, "", "", next, next)), pinned = true),
-            Alarm("rem:t@$now", Alarm.SOURCE_REMINDER, "Trim BodEE", "Snoozed", now + 24 * AlarmLogic.HOUR, now - AlarmLogic.HOUR, repeatAt = 1)
+            Alarm("rem:t@$now", Alarm.SOURCE_REMINDER, "Trim BodEE", "Snoozed", now + 24 * AlarmLogic.HOUR, now - AlarmLogic.HOUR, repeatAt = 1),
+            Alarm("rem:o@$now", Alarm.SOURCE_REMINDER, "Test", "Snoozed", now + 5 * 60_000L, now - 60_000L),
+            Alarm("rem:p@$next", Alarm.SOURCE_REMINDER, "After it", "", next, next)
         ))
         app.show(MainActivity.ALARMS)
         app.render()
         ShadowLooper.idleMainLooper()
         save(app.window.decorView, "tab_list")
+        org.junit.Assert.assertNotNull(find(app.window.decorView) { it.text.startsWith("Again at ") })
+    }
+
+    /** The screens of "Are you up?" and the Sleep tab's alarms, tried out. */
+    @Test
+    @Config(sdk = [34], qualifiers = "w384dp-h832dp-xhdpi")
+    fun otherTestScreens() {
+        val up = Robolectric.buildActivity(UpActivity::class.java, android.content.Intent().putExtra("test", true)).setup().get()
+        org.junit.Assert.assertFalse(up.isFinishing)
+        save(up.window.decorView, "up_test", 1660)
+        for (kind in listOf("deild", "wbtb", "recall")) {
+            val a = Robolectric.buildActivity(com.fatherman.lucidalarms.RingActivity::class.java, android.content.Intent().putExtra("test", kind)).setup().get()
+            org.junit.Assert.assertFalse(a.isFinishing)
+            save(a.window.decorView, "lr_$kind", 1660)
+            find(a.window.decorView) { it.text.toString() == "Exit" }!!.performClick()
+            org.junit.Assert.assertTrue(a.isFinishing)
+        }
     }
 
     /** The snooze settings with their buttons, the wheels of one, and what default settings show of all that is off. */

@@ -1,5 +1,6 @@
 package com.fatherman.calendaralarm
 
+import android.view.ViewGroup
 import com.fatherman.lucidalarms.DayCue
 import android.view.View
 import android.widget.ImageView
@@ -11,6 +12,9 @@ import java.util.Locale
 import java.util.UUID
 
 /** The start screen: the two generators and "Set alarm reminder" on top, then what they made, then his own alarms. */
+/** Marks the column with the words of a card. */
+private const val WORDS = "words"
+
 class AlarmsScreen(private val app: MainActivity) {
     private val prefs = app.prefs
     private val day = SimpleDateFormat("EEE MMM d", Locale.getDefault())
@@ -495,7 +499,7 @@ class AlarmsScreen(private val app: MainActivity) {
                 r.addView(away, LinearLayout.LayoutParams(0, -2, 1f))
             }
         }, {
-            for (a in inside) row(this, a, f.name)
+            for (a in inside) listed(this, a, f.name)
         },
             lines)
     }
@@ -622,67 +626,61 @@ class AlarmsScreen(private val app: MainActivity) {
     /** The snoozed copies of repeating alarms, by their series (see [AlarmLogic.askedAgain]). */
     private var askedAgain: Map<String, List<Alarm>> = emptyMap()
 
-    /** An alarm's card, with a tab under it for each time it was asked to ring again. */
+    /** An alarm's card, and under it a small one for each time it was asked to ring again. */
     private fun listed(ui: Ui, a: Alarm, folder: String = "") {
-        val later = if (a.repeatDays > 0) askedAgain[a.id.substringBefore('@')].orEmpty() else emptyList()
-        if (later.isEmpty()) {
-            row(ui, a, folder)
-            return
-        }
-        // Card and tabs are one thing, so they are dragged together.
-        val one = LinearLayout(ui.act)
-        one.orientation = LinearLayout.VERTICAL
-        ui.box.addView(one, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = ui.dp(10) })
+        val later = if (a.repeatDays > 0) askedAgain[a.id.substringBefore('@')].orEmpty() else if (!a.quiet && AlarmLogic.again(a)) listOf(a) else emptyList()
+        if (later.isEmpty()) return row(ui, a, folder)
+        hanging(ui, if (folder.isEmpty()) 10 else 7, { row(it, a, folder) }) { for (copy in later) again(it, a.title, copy.fireAt) { edit(ui, a) } }
+    }
+
+    /** [card], with what [under] adds behind its lower edge. They are one thing, so they are dragged together. */
+    private fun hanging(ui: Ui, top: Int, card: (Ui) -> Unit, under: (Ui) -> Unit) {
+        val one = Behind(ui.act)
+        ui.box.addView(one, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = ui.dp(top) })
         val inner = Ui(ui.act, one, ui.back)
-        row(inner, a, folder)
+        card(inner)
         (one.getChildAt(0).layoutParams as LinearLayout.LayoutParams).apply { topMargin = 0; bottomMargin = 0 }
-        for (copy in later) againTab(inner, a, copy)
+        under(inner)
     }
 
-    /** Very thin and see-through, hanging from the card: when it rings again. */
-    private fun againTab(ui: Ui, a: Alarm, copy: Alarm) {
-        val words = AlarmLogic.tabDay(copy.fireAt, System.currentTimeMillis()) + " " + time.format(Date(copy.fireAt))
-        val t = ui.label2("\u21BB  $words", 12f, Theme.text)
-        t.maxLines = 1
-        t.gravity = android.view.Gravity.CENTER
-        t.background = Hanging(Theme.blend(Theme.surface, ui.back, 0.6f), Theme.line, ui.dp(1).toFloat(), ui.dp(10).toFloat())
-        t.setPadding(ui.dp(14), ui.dp(1), ui.dp(14), ui.dp(3))
-        t.contentDescription = a.title + " rings again " + words
-        if (!app.picking) t.setOnClickListener { edit(ui, a) }
-        ui.box.addView(t, LinearLayout.LayoutParams(-2, -2).also { it.gravity = android.view.Gravity.CENTER_HORIZONTAL })
-    }
-
-    /** A tab's shape: no line along the top, so it never doubles the card's border. */
-    private class Hanging(private val fill: Int, private val line: Int, private val wide: Float, private val round: Float) : android.graphics.drawable.Drawable() {
-        private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
-
-        override fun draw(canvas: android.graphics.Canvas) {
-            val half = wide / 2
-            val l = bounds.left + half
-            val r = bounds.right - half
-            val top = bounds.top.toFloat()
-            val b = bounds.bottom - half
-            val path = android.graphics.Path()
-            path.moveTo(l, top)
-            path.lineTo(l, b - round)
-            path.quadTo(l, b, l + round, b)
-            path.lineTo(r - round, b)
-            path.quadTo(r, b, r, b - round)
-            path.lineTo(r, top)
-            paint.style = android.graphics.Paint.Style.FILL
-            paint.color = fill
-            canvas.drawPath(path, paint)
-            paint.style = android.graphics.Paint.Style.STROKE
-            paint.strokeWidth = wide
-            paint.color = line
-            canvas.drawPath(path, paint)
+    /** Draws what comes later behind what comes first, and starts the words of the small cards where the big one's start. */
+    private class Behind(ctx: android.content.Context) : LinearLayout(ctx) {
+        init {
+            orientation = VERTICAL
+            isChildrenDrawingOrderEnabled = true
         }
 
-        override fun setAlpha(alpha: Int) {}
-        override fun setColorFilter(filter: android.graphics.ColorFilter?) {}
+        override fun getChildDrawingOrder(count: Int, i: Int) = count - 1 - i
 
-        @Deprecated("Deprecated in Java")
-        override fun getOpacity() = android.graphics.PixelFormat.TRANSLUCENT
+        override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+            super.onLayout(changed, l, t, r, b)
+            val words = findViewWithTag<View>(WORDS) ?: return
+            val at = android.graphics.Rect()
+            offsetDescendantRectToMyCoords(words, at)
+            for (i in 1 until childCount) (getChildAt(i) as? ViewGroup)?.getChildAt(0)?.let { it.translationX = (at.left - getChildAt(i).left - it.left).toFloat() }
+        }
+    }
+
+    /**
+     * When it rings again: the edge of a second card, as under a closed folder, but smaller, with a hair-thin border
+     * and see-through, because it is only there until then.
+     */
+    private fun again(ui: Ui, title: String, at: Long, onTap: () -> Unit) {
+        val now = System.currentTimeMillis()
+        val day = if (dayText(at) == "Today") "" else AlarmLogic.tabDay(at, now) + " "
+        val words = "Again " + day + "at " + time.format(Date(at))
+        val c = LinearLayout(ui.act)
+        c.background = ui.rounded(Theme.surface and 0x00FFFFFF or (0x80 shl 24), 18).apply { setStroke(1, Theme.dim, Hex.FINE) }
+        val hidden = ui.dp(30)
+        c.setPadding(0, hidden + ui.dp(4), 0, ui.dp(5))
+        val line = LinearLayout(ui.act)
+        line.gravity = android.view.Gravity.CENTER_VERTICAL
+        line.addView(ui.label2(words, 13f, Theme.text).also { it.maxLines = 1; it.includeFontPadding = false })
+        line.addView(ui.badge(at), LinearLayout.LayoutParams(-2, -2).also { it.marginStart = ui.dp(10) })
+        c.addView(line)
+        c.contentDescription = "$title rings again $words"
+        if (!app.picking) c.setOnClickListener { onTap() }
+        ui.box.addView(c, LinearLayout.LayoutParams(-1, -2).also { it.setMargins(ui.dp(24), -hidden, ui.dp(24), 0) })
     }
 
     /** One alarm: a big time, its switch and its pin. */
@@ -700,10 +698,13 @@ class AlarmsScreen(private val app: MainActivity) {
             }
         }
         val col = vcolumn(r)
+        col.tag = WORDS
         // White like the time, or faded with it. On its own the name stands above the time; in a folder that place is taken.
         val ink = if (a.enabled) Theme.text else Theme.dim
         fun words(s: String) = col.addView(label2(s, 14.3f, ink).also { it.includeFontPadding = false })
-        val day = if (AlarmLogic.again(a)) "Again at " + time.format(Date(a.fireAt)) else if (a.repeatDays > 0 || !a.enabled && !Picking.isPlan(a)) AlarmLogic.shortRepeat(a) else dayText(a.fireAt)
+        val snoozed = AlarmLogic.again(a)
+        // When it rings again hangs under the card (see [again]).
+        val day = if (snoozed && Picking.isPlan(a)) dayText(a.eventStart) else if (snoozed || a.repeatDays > 0 || !a.enabled && !Picking.isPlan(a)) AlarmLogic.shortRepeat(a) else dayText(a.fireAt)
         if (folder.isEmpty()) words(a.title)
         aheadLine(col, a.ring, a.enabled)
         clockLine(this, col, AlarmLogic.clockMinutes(a), a.enabled)
@@ -726,7 +727,7 @@ class AlarmsScreen(private val app: MainActivity) {
             col.addView(line)
         }
         else {
-            dayLine(this, col, day, if (a.enabled) a.fireAt else null)
+            dayLine(this, col, day, if (a.enabled && !snoozed) a.fireAt else null)
         }
         ending(this, r, a) { box.background = rounded(Theme.surface, 24).apply { setStroke(dp(4), Theme.accent) } }
     }
@@ -825,10 +826,15 @@ class AlarmsScreen(private val app: MainActivity) {
     }
 
     /** An alarm like his own, in the shape and gradient of the generators above it. A bell stands where the others have handle and pin. */
-    private fun tomorrow(ui: Ui, waiting: List<Alarm>) = ui.heroCard({ reminderSheet(ui) }, fixed = true, alarm = true) {
+    private fun tomorrow(ui: Ui, waiting: List<Alarm>) {
+        val copy = waiting.firstOrNull { it.role == Planner.TOMORROW && it.repeatDays == 0 }.takeIf { prefs.tomorrowAt >= 0 }
+        if (copy == null) reminderCard(ui, waiting)
+        else hanging(ui, 10, { reminderCard(it, waiting) }) { again(it, prefs.reminderName, copy.fireAt) { reminderSheet(ui) } }
+    }
+
+    private fun reminderCard(ui: Ui, waiting: List<Alarm>) = ui.heroCard({ reminderSheet(ui) }, fixed = true, alarm = true) {
         val on = prefs.tomorrowAt >= 0
-        val again = waiting.firstOrNull { it.role == Planner.TOMORROW && it.repeatDays == 0 }
-        val next = waiting.filter { it.role == Planner.TOMORROW }.minOfOrNull { it.fireAt }
+        val next = waiting.filter { it.role == Planner.TOMORROW && it.repeatDays > 0 }.minOfOrNull { it.fireAt }
         slim(this)
         val r = hrow(0)
         val bell = ImageView(act)
@@ -839,12 +845,13 @@ class AlarmsScreen(private val app: MainActivity) {
         val col = vcolumn(r)
         val title = label2(prefs.reminderName, 16.4f, if (on) Theme.text else Theme.dim)
         title.includeFontPadding = false
+        col.tag = WORDS
         // Only as wide as its words, so its middle is theirs.
         col.addView(title, LinearLayout.LayoutParams(-2, -2))
         titles.add(title to emptyList())
         aheadLine(col, prefs.tomorrowRing, on)
         clockLine(this, col, if (on) prefs.tomorrowAt else prefs.tomorrowLast, on)
-        dayLine(this, col, if (on && again != null) "Again at " + time.format(Date(again.fireAt)) else AlarmLogic.shortDays(prefs.tomorrowDays), if (on) next else null)
+        dayLine(this, col, AlarmLogic.shortDays(prefs.tomorrowDays), if (on) next else null)
         r.addView(bareSwitch(on, prefs.reminderName + " on or off") { switchReminder(it) })
     }
 

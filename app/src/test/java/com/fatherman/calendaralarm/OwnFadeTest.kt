@@ -9,11 +9,15 @@ class OwnFadeTest {
     fun sharedOrEachItsOwn() {
         val own = Ring(soundFade = 5, buzzFade = 10, flashFade = 20, vibrate = "pulse", strobe = "slow")
         assertEquals(listOf(5, 10, 20, 20), listOf(own.soundIn, own.buzzIn, own.flashIn, own.slowest))
-        val shared = own.sync(15)
+        val shared = own.share(true).copy(fade = 15)
         assertEquals(listOf(15, 15, 15), listOf(shared.soundIn, shared.buzzIn, shared.flashIn))
-        assertEquals(10, shared.sync(0).buzzIn)
+        assertEquals(10, shared.share(false).buzzIn)
         // One that only ever shared keeps fading as it did.
-        assertEquals(15, Ring(fade = 15).sync(0).buzzIn)
+        assertEquals(15, Ring(fade = 15).share(false).buzzIn)
+        // Switched on, it starts from the longest, and one of 0 is still shared.
+        assertEquals(20, own.share(true).soundIn)
+        assertEquals(0, own.copy(synced = true, fade = 0).flashIn)
+        assertEquals(own.share(true), RingJson.read(RingJson.write(own.share(true))))
     }
 }
 

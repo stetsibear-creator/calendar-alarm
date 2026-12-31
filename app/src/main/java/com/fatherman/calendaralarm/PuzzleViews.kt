@@ -696,6 +696,7 @@ class PuzzleViews(
                 rows.add(t)
             }
             scroll.isScrollbarFadingEnabled = false
+            scroll.softEdges()
             scroll.addView(column, android.widget.FrameLayout.LayoutParams(-1, -2))
             frame.addView(scroll, android.widget.FrameLayout.LayoutParams(-1, -2))
             more.textSize = 14f
