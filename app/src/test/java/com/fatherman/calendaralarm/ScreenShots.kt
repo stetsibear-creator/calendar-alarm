@@ -923,6 +923,16 @@ class ScreenShots {
             Fonts.dress(page)
             save(page, name, 2400)
         }
+        for ((ring, name) in listOf(Ring(up = 5, vibrate = Ring.PULSE) to "q_up", Ring(strobe = "slow", vibrate = Ring.PULSE).sync(0) to "q_fades")) {
+            val page = android.widget.LinearLayout(app)
+            page.orientation = android.widget.LinearLayout.VERTICAL
+            page.setPadding(30, 30, 30, 30)
+            page.setBackgroundColor(Theme.surface)
+            val opened = if (name == "q_up") mutableSetOf("up", "upSound") else mutableSetOf("vibration", "flash", "sound")
+            Ui(app, page, Theme.surface).ringRows(ring, opened, {}, upNow = if (name == "q_up") 5 else null) {}
+            Fonts.dress(page)
+            save(page, name, 3600)
+        }
         // Its settings: how each is read, their order, and the mistakes as one row.
         val reads = listOf("Take out the trash", "Call mom before noon", "Take the laundry out of the dryer and fold it")
         for ((mode, name) in listOf(Puzzles.PICK to "r_set_pick", Puzzles.ALL to "r_set_all", Puzzles.ONE to "r_set_random", Puzzles.FOLLOW to "r_set_follow")) {
@@ -2226,6 +2236,7 @@ class ScreenShots {
             val at = android.graphics.Rect(0, 0, title.width, title.height)
             page.offsetDescendantRectToMyCoords(title, at)
             val most = maxOf(0, page.getChildAt(0).height - page.height)
+            println("DBG late $key child=${page.getChildAt(0).height} page=${page.height} y=${page.scrollY} " + (page.getChildAt(0) as android.view.ViewGroup).let { l -> List(l.childCount) { l.getChildAt(it).height } })
             save(app.window.decorView, "dbg_${name.substringBefore(' ')}_top${at.top}_most${most}_at${page.scrollY}", 1664)
             org.junit.Assert.assertEquals("$key top=${at.top} most=$most", minOf(at.top - 16, most), page.scrollY)
             return page.scrollY to most

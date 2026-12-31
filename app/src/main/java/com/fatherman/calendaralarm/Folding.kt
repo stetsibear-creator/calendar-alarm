@@ -79,6 +79,7 @@ object Folding {
             page.beforeDraw {
                 val v = page.findViewWithTag<View>(mark) ?: return@beforeDraw
                 page.scrollTo(0, reach(page, top(page, v) - if (toTitle != null) gap else at))
+                println("DBG shut $mark top=${top(page, v)} child=${page.getChildAt(0).height} page=${page.height} y=${page.scrollY} " + (page.getChildAt(0) as ViewGroup).let { l -> List(l.childCount) { l.getChildAt(it).height } })
                 toTitle?.invoke(v)
             }
         }
