@@ -228,7 +228,7 @@ object Puzzles {
     /** How many letters of [line] are typed or followed: all, or with [cut] those before its first dash. One inside a word is none. */
     fun until(line: String, cut: Boolean): Int {
         if (!cut) return line.length
-        val at = Regex("[-\\u2013\\u2014](?=\\s|$)").findAll(line).firstOrNull { normalize(line.substring(0, it.range.first)).isNotEmpty() } ?: return line.length
+        val at = Regex("(?<=\\s)[-\\u2013\\u2014](?!\\d)").findAll(line).firstOrNull { normalize(line.substring(0, it.range.first)).isNotEmpty() } ?: return line.length
         return line.substring(0, at.range.first).trimEnd().length
     }
 

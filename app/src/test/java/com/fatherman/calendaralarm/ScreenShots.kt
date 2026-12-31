@@ -3072,6 +3072,16 @@ class ScreenShots {
         org.junit.Assert.assertEquals(2, lines.size)
         org.junit.Assert.assertTrue(lines.all { Rich.has(it) })
         for (l in lines) org.junit.Assert.assertEquals(l, Rich.of(Rich.show(l)))
+        // The paste box shows each one behind a bullet.
+        android.widget.LinearLayout(app).let { l ->
+            Ui(app, l, Theme.surface).pasteList({}) {}
+            l.getChildAt(0).performClick()
+        }
+        ShadowLooper.idleMainLooper()
+        val sheet = org.robolectric.shadows.ShadowDialog.getLatestDialog()
+        save(sheet.window!!.decorView, "rich_paste", 1200)
+        org.junit.Assert.assertNotNull(find(sheet.window!!.decorView) { it.text.toString() == "2 reminders" })
+        sheet.dismiss()
         val page = android.widget.LinearLayout(app)
         page.orientation = android.widget.LinearLayout.VERTICAL
         page.setBackgroundColor(Theme.surface)

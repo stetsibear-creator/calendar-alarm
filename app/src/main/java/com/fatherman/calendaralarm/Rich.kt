@@ -76,13 +76,14 @@ object Rich {
         if (code != null && Character.isValidCodePoint(code)) String(Character.toChars(code)) else signs[n] ?: m.value
     }
 
-    /** What a page copies: tags like <strong>, and styles like "font-weight:600", which Notion and Google Docs use. */
-    fun fromHtml(html: String): String {
+    /** What a page copies: tags like <strong>, and styles like "font-weight:600", which Notion and Google Docs use. With [outline], bullets keep a dot before them and headings a "#". */
+    fun fromHtml(html: String, outline: Boolean = false): String {
         val text = html.replace(Regex("(?is)<!--.*?-->|<(style|script|head|title)\\b.*?</\\1>"), "")
         val out = StringBuilder()
         val how = ArrayList<Int>()
         val open = ArrayList<Tag>()
         var now = 0
+        var mark = ""
         fun line() {
             while (out.isNotEmpty() && out.last() == ' ') {
                 out.setLength(out.length - 1)
@@ -99,6 +100,13 @@ object Rich {
                 for (c in decode(m.value.replace(Regex("[ \\t\\r\\n]+"), " "))) {
                     val letter = if (c == '\u00A0') ' ' else c
                     if (letter == ' ' && (out.isEmpty() || out.last() == ' ' || out.last() == '\n')) continue
+                    if (letter != ' ') {
+                        for (x in mark) {
+                            out.append(x)
+                            how.add(0)
+                        }
+                        mark = ""
+                    }
                     out.append(letter)
                     how.add(now)
                 }
@@ -113,6 +121,8 @@ object Rich {
                 }
                 continue
             }
+            if (outline && name == "li") mark = "\u2022 "
+            else if (outline && Regex("h[1-6]").matches(name) && open.none { it.name == "li" }) mark = "# "
             if (name in alone || m.groupValues[3].endsWith("/")) continue
             open.add(Tag(name, now))
             when (name) {
@@ -137,31 +147,88 @@ object Rich {
         return write(out.toString(), how.toIntArray())
     }
 
-    private val written = listOf(
-        Regex("\\*\\*\\*(?=\\S)([^\\n]+?)(?<=\\S)\\*\\*\\*") to (BOLD or ITALIC),
-        Regex("\\*\\*(?=\\S)([^\\n]+?)(?<=\\S)\\*\\*") to BOLD,
+    private val tags = mapOf("b" to BOLD, "strong" to BOLD, "i" to ITALIC, "em" to ITALIC, "u" to LINE, "ins" to LINE)
+    private val tag = Regex("(?i)</?(b|strong|i|em|u|ins)>")
+    private val lows = listOf(
         Regex("(?<!\\w)__(?=\\S)([^\\n]+?)(?<=\\S)__(?!\\w)") to BOLD,
-        Regex("(?i)<(?:b|strong)>([^\\n]+?)</(?:b|strong)>") to BOLD,
-        Regex("(?i)<(?:i|em)>([^\\n]+?)</(?:i|em)>") to ITALIC,
-        Regex("(?i)<u>([^\\n]+?)</u>") to LINE,
-        Regex("(?<![\\w*])\\*(?=[^\\s*])([^*\\n]+?)(?<=\\S)\\*(?![\\w*])") to ITALIC,
         Regex("(?<!\\w)_(?=[^\\s_])([^_\\n]+?)(?<=\\S)_(?!\\w)") to ITALIC
     )
 
-    /** Styles written with signs, as Claude and Notion copy them: **bold**, *italic*, <u>underlined</u>. */
+    private fun sign(how: Int) = marks.filterValues { it and how != 0 }.keys.joinToString("")
+
+    /** Styles written with signs, as Claude and Notion copy them: **bold**, *italic*, <u>underlined</u>, also inside each other. */
     fun fromSigns(s: String): String {
-        var t = s
-        for ((r, how) in written) t = r.replace(t) { m -> val on = marks.filterValues { it and how != 0 }.keys.joinToString(""); on + m.groupValues[1] + on }
-        return t
+        if (s.none { it == '*' || it == '_' || it == '<' }) return s
+        return s.split('\n').joinToString("\n") { raw ->
+            var t = raw
+            // Only tags that are closed again on their line.
+            val found = tag.findAll(raw).toList()
+            for (how in listOf(BOLD, ITALIC, LINE)) {
+                val of = found.filter { tags[it.groupValues[1].lowercase()] == how }
+                if (of.isNotEmpty() && of.count { it.value.startsWith("</") } * 2 == of.size) t = tag.replace(t) { m -> if (tags[m.groupValues[1].lowercase()] == how) sign(how) else m.value }
+            }
+            t = stars(t)
+            for ((r, how) in lows) t = r.replace(t) { m -> sign(how) + m.groupValues[1] + sign(how) }
+            t
+        }
     }
 
-    /** What was copied last, with its styles, or null. */
-    fun clipboard(ctx: Context): String? = try {
+    /** One line's stars. Each group of them switches styles on or off; if some are left open, they are just stars. */
+    private fun stars(line: String): String {
+        if ('*' !in line) return line
+        val out = StringBuilder()
+        var now = 0
+        var i = 0
+        while (i < line.length) {
+            if (line[i] == '\\' && i + 1 < line.length && line[i + 1] == '*') {
+                out.append('*')
+                i += 2
+                continue
+            }
+            if (line[i] != '*') {
+                out.append(line[i++])
+                continue
+            }
+            var end = i
+            while (end < line.length && line[end] == '*') end++
+            val before = line.getOrNull(i - 1)
+            val after = line.getOrNull(end)
+            val turn = when (end - i) {
+                1 -> ITALIC
+                2 -> BOLD
+                3 -> BOLD or ITALIC
+                // Two styles that touch: "*one****two***".
+                4 -> if (now == BOLD) 0 else BOLD
+                5 -> ITALIC
+                else -> 0
+            }
+            val free = (before == null || before.isWhitespace()) && (after == null || after.isWhitespace())
+            val sum = before?.isDigit() == true && after?.isDigit() == true
+            if ((free || sum) && now and turn == 0) out.append(line, i, end) else {
+                out.append(sign(turn))
+                now = now xor turn
+            }
+            i = end
+        }
+        return if (now == 0) out.toString() else line
+    }
+
+    /** More letters than this are not taken from the clipboard; what switches styles does not count. */
+    private const val MOST = 200_000
+
+    private fun most(s: String): String {
+        if (s.length <= MOST) return s
+        val (words, how) = styles(s)
+        return if (words.length <= MOST) s else write(words.take(MOST), how.copyOf(MOST))
+    }
+
+    /** What was copied last, with its styles, or null. [outline] as in [fromHtml]. */
+    fun clipboard(ctx: Context, outline: Boolean = false): String? = try {
         val item = (ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)
         val words = item?.text?.let { of(it) } ?: item?.coerceToText(ctx)?.toString()
         // The page's own version only where it really says more.
-        val page = item?.htmlText?.let { fromHtml(it.take(400_000)) }?.takeIf { has(it) }
-        (page ?: words?.let { if (has(it)) it else fromSigns(it) })?.take(20_000)
+        val page = item?.htmlText?.let { fromHtml(it.take(8_000_000), outline) }?.takeIf { has(it) }
+        (page ?: words?.let { if (has(it)) it else fromSigns(it) })?.let(::most)
     } catch (_: Throwable) {
         null
     }
@@ -198,6 +265,10 @@ object Rich {
         return out
     }
 
+    /** The same with a bullet before it, for lists. */
+    fun dotted(s: String, gap: Int, color: Int): CharSequence =
+        SpannableString(show(s)).also { it.setSpan(android.text.style.BulletSpan(gap, color), 0, it.length, Spanned.SPAN_INCLUSIVE_EXCLUSIVE) }
+
     /** Changes what is in a box to [new] without touching the styles of what stays. */
     fun swap(box: android.text.Editable, new: String) {
         val old = box.toString()
@@ -209,12 +280,15 @@ object Rich {
 
 /** A text box in which "Paste" keeps bold, italics and underlining. */
 class RichText(ctx: Context) : android.widget.EditText(ctx) {
+    /** Set where a whole list is pasted: makes the copied page into what the box shows. */
+    var listed: ((String) -> String)? = null
+
     override fun onTextContextMenuItem(id: Int): Boolean {
-        val clip = if (id == android.R.id.paste) Rich.clipboard(context) else null
+        val clip = if (id == android.R.id.paste) Rich.clipboard(context, listed != null) else null
         if (clip.isNullOrEmpty()) return super.onTextContextMenuItem(id)
         val a = minOf(selectionStart, selectionEnd).coerceAtLeast(0)
         val b = maxOf(selectionStart, selectionEnd).coerceAtLeast(0)
-        text.replace(a, b, Rich.show(clip))
+        text.replace(a, b, Rich.show(listed?.invoke(clip) ?: clip))
         return true
     }
 }
