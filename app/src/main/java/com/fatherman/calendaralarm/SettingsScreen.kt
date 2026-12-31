@@ -65,7 +65,7 @@ class SettingsScreen(private val app: MainActivity) {
                 }
             }
         }
-        ui.fold(ALL_DEFAULTS, ALL_DEFAULTS, "What new alarms start with, and which calendars ring", app.open, app::render) {
+        ui.fold(ALL_DEFAULTS, ALL_DEFAULTS, "Defaults for new alarms, and calendars", app.open, app::render) {
             defaults(this)
             noticeDefaults(this)
             calendarDefaults(this)
@@ -310,7 +310,6 @@ class SettingsScreen(private val app: MainActivity) {
             if ((app.alarmDraft == null) != same) app.renderSoon()
         }
         val n = now()
-        label("HOW NEW CALENDAR ALARMS RING")
         ringRows(n.ring!!, app.alarmRows, app::render, upNow = 0, usual = true, puzzle = {
             puzzleRow(n.puzzle, n.read, app.alarmRows, app::render, n.ring.quiet, { q -> put(now().copy(ring = now().ring!!.copy(quiet = q))) },
                 n.ring, { s, l -> put(now().copy(ring = now().ring!!.copy(spare = s, spareRead = l))) }, template = true) { p, r ->
@@ -353,7 +352,7 @@ class SettingsScreen(private val app: MainActivity) {
 
     /** The same for calendar alarms, which follow it until they get settings of their own. */
     private fun calendarDefaults(ui: Ui) = ui.subfold(
-        CALENDAR_DEFAULTS, "Calendar alarms", app.open, app::render, "Which calendars ring, when, and default settings"
+        CALENDAR_DEFAULTS, "Calendar alarms", app.open, app::render, "Calendars, ring times, defaults"
     ) {
         calendar(this)
         fun now() = app.calendarDraft ?: prefs.calendarDefault
@@ -363,6 +362,7 @@ class SettingsScreen(private val app: MainActivity) {
             if ((app.calendarDraft == null) != same) app.renderSoon()
         }
         val n = now()
+        label("HOW NEW CALENDAR ALARMS RING")
         ringRows(n.ring!!, app.calendarRows, app::render, notes = false, template = true, calendar = true, puzzle = {
             puzzleRow(n.puzzle, n.read, app.calendarRows, app::render, n.ring.quiet, { q -> put(now().copy(ring = now().ring!!.copy(quiet = q))) },
                 n.ring, { s, l -> put(now().copy(ring = now().ring!!.copy(spare = s, spareRead = l))) }, template = true) { p, r ->
