@@ -825,15 +825,28 @@ class ScreenShots {
             // With the keyboard up there is less room.
             lay(980)
             val box = find(a.window.decorView) { it is android.widget.EditText } as android.widget.EditText
+            // The keyboard's Enter is "Next", but only once the line is right; it never adds a new line.
+            fun enter() = box.onEditorAction(android.view.inputmethod.EditorInfo.IME_ACTION_NEXT)
+            box.setText("Reminder")
+            enter()
+            ShadowLooper.idleMainLooper()
+            org.junit.Assert.assertEquals("Reminder", box.text.toString())
+            org.junit.Assert.assertNotNull(find(a.window.decorView) { it.text.toString() == "Type it: 1 of 2" })
             box.setText(many[1])
             ShadowLooper.idleMainLooper()
-            find(a.window.decorView) { it.text.toString() == "Next" }!!.performClick()
+            enter()
             ShadowLooper.idleMainLooper(2, java.util.concurrent.TimeUnit.SECONDS)
             save(a.window.decorView, "r_card_next", 980)
             val third = find(a.window.decorView) { it.text.toString() == many[2] }!!
             val scroll = third.parent.parent as android.widget.ScrollView
             org.junit.Assert.assertEquals("the one after it is at the top", third.top, scroll.scrollY)
             org.junit.Assert.assertEquals("", box.text.toString())
+            org.junit.Assert.assertNotNull(find(a.window.decorView) { it.text.toString() == "Type it: 2 of 2" })
+            // On the last one it does not turn the alarm off.
+            box.setText(many[8])
+            enter()
+            ShadowLooper.idleMainLooper()
+            org.junit.Assert.assertTrue(AlarmEngine.ringing(app).isNotEmpty())
             AlarmStore(app).save(old)
             a.finish()
         }
@@ -848,13 +861,16 @@ class ScreenShots {
         }
         // Its settings: how each is read, their order, and the mistakes as one row.
         val reads = listOf("Take out the trash", "Call mom before noon", "Take the laundry out of the dryer and fold it")
-        for ((mode, name) in listOf(Puzzles.PICK to "r_set_pick", Puzzles.FOLLOW to "r_set_follow")) {
+        for ((mode, name) in listOf(Puzzles.PICK to "r_set_pick", Puzzles.ALL to "r_set_all", Puzzles.ONE to "r_set_random", Puzzles.FOLLOW to "r_set_follow")) {
             val page = android.widget.LinearLayout(app)
             page.orientation = android.widget.LinearLayout.VERTICAL
             page.setPadding(30, 30, 30, 30)
             page.setBackgroundColor(Theme.surface)
-            Ui(app, page, Theme.surface).puzzleRow(Puzzles.typeSpec(mode, 10, 1, setOf(Puzzles.mark(reads[1]))), reads, mutableSetOf("puzzle"), {}, true, {}) { _, _ -> }
-            org.junit.Assert.assertEquals(mode == Puzzles.PICK, find(page) { it.text.startsWith("Spelling mistakes") } != null)
+            Ui(app, page, Theme.surface).puzzleRow(Puzzles.typeSpec(mode, 10, 1, setOf(Puzzles.mark(reads[1])), if (mode == Puzzles.ONE) 2 else 1), reads, mutableSetOf("puzzle"), {}, true, {}) { _, _ -> }
+            org.junit.Assert.assertEquals(mode != Puzzles.FOLLOW, find(page) { it.text.startsWith("Spelling mistakes") } != null)
+            org.junit.Assert.assertEquals(mode == Puzzles.PICK, find(page) { it.text.toString() == "Select all" } != null)
+            org.junit.Assert.assertEquals(mode == Puzzles.ALL, find(page) { it.text.toString() == "Unselect all" } != null)
+            org.junit.Assert.assertNotNull(find(page) { it.text.toString() == if (mode == Puzzles.ONE) "Type 2 random" else "Type 1 random" })
             org.junit.Assert.assertNull(find(page) { it.text.startsWith("First and last") || it.text.startsWith("3 random") })
             Fonts.dress(page)
             save(page, name, 2600)
@@ -2038,7 +2054,20 @@ class ScreenShots {
             save(page, name, 4200)
         }
         row("", "d_puzzle_none")
-        row("math+shake+" + Puzzles.scanSpec(listOf("a")), "d_puzzle_three")
+        row("shake+math+" + Puzzles.scanSpec(listOf("a")), "d_puzzle_three")
+        // The order list and the ticks under it both go by the order he set.
+        run {
+            val page = android.widget.LinearLayout(app)
+            page.orientation = android.widget.LinearLayout.VERTICAL
+            Ui(app, page, Theme.surface).puzzleRow("shake+math", emptyList(), mutableSetOf("puzzle"), {}, true, {}) { _, _ -> }
+            val words = ArrayList<String>()
+            fun walk(v: View) {
+                if (v is android.widget.TextView) words.add(v.text.toString())
+                if (v is android.view.ViewGroup) for (i in 0 until v.childCount) walk(v.getChildAt(i))
+            }
+            walk(page)
+            org.junit.Assert.assertEquals(listOf("1. Shake phone", "2. Math", "1. Shake phone", "2. Math"), words.filter { it.startsWith("1. ") || it.startsWith("2. ") })
+        }
         fun ring(spec: String, then: (AlarmActivity) -> Unit) {
             val now = System.currentTimeMillis()
             AlarmStore(app).save(listOf(Alarm("rem:r@$now", Alarm.SOURCE_REMINDER, "WAKE UP NOW", "Reminder", now, now, ringing = true, ringingSince = now, puzzle = spec)))

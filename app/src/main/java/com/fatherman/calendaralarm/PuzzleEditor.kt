@@ -49,7 +49,17 @@ fun Ui.puzzleRow(
     }
     fun change(new: String, texts: List<String> = lines) = set(Puzzles.replace(current, new), texts)
     val all = Puzzles.split(current)
-    for ((type, name) in Puzzles.names) {
+    if (all.size > 1) {
+        // Dragged into the order they come in when it rings; the ones below follow it.
+        label("ORDER (FIRST AT THE TOP)")
+        dragList(all, { set(Puzzles.join(it)) }) { spec, r ->
+            r.addView(label2("${all.indexOf(spec) + 1}. ${Puzzles.name(spec)}", 16f).also { it.setPadding(dp(10), dp(8), dp(4), dp(8)) }, LinearLayout.LayoutParams(0, -2, 1f))
+        }
+        label("PUZZLES")
+    }
+    // The ticked ones come first, in their order.
+    val kinds = all.mapNotNull { spec -> Puzzles.names.firstOrNull { it.first == Puzzles.type(spec) } }.let { ticked -> ticked + (Puzzles.names - ticked.toSet()) }
+    for ((type, name) in if (all.size > 1) kinds else Puzzles.names) {
         val spec = all.firstOrNull { Puzzles.type(it) == type }
         val place = if (spec != null && all.size > 1) "${all.indexOf(spec) + 1}. " else ""
         check(place + name, spec != null) { on ->
@@ -99,28 +109,53 @@ private fun Ui.options(spec: String, set: (String) -> Unit) {
 }
 
 private fun Ui.typeOptions(spec: String, lines: List<String>, redraw: () -> Unit, set: (String, List<String>) -> Unit) {
-    val mode = Puzzles.mode(spec)
+    // Typing all is the same as every one ticked.
+    val typesAll = Puzzles.mode(spec) == Puzzles.ALL
+    val mode = if (typesAll) Puzzles.PICK else Puzzles.mode(spec)
     val percent = Puzzles.mistakes(spec)
     val times = Puzzles.repeats(spec)
-    val picks = Puzzles.picks(spec)
+    val many = Puzzles.many(spec)
+    val every = lines.map(Puzzles::mark).toSet()
+    val picks = if (typesAll) every else Puzzles.picks(spec)
+    fun made(mode: String = Puzzles.mode(spec), percent: Int = Puzzles.mistakes(spec), picks: Set<String> = Puzzles.picks(spec), many: Int = Puzzles.many(spec)) =
+        Puzzles.typeSpec(mode, percent, times, picks, many)
+    /** The ticks for [texts]; all of them, or none there to tick yet, is typing all. */
+    fun ticked(new: Set<String>, texts: List<String> = lines) = texts.map(Puzzles::mark).toSet().let { all ->
+        if (new.containsAll(all)) made(Puzzles.ALL, picks = emptySet()) else made(Puzzles.PICK, picks = new intersect all)
+    }
     label("HOW YOU READ THEM")
-    // The ticks start with every reminder ticked.
-    chips(Puzzles.modes, mode) {
-        set(Puzzles.typeSpec(it, percent, times, if (it == Puzzles.PICK) picks.ifEmpty { lines.map(Puzzles::mark).toSet() } else picks), lines)
+    chips(listOf(Puzzles.PICK to "Type the ticked ones", Puzzles.ONE to "Type $many random", Puzzles.FOLLOW to "Follow with finger"), mode) {
+        // The ticks start with every reminder ticked.
+        set(if (it == Puzzles.PICK) ticked(picks.ifEmpty { every }) else made(it, picks = picks), lines)
+    }
+    if (mode == Puzzles.ONE) setting("How many random ones", many.toString()) {
+        val most = (if (lines.isEmpty()) Reminders.all(act).size else lines.size).coerceIn(1, Puzzles.MOST_RANDOM)
+        askNumber("How many random ones", many, 1, most) { set(made(many = it), lines) }
     }
     if (mode != Puzzles.FOLLOW) setting("Spelling mistakes allowed", "$percent%") {
-        askNumber("Spelling mistakes allowed", percent, 0, Puzzles.MOST_MISTAKES, show = { "$it%" }) { set(Puzzles.typeSpec(mode, it, times, picks), lines) }
+        askNumber("Spelling mistakes allowed", percent, 0, Puzzles.MOST_MISTAKES, show = { "$it%" }) { set(made(percent = it), lines) }
     }
-    label(if (mode == Puzzles.PICK) "REMINDERS (TICKED ONES ARE TYPED)" else "REMINDERS")
+    val none = lines.isNotEmpty() && picks.none { it in every }
+    label(if (mode != Puzzles.PICK) "REMINDERS" else if (none) "REMINDERS (NONE TICKED: FOLLOW WITH FINGER)" else "REMINDERS (TICKED ONES ARE TYPED)")
+    if (mode == Puzzles.PICK && lines.isNotEmpty()) {
+        val all = picks.containsAll(every)
+        val b = plainButton(if (all) "Unselect all" else "Select all", false)
+        b.textSize = 12f
+        b.minHeight = dp(32)
+        b.minimumHeight = dp(32)
+        b.setPadding(dp(16), dp(2), dp(16), dp(2))
+        b.setOnClickListener { set(ticked(if (all) emptySet() else every), lines) }
+        box.addView(b, LinearLayout.LayoutParams(-2, dp(32)).also { it.topMargin = dp(4) })
+    }
     if (lines.isEmpty()) text("None yet, so it asks a random saved one", Theme.dim, 14f)
     dragList(lines, { set(spec, it) }) { l, r ->
         val name = LinearLayout(act)
         name.orientation = LinearLayout.VERTICAL
         if (mode == Puzzles.PICK) Ui(act, name, back).check(l, Puzzles.mark(l) in picks) { on ->
-            set(Puzzles.typeSpec(mode, percent, times, if (on) picks + Puzzles.mark(l) else picks - Puzzles.mark(l)), lines)
+            set(ticked(if (on) picks + Puzzles.mark(l) else picks - Puzzles.mark(l)), lines)
         } else name.addView(label2(l, 16f).also { it.setPadding(dp(10), dp(8), dp(4), dp(8)) })
         r.addView(name, LinearLayout.LayoutParams(0, -2, 1f))
-        r.addView(iconButton(R.drawable.ic_trash, "Remove " + l, Theme.dim) { set(Puzzles.typeSpec(mode, percent, times, picks - Puzzles.mark(l)), lines - l) },
+        r.addView(iconButton(R.drawable.ic_trash, "Remove " + l, Theme.dim) { set(if (mode == Puzzles.PICK) ticked(picks - Puzzles.mark(l), lines - l) else spec, lines - l) },
             LinearLayout.LayoutParams(dp(44), dp(44)))
     }
     val input = field(draft, "Type a reminder")
@@ -130,7 +165,8 @@ private fun Ui.typeOptions(spec: String, lines: List<String>, redraw: () -> Unit
             val l = draft.trim()
             if (Puzzles.normalize(l).isNotEmpty()) {
                 draft = ""
-                set(Puzzles.typeSpec(mode, percent, times, if (mode == Puzzles.PICK) picks + Puzzles.mark(l) else picks), if (l in lines) lines else lines + l)
+                val all = if (l in lines) lines else lines + l
+                set(if (mode == Puzzles.PICK) ticked(picks + Puzzles.mark(l), all) else spec, all)
             }
         },
         "Save for later" to {
@@ -145,7 +181,7 @@ private fun Ui.typeOptions(spec: String, lines: List<String>, redraw: () -> Unit
     )
     pasteList("Add to alarm") { new ->
         val all = (lines + new).distinct()
-        set(Puzzles.typeSpec(mode, percent, times, if (mode == Puzzles.PICK) picks + new.map(Puzzles::mark) else picks), all)
+        set(if (mode == Puzzles.PICK) ticked(picks + new.map(Puzzles::mark), all) else spec, all)
     }
     label("SAVED")
     savedReminders(redraw, onDoubleTap = { gone ->

@@ -255,11 +255,12 @@ class AlarmsScreen(private val app: MainActivity) {
         val now = System.currentTimeMillis()
         val title = "Reality checks " + DayCue.name(d.day)
         val ahead = d.ahead(now)
-        // The last one can pass between reading and drawing.
-        if (ahead.isEmpty()) return
+        // After the last one it stays for an hour, like the folder of a night.
+        val over = ahead.isEmpty()
         val next = if (d.paused) null else ahead.firstOrNull { it.on }?.at
-        group(ui, true, "day:" + d.day, title, if (next == null) "Off" else "Next at " + time.format(Date(next)), maxOf(d.made, ahead.size), ahead.size, next, null, false, { r ->
-            if (!app.picking) r.addView(bareSwitch(!d.paused, "$title on or off") {
+        group(ui, true, "day:" + d.day, title, if (over) "Finished" else if (next == null) "Off" else "Next at " + time.format(Date(next)), maxOf(d.made, ahead.size), ahead.size, next, null, false, { r ->
+            // Nothing left to switch on once every time has passed.
+            if (!app.picking && !over) r.addView(bareSwitch(!d.paused, "$title on or off") {
                 DayCue.pause(c, d.day, !it)
                 if (it) AlarmEngine.answeredTomorrow(app) else reopened(DayCue.window(d.day, d.cfg).first)
                 app.render()
@@ -267,8 +268,8 @@ class AlarmsScreen(private val app: MainActivity) {
         }, {
             if (!app.picking) {
                 val row = hrow(6)
-                small(row, R.drawable.ic_gear, "Change all of $title") { changeChecks(ui, d) }
-                small(row, R.drawable.ic_trash, "Delete folder", "Deletes its ${ahead.size} reality checks") {
+                if (!over) small(row, R.drawable.ic_gear, "Change all of $title") { changeChecks(ui, d) }
+                small(row, R.drawable.ic_trash, "Delete folder", "Deletes its ${d.list.size} reality checks") {
                     DayCue.delete(c, d.day)
                     reopened(DayCue.window(d.day, d.cfg).first)
                     app.render()
@@ -276,8 +277,10 @@ class AlarmsScreen(private val app: MainActivity) {
             }
         }, {
             // What it is: a notification, and looks like one.
-            for (k in ahead) {
-                val on = k.on && !d.paused
+            for (k in d.list) {
+                // One whose time has passed stays, switched off.
+                val waits = k.on && k.at > now
+                val on = waits && !d.paused
                 val fill = Theme.blend(Theme.accent, Theme.surface, 0.12f)
                 fun face(wide: Int, line: Int) = rounded(fill, 24, Hex.POINTED).apply { setStroke(dp(wide), line) }
                 val card = LinearLayout(act)
@@ -298,7 +301,11 @@ class AlarmsScreen(private val app: MainActivity) {
                     if (on) head.addView(badge(k.at), LinearLayout.LayoutParams(-2, -2).also { it.marginStart = dp(8) })
                     col.addView(head)
                     col.addView(label2("$at  Reality check", 14f, if (on) Theme.text else Theme.dim))
-                    card.addView(bareSwitch(k.on, "Reality check at $at on or off") {
+                    card.addView(bareSwitch(waits, "Reality check at $at on or off") {
+                        if (k.at <= System.currentTimeMillis()) {
+                            app.toast("That time is already over")
+                            return@bareSwitch app.render()
+                        }
                         DayCue.setCheck(c, d.day, k.at, it)
                         // With the last one off nothing is set for that day any more.
                         if (it) AlarmEngine.answeredTomorrow(app) else reopened(DayCue.window(d.day, d.cfg).first)
@@ -307,8 +314,8 @@ class AlarmsScreen(private val app: MainActivity) {
                 }
             }
         }, checks = true)
-        // Each time that passes leaves the list, and after the last one the folder goes.
-        ui.box.postDelayed({ if (ui.box.isAttachedToWindow && !app.sorting && !app.picking) app.render() }, ahead.first().at - now + 500L)
+        // Each time that passes goes off in the list; an hour after the last one the folder goes.
+        ui.box.postDelayed({ if (ui.box.isAttachedToWindow && !app.sorting && !app.picking) app.render() }, (ahead.firstOrNull()?.at ?: (d.list.maxOf { it.at } + AlarmLogic.HOUR)) - now + 500L)
     }
 
     /** The orange box on what was made automatically. */

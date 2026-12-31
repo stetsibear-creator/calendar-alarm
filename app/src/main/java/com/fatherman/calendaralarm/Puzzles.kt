@@ -69,7 +69,7 @@ object Puzzles {
     /** The same puzzle with another level or number of repeats. */
     fun with(spec: String, level: String = level(spec), repeats: Int = repeats(spec)): String = when (type(spec)) {
         MATH -> mathSpec(level, kind(spec), repeats)
-        TYPE -> typeSpec(mode(spec), mistakes(spec), repeats, picks(spec))
+        TYPE -> typeSpec(mode(spec), mistakes(spec), repeats, picks(spec), many(spec))
         MEMORY, TILES -> type(spec) + ":$level:$repeats"
         SHAKE -> shakeSpec(level, shakes(spec))
         else -> spec
@@ -194,7 +194,7 @@ object Puzzles {
     const val ONE = "one"
     const val FOLLOW = "follow"
     val modes = listOf(
-        ALL to "Type all in full", PICK to "Type only the ticked ones", ONE to "Type one random", FOLLOW to "Follow with finger"
+        ALL to "Type all", PICK to "Type the ticked ones", ONE to "Type random ones", FOLLOW to "Follow with finger"
     )
     const val MOST_MISTAKES = 50
 
@@ -204,10 +204,13 @@ object Puzzles {
     fun mistakes(spec: String): Int = part(spec, 2).toIntOrNull()?.coerceIn(0, MOST_MISTAKES) ?: 10
     /** The reminders ticked to be typed in full, by [mark]. */
     fun picks(spec: String): Set<String> = part(spec, 4).split(',').filter { it.isNotEmpty() }.toSet()
+    /** How many random ones are typed. */
+    fun many(spec: String): Int = part(spec, 5).toIntOrNull()?.coerceIn(1, MOST_RANDOM) ?: 1
+    const val MOST_RANDOM = 99
     /** Stands for a reminder in a choice, whatever its place in the list. */
     fun mark(line: String): String = Integer.toHexString(normalize(line).hashCode())
-    fun typeSpec(mode: String, mistakes: Int, repeats: Int = 1, picks: Set<String> = emptySet()) =
-        "$TYPE:$mode:$mistakes:$repeats" + if (picks.isEmpty()) "" else ":" + picks.sorted().joinToString(",")
+    fun typeSpec(mode: String, mistakes: Int, repeats: Int = 1, picks: Set<String> = emptySet(), many: Int = 1) =
+        "$TYPE:$mode:$mistakes:$repeats" + (if (picks.isEmpty() && many == 1) "" else ":" + picks.sorted().joinToString(",")) + if (many == 1) "" else ":$many"
 
     fun words(text: String): List<String> = text.split(Regex("\\s+")).filter { normalize(it).isNotEmpty() }
 
@@ -221,9 +224,9 @@ object Puzzles {
         val lines = texts.filter { normalize(it).isNotEmpty() }
         if (lines.isEmpty()) return emptyList()
         val picks = picks(spec)
-        val one = r.nextInt(lines.size)
+        val some = lines.indices.shuffled(r).take(many(spec)).toSet()
         val list = when (mode(spec)) {
-            ONE -> lines.mapIndexed { i, l -> Piece(l, typed = i == one) }
+            ONE -> lines.mapIndexed { i, l -> Piece(l, typed = i in some) }
             PICK -> lines.map { Piece(it, typed = mark(it) in picks) }
             FOLLOW -> lines.map { Piece(it, followed = true) }
             else -> lines.map { Piece(it, typed = true) }

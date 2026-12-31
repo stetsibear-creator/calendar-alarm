@@ -147,7 +147,7 @@ class SettingsScreen(private val app: MainActivity) {
             "Turn off the switch on its wake-up group on the Alarms tab first.", { prefs.showTonight = it }
         ) { prefs.tonightName = it }
         entry(
-            "checks", prefs.checkName, prefs.showChecks, com.fatherman.lucidalarms.DayCue.days(app).isNotEmpty(),
+            "checks", prefs.checkName, prefs.showChecks, com.fatherman.lucidalarms.DayCue.days(app).any { !it.over(System.currentTimeMillis()) },
             "Delete its folder on the Alarms tab first.", { prefs.showChecks = it }
         ) {
             prefs.checkName = it

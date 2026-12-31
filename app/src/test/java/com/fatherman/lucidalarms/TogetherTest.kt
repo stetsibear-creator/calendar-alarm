@@ -111,10 +111,33 @@ class TogetherTest {
         make(late, cfg(10, 2))
         DayCue.delete(c, first.day)
         assertEquals(both[1].day, DayCue.days(c, late).single().day)
-        assertTrue(DayCue.days(c, at(4, 2)).isEmpty())
+        // Finished, it stays for an hour, like the folder of the alarms.
+        assertTrue(DayCue.days(c, at(4, 2)).single().over(at(4, 2)))
+        assertTrue(DayCue.days(c, at(4, 3)).isEmpty())
         // Hours that are over, and quiet times that leave nothing.
         assertEquals("over", make(at(4, 9), cfg(7, 8)).getString("err"))
         assertEquals("none", make(late, cfg(10, 12, quiet(9, 13))).getString("err"))
+    }
+
+    /** Set in the middle of its hours, the times before are in the folder too, switched off; those that pass stay. */
+    @Test fun whatHasPassedStaysSwitchedOff() {
+        val now = at(2, 11)
+        val n = make(now, cfg(8, 20)).getInt("n")
+        val d = DayCue.days(c, now).single()
+        val (past, ahead) = d.list.partition { it.at <= now }
+        assertTrue(past.size in 19..36)
+        assertTrue(past.none { it.on })
+        assertTrue(past.first().at in at(2, 8, 5)..at(2, 8, 9))
+        assertTrue(ahead.all { it.on })
+        assertEquals(n, ahead.size)
+        assertEquals(d.list.size, d.made)
+        // One generated as past is never played late.
+        assertEquals(null, DayCue.due(c, now))
+        val later = at(2, 15)
+        assertEquals(d.list.size, DayCue.days(c, later).single().list.size)
+        assertEquals(ahead.count { it.at > later }, DayCue.days(c, later).single().ahead(later).size)
+        // Nothing left to come: no folder at all.
+        assertEquals("over", make(now, cfg(8, 10)).getString("err"))
     }
 
     /** Each time belongs to its own folder, with that folder's sounds; switched off ones stay silent. */
@@ -182,7 +205,7 @@ class TogetherTest {
         // Far enough east, the first day is over.
         TimeZone.setDefault(TimeZone.getTimeZone("Europe/Berlin"))
         DayCue.moved(c, late)
-        assertEquals(b.day, DayCue.days(c, late).single().day)
+        assertEquals(b.day, DayCue.days(c, late).single { !it.over(late) }.day)
     }
 
     /** A day that was switched on in the version before goes on as a folder, days of the week in its quiet times included. */
@@ -263,10 +286,10 @@ class TogetherTest {
         p.nightOver = ""
         // The folder's fraction: what is left, of what was set at first.
         val f = DayCue.days(c).first { it.day == DayCue.coming() }
-        DayCue.removeCheck(c, f.day, f.list.first().at)
+        DayCue.removeCheck(c, f.day, f.ahead(now).last().at)
         val g = DayCue.days(c).first { it.day == DayCue.coming() }
         assertEquals(f.list.size, g.made)
-        assertEquals(f.list.size - 1, g.ahead(now).size)
+        assertEquals(f.ahead(now).size - 1, g.ahead(now).size)
         // Switched off, it asks for nothing any more.
         p.tomorrowAt = -1
         AlarmEngine.ensureTomorrow(c)
