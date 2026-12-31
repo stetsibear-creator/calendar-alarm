@@ -338,7 +338,7 @@ class SettingsScreen(private val app: MainActivity) {
             app.noticeDraft = new.takeIf { it != prefs.noticeDefault }
             if ((app.noticeDraft == null) != same) app.renderSoon()
         }
-        ringRows(now(), app.noticeRows, app::render, chime = true, usual = true) { put(it) }
+        ringRows(now(), app.noticeRows, app::render, chime = true, template = true) { put(it) }
         defaultBar(app.noticeDraft == null, save = {
             prefs.noticeDefault = now()
             app.noticeDraft = null
