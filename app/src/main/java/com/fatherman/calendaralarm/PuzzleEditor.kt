@@ -49,7 +49,17 @@ fun Ui.puzzleRow(
     }
     fun change(new: String, texts: List<String> = lines) = set(Puzzles.replace(current, new), texts)
     val all = Puzzles.split(current)
-    for ((type, name) in Puzzles.names) {
+    if (all.size > 1) {
+        // Dragged into the order they come in when it rings; the ones below follow it.
+        label("ORDER (FIRST AT THE TOP)")
+        dragList(all, { set(Puzzles.join(it)) }) { spec, r ->
+            r.addView(label2("${all.indexOf(spec) + 1}. ${Puzzles.name(spec)}", 16f).also { it.setPadding(dp(10), dp(8), dp(4), dp(8)) }, LinearLayout.LayoutParams(0, -2, 1f))
+        }
+        label("PUZZLES")
+    }
+    // The ticked ones come first, in their order.
+    val kinds = all.mapNotNull { spec -> Puzzles.names.firstOrNull { it.first == Puzzles.type(spec) } }.let { ticked -> ticked + (Puzzles.names - ticked.toSet()) }
+    for ((type, name) in if (all.size > 1) kinds else Puzzles.names) {
         val spec = all.firstOrNull { Puzzles.type(it) == type }
         val place = if (spec != null && all.size > 1) "${all.indexOf(spec) + 1}. " else ""
         check(place + name, spec != null) { on ->

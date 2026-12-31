@@ -2054,7 +2054,20 @@ class ScreenShots {
             save(page, name, 4200)
         }
         row("", "d_puzzle_none")
-        row("math+shake+" + Puzzles.scanSpec(listOf("a")), "d_puzzle_three")
+        row("shake+math+" + Puzzles.scanSpec(listOf("a")), "d_puzzle_three")
+        // The order list and the ticks under it both go by the order he set.
+        run {
+            val page = android.widget.LinearLayout(app)
+            page.orientation = android.widget.LinearLayout.VERTICAL
+            Ui(app, page, Theme.surface).puzzleRow("shake+math", emptyList(), mutableSetOf("puzzle"), {}, true, {}) { _, _ -> }
+            val words = ArrayList<String>()
+            fun walk(v: View) {
+                if (v is android.widget.TextView) words.add(v.text.toString())
+                if (v is android.view.ViewGroup) for (i in 0 until v.childCount) walk(v.getChildAt(i))
+            }
+            walk(page)
+            org.junit.Assert.assertEquals(listOf("1. Shake phone", "2. Math", "1. Shake phone", "2. Math"), words.filter { it.startsWith("1. ") || it.startsWith("2. ") })
+        }
         fun ring(spec: String, then: (AlarmActivity) -> Unit) {
             val now = System.currentTimeMillis()
             AlarmStore(app).save(listOf(Alarm("rem:r@$now", Alarm.SOURCE_REMINDER, "WAKE UP NOW", "Reminder", now, now, ringing = true, ringingSince = now, puzzle = spec)))
