@@ -23,8 +23,7 @@ class AlarmService : Service() {
         const val ACTION_SNOOZE = "com.fatherman.calendaralarm.SNOOZE"
         const val ACTION_HEARTBEAT = "com.fatherman.calendaralarm.HEARTBEAT"
         const val ACTION_SHOW = "com.fatherman.calendaralarm.SHOW"
-        const val ACTION_LATER = "com.fatherman.calendaralarm.LATER"
-        const val ACTION_NOT_DONE = "com.fatherman.calendaralarm.NOT_DONE"
+        /** For a snooze: the time he picked. */
         const val EXTRA_MINUTES = "minutes"
         const val ACTION_UPDATE = "com.fatherman.calendaralarm.UPDATE"
         const val EXTRA_ID = "id"
@@ -474,15 +473,10 @@ class AlarmService : Service() {
                 this, intent.getBooleanExtra(EXTRA_SOLVED, false), intent.getStringArrayExtra(EXTRA_SHOWN)?.toSet(),
                 intent.getBooleanExtra(EXTRA_ASK_AGAIN, false)
             )
-            ACTION_SNOOZE -> AlarmEngine.snoozeRinging(this)
+            ACTION_SNOOZE -> intent.getIntExtra(EXTRA_MINUTES, 0).let {
+                AlarmEngine.snoozeRinging(this, it, if (it > 0) intent.getStringArrayExtra(EXTRA_SHOWN)?.toSet() else null)
+            }
             ACTION_SHOW -> {}
-            ACTION_LATER -> AlarmEngine.remindLater(
-                this, intent.getStringArrayExtra(EXTRA_SHOWN)?.toSet() ?: emptySet(),
-                intent.getIntExtra(EXTRA_MINUTES, 5).coerceAtLeast(1)
-            )
-            ACTION_NOT_DONE -> AlarmEngine.notDoneYet(
-                this, intent.getStringArrayExtra(EXTRA_SHOWN)?.toSet() ?: emptySet(), intent.getIntExtra(EXTRA_MINUTES, 0)
-            )
             else -> if (!running && AlarmEngine.ringing(this).isNotEmpty()) {
                 AlarmLog.add(this, "RESTARTED ringing after the app was stopped")
             }

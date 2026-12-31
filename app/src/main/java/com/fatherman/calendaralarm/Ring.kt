@@ -34,11 +34,12 @@ data class Ring(
     val loudness: Int = 100,
     /** Seconds from quiet to full loudness; 0 starts at full. */
     val fade: Int = 0,
+    /** The length of a snooze; 0 for none, when it is picked while it rings (see [choose]). */
     val snoozeMinutes: Int = 5,
-    /** Snoozes allowed; 0 is off. */
+    /** Snoozes allowed; 0 is off, [NO_LIMIT] as many as he likes. */
     val snoozes: Int = 3,
-    /** Rings again this many minutes after "Not done yet", without limit; 0 is off. */
-    val again: Int = 0,
+    /** "Snooze" opens five times and "Custom" while it rings (until v 16.9 a setting of its own, "Not yet"). */
+    val choose: Boolean = false,
     val vibrate: String = PULSE,
     /** Vibration strength in percent of the most the phone itself allows. */
     val power: Int = 100,
@@ -93,6 +94,8 @@ data class Ring(
     }
 
     companion object {
+        const val NO_LIMIT = 1_000
+
         const val PULSE = "pulse"
         const val LIGHTS_END = "end"
         const val LIGHTS_LATER = "later"
@@ -153,11 +156,11 @@ data class Ring(
         fun name(list: List<Pair<String, String>>, key: String) = list.firstOrNull { it.first == key }?.second ?: "Off"
 
         /** The settings an alarm really uses: its own, or [d] with the limits of its kind. */
-        fun of(a: Alarm, d: Ring): Ring = a.ring ?: d.copy(
+        fun of(a: Alarm, d: Ring): Ring = a.ring ?: if (a.source == Alarm.SOURCE_CALENDAR) d.choosing() else d.copy(
             snoozes = when {
                 a.snoozeMax >= 0 -> a.snoozeMax
-                // These have their own "later" buttons.
-                a.source == Alarm.SOURCE_CALENDAR || a.role == Planner.TOMORROW -> 0
+                // This one has "Ask me again".
+                a.role == Planner.TOMORROW -> 0
                 else -> d.snoozes
             }
         )
@@ -165,15 +168,18 @@ data class Ring(
 
     /**
      * This alarm with the settings of [o], as far as both kinds have them: a notification ([chime]) only gives what is heard
-     * and felt, and "Not done yet" ([again]) and "Are you up?" ([up]) stay as they are here if one of the two can't show them.
+     * and felt, and "Are you up?" ([up]) stays as it is here if one of the two can't show it.
      */
-    fun given(o: Ring, chime: Boolean, again: Boolean, up: Boolean, toChime: Boolean = false): Ring =
+    fun given(o: Ring, chime: Boolean, up: Boolean, toChime: Boolean = false): Ring =
         if (toChime) copy(sound = if (chime) o.sound else sound, loudness = o.loudness, fade = minOf(o.fade, ChimeService.MOST_FADE))
         else if (chime) copy(sound = if (o.sound.isEmpty() || o.sound.startsWith("n_") || o.sound.startsWith(Sounds.NOTE)) sound else o.sound, loudness = o.loudness, fade = o.fade)
-        else o.copy(again = if (again) o.again else this.again, up = if (up) o.up else this.up).let {
+        else o.copy(up = if (up) o.up else this.up).let {
             // Copied settings without notes never wipe the notes written here.
             if (o.notesOn) it else it.copy(notesOn = notesOn, notes = notes, notesHush = notesHush, notesSec = notesSec, notesSize = notesSize)
         }
+
+    /** Snoozed as often as he likes, for a time picked while it rings: how calendar alarms start. */
+    fun choosing(minutes: Int = 0) = copy(choose = true, snoozes = NO_LIMIT, snoozeMinutes = minutes)
 
     /** Everything that is heard, felt or seen from [o]; snoozing stays as it is here. */
     fun withOutputOf(o: Ring) = copy(

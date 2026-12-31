@@ -191,7 +191,9 @@ class AlarmActivity : Activity() {
             b.setOnClickListener { run() }
             col.addView(b, LinearLayout.LayoutParams(-1, (96 * d).toInt()))
         }
-        if (AlarmLogic.canSnooze(list, Prefs(this).usualRing())) button("Snooze") { send(AlarmService.ACTION_SNOOZE) }
+        Prefs(this).usualRing().let { usual -> AlarmLogic.snoozeMinutes(AlarmLogic.snoozable(list, usual), usual) }.let {
+            if (it > 0) button("Snooze " + spanText(it)) { send(AlarmService.ACTION_SNOOZE) }
+        }
         button("Dismiss") { send(AlarmService.ACTION_DISMISS, solved = true) }
         setContentView(col)
     }
@@ -511,7 +513,7 @@ class AlarmActivity : Activity() {
         } else {
             middle.removeAllViews()
             notes(list)
-            notYet(list)
+            times(list)
         }
         footer(list, locked, asksTomorrow)
         Fonts.dress(window.decorView)
@@ -657,10 +659,10 @@ class AlarmActivity : Activity() {
         countdown.run()
     }
 
-    /** The six times under "Not yet" are shown. Until he taps it, they are for calendar alarms and not for his own. */
+    /** The times to snooze for are shown. Until he taps "Snooze", they are for calendar alarms and not for his own. */
     private var later: Boolean? = null
 
-    /** The minutes picked under "Not yet", 0 for none, and whether they came from "Custom". Nothing is picked each time it comes up. */
+    /** The minutes picked to snooze for, 0 for none, and whether they came from "Custom". Nothing is picked each time it comes up. */
     private var pick = 0
     private var pickOwn = false
     /** What "Custom" was set to on this screen, 0 while it still says so. */
@@ -675,40 +677,27 @@ class AlarmActivity : Activity() {
         asking = null
     }
 
-    /** "Not yet" opens six times to ring again in. The same for his own and for calendar alarms; each kind has its own times. */
-    private fun notYet(list: List<Alarm>) {
+    /** Whether the times are open, for the alarms that can be snoozed; null if none lets him pick. */
+    private fun timesOpen(can: List<Alarm>): Boolean? {
+        val usual = Prefs(this).usualRing()
+        if (stage != Stage.MAIN || can.none { Ring.of(it, usual).choose }) return null
+        return later ?: can.any { it.source == Alarm.SOURCE_CALENDAR }
+    }
+
+    /** Five times and "Custom" to snooze for, over the Snooze button. His own and calendar alarms each have their own times. */
+    private fun times(list: List<Alarm>) {
         val prefs = Prefs(this)
-        val usual = prefs.usualRing()
-        val calendar = list.any { it.source == Alarm.SOURCE_CALENDAR }
-        val own = stage == Stage.MAIN && list.any { Ring.of(it, usual).again > 0 }
-        if (!calendar && !own) return
-        val isOpen = later ?: calendar
-        val ui = Ui(this, middle, Theme.alarmBottom)
-        val b = big(ui, "Not yet", false, 64) {
-            later = !isOpen
-            unpick()
-            render()
-        }
-        b.contentDescription = "Not yet, " + if (isOpen) "close" else "open"
-        val at = middle.indexOfChild(b)
-        val place = b.layoutParams
-        middle.removeView(b)
-        val both = android.widget.FrameLayout(this)
-        both.addView(b, android.widget.FrameLayout.LayoutParams(-1, -1))
-        val arrow = Ui(this, middle, Theme.raised).arrow(isOpen)
-        arrow.elevation = dp(8).toFloat()
-        val size = arrow.layoutParams
-        both.addView(arrow, android.widget.FrameLayout.LayoutParams(size?.width ?: -2, size?.height ?: -2, Gravity.CENTER_VERTICAL or Gravity.END).also { it.marginEnd = dp(28) })
-        middle.addView(both, at, place)
-        if (!isOpen) return
+        val can = AlarmLogic.snoozable(list, prefs.usualRing())
+        if (timesOpen(can) != true) return
+        val calendar = can.any { it.source == Alarm.SOURCE_CALENDAR }
         val panel = LinearLayout(this)
         panel.orientation = LinearLayout.VERTICAL
         panel.background = Ui(this, middle).rounded(Theme.surface, 28).apply { setStroke(dp(3), Theme.thickLine) }
         panel.setPadding(dp(14), dp(6), dp(14), dp(14))
         middle.addView(panel, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = dp(8) })
         val inner = Ui(this, panel, Theme.surface)
-        inner.label("RING AGAIN IN").gravity = Gravity.CENTER
-        // Five times of his and "Custom", which is always the last. A tap picks one, the button at the bottom does it.
+        inner.label("SNOOZE FOR").gravity = Gravity.CENTER
+        // Five times of his and "Custom", which is always the last. A tap picks one, the Snooze button does it.
         val times = (if (calendar) prefs.laterMinutes else prefs.notYetMinutes).take(5)
         val buttons = times.map { m -> Triple(hoursText(m), !pickOwn && pick == m) {
             pick = if (!pickOwn && pick == m) 0 else m
@@ -737,45 +726,12 @@ class AlarmActivity : Activity() {
 
     /** Days, hours and minutes on wheels; confirmed, they stand on the button and are picked. */
     private fun askCustom() {
-        val from = if (custom > 0) custom else 60
-        var days = from / 1440
-        var hours = from / 60 % 24
-        var minutes = from % 60
-        asking = Ui(this, LinearLayout(this), Theme.accent).sheet("Ring again in", tests = false) { d, _ ->
-            val r = columns()
-            var ok: Button? = null
-            fun total() = days * 1440 + hours * 60 + minutes
-            // No time at all can't be confirmed.
-            fun check() {
-                val b = ok ?: return
-                if (b.isEnabled == total() > 0) return
-                usable(b, total() > 0)
-                b.twice(b.isEnabled)
-            }
-            wheel(r, 31, days, false, "Days", { "$it d" }) { days = it; check() }
-            wheel(r, 24, hours, true, "Hours", { "$it h" }) { hours = it; check() }
-            wheel(r, 60, minutes, true, "Minutes", { "$it m" }) { minutes = it; check() }
-            val b = button("Confirm", true) {}
-            ok = b
-            twice(b, "Tap again") {
-                if (total() > 0) {
-                    custom = total()
-                    pick = custom
-                    pickOwn = true
-                    d.dismiss()
-                    render()
-                }
-            }
-            wideButton(R.drawable.ic_close, "Cancel") { d.dismiss() }
+        asking = Ui(this, LinearLayout(this), Theme.accent).askDays("Snooze for", if (custom > 0) custom else 60) {
+            custom = it
+            pick = it
+            pickOwn = true
+            render()
         }
-    }
-
-    /** Puts off what rings by the picked time. */
-    private fun putOff(list: List<Alarm>) {
-        val usual = Prefs(this).usualRing()
-        val minutes = pick
-        if (list.any { it.source == Alarm.SOURCE_CALENDAR }) send(AlarmService.ACTION_LATER, minutes)
-        if (list.any { Ring.of(it, usual).again > 0 }) send(AlarmService.ACTION_NOT_DONE, minutes)
     }
 
     private fun clock(format: String, size: Float, light: Boolean): TextClock {
@@ -829,7 +785,7 @@ class AlarmActivity : Activity() {
         return panel
     }
 
-    /** Large while it rings; small while a puzzle, or long notes with "Not yet" open, need the room. */
+    /** Large while it rings; small while a puzzle, or long notes with the snooze times open, need the room. */
     private fun header(list: List<Alarm>) {
         top.removeAllViews()
         bigHead = null
@@ -936,7 +892,6 @@ class AlarmActivity : Activity() {
         val choosing = open.any
         // Nothing turns it off until the notes are marked as read.
         val unread = stage == Stage.MAIN && unread(list)
-        val again = list.map { Ring.of(it, usual).again }.filter { it > 0 }.minOrNull()
         if (choosing && !unread) {
             // With both left, the alarms come first; once they are decided, the app leads on to the reality checks.
             big(ui, if (open.alarms) "Set alarm" else "Set reality checks", true) {
@@ -947,12 +902,7 @@ class AlarmActivity : Activity() {
                 startActivity(to)
             }
         }
-        if (AlarmLogic.canSnooze(list, usual)) {
-            // While solving there is no Dismiss beside it, and the puzzle gets the room.
-            big(ui, "Snooze " + AlarmLogic.snoozeMinutes(list, usual) + " min", false, if (stage == Stage.PUZZLE) 60 else 84) {
-                send(AlarmService.ACTION_SNOOZE)
-            }
-        }
+        snooze(ui, list)
         if (stage == Stage.PUZZLE) {
             finishState?.let { state ->
                 finishButton = big(ui, state.first, true) { finishState?.third?.invoke() }
@@ -962,26 +912,60 @@ class AlarmActivity : Activity() {
             return
         }
         val wait = Prefs(this).nagMinutes
-        val putOff = pick > 0 && stage == Stage.MAIN
         val name = when {
-            putOff -> "Ring again in " + spanText(pick)
             unread -> "Mark the note as read first"
             choosing -> if (wait > 0) "Ask me again in " + hoursText(wait) else "Dismiss"
             locked -> "Dismiss: " + puzzleName(list)
             list.all { it.source == Alarm.SOURCE_CALENDAR } -> "I read it"
-            again != null -> "Done"
             else -> "Dismiss"
         }
         val last = big(ui, name, !choosing) {
             if (sample != null) finish()
-            else if (putOff) putOff(list)
             else if (locked) {
                 stage = Stage.PUZZLE
                 render()
             } else turnOff(askAgain = choosing && wait > 0)
         }
-        if (unread && !putOff) ui.usable(last, false)
+        if (unread) ui.usable(last, false)
         besideQuiet(last)
+    }
+
+    /**
+     * Snoozes at once for the time that is set. If he picks the time, it first opens the times over it; then it stands for the
+     * default time, if there is one, until he picks another.
+     */
+    private fun snooze(ui: Ui, list: List<Alarm>) {
+        val usual = Prefs(this).usualRing()
+        val can = AlarmLogic.snoozable(list, usual)
+        if (can.isEmpty()) return
+        val open = timesOpen(can)
+        val minutes = if (open == true && pick > 0) pick else AlarmLogic.snoozeMinutes(can, usual)
+        // While solving there is no Dismiss beside it, and the puzzle gets the room.
+        val high = if (stage == Stage.PUZZLE) 60 else 84
+        if (open != false && minutes > 0) {
+            big(ui, "Snooze " + spanText(minutes), false, high) {
+                // Pressed for a time he saw, so that one counts; else each start of a ring decides anew.
+                send(AlarmService.ACTION_SNOOZE, if (open == null) 0 else minutes)
+            }
+            return
+        }
+        if (open == null) return
+        val b = big(ui, "Snooze", false, high) {
+            later = !open
+            unpick()
+            render()
+        }
+        b.contentDescription = "Snooze, " + if (open) "close the times" else "pick a time"
+        val at = bottom.indexOfChild(b)
+        val place = b.layoutParams
+        bottom.removeView(b)
+        val both = android.widget.FrameLayout(this)
+        both.addView(b, android.widget.FrameLayout.LayoutParams(-1, -1))
+        val arrow = Ui(this, bottom, Theme.raised).arrow(open)
+        arrow.elevation = dp(8).toFloat()
+        val size = arrow.layoutParams
+        both.addView(arrow, android.widget.FrameLayout.LayoutParams(size?.width ?: -2, size?.height ?: -2, Gravity.CENTER_VERTICAL or Gravity.END).also { it.marginEnd = dp(28) })
+        bottom.addView(both, at, place)
     }
 
     /** Small digits saying how soon step two begins; gone when none is coming. */

@@ -95,7 +95,7 @@ class AlarmStore(context: Context) {
         o.optString("puzzle"), o.optInt("snoozeMax", -1), o.optString("group"),
         o.optString("role"), o.optBoolean("quiet"), o.optInt("repeatDays"), o.optInt("repeatAt", -1),
         Reminders.decode(o.optString("read")), o.optInt("days"),
-        RingJson.read(o.optJSONObject("ring")), o.optBoolean("enabled", true), o.optBoolean("pinned"),
+        RingJson.read(o.optJSONObject("ring"), o.optString("source") == Alarm.SOURCE_CALENDAR), o.optBoolean("enabled", true), o.optBoolean("pinned"),
         o.optString("folder"), o.optBoolean("held"), o.optBoolean("count"), o.optLong("upAt"), o.optInt("part"), o.optInt("parts"),
         if (o.has("onFolder")) o.getBoolean("onFolder") else null
     )

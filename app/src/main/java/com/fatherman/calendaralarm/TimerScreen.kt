@@ -150,7 +150,7 @@ class TimerScreen(private val app: MainActivity) {
 
     /** The sound every new timer starts with. A timer has no snooze. */
     internal var usual: Ring
-        get() = RingJson.parse(sp.getString("ring", "") ?: "") ?: app.prefs.usualRing().copy(snoozes = 0, again = 0, vibrate = "")
+        get() = RingJson.parse(sp.getString("ring", "") ?: "") ?: app.prefs.usualRing().copy(snoozes = 0, vibrate = "")
         set(v) = sp.edit().putString("ring", RingJson.write(v).toString()).apply()
 
     /** Timers always vibrated, without a setting for it. Now that there is one it starts off, like everything he has not chosen. */

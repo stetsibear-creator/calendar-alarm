@@ -15,7 +15,7 @@ import org.json.JSONObject
 object RingJson {
     fun write(r: Ring): JSONObject = JSONObject()
         .put("sound", r.sound).put("loudness", r.loudness).put("fade", r.fade)
-        .put("snoozeMinutes", r.snoozeMinutes).put("snoozes", r.snoozes).put("again", r.again)
+        .put("snoozeMinutes", r.snoozeMinutes).put("snoozes", r.snoozes).put("choose", r.choose)
         .put("vibrate", r.vibrate).put("power", r.power).put("strobe", r.strobe).put("scene", r.scene)
         .put("lightFade", r.lightFade).put("lightWhen", r.lightWhen).put("lightEnd", r.lightEnd).put("countdown", r.countdown).put("pace", r.pace).put("quiet", r.quiet).put("flash", r.flash).put("blink", r.blink).put("up", r.up)
         .put("notesOn", r.notesOn).put("notes", r.notes).put("notesHush", r.notesHush).put("notesSec", r.notesSec).put("notesSize", r.notesSize)
@@ -38,13 +38,18 @@ object RingJson {
         null
     }
 
-    fun read(o: JSONObject?): Ring? {
+    /** [calendar]: saved for a calendar alarm. Those always had "Not yet", which needed no setting then. */
+    fun read(o: JSONObject?, calendar: Boolean = false): Ring? {
         if (o == null) return null
         val d = Ring()
+        // Saved before "Not yet" became a part of Snooze: it had no limit, and a snooze beside it is the default time now.
+        val old = !o.has("choose") && (calendar || o.optInt("again") > 0)
+        val snoozes = o.optInt("snoozes", d.snoozes)
+        val minutes = o.optInt("snoozeMinutes", d.snoozeMinutes)
         return Ring(
             sound = o.optString("sound", d.sound), loudness = o.optInt("loudness", d.loudness),
-            fade = o.optInt("fade", d.fade), snoozeMinutes = o.optInt("snoozeMinutes", d.snoozeMinutes),
-            snoozes = o.optInt("snoozes", d.snoozes), again = o.optInt("again", d.again),
+            fade = o.optInt("fade", d.fade), snoozeMinutes = if (old && snoozes == 0) 0 else minutes,
+            snoozes = if (old) Ring.NO_LIMIT else snoozes, choose = old || o.optBoolean("choose"),
             vibrate = o.optString("vibrate", d.vibrate), power = o.optInt("power", d.power),
             strobe = o.optString("strobe", d.strobe), scene = o.optString("scene", d.scene),
             lightFade = o.optInt("lightFade", -1), lightWhen = o.optString("lightWhen", d.lightWhen), lightEnd = o.optInt("lightEnd", d.lightEnd), countdown = o.optBoolean("countdown", true), pace = o.optInt("pace", d.pace), quiet = o.optBoolean("quiet", true),

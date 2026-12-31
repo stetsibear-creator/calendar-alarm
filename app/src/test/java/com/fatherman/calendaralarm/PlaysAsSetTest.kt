@@ -152,15 +152,6 @@ class PlaysAsSetTest {
             check("$w volume after a snooze", AlarmLogic.volumeStep(audio.getStreamMaxVolume(AudioManager.STREAM_ALARM), r.loudness), audio.getStreamVolume(AudioManager.STREAM_ALARM))
         }
         check("$w snoozes", 0, left)
-        if (r.again > 0) {
-            send(s, AlarmService.ACTION_NOT_DONE, a, 7)
-            val later = AlarmStore(app).load().first { it.id == a.id }
-            check("$w not done yet", 7L, Math.round((later.fireAt - System.currentTimeMillis()) / 60_000.0))
-            check("$w keeps its settings", r, later.ring ?: r)
-            AlarmStore(app).save(AlarmStore(app).load().map { if (it.id == a.id) it.copy(fireAt = System.currentTimeMillis()) else it })
-            send(s, AlarmService.ACTION_RING, a)
-            check("$w snoozes again after it", r.snoozes > 0, AlarmLogic.canSnooze(AlarmEngine.ringing(app), usual))
-        }
         asked("", AlarmService::class.java)
         send(s, AlarmService.ACTION_DISMISS, a)
         light()
@@ -185,10 +176,10 @@ class PlaysAsSetTest {
         val music = Echo(true, pick = "song")
         val all = listOf(
             Ring(),
-            Ring("gentle_pulse", 40, 0, 9, 1, 0, "", 100, "on", "scene1", 90, true, 60, music),
-            Ring("calm_kalimba", 10, 60, 5, 0, 0, "heartbeat", 30, "", "scene2", 0),
-            Ring("sunrise_bells", 70, 300, 2, 3, 10, "rapid", 60, "on", "", -1, false, 100, music),
-            Ring("soft_chimes", 100, 5, 1, 2, 0, "nonstop", 100, "on", "", 0, true, 100, Echo(true))
+            Ring("gentle_pulse", 40, 0, 9, 1, false, "", 100, "on", "scene1", 90, true, 60, music),
+            Ring("calm_kalimba", 10, 60, 5, 0, false, "heartbeat", 30, "", "scene2", 0),
+            Ring("sunrise_bells", 70, 300, 2, 3, true, "rapid", 60, "on", "", -1, false, 100, music),
+            Ring("soft_chimes", 100, 5, 1, 2, false, "nonstop", 100, "on", "", 0, true, 100, Echo(true))
         )
         for (r in all) for ((name, a) in kinds(r)) play(name, a, r)
         assertEquals(wrong.joinToString("\n"), 0, wrong.size)
@@ -280,7 +271,7 @@ class PlaysAsSetTest {
         val r = Ring(pace = 170)
         assertEquals(170, RingJson.read(RingJson.write(r))!!.pace)
         assertEquals(170, Ring().withOutputOf(r).pace)
-        assertEquals("A notification's vibration is the phone's own", 100, Ring().given(r, chime = true, again = false, up = false).pace)
+        assertEquals("A notification's vibration is the phone's own", 100, Ring().given(r, chime = true, up = false).pace)
     }
 
     @Test fun aNewerAlarmTakesOverWithItsOwnSettings() {

@@ -123,7 +123,7 @@ object AlarmEngine {
             s.save(s.load().map {
                 if (ListOrder.key(it) != key || it.ringing) it
                 else {
-                    val new = it.copy(ring = c.ring(Ring.of(it, usual), again = it.source == Alarm.SOURCE_REMINDER, up = true))
+                    val new = it.copy(ring = c.ring(Ring.of(it, usual), up = true))
                     // Only a notification: nothing to solve.
                     if (it.quiet) new else new.copy(puzzle = c.puzzle(it.puzzle), read = c.read(it.read))
                 }
@@ -461,39 +461,19 @@ object AlarmEngine {
     }
 
     /** Returns false, changing nothing, when snooze is not allowed. */
-    fun snoozeRinging(ctx: Context): Boolean = synchronized(lock) {
+    /** [minutes] is what he picked, 0 for the length that is set; [ids] the alarms that were on screen then. */
+    fun snoozeRinging(ctx: Context, minutes: Int = 0, ids: Set<String>? = null): Boolean = synchronized(lock) {
         val s = AlarmStore(ctx)
         val usual = Prefs(ctx).usualRing()
         val list = s.load()
-        val ringing = list.filter { it.ringing }
-        if (!AlarmLogic.canSnooze(ringing, usual)) return false
+        val off = AlarmLogic.snoozable(list.filter { it.ringing && (ids == null || it.id in ids) }, usual)
+        val length = if (minutes > 0) minutes else AlarmLogic.snoozeMinutes(off, usual)
+        if (off.isEmpty() || length <= 0) return false
         val now = System.currentTimeMillis()
-        val minutes = AlarmLogic.snoozeMinutes(ringing, usual)
-        s.save(list.map { if (it.ringing) AlarmLogic.snooze(it, now, minutes, usual) else it })
-        for (a in ringing) AlarmLog.add(ctx, "SNOOZED $minutes min: " + a.title, AlarmLog.group(a))
+        val gone = off.map { it.id }.toSet()
+        s.save(list.map { if (it.id in gone && it.ringing) AlarmLogic.snooze(it, now, length, usual) else it })
+        for (a in off) AlarmLog.add(ctx, "SNOOZED ${spanText(length)}: " + a.title, AlarmLog.group(a))
         true
-    }
-
-    /** Puts off the ringing calendar alarms in [ids]; any other ringing alarm keeps ringing. */
-    fun remindLater(ctx: Context, ids: Set<String>, minutes: Int) =
-        putOff(ctx, { it.id in ids && it.source == Alarm.SOURCE_CALENDAR }) { a, now ->
-            AlarmLog.add(ctx, "REMIND LATER, ${hoursText(minutes)}: " + a.title, AlarmLog.group(a))
-            AlarmLogic.later(a, now, minutes)
-        }
-
-    /** Puts off the ringing alarms in [ids] that are set to keep asking. */
-    fun notDoneYet(ctx: Context, ids: Set<String>, minutes: Int = 0) {
-        val usual = Prefs(ctx).usualRing()
-        putOff(ctx, { it.id in ids && Ring.of(it, usual).again > 0 }) { a, now ->
-            AlarmLog.add(ctx, "NOT YET, ${hoursText(minutes)}: " + a.title, AlarmLog.group(a))
-            AlarmLogic.notDone(a, now, usual, minutes)
-        }
-    }
-
-    private fun putOff(ctx: Context, which: (Alarm) -> Boolean, change: (Alarm, Long) -> Alarm) = synchronized(lock) {
-        val s = AlarmStore(ctx)
-        val now = System.currentTimeMillis()
-        s.save(s.load().map { if (it.ringing && which(it)) change(it, now) else it })
     }
 
     // ---------- Android side ----------

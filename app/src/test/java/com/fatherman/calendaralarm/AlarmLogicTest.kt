@@ -90,21 +90,28 @@ class AlarmLogicTest {
         assertEquals(1, Ring.of(mine("b", ring = Ring(snoozes = 1)).copy(snoozeMax = 0), usual).snoozes)
     }
 
-    @Test fun calendarAlarmsUseRemindLaterAndSurviveARefresh() {
+    @Test fun aSnoozedCalendarAlarmSurvivesARefresh() {
         val a = cal("a", 0, ringing = true)
-        assertFalse(AlarmLogic.canSnooze(listOf(a), Ring(snoozes = 3)))
-        val later = AlarmLogic.later(a, now, 1440)
+        val usual = Ring(snoozes = 3)
+        // As they always were: any time he picks, as often as he likes, none set beforehand.
+        val r = Ring.of(a, usual)
+        assertEquals(listOf(true, Ring.NO_LIMIT, 0), listOf(r.choose, r.snoozes, r.snoozeMinutes))
+        assertEquals(0, AlarmLogic.snoozeMinutes(listOf(a), usual))
+        val later = AlarmLogic.snooze(a, now, 1440, usual)
         assertEquals(now + 1440 * min, later.fireAt)
         assertEquals(listOf(later), merge(listOf(later), listOf(cal("a", 0))))
         assertEquals(listOf(later), merge(listOf(later), emptyList()))
     }
 
-    @Test fun notDoneYetRingsAgainWithoutLimit() {
-        val a = mine("a", 3, Ring(snoozes = 3, again = 10))
-        val b = AlarmLogic.notDone(a, now, Ring())
-        assertEquals(now + 10 * min, b.fireAt)
-        assertEquals(0, b.snoozeCount)
-        assertFalse(b.ringing)
+    @Test fun pickedSnoozesHaveALimitOnlyIfSet() {
+        val usual = Ring()
+        val free = Ring().choosing()
+        assertEquals(1, AlarmLogic.snoozable(listOf(mine("a", 50, free)), usual).size)
+        assertEquals(0, AlarmLogic.snoozable(listOf(mine("a", 3, Ring(snoozes = 3, choose = true))), usual).size)
+        // Beside one that can't be snoozed, only the one whose time he picks is put off.
+        val hard = mine("b", 0, Ring(snoozes = 0))
+        assertEquals(listOf("a"), AlarmLogic.snoozable(listOf(mine("a", 0, free), hard), usual).map { it.id })
+        assertEquals(0, AlarmLogic.snoozable(listOf(mine("a", 0, Ring(snoozes = 3)), hard), usual).size)
     }
 
     @Test fun registersTheSoonestOnesWithinAndroidsLimit() {

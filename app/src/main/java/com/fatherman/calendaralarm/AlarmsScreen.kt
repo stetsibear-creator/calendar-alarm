@@ -902,7 +902,7 @@ class AlarmsScreen(private val app: MainActivity) {
             val chime = quiet
             val upNow = if (plan) UpCheck.old(prefs, old!!.role) else 0
             subfold("settings", "Settings", openRows, redraw) {
-                ringRows(ring, openRows, redraw, canAgain = !plan, chime = chime, upNow = upNow, puzzle = {
+                ringRows(ring, openRows, redraw, chime = chime, upNow = upNow, puzzle = {
                     if (!chime) puzzleRow(puzzle, read, openRows, redraw, ring.quiet, { ring = ring.copy(quiet = it) }) { p, r ->
                         puzzle = p
                         read = r
@@ -910,7 +910,7 @@ class AlarmsScreen(private val app: MainActivity) {
                 }, preview = { AlarmActivity.preview(app, name.ifBlank { "Alarm" }, minutes, puzzle, read, it) }) { ring = it }
                 copyTo(
                     CopyTargets.alarms(app, old?.let { ListOrder.key(it) } ?: ""), { Twin(name.ifBlank { "Alarm" }, minutes, pick.repeat, pick.days, date) },
-                    { CalendarExtras.Extra(ring.copy(up = if (ring.up >= 0) ring.up else upNow), puzzle, read) }, puzzle = !chime, again = !plan, chime = chime
+                    { CalendarExtras.Extra(ring.copy(up = if (ring.up >= 0) ring.up else upNow), puzzle, read) }, puzzle = !chime, chime = chime
                 ) {
                     app.render()
                     ""
@@ -957,7 +957,7 @@ class AlarmsScreen(private val app: MainActivity) {
     internal fun addTwin(title: String, t: Twin, c: Copied): Boolean {
         val start = prefs.alarmDefault
         val a = make(title, t.minutes, t.date, t.repeat, t.days and 127, c.puzzle(start.puzzle), c.read(start.read)) ?: return false
-        AlarmEngine.put(app, a.copy(ring = c.ring(start.ring!!, again = true, up = true), enabled = false))
+        AlarmEngine.put(app, a.copy(ring = c.ring(start.ring!!, up = true), enabled = false))
         return true
     }
 

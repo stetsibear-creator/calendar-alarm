@@ -125,7 +125,7 @@ class TogetherTest {
     }
 
     @Test fun oneThatIsPutOffTakesItsVolumeAlong() {
-        AlarmStore(app).save(listOf(alarm("rem:1@1", Ring(loudness = 90, again = 5))))
+        AlarmStore(app).save(listOf(alarm("rem:1@1", Ring(loudness = 90, choose = true))))
         val s = service()
         send(s, AlarmService.ACTION_RING, "rem:1@1")
         AlarmEngine.put(app, alarm("rem:2@2", Ring(loudness = 15)))
@@ -133,7 +133,7 @@ class TogetherTest {
         send(s, AlarmService.ACTION_RING, "rem:2@2")
         pass(35)
         assertEquals(step(90), volume())
-        s.withIntent(Intent(app, AlarmService::class.java).setAction(AlarmService.ACTION_NOT_DONE).putExtra(AlarmService.EXTRA_SHOWN, arrayOf("rem:1@1"))
+        s.withIntent(Intent(app, AlarmService::class.java).setAction(AlarmService.ACTION_SNOOZE).putExtra(AlarmService.EXTRA_SHOWN, arrayOf("rem:1@1"))
             .putExtra(AlarmService.EXTRA_MINUTES, 5)).startCommand(0, 1)
         assertEquals(step(15), volume())
         assertEquals(1, plays())

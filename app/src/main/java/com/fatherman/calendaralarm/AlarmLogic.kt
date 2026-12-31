@@ -210,7 +210,7 @@ object AlarmLogic {
         }
     }
 
-    /** True for one that rings again after a snooze, "Not done yet" or "Remind me later": its time is no longer the one it was set for. */
+    /** True for one that rings again after a snooze: its time is no longer the one it was set for. */
     fun again(a: Alarm) = a.enabled && a.repeatDays == 0 && a.fireAt != a.eventStart
 
     /** Rung, or switched off and past its time. */
@@ -240,36 +240,31 @@ object AlarmLogic {
     fun canStartRinging(a: Alarm?, now: Long): Boolean =
         a != null && a.enabled && !a.ringing && a.fireAt <= now + 2_000L
 
-    /** Snooze is offered only when every ringing alarm can be snoozed, so none is dropped. */
+    /**
+     * What a snooze puts off: all that ring if every one of them can be snoozed. Else those whose time he picks himself;
+     * the others go on ringing, so none is dropped.
+     */
+    fun snoozable(ringing: List<Alarm>, usual: Ring): List<Alarm> =
+        if (canSnooze(ringing, usual)) ringing else ringing.filter { a -> Ring.of(a, usual).let { it.choose && a.snoozeCount < it.snoozes } }
+
+    /** True if every ringing alarm can be snoozed. */
     fun canSnooze(ringing: List<Alarm>, usual: Ring): Boolean =
         ringing.isNotEmpty() && ringing.all { it.snoozeCount < Ring.of(it, usual).snoozes }
 
-    /** One button snoozes them all, so the shortest length counts. */
+    /** One button snoozes them all, so the shortest length counts; 0 if none has one. */
     fun snoozeMinutes(ringing: List<Alarm>, usual: Ring): Int =
-        ringing.minOfOrNull { Ring.of(it, usual).snoozeMinutes } ?: usual.snoozeMinutes
+        ringing.map { Ring.of(it, usual).snoozeMinutes }.filter { it > 0 }.minOrNull() ?: 0
 
     fun snooze(a: Alarm, now: Long, minutes: Int, usual: Ring): Alarm = a.copy(
         fireAt = now + minutes * MINUTE,
         snoozeCount = a.snoozeCount + 1,
-        label = "Snoozed " + (a.snoozeCount + 1) + " of " + Ring.of(a, usual).snoozes,
+        label = Ring.of(a, usual).snoozes.let { if (it >= Ring.NO_LIMIT) "Snoozed" else "Snoozed " + (a.snoozeCount + 1) + " of " + it },
         ringing = false,
         ringingSince = 0L
     )
 
-    /** "Remind me later" on a calendar alarm. The count keeps a calendar re-read from resetting it. */
-    fun later(a: Alarm, now: Long, minutes: Int): Alarm = a.copy(
-        fireAt = now + minutes * MINUTE, snoozeCount = a.snoozeCount + 1, label = "You asked to be reminded again",
-        ringing = false, ringingSince = 0L
-    )
-
-    /** What an alarm put off with "Not yet" says; the second is how it was called before. */
+    /** What an alarm said that was put off with "Not yet", before that became a part of Snooze. */
     val NOT_YET = listOf("Not yet", "Not done yet")
-
-    /** "Not yet": rings again after its own gap, with its snoozes back. */
-    fun notDone(a: Alarm, now: Long, usual: Ring, minutes: Int = 0): Alarm = a.copy(
-        fireAt = now + (if (minutes > 0) minutes else Ring.of(a, usual).again) * MINUTE, snoozeCount = 0, label = NOT_YET[0],
-        ringing = false, ringingSince = 0L
-    )
 
     /** Minutes of ringing after which a puzzle that can only be solved in one place is no longer asked. */
     const val PLACE_MINUTES = 10
@@ -342,7 +337,7 @@ object AlarmLogic {
     /** After a time zone change, planned alarms and reminders keep their clock time: 6:30 stays 6:30. */
     fun rezone(alarms: List<Alarm>, from: TimeZone, to: TimeZone): List<Alarm> = alarms.map { a ->
         val ours = a.source == Alarm.SOURCE_PLAN || a.source == Alarm.SOURCE_REMINDER
-        // A snooze, "Not yet" or "Ask me again" is so many minutes from now, so it does not move.
+        // A snooze or "Ask me again" is so many minutes from now, so it does not move.
         if (!ours || a.ringing || a.snoozeCount > 0 || a.repeatDays == 0 && (a.fireAt != a.eventStart || a.id.startsWith("nag:"))) a
         else a.copy(fireAt = sameClock(a.fireAt, from, to), eventStart = sameClock(a.eventStart, from, to))
     }

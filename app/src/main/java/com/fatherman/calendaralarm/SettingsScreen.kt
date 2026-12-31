@@ -301,7 +301,7 @@ class SettingsScreen(private val app: MainActivity) {
             if ((app.alarmDraft == null) != same) app.renderSoon()
         }
         val n = now()
-        ringRows(n.ring!!, app.alarmRows, app::render, canAgain = true, upNow = 0, usual = true, puzzle = {
+        ringRows(n.ring!!, app.alarmRows, app::render, upNow = 0, usual = true, puzzle = {
             puzzleRow(n.puzzle, n.read, app.alarmRows, app::render, n.ring.quiet, { q -> put(now().copy(ring = now().ring!!.copy(quiet = q))) }) { p, r ->
                 put(now().copy(puzzle = p, read = r))
             }

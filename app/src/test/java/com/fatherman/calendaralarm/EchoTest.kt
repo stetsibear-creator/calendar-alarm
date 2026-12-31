@@ -83,9 +83,9 @@ class EchoTest {
 
     private fun alarm(
         e: Echo, id: String = "rem:a@1", source: String = Alarm.SOURCE_REMINDER, ringing: Boolean = true, puzzle: String = "",
-        role: String = "", again: Int = 0
+        role: String = "", choose: Boolean = false
     ) = Alarm(id, source, "A", "Reminder", now - 100, now - 100, ringing = ringing, ringingSince = if (ringing) now else 0L,
-        puzzle = puzzle, role = role, ring = Ring(echo = e, again = again))
+        puzzle = puzzle, role = role, ring = Ring(echo = e, choose = choose))
 
     private val after = Echo(true, listOf(list))
     private val along = after.copy(after = false)
@@ -124,9 +124,9 @@ class EchoTest {
         assertFalse(AlarmEngine.dismissRinging(app, false))
         assertTrue(AlarmEngine.snoozeRinging(app))
         AlarmStore(app).save(listOf(alarm(after, source = Alarm.SOURCE_CALENDAR)))
-        AlarmEngine.remindLater(app, setOf("rem:a@1"), 5)
-        AlarmStore(app).save(listOf(alarm(after, again = 10)))
-        AlarmEngine.notDoneYet(app, setOf("rem:a@1"), 5)
+        AlarmEngine.snoozeRinging(app, 5, setOf("rem:a@1"))
+        AlarmStore(app).save(listOf(alarm(after, choose = true)))
+        AlarmEngine.snoozeRinging(app, 5, setOf("rem:a@1"))
         assertEquals(0, started())
     }
 
@@ -136,8 +136,6 @@ class EchoTest {
         assertEquals(along, Echo.atRing(a))
         assertNull(Echo.atRing(alarm(after)))
         assertNull(Echo.atRing(AlarmLogic.snooze(a, now, 5, usual)))
-        assertNull(Echo.atRing(AlarmLogic.later(a, now, 5)))
-        assertNull(Echo.atRing(AlarmLogic.notDone(a, now, usual, 5)))
         assertNull(Echo.atRing(a.copy(id = "nag:5")))
     }
 
