@@ -627,7 +627,7 @@ class MainActivity : Activity() {
         return plus
     }
 
-    override fun onSaveInstanceState(outState: Bundle) {
+    public override fun onSaveInstanceState(outState: Bundle) {
         outState.putString(EXTRA_TAB, tab)
         outState.putBoolean("forNotice", forNotice)
         outState.putStringArrayList("open", ArrayList(open))

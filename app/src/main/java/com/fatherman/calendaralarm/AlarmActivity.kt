@@ -743,7 +743,13 @@ class AlarmActivity : Activity() {
             val r = columns()
             var ok: Button? = null
             fun total() = days * 1440 + hours * 60 + minutes
-            fun check() { ok?.let { usable(it, total() > 0) } }
+            // No time at all can't be confirmed.
+            fun check() {
+                val b = ok ?: return
+                if (b.isEnabled == total() > 0) return
+                usable(b, total() > 0)
+                b.twice(b.isEnabled)
+            }
             wheel(r, 31, days, false, "Days", { "$it d" }) { days = it; check() }
             wheel(r, 24, hours, true, "Hours", { "$it h" }) { hours = it; check() }
             wheel(r, 60, minutes, true, "Minutes", { "$it m" }) { minutes = it; check() }

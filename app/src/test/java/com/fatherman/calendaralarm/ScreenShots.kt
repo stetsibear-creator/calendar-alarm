@@ -477,22 +477,24 @@ class ScreenShots {
     @Config(sdk = [34], qualifiers = "w384dp-h832dp-xhdpi")
     fun reminderLeadsOn() {
         val coming = Planner.comingMorning(System.currentTimeMillis())
+        // The Sleep tab is the one whose page is on screen.
+        fun where(app: MainActivity) = android.os.Bundle().also { app.onSaveInstanceState(it) }.getString(MainActivity.EXTRA_TAB)
         fun start(): org.robolectric.android.controller.ActivityController<MainActivity> {
-            val at = MainActivity.open(ApplicationProvider.getApplicationContext(), MainActivity.TONIGHT).putExtra(MainActivity.EXTRA_GUIDE, true)
+            val at = MainActivity.open(org.robolectric.RuntimeEnvironment.getApplication(), MainActivity.TONIGHT).putExtra(MainActivity.EXTRA_GUIDE, true)
             val c = Robolectric.buildActivity(MainActivity::class.java, at).setup()
             c.get().prefs.skipMorning = ""
             c.get().prefs.skipChecks = ""
             c.get().prefs.askCard = coming
             c.get().render()
             ShadowLooper.idleMainLooper(1, java.util.concurrent.TimeUnit.SECONDS)
-            org.junit.Assert.assertEquals(MainActivity.TONIGHT, c.get().tab)
+            org.junit.Assert.assertEquals(MainActivity.TONIGHT, where(c.get()))
             return c
         }
-        fun decide(app: MainActivity): String {
+        fun decide(app: MainActivity): String? {
             AlarmEngine.noAlarmTomorrow(app)
             app.render()
             ShadowLooper.idleMainLooper(2, java.util.concurrent.TimeUnit.SECONDS)
-            return app.tab
+            return where(app)
         }
         org.junit.Assert.assertEquals(MainActivity.LUCID, decide(start().get()))
         // He looked at another tab in between.
