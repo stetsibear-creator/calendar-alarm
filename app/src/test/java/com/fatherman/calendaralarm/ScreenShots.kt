@@ -1134,7 +1134,7 @@ class ScreenShots {
         SettingsScreen.uncover(app.open, SettingsScreen.ECHO)
         org.junit.Assert.assertTrue(SettingsScreen.RINGING in app.open)
         app.open.addAll(listOf(
-            SettingsScreen.CALENDAR, SettingsScreen.DEFAULTS, SettingsScreen.CALENDAR_DEFAULTS, "Govee lights", "Puzzles", "Saved reminders", "Top of the alarm list", "top:tonight",
+            SettingsScreen.CALENDAR, SettingsScreen.ALL_DEFAULTS, SettingsScreen.DEFAULTS, SettingsScreen.NOTICE_DEFAULTS, SettingsScreen.CALENDAR_DEFAULTS, "Govee lights", "Puzzles", "Saved reminders", "Top of the alarm list", "top:tonight",
             SettingsScreen.QUIET, SettingsScreen.COLORS, "look:icon"
         ))
         app.render()
@@ -2205,7 +2205,7 @@ class ScreenShots {
         val app = Robolectric.buildActivity(MainActivity::class.java).setup().get()
         fun wait(ms: Long) = ShadowLooper.idleMainLooper(ms, java.util.concurrent.TimeUnit.MILLISECONDS)
         app.show(MainActivity.SETTINGS)
-        app.open.addAll(listOf(SettingsScreen.COLORS, "look:font", "font:Fun", SettingsScreen.RINGING, SettingsScreen.DEFAULTS, "Puzzles", SettingsScreen.QUIET))
+        app.open.addAll(listOf(SettingsScreen.COLORS, "look:font", "font:Fun", SettingsScreen.RINGING, SettingsScreen.ALL_DEFAULTS, SettingsScreen.DEFAULTS, "Puzzles", SettingsScreen.QUIET))
         app.render()
         wait(400)
         fun close(key: String, name: String): Pair<Int, Int> {
@@ -2512,7 +2512,7 @@ class ScreenShots {
     @Test
     fun defaultsAreSavedOnPurpose() {
         val app = Robolectric.buildActivity(MainActivity::class.java).setup().get()
-        app.open.addAll(listOf(SettingsScreen.RINGING, SettingsScreen.DEFAULTS))
+        app.open.addAll(listOf(SettingsScreen.RINGING, SettingsScreen.ALL_DEFAULTS, SettingsScreen.DEFAULTS))
         app.alarmRows.add("vibration")
         app.show(MainActivity.SETTINGS)
         fun find(s: String) = find(app.window.decorView) { it.text.toString() == s }
@@ -2922,6 +2922,27 @@ class ScreenShots {
         org.junit.Assert.assertEquals(listOf(5, 10, 30, 60, 120, Ring.ASK), now.times)
         val all = mutableSetOf("sound", "vibration", "flash", "two", "snooze", "ahead", "up", "puzzle", "spare:math")
         save(page(Ring(vibrate = "", snoozes = 0, snoozeMinutes = 0, choose = true, up = 0), true, all), "z_template", 9000)
+    }
+
+    /** One drop-down for every default, the header on each tab, and "Not picked". */
+    @Test
+    @Config(sdk = [34], qualifiers = "w384dp-h832dp-xhdpi")
+    fun defaultsAndHeader() {
+        val app = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        fun shot(name: String, height: Int) {
+            app.window.decorView.let { it.requestLayout(); save(it, name, height) }
+        }
+        app.show(MainActivity.SETTINGS)
+        shot("h_settings", 1660)
+        app.open.add(SettingsScreen.ALL_DEFAULTS)
+        app.render()
+        shot("h_defaults", 1660)
+        app.open.add(SettingsScreen.NOTICE_DEFAULTS)
+        app.render()
+        shot("h_notice", 2400)
+        app.open.clear()
+        app.show(MainActivity.ALARMS)
+        shot("h_alarms", 1660)
     }
 
     /** "Test screen": filled up, skippable, and nothing of it is saved. And the words beside "Settings". */
