@@ -1100,6 +1100,7 @@ class AlarmActivity : Activity() {
         val state = finishState ?: return
         finishButton?.let {
             it.text = state.first
+            it.visibility = if (state.first == "Next") View.GONE else View.VISIBLE
             Ui(this, bottom, Theme.alarmBottom).usable(it, state.second)
         }
     }

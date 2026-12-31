@@ -28,6 +28,8 @@ class PuzzleViews(
     private val back: Int = Theme.bg, private val solved: () -> Unit
 ) {
     private val ui = Ui(act, box, back)
+    /** How long a finished line stays before the next one starts. */
+    private val ONWARD = 500L
     private val handler = Handler(Looper.getMainLooper())
 
     /** Lets go of the camera or the motion sensor. */
@@ -468,11 +470,16 @@ class PuzzleViews(
             true
         }
 
+        // There is no "Next" button: a line that is done gives way to the next one by itself.
+        val onward = Runnable { advance() }
         fun offer() {
             val label = if (index == asking.last()) lastLabel else "Next"
+            handler.removeCallbacks(onward)
+            if (label == "Next" && ready && !done) handler.postDelayed(onward, ONWARD)
             gate?.invoke(label, ready) { advance() }
             own?.let {
                 it.text = label
+                it.visibility = if (label == "Next") View.GONE else View.VISIBLE
                 ui.usable(it, ready)
             }
         }

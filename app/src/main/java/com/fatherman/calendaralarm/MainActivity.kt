@@ -170,7 +170,8 @@ class MainActivity : Activity() {
     private fun foldNow(name: String) {
         open.removeAll(drawn)
         drawn.clear()
-        for (rows in listOf(alarmRows, calendarRows, timerRows, noticeRows, timerDefaultRows)) rows.clear()
+        if (name == SETTINGS) for (rows in listOf(alarmRows, calendarRows, noticeRows, timerDefaultRows)) rows.clear()
+        if (name == TIMER) timerRows.clear()
         leftOpen.back(name)
         if (name == LUCID) lucidTab?.fold()
     }

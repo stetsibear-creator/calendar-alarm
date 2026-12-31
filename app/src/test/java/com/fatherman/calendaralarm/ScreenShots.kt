@@ -1105,6 +1105,8 @@ class ScreenShots {
         app.prefs.gradientLight = 100
         app.reskin()
         app.show(MainActivity.SETTINGS)
+        app.open.addAll(listOf(SettingsScreen.COLORS, "look:font", "font:Future", "font:Fun"))
+        app.render()
         app.light(150)
         app.light(100)
         for (size in listOf(50, 250)) {
@@ -2224,6 +2226,7 @@ class ScreenShots {
             val at = android.graphics.Rect(0, 0, title.width, title.height)
             page.offsetDescendantRectToMyCoords(title, at)
             val most = maxOf(0, page.getChildAt(0).height - page.height)
+            save(app.window.decorView, "dbg_${name.substringBefore(' ')}_top${at.top}_most${most}_at${page.scrollY}", 1664)
             org.junit.Assert.assertEquals("$key top=${at.top} most=$most", minOf(at.top - 16, most), page.scrollY)
             return page.scrollY to most
         }
