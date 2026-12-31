@@ -3108,6 +3108,34 @@ class ScreenShots {
         }
     }
 
+    /** One bar with two handles; only a touch on a handle moves it. */
+    @Test
+    @Config(sdk = [34], qualifiers = "w384dp-h832dp-xhdpi")
+    fun gapBar() {
+        val app = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        val page = android.widget.LinearLayout(app)
+        page.orientation = android.widget.LinearLayout.VERTICAL
+        page.setBackgroundColor(Theme.surface)
+        var now = 0 to 0
+        val ui = Ui(app, page, Theme.surface)
+        ui.rangeBar("Gap", 25, 120, 1, 240, "min") { a, b -> now = a to b }
+        ui.slider("Volume", 40, 1, 100, {}) {}
+        Fonts.dress(page)
+        save(page, "range_bar", 400)
+        val bar = page.getChildAt(1)
+        fun touch(kind: Int, x: Float) = bar.dispatchTouchEvent(android.view.MotionEvent.obtain(0, 0, kind, x, bar.height / 2f, 0))
+        val side = 18 * app.resources.displayMetrics.density
+        fun x(v: Int) = side + (bar.width - 2 * side) * (v - 1) / 239f
+        touch(android.view.MotionEvent.ACTION_DOWN, x(200))
+        touch(android.view.MotionEvent.ACTION_MOVE, x(230))
+        touch(android.view.MotionEvent.ACTION_UP, x(230))
+        org.junit.Assert.assertEquals(0 to 0, now)
+        touch(android.view.MotionEvent.ACTION_DOWN, x(120))
+        touch(android.view.MotionEvent.ACTION_MOVE, x(180))
+        touch(android.view.MotionEvent.ACTION_UP, x(180))
+        org.junit.Assert.assertEquals(25 to 180, now)
+    }
+
     /** The screens of "Are you up?" and the Sleep tab's alarms, tried out. */
     @Test
     @Config(sdk = [34], qualifiers = "w384dp-h832dp-xhdpi")
