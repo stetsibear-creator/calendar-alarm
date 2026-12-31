@@ -24,6 +24,7 @@ class ChimeService : Service() {
         private const val EXTRA_RING = "ring"
         private const val ACTION_STOP = "com.fatherman.calendaralarm.CHIME_STOP"
         private const val EXTRA_NOTE = "note"
+        private const val EXTRA_MADE = "made"
 
         /** One place per notification, so two of them can stand beside each other. A repeat takes the place of the last one. */
         fun noteId(a: Alarm) = 100_000 + (a.id.substringBefore('@').hashCode() and 0xffff)
@@ -49,6 +50,14 @@ class ChimeService : Service() {
                 AlarmLog.add(ctx, "Heads-up sound not started: " + t.javaClass.simpleName)
                 Notices.headsUp(ctx, a)
             }
+        }
+
+        /** Plays [ring] as a notification's sound under [note], which is shown as [id] already: "Are you up?". */
+        fun play(ctx: Context, ring: Ring, id: Int, note: Notification) {
+            ctx.startForegroundService(
+                Intent(ctx, ChimeService::class.java).putExtra(EXTRA_NOTE, id).putExtra(EXTRA_MADE, note)
+                    .putExtra(EXTRA_RING, RingJson.write(ring).toString())
+            )
         }
 
         /** Takes the notification [id] away, with its sound if that still plays. */
@@ -88,7 +97,9 @@ class ChimeService : Service() {
         // The one before it stays where it is.
         if (note != null) stopForeground(STOP_FOREGROUND_DETACH)
         noteId = intent?.getIntExtra(EXTRA_NOTE, 0)?.takeIf { it != 0 } ?: 100_000
-        val n = build(intent?.getStringExtra(EXTRA_TITLE) ?: "Heads-up", intent?.getStringExtra(EXTRA_TEXT) ?: "")
+        @Suppress("DEPRECATION")
+        val n = intent?.getParcelableExtra<Notification>(EXTRA_MADE)
+            ?: build(intent?.getStringExtra(EXTRA_TITLE) ?: "Heads-up", intent?.getStringExtra(EXTRA_TEXT) ?: "")
         note = n
         foreground(n)
         val ring = (RingJson.parse(intent?.getStringExtra(EXTRA_RING) ?: "") ?: Prefs(this).usualRing()).let { it.copy(fade = minOf(it.soundIn, MOST_FADE), soundFade = 0) }

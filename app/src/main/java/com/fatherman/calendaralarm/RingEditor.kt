@@ -354,6 +354,7 @@ fun Ui.ringRows(
             if (up > 0 || template) setting("Time until it asks", hoursText(length)) {
                 askNumber("Time until it asks (minutes)", length, 1, 60, listOf(3, 5, 10, 15, 30)) { set(if (up > 0) r.copy(up = it) else r.copy(upSet = it)) }
             }
+            if (up > 0 || template) noticeSound(r.upRing ?: Prefs(act).noticeDefault, "upSound", open, redraw, { save(r.copy(upRing = it)) }) { set(r.copy(upRing = it)) }
         }
     }
 
@@ -370,6 +371,8 @@ private var testingTwo: Ring? = null
     }
 /** The test that runs is the one of "Notify before". It is not step one's either, so [testingTwo] is set then too. */
 private var testingAhead = false
+/** Which of the two it is. */
+private var testingKey = ""
 /** The light test that runs is the one of step two. */
 private var lightsTwo = false
 
@@ -520,24 +523,30 @@ private fun Ui.aheadRow(
     if (!r.ahead) whenOn()
     val a = r.aheadRing ?: r.withAhead(true, *defaults.toTypedArray()).aheadRing ?: return@expander
     setting("Time before", spanText(r.aheadMin)) { askDays("Notify before", r.aheadMin) { set(r.copy(aheadMin = it, aheadRing = a)) } }
-    var n: Ring = a
+    noticeSound(a, "aheadSound", open, redraw, { keep(r.copy(aheadRing = it)) }) { set(r.copy(aheadRing = it)) }
+}
+
+/** All a notification can be set to: its sound, volume and fade in. [keep] saves without drawing again, [set] draws again. */
+private fun Ui.noticeSound(start: Ring, key: String, open: MutableSet<String>, redraw: () -> Unit, keep: (Ring) -> Unit, set: (Ring) -> Unit) {
+    var n: Ring = start
     val volumes = ArrayList<() -> Unit>()
     fun test(part: String, bluetooth: Boolean) {
         testingTwo = n
         testingAhead = true
+        testingKey = key
         RingTest.start(act, n, part, true, bluetooth) { redraw() }
         redraw()
     }
     fun Ui.tests(part: String) {
-        volumes.add(testRow("Test", { n }, { testingAhead && RingTest.what == part }) { test(part, it) })
+        volumes.add(testRow("Test", { n }, { testingAhead && testingKey == key && RingTest.what == part }) { test(part, it) })
     }
     fun change(new: Ring) {
         if (testingAhead) RingTest.stop()
-        set(r.copy(aheadRing = new))
+        set(new)
     }
     fun words() = soundWords(n, true, fade = false)
-    expander("aheadSound", "Sound", words(), open, redraw) { shown ->
-        slider("Volume", n.loudness, 1, 100, { keep(r.copy(aheadRing = n)) }) {
+    expander(key, "Sound", words(), open, redraw) { shown ->
+        slider("Volume", n.loudness, 1, 100, { keep(n) }) {
             n = n.copy(loudness = it)
             shown.text = words()
             if (testingAhead) RingTest.volume(it)

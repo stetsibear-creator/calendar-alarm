@@ -29,6 +29,7 @@ object RingJson {
             if (r.twoSet > 0) o.put("twoSet", r.twoSet)
             if (r.twoStop) o.put("twoStop", true)
             if (r.upSet > 0) o.put("upSet", r.upSet)
+            r.upRing?.let { o.put("upRing", write(it)) }
             if (r.spare.isNotEmpty()) o.put("spare", r.spare)
             if (r.spareRead.isNotEmpty()) o.put("spareRead", org.json.JSONArray(r.spareRead))
         }
@@ -71,7 +72,7 @@ object RingJson {
             twoAfter = o.optInt("twoAfter"), stepTwo = read(o.optJSONObject("stepTwo")), twoStop = o.optBoolean("twoStop"),
             ahead = o.optBoolean("ahead"), aheadMin = o.optInt("aheadMin", Ring.AHEAD_MIN).coerceAtLeast(1), aheadRing = read(o.optJSONObject("aheadRing")),
             times = o.optJSONArray("times")?.let { a -> Ring.ordered((0 until a.length()).map { a.optInt(it) }) } ?: emptyList(),
-            snoozeSet = o.optInt("snoozeSet"), twoSet = o.optInt("twoSet"), upSet = o.optInt("upSet"), spare = o.optString("spare"),
+            snoozeSet = o.optInt("snoozeSet"), twoSet = o.optInt("twoSet"), upSet = o.optInt("upSet"), upRing = read(o.optJSONObject("upRing")), spare = o.optString("spare"),
             spareRead = o.optJSONArray("spareRead")?.let { a -> (0 until a.length()).map { a.optString(it) } } ?: emptyList()
         )
     }

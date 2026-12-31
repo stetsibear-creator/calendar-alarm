@@ -97,7 +97,9 @@ data class Ring(
     /** Each one's own fade in seconds, used while [fade], the one for all three, is off. */
     val soundFade: Int = 0,
     val buzzFade: Int = 0,
-    val flashFade: Int = 0
+    val flashFade: Int = 0,
+    /** The sound of "Are you up?": its sound, volume and fade in. Null is what the default notification settings say. */
+    val upRing: Ring? = null
 ) {
     /** How long the sound, the vibration and the flashlight each take to come up. */
     val soundIn: Int get() = if (fade > 0) fade else soundFade
@@ -238,7 +240,7 @@ data class Ring(
     fun given(o: Ring, chime: Boolean, up: Boolean, toChime: Boolean = false): Ring =
         if (toChime) copy(sound = if (chime) o.sound else sound, loudness = o.loudness, fade = minOf(o.soundIn, ChimeService.MOST_FADE), soundFade = 0)
         else if (chime) copy(sound = if (o.sound.isEmpty() || o.sound.startsWith("n_") || o.sound.startsWith(Sounds.NOTE)) sound else o.sound, loudness = o.loudness, fade = o.fade, soundFade = 0)
-        else o.copy(up = if (up) o.up else this.up).let {
+        else o.copy(up = if (up) o.up else this.up, upRing = if (up) o.upRing else this.upRing).let {
             // Copied settings without notes never wipe the notes written here.
             if (o.notesOn) it else it.copy(notesOn = notesOn, notes = notes, notesHush = notesHush, notesSec = notesSec, notesSize = notesSize)
         }

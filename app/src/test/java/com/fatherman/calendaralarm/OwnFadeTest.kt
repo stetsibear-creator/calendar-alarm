@@ -31,3 +31,12 @@ class FollowPickTest {
         assertEquals("type:follow:10:1", Puzzles.typeSpec(Puzzles.FOLLOW, 10))
     }
 }
+
+@org.junit.runner.RunWith(org.robolectric.RobolectricTestRunner::class)
+class UpSoundTest {
+    @org.junit.Test
+    fun theSoundOfAreYouUpIsKept() {
+        val r = Ring(up = 5, upRing = Ring(sound = "n_chime", loudness = 40, fade = 3))
+        org.junit.Assert.assertEquals(r.upRing, RingJson.parse(RingJson.write(r).toString())!!.upRing)
+    }
+}

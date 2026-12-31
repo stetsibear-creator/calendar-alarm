@@ -28,7 +28,7 @@ object UpCheck {
     const val ANSWER = 3 * AlarmLogic.MINUTE
     /** The value of [Alarm.upAt] once the question is out. */
     const val ASKED = 1L
-    private const val CHANNEL = "are_you_up"
+    private const val OLD_CHANNEL = "are_you_up"
     private const val NOTIF_ID = 51
 
     // ---------- rules ----------
@@ -102,12 +102,14 @@ object UpCheck {
     fun again(a: Alarm) = a.title + " rings again at " + ClockFormat("h:mm a").format(Date(a.fireAt))
 
     private fun show(ctx: Context, a: Alarm) {
-        loudChannel(ctx, CHANNEL, "Are you up?")
+        // The channel is silent: the sound is the one set for the alarm, played like a notification's.
+        Notices.createChannels(ctx)
+        ctx.getSystemService(NotificationManager::class.java).deleteNotificationChannel(OLD_CHANNEL)
         val open = PendingIntent.getActivity(
             ctx, 15, Intent(ctx, UpActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
-        val b = Notification.Builder(ctx, CHANNEL).appIcon(ctx)
+        val b = Notification.Builder(ctx, Notices.CHANNEL_CHIME).appIcon(ctx)
             .setContentTitle("Are you up?")
             .setContentText(again(a))
             .setCategory(Notification.CATEGORY_ALARM)
@@ -122,12 +124,19 @@ object UpCheck {
         // A ringing alarm keeps the screen and the sound for itself.
         if (AlarmService.running) b.setGroup("up").setGroupAlertBehavior(Notification.GROUP_ALERT_SUMMARY)
         else b.setFullScreenIntent(open, true)
-        ctx.getSystemService(NotificationManager::class.java).notify(NOTIF_ID, b.build())
+        val note = b.build()
+        ctx.getSystemService(NotificationManager::class.java).notify(NOTIF_ID, note)
         // While the phone is in use Android only shows a banner, or nothing over this app itself. A call is never covered.
         val call = ctx.getSystemService(android.media.AudioManager::class.java).mode != android.media.AudioManager.MODE_NORMAL
         if (!AlarmService.running && !call && (MainActivity.showing || android.provider.Settings.canDrawOverlays(ctx))) try {
             ctx.startActivity(Intent(ctx, UpActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP))
         } catch (_: Throwable) {
+        }
+        // A ringing alarm and a call are not talked over.
+        if (!AlarmService.running && !call) try {
+            ChimeService.play(ctx, a.ring?.upRing ?: Prefs(ctx).noticeDefault, NOTIF_ID, note)
+        } catch (t: Throwable) {
+            AlarmLog.add(ctx, "Are you up? sound not started: " + t.javaClass.simpleName)
         }
         AlarmLog.add(ctx, "ASKED: Are you up?", AlarmLog.group(a))
     }
@@ -137,7 +146,11 @@ object UpCheck {
         try {
             val a = new.minByOrNull { it.fireAt }
             if (a != null) show(ctx, a)
-            else if (asked(AlarmEngine.all(ctx)).isEmpty()) ctx.getSystemService(NotificationManager::class.java).cancel(NOTIF_ID)
+            else if (asked(AlarmEngine.all(ctx)).isEmpty()) {
+                ctx.getSystemService(NotificationManager::class.java).cancel(NOTIF_ID)
+                // Its sound stops too.
+                ChimeService.clear(ctx, NOTIF_ID)
+            }
         } catch (t: Throwable) {
             AlarmLog.add(ctx, "Are you up? not shown: " + t.javaClass.simpleName)
         }
