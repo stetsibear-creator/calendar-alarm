@@ -337,13 +337,12 @@ fun spanText(minutes: Int): String =
 
 /**
  * "Notify 5 min before" with a small bell, to stand right above the time on a card. Nothing without that setting, or when
- * the whole time is not longer than that ([length] in seconds, for timers). [indent] lines it up with the time.
+ * the whole time is not longer than that ([length] in seconds, for timers).
  */
-fun Ui.aheadLine(into: LinearLayout, r: Ring?, on: Boolean = true, length: Int = Int.MAX_VALUE, indent: Int = 0) {
+fun Ui.aheadLine(into: LinearLayout, r: Ring?, on: Boolean = true, length: Int = Int.MAX_VALUE) {
     if (r == null || !r.ahead || length / 60.0 <= r.aheadMin) return
     val row = LinearLayout(act)
     row.gravity = android.view.Gravity.CENTER_VERTICAL
-    row.setPadding(dp(indent), 0, 0, 0)
     val bell = android.widget.ImageView(act)
     bell.setImageResource(R.drawable.ic_bell_full)
     row.addView(bell, LinearLayout.LayoutParams(dp(12), dp(12)).also { it.marginEnd = dp(4) })

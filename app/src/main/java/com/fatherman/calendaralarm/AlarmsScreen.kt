@@ -520,11 +520,23 @@ class AlarmsScreen(private val app: MainActivity) {
     private fun clockLine(ui: Ui, col: LinearLayout, minutes: Int, on: Boolean) {
         val t = ClockText(ui.act)
         t.textSize = 46f
-        // A little toward the middle, the same in every card so the times stay in line.
-        t.setPadding(ui.dp(16), 0, 0, 0)
         t.show(clockText(minutes), Theme.fit(if (on) Theme.text else Theme.dim, ui.back), ui.back)
-        col.addView(t, LinearLayout.LayoutParams(-1, -2))
+        // Fonts leave a lot of empty room around large digits. Only a small gap stays, and the first digit starts where the name does.
+        val font = t.paint.fontMetricsInt
+        val digits = android.graphics.Rect()
+        t.paint.getTextBounds("0123456789", 0, 10, digits)
+        val first = android.graphics.Rect()
+        t.paint.getTextBounds(t.text.toString(), 0, 1, first)
+        val gap = ui.dp(3)
+        col.addView(t, LinearLayout.LayoutParams(-1, -2).also {
+            it.topMargin = gap - maxOf(0, digits.top - font.ascent)
+            it.bottomMargin = gap - maxOf(0, font.descent - digits.bottom)
+            it.marginStart = -first.left
+        })
     }
+
+    /** The same small room above and below on every card with a large time. */
+    private fun slim(ui: Ui) = ui.box.setPadding(ui.box.paddingLeft, ui.dp(9), ui.box.paddingRight, ui.dp(10))
 
     /** A folder: its master switch and pin, and opened, its alarms under it. */
     private fun folder(ui: Ui, f: Folder, inside: List<Alarm>) {
@@ -675,8 +687,9 @@ class AlarmsScreen(private val app: MainActivity) {
 
     /** One alarm: a big time, its switch and its pin. */
     private fun row(ui: Ui, a: Alarm, folder: String = "") = if (a.quiet) noticeRow(ui, a) else ui.card(if (folder.isEmpty()) 12 else 7) {
+        slim(this)
         if (folder.isNotEmpty()) tag(this, folder, a)
-        val r = hrow()
+        val r = hrow(0)
         // A handle or pin would mean nothing inside a night of wake-ups.
         if (!app.picking && !Picking.isPlan(a)) {
             box.setPadding(dp(2), box.paddingTop, box.paddingRight, box.paddingBottom)
@@ -689,10 +702,10 @@ class AlarmsScreen(private val app: MainActivity) {
         val col = vcolumn(r)
         // White like the time, or faded with it. On its own the name stands above the time; in a folder that place is taken.
         val ink = if (a.enabled) Theme.text else Theme.dim
-        fun words(s: String) = col.addView(label2(s, 14.3f, ink))
+        fun words(s: String) = col.addView(label2(s, 14.3f, ink).also { it.includeFontPadding = false })
         val day = if (AlarmLogic.again(a)) "Again at " + time.format(Date(a.fireAt)) else if (a.repeatDays > 0 || !a.enabled && !Picking.isPlan(a)) AlarmLogic.shortRepeat(a) else dayText(a.fireAt)
         if (folder.isEmpty()) words(a.title)
-        aheadLine(col, a.ring, a.enabled, indent = 16)
+        aheadLine(col, a.ring, a.enabled)
         clockLine(this, col, AlarmLogic.clockMinutes(a), a.enabled)
         // The day is quieter than the name.
         val quiet = Theme.fit(Theme.dim, back)
@@ -702,6 +715,7 @@ class AlarmsScreen(private val app: MainActivity) {
             }
             val line = BriefText(act)
             line.textSize = 14.3f
+            line.includeFontPadding = false
             line.setTextColor(ink)
             line.typeface = Fonts.regular
             line.maxLines = 4
@@ -792,7 +806,7 @@ class AlarmsScreen(private val app: MainActivity) {
 
     /** The day, and beside it the time left, so the clock has a whole line. */
     private fun dayLine(ui: Ui, col: LinearLayout, day: String, next: Long?) {
-        val named = ui.label2(day, 14.3f, Theme.fit(Theme.dim, ui.back)).also { it.maxLines = 1 }
+        val named = ui.label2(day, 14.3f, Theme.fit(Theme.dim, ui.back)).also { it.maxLines = 1; it.includeFontPadding = false }
         val low = DayRow(ui.act, named, day)
         low.gravity = android.view.Gravity.CENTER_VERTICAL
         low.addView(named)
@@ -815,7 +829,8 @@ class AlarmsScreen(private val app: MainActivity) {
         val on = prefs.tomorrowAt >= 0
         val again = waiting.firstOrNull { it.role == Planner.TOMORROW && it.repeatDays == 0 }
         val next = waiting.filter { it.role == Planner.TOMORROW }.minOfOrNull { it.fireAt }
-        val r = hrow()
+        slim(this)
+        val r = hrow(0)
         val bell = ImageView(act)
         bell.setImageResource(R.drawable.ic_bell_full)
         // As wide as handle and pin, so the times of all cards are in line.
@@ -823,10 +838,11 @@ class AlarmsScreen(private val app: MainActivity) {
         r.addView(bell, LinearLayout.LayoutParams(dp(58), dp(56)))
         val col = vcolumn(r)
         val title = label2(prefs.reminderName, 16.4f, if (on) Theme.text else Theme.dim)
+        title.includeFontPadding = false
         // Only as wide as its words, so its middle is theirs.
         col.addView(title, LinearLayout.LayoutParams(-2, -2))
         titles.add(title to emptyList())
-        aheadLine(col, prefs.tomorrowRing, on, indent = 16)
+        aheadLine(col, prefs.tomorrowRing, on)
         clockLine(this, col, if (on) prefs.tomorrowAt else prefs.tomorrowLast, on)
         dayLine(this, col, if (on && again != null) "Again at " + time.format(Date(again.fireAt)) else AlarmLogic.shortDays(prefs.tomorrowDays), if (on) next else null)
         r.addView(bareSwitch(on, prefs.reminderName + " on or off") { switchReminder(it) })

@@ -70,6 +70,54 @@ class ScreenShots {
         save(org.robolectric.shadows.ShadowDialog.getLatestDialog().window!!.decorView, "quick_wheel", 900)
     }
 
+    /** Name, "Notify", time and day of an alarm start at one line on the left, close together, and nothing covers anything, in several fonts. */
+    @Test
+    @Config(sdk = [34], qualifiers = "w384dp-h832dp-xhdpi")
+    fun alarmCardsAreTight() {
+        val app = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        app.problems = emptyList()
+        val now = System.currentTimeMillis()
+        val h = 3_600_000L
+        app.prefs.tomorrowAt = 1200
+        AlarmStore(app).save(listOf(
+            Alarm("rem:1@1", Alarm.SOURCE_REMINDER, "\u2702\uFE0F Trim bodEE", "", now + 150 * h, now + 150 * h, ring = Ring(), pinned = true),
+            Alarm("rem:2@1", Alarm.SOURCE_REMINDER, "Light test", "", now + 9 * h, now + 9 * h, ring = Ring(), enabled = false),
+            Alarm("rem:3@1", Alarm.SOURCE_REMINDER, "Test", "", now + 10 * h, now + 10 * h, ring = Ring().withAhead(true)),
+        ))
+        val root = app.window.decorView
+        fun place(v: View): android.graphics.Rect {
+            val r = android.graphics.Rect(0, 0, v.width, v.height)
+            var x: View = v
+            while (x !== root) {
+                r.offset(x.left, x.top)
+                x = x.parent as View
+            }
+            return r
+        }
+        app.prefs.customLook = true
+        for (font in listOf(app.prefs.font, "merriweather")) {
+            app.prefs.font = font
+            Theme.load(app)
+            app.show(MainActivity.ALARMS)
+            app.render()
+            ShadowLooper.idleMainLooper()
+            save(root, "tc_$font", 2000)
+            val name = find(root) { it.text.toString() == "Test" } as android.widget.TextView
+            val card = name.parent as android.view.ViewGroup
+            val notify = card.getChildAt(1)
+            val clock = card.getChildAt(2) as android.widget.TextView
+            val day = card.getChildAt(3)
+            val bounds = android.graphics.Rect()
+            clock.paint.getTextBounds(clock.text.toString(), 0, 1, bounds)
+            org.junit.Assert.assertEquals(font, place(name).left.toFloat(), place(notify).left.toFloat(), 2f)
+            org.junit.Assert.assertEquals(font, place(name).left.toFloat(), (place(clock).left + bounds.left).toFloat(), 2f)
+            clock.paint.getTextBounds("0123456789", 0, 10, bounds)
+            val base = place(clock).top + clock.layout.getLineBaseline(0)
+            org.junit.Assert.assertTrue("$font above", base + bounds.top - place(notify).bottom in 0..14)
+            org.junit.Assert.assertTrue("$font below", place(day).top - base - bounds.bottom in 0..14)
+        }
+    }
+
     /** "Notify before" on every card and in the settings, "Load" beside "Play timer", and the time it went off. */
     @Test
     @Config(sdk = [34], qualifiers = "w384dp-h832dp-xhdpi")
