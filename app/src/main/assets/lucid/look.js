@@ -38,7 +38,7 @@
 })();
 // Clock's gear lies over the top right of the page. It steps aside while the page covers that corner.
 (function(){
-  var N=window.LucidNative,IDS=['nightBar','running','ringing','trimOv','recTestOv','endAwake','endNotes','catchOv','vtStage','extAsk'],was=null;
+  var N=window.LucidNative,IDS=['nightBar','running','ringing','trimOv','recTestOv','endAwake','endNotes','vtStage','extAsk'],was=null;
   if(!N||!N.gear)return;
   function look(){
     var show=!IDS.some(function(i){var e=document.getElementById(i);return e&&!e.classList.contains('hidden')&&e.style.display!=='none'});

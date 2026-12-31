@@ -53,7 +53,7 @@ function outline(W,H,B,K,soft,ended,cut,padL,padT,own){
 // ---- which parts of the page get a shape: pointed ends for buttons, cut corners for boxes ----
 const BTN='button:not(.star):not(.lnk),.chip';
 const CARD='.card';
-const BOX='#hnBox>summary,#loBox>summary,#dcLoBox>summary,#running details:not(.src):not(.why):not(.nts)>summary,details details:not(.src):not(.why):not(.nts):not(#secDrHow):not(#secCtHow)>summary,.snd,.loRow,.techRow,.nitem,.recbox,.qPanel,.cueSlot,.dcQr,#queue,.ckset,.cueRow,.cueMix,.qPin,.dcBox,.qVol,.cueTop>label,.q:not(.qPin),#bkAsk,#extAsk .box';
+const BOX='#hnBox>summary,#loBox>summary,#dcLoBox>summary,#running details:not(.src):not(.why):not(.nts)>summary,details:not(.grp) details:not(.src):not(.why):not(.nts):not(#secDrHow)>summary,.snd,.loRow,.techRow,.nitem,.recbox,.qPanel,.cueSlot,.dcQr,#queue,.ckset,.cueRow,.cueMix,.qPin,.dcBox,.qVol,.cueTop>label,.q:not(.qPin),#bkAsk,#extAsk .box';
 const FIELD='input[type=number],input[type=time],input[type=text],input:not([type]),textarea,select';
 const ALL=[BTN,CARD,BOX,FIELD].join(',');
 const D=document.documentElement,made=new Map();

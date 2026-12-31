@@ -74,8 +74,6 @@ class NightService : Service(), SensorEventListener {
     private var coGap = 0
     private var coNext = 0L
     private val played = HashSet<Long>()
-    private val catchDone = HashSet<Long>()
-    private var lastCatch = 0L
     private var cuePlayer: MediaPlayer? = null
     private var cfg = JSONObject()
     @Volatile private var thr = 1.0
@@ -284,14 +282,6 @@ class NightService : Service(), SensorEventListener {
             if (now - at < 60000 && !paused && !ring && !awake && !cueOff && cueOn) play(vol, "night")
             else if (now - at < 60000 && paused && p.optBoolean("test", false) && !ring && !awake && !cueOff && cueOn) Beep.play()
         }
-        // sleep-onset catches: the page plans the times; movement silence, a ringing alarm or being up skips one
-        val ca = p.optJSONArray("catches") ?: JSONArray()
-        if (p.optBoolean("catchOk", false)) for (i in 0 until ca.length()) {
-            val at = ca.getLong(i)
-            if (at > now || at in catchDone) continue
-            catchDone.add(at)
-            if (now - at < 60000 && now >= silentUntil && !ring && !awake) playCatch(p.optDouble("catchVol", .25), at)
-        }
         // sessions after alarms: softer at first, rising to the set volume; pause after a phone move
         if (cueOn && !cueOff && !awake && !paused && !ring) {
             val movePause = (p.optDouble("cueMove", 5.0) * 60000).toLong()
@@ -322,8 +312,7 @@ class NightService : Service(), SensorEventListener {
         // nothing left to do tonight: stop to save battery
         val trainLeft = (0 until tr.length()).any { tr.getLong(it) > now }
         val sessLeft = sessions.any { it.end > now }
-        val catchLeft = (0 until ca.length()).any { ca.getLong(it) > now }
-        if (!ring && !awake && !trainLeft && !sessLeft && !catchLeft && Store.nightCount(this) == 0 && !p.optBoolean("remind", false) && !keepOn()) end()
+        if (!ring && !awake && !trainLeft && !sessLeft && Store.nightCount(this) == 0 && !p.optBoolean("remind", false) && !keepOn()) end()
     }
 
     // the cue file is made by the page at full strength; volume here matches the page (strength x strength)
@@ -372,30 +361,6 @@ class NightService : Service(), SensorEventListener {
         Store.event(this, "cue", "cue", System.currentTimeMillis(), kind)
     }
 
-    // the catch prompt: its own file (made by the page with a soft fade-in) and its own volume
-    private fun playCatch(v: Double, at: Long) {
-        val f = Store.fileOf(this, "catch")
-        if (!f.exists()) return
-        try { cuePlayer?.release() } catch (e: Exception) { }
-        cuePlayer = try {
-            MediaPlayer().apply {
-                setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
-                setDataSource(f.absolutePath)
-                prepare()
-                val g = (v * v).toFloat().coerceIn(0f, 1f)
-                setVolume(g, g)
-                setOnCompletionListener { mp -> try { mp.release() } catch (e: Exception) { }; if (cuePlayer === mp) cuePlayer = null; MediaVol.restore(this@NightService) }
-                MediaVol.max(this@NightService)
-                val lead = MediaVol.btLead(this@NightService)
-                SleepRecService.quiet(duration + lead + 3000L)
-                val mp0 = this
-                if (lead > 0) h.postDelayed({ try { mp0.start() } catch (e: Exception) { } }, lead) else start()
-            }
-        } catch (e: Exception) { err(this, "catch", e); null }
-        lastCatch = System.currentTimeMillis()
-        Store.event(this, "catch", "catch", lastCatch, at.toString())
-    }
-
     // ---- phone moves ----
     override fun onSensorChanged(e: SensorEvent) {
         readings++
@@ -420,7 +385,7 @@ class NightService : Service(), SensorEventListener {
         val sil = cfg.optDouble("sil", 0.0)
         // not while falling asleep (before t0) or up for WBTB
         val fallingAsleep = !cfg.optBoolean("test", false) && (now < cfg.optLong("t0", 0L) || Store.prefs(this).getBoolean("nAwake", false))
-        if (sil > 0 && !fallingAsleep && now >= ignoreUntil && now - lastCatch > 120000) {
+        if (sil > 0 && !fallingAsleep && now >= ignoreUntil) {
             val full = (sil * 60000).toLong()
             val u = now + full
             // refill only once the silence has drained below 66% full
@@ -433,7 +398,7 @@ class NightService : Service(), SensorEventListener {
 
     // ---- notes reminder: soft chime, gentle buzz, a notification that opens Notes ----
     private fun onRemind(now: Long) {
-        if (now < ignoreUntil || now - lastCatch < 180000 || now - lastRemind < (cfg.optDouble("rGap", 5.0).coerceIn(1.0, 60.0) * 60000).toLong() || AlarmService.ringing || com.fatherman.calendaralarm.AlarmService.running) return
+        if (now < ignoreUntil || now - lastRemind < (cfg.optDouble("rGap", 5.0).coerceIn(1.0, 60.0) * 60000).toLong() || AlarmService.ringing || com.fatherman.calendaralarm.AlarmService.running) return
         lastRemind = now
         h.post {
             try { remindNow() } catch (e: Exception) { err(this, "remind", e) }
@@ -452,7 +417,7 @@ class NightService : Service(), SensorEventListener {
         if (nm.getNotificationChannel("awakeover") == null) {
             val ch = NotificationChannel("awakeover", "Stay-up time over", NotificationManager.IMPORTANCE_HIGH)
             ch.setShowBadge(false)
-            ch.description = "Tells you when the WBTB stay-up time is over"
+            ch.description = "Tells you when the wake back to bed stay-up time is over"
             nm.createNotificationChannel(ch)
         }
         val open = PendingIntent.getActivity(this, 10, LucidTab.intent(this).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
