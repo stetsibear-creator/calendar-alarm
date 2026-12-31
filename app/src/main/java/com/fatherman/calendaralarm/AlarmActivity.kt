@@ -741,14 +741,15 @@ class AlarmActivity : Activity() {
         var minutes = from % 60
         asking = Ui(this, LinearLayout(this), Theme.accent).sheet("Ring again in", tests = false) { d, _ ->
             val r = columns()
-            lateinit var ok: Button
+            var ok: Button? = null
             fun total() = days * 1440 + hours * 60 + minutes
-            fun check() = usable(ok, total() > 0)
+            fun check() { ok?.let { usable(it, total() > 0) } }
             wheel(r, 31, days, false, "Days", { "$it d" }) { days = it; check() }
             wheel(r, 24, hours, true, "Hours", { "$it h" }) { hours = it; check() }
             wheel(r, 60, minutes, true, "Minutes", { "$it m" }) { minutes = it; check() }
-            ok = button("Confirm", true) {}
-            twice(ok, "Tap again") {
+            val b = button("Confirm", true) {}
+            ok = b
+            twice(b, "Tap again") {
                 if (total() > 0) {
                     custom = total()
                     pick = custom
