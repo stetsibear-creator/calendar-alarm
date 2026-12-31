@@ -111,10 +111,39 @@ class PlannerTest {
 
     @Test fun eachTypingChoiceAsksForItsOwnWords() {
         val lines = listOf("Breathe slowly.", "Take out the trash")
-        assertEquals(lines, Puzzles.targets(Puzzles.ALL, lines, Random(1)))
-        assertEquals(listOf("Breathe", "trash"), Puzzles.targets(Puzzles.ENDS, lines, Random(1)))
-        assertEquals(1, Puzzles.targets(Puzzles.ONE, lines, Random(1)).size)
-        assertEquals(3, Puzzles.targets(Puzzles.WORDS, lines, Random(1)).size)
+        fun ask(spec: String) = Puzzles.pieces(spec, lines, Random(1))
+        assertEquals(lines.map { Puzzles.Piece(it, true) }, ask("type:all:10"))
+        assertEquals(lines.map { Puzzles.Piece(it, false) }, ask("type:follow:10"))
+        assertEquals(1, ask("type:one:10").size)
+        // Only the ticked one is typed, wherever it stands; other changes keep the tick.
+        val spec = Puzzles.typeSpec(Puzzles.PICK, 10, 1, setOf(Puzzles.mark(lines[1])))
+        assertEquals(listOf(false, true), ask(Puzzles.with(spec, repeats = 3)).map { it.typed })
+        assertEquals(listOf(true, false), Puzzles.pieces(spec, lines.reversed()).map { it.typed })
+        assertEquals(listOf(spec, "math"), Puzzles.split(Puzzles.join(listOf(spec, "math"))))
+        // Two choices that are gone.
+        assertEquals(Puzzles.FOLLOW, Puzzles.mode("type:ends:0"))
+        assertEquals(Puzzles.FOLLOW, Puzzles.mode("type:words:0"))
+    }
+
+    @Test fun followingTakesAsLongAsReading() {
+        val f = Puzzles.Follow("Take out the trash tonight, all of it, before you go to bed")
+        // A finger that jumps to the end moves nothing.
+        assertFalse((0L..60_000L step 30L).any { f.on(f.words.size - 1, 1_000L + it) })
+        assertEquals(0, f.reached)
+        // One that stays with the light gets there at about 240 words a minute.
+        var now = 100_000L
+        val from = now
+        while (!f.done) {
+            f.on(minOf(f.reached + 1, f.words.size - 1), now)
+            now += 30L
+            assertTrue(now - from < 20_000L)
+        }
+        assertTrue("" + (now - from), now - from in 2_300L..4_500L)
+        // A finger that rests on one word gets no further than it.
+        val g = Puzzles.Follow("One two three")
+        for (t in 0L..5_000L step 30L) g.on(0, 1_000L + t)
+        assertEquals(1, g.reached)
+        assertEquals(1, g.wordAt(4))
     }
 
     @Test fun lightFadeEndsAtTheTargetAndStaysWithinLimits() {
@@ -208,7 +237,7 @@ class PlannerTest {
         assertEquals("mix", Puzzles.kind(m))
         val t = Puzzles.with("type:ends:20", repeats = 2)
         assertEquals(20, Puzzles.mistakes(t))
-        assertEquals(Puzzles.ENDS, Puzzles.mode(t))
+        assertEquals(Puzzles.FOLLOW, Puzzles.mode(t))
         assertEquals(2, Puzzles.repeats(t))
         val h = Puzzles.with("memory", level = "hard")
         val b = Puzzles.memory(h)

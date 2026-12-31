@@ -7,14 +7,14 @@ import android.widget.LinearLayout
 
 private fun summary(ui: Ui, specs: String, lines: List<String>): String {
     val all = Puzzles.split(specs)
-    if (all.isEmpty()) return if (lines.isEmpty()) "Off" else "Type reminders"
+    if (all.isEmpty()) return if (lines.isEmpty()) "Off" else "Reminders"
     if (all.size > 2) return "${all.size} puzzles"
     if (all.size == 2) return Puzzles.name(specs)
     val spec = all[0]
     val n = Puzzles.repeats(spec)
     val how = when (Puzzles.type(spec)) {
         Puzzles.TYPE -> Reminders.resolve(Reminders.all(ui.act), lines).size.let {
-            if (it == 0) "random one" else "$it reminder" + if (it == 1) "" else "s"
+            if (it == 0) "random one" else it.toString()
         }
         Puzzles.SCAN -> Codes.all(ui.act).filter { it.id in Puzzles.codes(spec) }.let { c ->
             if (c.size == 1) c[0].name else "${c.size} codes"
@@ -66,7 +66,7 @@ fun Ui.puzzleRow(
             wideButton(R.drawable.ic_play, "Test", "Test $name") { tryPuzzle(listOf(spec), lines) }
         }
     }
-    // Reminders attached before they became a puzzle are still typed first.
+    // Reminders attached before they became a puzzle are still read first.
     if (lines.isNotEmpty() && !Puzzles.has(current, Puzzles.TYPE))
         wideButton(R.drawable.ic_trash, "${lines.size} reminders", "Remove the ${lines.size} reminders") { set(current, emptyList()) }
     if (all.isEmpty()) return@expander
@@ -102,15 +102,22 @@ private fun Ui.typeOptions(spec: String, lines: List<String>, redraw: () -> Unit
     val mode = Puzzles.mode(spec)
     val percent = Puzzles.mistakes(spec)
     val times = Puzzles.repeats(spec)
-    label("DIFFICULTY (SPELLING MISTAKES ALLOWED)")
-    chips(Puzzles.mistakeChoices.map { it to "$it%" }, percent) { set(Puzzles.typeSpec(mode, it, times), lines) }
-    label("YOU TYPE")
-    chips(Puzzles.modes, mode) { set(Puzzles.typeSpec(it, percent, times), lines) }
-    label("REMINDERS TO TYPE")
-    for (l in lines) {
-        val r = hrow()
-        r.addView(label2("\u2022  " + l, 16f), LinearLayout.LayoutParams(0, -2, 1f))
-        r.addView(iconButton(R.drawable.ic_trash, "Remove " + l, Theme.dim) { set(spec, lines - l) },
+    val picks = Puzzles.picks(spec)
+    label("HOW YOU READ THEM")
+    chips(Puzzles.modes, mode) { set(Puzzles.typeSpec(it, percent, times, picks), lines) }
+    if (mode != Puzzles.FOLLOW) setting("Spelling mistakes allowed", "$percent%") {
+        askNumber("Spelling mistakes allowed", percent, 0, Puzzles.MOST_MISTAKES, show = { "$it%" }) { set(Puzzles.typeSpec(mode, it, times, picks), lines) }
+    }
+    label(if (mode == Puzzles.PICK) "REMINDERS (TICKED = TYPED, OTHERS = FINGER)" else "REMINDERS")
+    if (lines.isEmpty()) text("None yet, so it asks a random saved one", Theme.dim, 14f)
+    dragList(lines, { set(spec, it) }) { l, r ->
+        val name = LinearLayout(act)
+        name.orientation = LinearLayout.VERTICAL
+        if (mode == Puzzles.PICK) Ui(act, name, back).check(l, Puzzles.mark(l) in picks) { on ->
+            set(Puzzles.typeSpec(mode, percent, times, if (on) picks + Puzzles.mark(l) else picks - Puzzles.mark(l)), lines)
+        } else name.addView(label2(l, 16f).also { it.setPadding(dp(10), dp(8), dp(4), dp(8)) })
+        r.addView(name, LinearLayout.LayoutParams(0, -2, 1f))
+        r.addView(iconButton(R.drawable.ic_trash, "Remove " + l, Theme.dim) { set(Puzzles.typeSpec(mode, percent, times, picks - Puzzles.mark(l)), lines - l) },
             LinearLayout.LayoutParams(dp(44), dp(44)))
     }
     val input = field(draft, "Type a reminder")

@@ -400,9 +400,9 @@ class PuzzleViews(
 
     private fun typing(spec: String, lines: List<String>) {
         // The keyboard may not be available before the first unlock after a restart.
-        if (!Storage.isUnlocked(act)) {
+        if (!Storage.isUnlocked(act) && (lines.isEmpty() || Puzzles.pieces(spec, lines).any { it.typed })) {
             if (lines.isEmpty()) return math(Puzzles.MATH)
-            list(lines, emptyList())
+            list(lines)
             ui.button("I read it", true) { solved() }
             return
         }
@@ -412,16 +412,14 @@ class PuzzleViews(
         }
         val mode = Puzzles.mode(spec)
         val percent = Puzzles.mistakes(spec)
-        val once = Puzzles.targets(mode, from)
+        val once = Puzzles.pieces(spec, from)
         if (once.isEmpty()) return math(Puzzles.MATH)
-        val targets = (1..Puzzles.repeats(spec)).flatMap { if (mode == Puzzles.ONE) Puzzles.targets(mode, from) else once }
+        val targets = (1..Puzzles.repeats(spec)).flatMap { if (mode == Puzzles.ONE) Puzzles.pieces(spec, from) else once }
         var index = 0
         var done = false
         var ready = false
         var own: Button? = null
         val head = title("")
-        // For single words the reminders stay on screen, with the words to type marked.
-        if (mode == Puzzles.ENDS || mode == Puzzles.WORDS) list(from, once)
         // On a panel of its own, so the words never lie on the background.
         val line = Ui(act, box, Theme.surface).text("", Theme.text, 26f, true)
         line.background = panel()
@@ -447,6 +445,7 @@ class PuzzleViews(
         status.background = ui.outlined(Theme.surface, 16, fine = false)
         status.setPadding(ui.dp(12), ui.dp(8), ui.dp(12), ui.dp(8))
 
+        var begin = {}
         fun advance() {
             if (!ready || done) return
             if (index == targets.size - 1) {
@@ -454,7 +453,7 @@ class PuzzleViews(
                 solved()
             } else {
                 index++
-                input.text.clear()
+                begin()
             }
         }
         if (gate == null) own = ui.button(lastLabel, true) { advance() }
@@ -468,8 +467,80 @@ class PuzzleViews(
             }
         }
 
+        fun heading(many: String, one: String) = if (targets.size > 1) "$many: ${index + 1} of ${targets.size}" else one
+
+        // ---------- followed with a finger ----------
+
+        var follow = Puzzles.Follow("")
+        var word = -1
+
+        fun light() {
+            val shown = SpannableString(follow.text)
+            if (follow.reached > 0) {
+                val end = follow.words[follow.reached - 1].last + 1
+                shown.setSpan(BackgroundColorSpan(Theme.accent), 0, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                shown.setSpan(ForegroundColorSpan(Theme.onAccent), 0, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            }
+            // The next word is underlined.
+            follow.words.getOrNull(follow.reached)?.let { shown.setSpan(UnderlineSpan(), it.first, it.last + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE) }
+            line.text = shown
+            head.text = heading("Follow with your finger", "Follow with your finger")
+            ready = follow.done
+            offer()
+        }
+
+        fun tooFast(on: Boolean) {
+            val want = if (on) View.VISIBLE else View.INVISIBLE
+            if (status.visibility != want) status.visibility = want
+            status.text = "Too fast, go back to the underlined word"
+            status.setTextColor(Theme.fit(Theme.warn, Theme.surface))
+        }
+
+        // While the finger is down the light follows it at reading speed, also when it rests.
+        val pace = object : Runnable {
+            override fun run() {
+                if (word < 0 || done || follow.done) return
+                if (follow.on(word, android.os.SystemClock.uptimeMillis())) {
+                    (act as? AlarmActivity)?.touched()
+                    light()
+                }
+                tooFast(!follow.done && follow.ahead(word))
+                handler.postDelayed(this, 30L)
+            }
+        }
+
+        @Suppress("ClickableViewAccessibility")
+        val finger = View.OnTouchListener { v, e ->
+            when (e.actionMasked) {
+                android.view.MotionEvent.ACTION_DOWN, android.view.MotionEvent.ACTION_MOVE -> {
+                    // The page must not scroll away under the finger.
+                    v.parent.requestDisallowInterceptTouchEvent(true)
+                    val before = word
+                    word = follow.wordAt(line.getOffsetForPosition(e.x, e.y))
+                    if (before < 0) {
+                        handler.removeCallbacks(pace)
+                        pace.run()
+                    }
+                }
+                else -> {
+                    word = -1
+                    follow.rest()
+                    tooFast(false)
+                    // A long one: the next lines come into view.
+                    val at = follow.words.getOrNull(follow.reached)
+                    val l = line.layout
+                    if (at != null && l != null) {
+                        val row = l.getLineForOffset(at.first)
+                        val top = l.getLineTop(row) + line.paddingTop
+                        line.requestRectangleOnScreen(android.graphics.Rect(0, top, line.width, top + 4 * line.lineHeight))
+                    }
+                }
+            }
+            true
+        }
+
         fun paint(typed: String) {
-            val target = targets[index]
+            val target = targets[index].text
             val p = Puzzles.progress(typed, target, percent)
             val places = Puzzles.plain(target).second
             val shown = SpannableString(target)
@@ -485,7 +556,7 @@ class PuzzleViews(
             // The next letter to type is underlined.
             places.getOrNull(p.reached)?.let { shown.setSpan(UnderlineSpan(), it, it + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE) }
             line.text = shown
-            head.text = if (targets.size > 1) "Type it: ${index + 1} of ${targets.size}" else "Type this"
+            head.text = heading("Type it", "Type this")
             val over = p.mistakes > p.allowed
             status.visibility = if (p.mistakes == 0) android.view.View.GONE else android.view.View.VISIBLE
             status.text = "Mistakes: ${p.mistakes} of ${p.allowed} allowed"
@@ -501,39 +572,45 @@ class PuzzleViews(
             override fun afterTextChanged(s: Editable?) {
                 (act as? AlarmActivity)?.touched()
                 val typed = s?.toString() ?: ""
-                if (done) return
+                if (done || !targets[index].typed) return
                 paint(typed)
             }
         })
-        paint("")
-        input.requestFocus()
+        val keys = act.getSystemService(android.content.Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager
+        begin = {
+            val piece = targets[index]
+            ready = false
+            word = -1
+            input.visibility = if (piece.typed) View.VISIBLE else View.GONE
+            // Lines further apart, so the finger does not cover the next one.
+            line.setLineSpacing(0f, if (piece.typed) 1f else 1.45f)
+            line.setOnTouchListener(if (piece.typed) null else finger)
+            if (piece.typed) {
+                input.text.clear()
+                paint("")
+                input.requestFocus()
+                if (index > 0 && !targets[index - 1].typed) keys.showSoftInput(input, 0)
+            } else {
+                keys.hideSoftInputFromWindow(box.windowToken, 0)
+                follow = Puzzles.Follow(piece.text)
+                tooFast(false)
+                light()
+            }
+        }
+        begin()
     }
 
     /** The panel the notes of a ringing alarm are on. */
     private fun panel() = ui.rounded(Theme.surface, 20).apply { setStroke(ui.dp(3), Theme.thickLine) }
 
-    /** The reminders as bullets, with [marked] words highlighted. */
-    private fun list(lines: List<String>, marked: List<String>) {
+    /** The reminders as bullets. */
+    private fun list(lines: List<String>) {
         val card = LinearLayout(act)
         card.orientation = LinearLayout.VERTICAL
         card.background = panel()
         card.setPadding(ui.dp(16), ui.dp(12), ui.dp(16), ui.dp(12))
         box.addView(card, LinearLayout.LayoutParams(-1, -2).also { it.bottomMargin = ui.dp(8) })
-        val on = Ui(act, card, Theme.surface)
-        val left = marked.toMutableList()
-        for (r in lines) {
-            val s = SpannableString("\u2022  " + r)
-            var from = 3
-            while (left.isNotEmpty()) {
-                val at = s.indexOf(left.first(), from)
-                if (at < 0) break
-                val end = at + left.removeAt(0).length
-                s.setSpan(BackgroundColorSpan(Theme.accent), at, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-                s.setSpan(ForegroundColorSpan(Theme.onAccent), at, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-                from = end
-            }
-            on.text("", Theme.text, 22f, true).text = s
-        }
+        for (r in lines) Ui(act, card, Theme.surface).text("\u2022  " + r, Theme.text, 22f, true)
     }
 
     private object NoMenu : ActionMode.Callback {

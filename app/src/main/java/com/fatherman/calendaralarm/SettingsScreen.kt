@@ -262,7 +262,7 @@ class SettingsScreen(private val app: MainActivity) {
         }
     }
 
-    /** The lines he can drop into an alarm's "Type reminders" puzzle. */
+    /** The lines he can drop into an alarm's "Reminders" puzzle. */
     private fun reminders(ui: Ui) = ui.subfold("Saved reminders", "Saved reminders", app.open, app::render) {
         savedReminders(app::render) { item ->
             sheet("Reminder") { d, _ ->

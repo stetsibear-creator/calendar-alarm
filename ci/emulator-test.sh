@@ -202,7 +202,7 @@ ci --es do dismiss --ez cheat true; silent; sleep 3
 # the rest ring with the screen off, as at night
 # (a banner that is still closing would light the screen again, so give it time to go)
 ci --es do sentence; dark; ci --es do add --es id typep --ei s 5 --es puzzle type
-waitlog "RANG: typep" 20; sleep 4; tap "Dismiss: Type reminders"; sleep 3; shot puzzle_type
+waitlog "RANG: typep" 20; sleep 4; tap "Dismiss: Reminders"; sleep 3; shot puzzle_type
 for w in feet%s on%s the%s floor%s lights%s on; do adb shell input text $w; sleep 3; done; sleep 2; shot puzzle_typed; dump > $OUT/typed_ui.txt
 check "it is quiet while typing" 'waitlog "QUIET 15 s" 3'
 tap "Dismiss"

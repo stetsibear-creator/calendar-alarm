@@ -12,7 +12,7 @@ object Puzzles {
     const val SCAN = "scan"
 
     val names = listOf(
-        MATH to "Math", MEMORY to "Memory pattern", TILES to "Sliding tiles", TYPE to "Type reminders",
+        MATH to "Math", MEMORY to "Memory pattern", TILES to "Sliding tiles", TYPE to "Reminders",
         SHAKE to "Shake phone", SCAN to "Scan barcode or QR code"
     )
 
@@ -30,9 +30,9 @@ object Puzzles {
     /** The settings of one of them changed. */
     fun replace(specs: String, new: String): String = join(split(specs).map { if (type(it) == type(new)) new else it })
 
-    /** What an alarm asks, in order. [reading]: it has reminders, typed first if there is no typing puzzle for them. */
+    /** What an alarm asks, in order. [reading]: it has reminders, read first if there is no reminder puzzle for them. */
     fun steps(specs: String, reading: Boolean): List<String> =
-        (if (reading && !has(specs, TYPE)) listOf(typeSpec(ENDS, 0)) else emptyList()) + split(specs)
+        (if (reading && !has(specs, TYPE)) listOf(typeSpec(FOLLOW, 0)) else emptyList()) + split(specs)
 
     /** A saved puzzle choice is its type, then its settings: "math:easy:add", "type:all:10". */
     fun type(spec: String): String = spec.substringBefore(':')
@@ -69,7 +69,7 @@ object Puzzles {
     /** The same puzzle with another level or number of repeats. */
     fun with(spec: String, level: String = level(spec), repeats: Int = repeats(spec)): String = when (type(spec)) {
         MATH -> mathSpec(level, kind(spec), repeats)
-        TYPE -> typeSpec(mode(spec), mistakes(spec), repeats)
+        TYPE -> typeSpec(mode(spec), mistakes(spec), repeats, picks(spec))
         MEMORY, TILES -> type(spec) + ":$level:$repeats"
         SHAKE -> shakeSpec(level, shakes(spec))
         else -> spec
@@ -190,34 +190,76 @@ object Puzzles {
     // ---------- typing ----------
 
     const val ALL = "all"
-    const val ENDS = "ends"
+    const val PICK = "pick"
     const val ONE = "one"
-    const val WORDS = "words"
+    const val FOLLOW = "follow"
     val modes = listOf(
-        ALL to "Every reminder in full", ENDS to "First and last word", ONE to "One random reminder", WORDS to "3 random words"
+        ALL to "Type all in full", PICK to "Type only the ticked ones", ONE to "Type one random", FOLLOW to "Follow with finger"
     )
-    val mistakeChoices = listOf(0, 5, 10, 20, 30)
+    const val MOST_MISTAKES = 50
 
-    fun mode(spec: String): String = part(spec, 1).takeIf { m -> modes.any { it.first == m } } ?: ALL
+    /** The first and last word, and three random words, were choices until v 16.9; the nearest to them is following. */
+    fun mode(spec: String): String = part(spec, 1).let { m -> if (m == "ends" || m == "words") FOLLOW else m }.takeIf { m -> modes.any { it.first == m } } ?: ALL
     /** Percent of a line's letters that may be wrong or missing. */
-    fun mistakes(spec: String): Int = part(spec, 2).toIntOrNull()?.coerceIn(0, 50) ?: 10
-    fun typeSpec(mode: String, mistakes: Int, repeats: Int = 1) = "$TYPE:$mode:$mistakes:$repeats"
+    fun mistakes(spec: String): Int = part(spec, 2).toIntOrNull()?.coerceIn(0, MOST_MISTAKES) ?: 10
+    /** The reminders ticked to be typed in full, by [mark]. */
+    fun picks(spec: String): Set<String> = part(spec, 4).split(',').filter { it.isNotEmpty() }.toSet()
+    /** Stands for a reminder in a choice, whatever its place in the list. */
+    fun mark(line: String): String = Integer.toHexString(normalize(line).hashCode())
+    fun typeSpec(mode: String, mistakes: Int, repeats: Int = 1, picks: Set<String> = emptySet()) =
+        "$TYPE:$mode:$mistakes:$repeats" + if (picks.isEmpty()) "" else ":" + picks.sorted().joinToString(",")
 
     fun words(text: String): List<String> = text.split(Regex("\\s+")).filter { normalize(it).isNotEmpty() }
 
-    /** What has to be typed, one piece at a time. */
-    fun targets(mode: String, texts: List<String>, r: Random = Random.Default): List<String> {
+    /** One reminder of the puzzle: typed in full, or followed with a finger. */
+    data class Piece(val text: String, val typed: Boolean)
+
+    /** What has to be done, one reminder at a time, in their order. */
+    fun pieces(spec: String, texts: List<String>, r: Random = Random.Default): List<Piece> {
         val lines = texts.filter { normalize(it).isNotEmpty() }
         if (lines.isEmpty()) return emptyList()
-        return when (mode) {
-            ENDS -> listOf(words(lines.first()).first(), words(lines.last()).last())
-            ONE -> listOf(lines.random(r))
-            WORDS -> {
-                val all = lines.flatMap { words(it) }
-                all.indices.shuffled(r).take(3).sorted().map { all[it] }
-            }
-            else -> lines
+        val picks = picks(spec)
+        return when (mode(spec)) {
+            ONE -> listOf(Piece(lines.random(r), true))
+            PICK -> lines.map { Piece(it, mark(it) in picks) }
+            FOLLOW -> lines.map { Piece(it, false) }
+            else -> lines.map { Piece(it, true) }
         }
+    }
+
+    /**
+     * Following a line with a finger: a word lights up once the finger is on it, but no sooner than it takes to read,
+     * about 240 words a minute. A finger far ahead of the light does not move it.
+     */
+    class Follow(val text: String) {
+        val words: List<IntRange> = Regex("\\S+").findAll(text).map { it.range }.toList()
+        /** How many words are behind him. */
+        var reached = 0
+            private set
+        private var due = 0L
+        val done get() = reached >= words.size
+
+        private fun ms(word: Int) = 125L + 25L * (words[word].last - words[word].first + 1)
+
+        /** The word at the letter [at], or the one before it. */
+        fun wordAt(at: Int): Int = words.indexOfLast { it.first <= at }.coerceAtLeast(0)
+
+        /** The finger is on [word]. True if one more word is lit now. */
+        fun on(word: Int, now: Long): Boolean {
+            if (done || word < reached || ahead(word)) return false
+            if (due == 0L) due = now + ms(reached)
+            if (now < due) return false
+            reached++
+            due = if (done) 0L else now + ms(reached)
+            return true
+        }
+
+        /** Lifted or put down again: the word he is at takes its full time. */
+        fun rest() {
+            due = 0L
+        }
+
+        fun ahead(word: Int) = word > reached + 3
     }
 
     /** [text] as it is compared, and for each of its letters the place it has in [text]. */

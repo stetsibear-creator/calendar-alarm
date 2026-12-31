@@ -799,7 +799,20 @@ class ScreenShots {
         save(a.window.decorView, "r_notes_read", 1660)
         AlarmStore(app).save(old)
         a.finish()
-        puzzle(app, "type:ends:0", "r_typing_words")
+        puzzle(app, "type:follow:0", "r_follow")
+        // Its settings: how each is read, their order, and the mistakes as one row.
+        val reads = listOf("Take out the trash", "Call mom before noon", "Take the laundry out of the dryer and fold it")
+        for ((mode, name) in listOf(Puzzles.PICK to "r_set_pick", Puzzles.FOLLOW to "r_set_follow")) {
+            val page = android.widget.LinearLayout(app)
+            page.orientation = android.widget.LinearLayout.VERTICAL
+            page.setPadding(30, 30, 30, 30)
+            page.setBackgroundColor(Theme.surface)
+            Ui(app, page, Theme.surface).puzzleRow(Puzzles.typeSpec(mode, 10, 1, setOf(Puzzles.mark(reads[1]))), reads, mutableSetOf("puzzle"), {}, true, {}) { _, _ -> }
+            org.junit.Assert.assertEquals(mode == Puzzles.PICK, find(page) { it.text.startsWith("Spelling mistakes") } != null)
+            org.junit.Assert.assertNull(find(page) { it.text.startsWith("First and last") || it.text.startsWith("3 random") })
+            Fonts.dress(page)
+            save(page, name, 2600)
+        }
         puzzle(app, "type:all:0", "r_typing_all")
     }
 
