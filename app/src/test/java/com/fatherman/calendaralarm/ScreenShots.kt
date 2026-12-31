@@ -2224,7 +2224,7 @@ class ScreenShots {
             val at = android.graphics.Rect(0, 0, title.width, title.height)
             page.offsetDescendantRectToMyCoords(title, at)
             val most = maxOf(0, page.getChildAt(0).height - page.height)
-            org.junit.Assert.assertEquals(minOf(at.top - 16, most), page.scrollY)
+            org.junit.Assert.assertEquals("$key top=${at.top} most=$most", minOf(at.top - 16, most), page.scrollY)
             return page.scrollY to most
         }
         val (y, most) = close(SettingsScreen.ALL_DEFAULTS, SettingsScreen.ALL_DEFAULTS)
