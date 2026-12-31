@@ -288,23 +288,59 @@ object Puzzles {
      */
     class Progress(val reached: Int, val wrong: Set<Int>, val done: Boolean, val mistakes: Int, val allowed: Int)
 
+    /**
+     * Compared word by word. A wrong or missing letter is one mistake, a skipped word is one for each of its letters, a
+     * word too many is one however long it is, and so is a missing or extra space. A skipped word may still be typed at
+     * the very end, spelled right, with or without a space before it, and then is no mistake.
+     */
     fun progress(typed: String, target: String, percent: Int): Progress {
-        val a = plain(typed).first
         val b = plain(target).first
+        val allowed = b.length * percent / 100
+        val words = spans(b)
+        if (words.isEmpty()) return Progress(0, emptySet(), false, 0, allowed)
+        var body = plain(typed).first
+        // Without a space after it, the last word is still being typed.
+        var open = typed.isNotEmpty() && !typed.last().isWhitespace()
+        val late = HashSet<Int>()
+        var best = Match(body, open, b, words, late)
+        while (true) {
+            var better: Match? = null
+            var at = -1
+            for (k in words.indices) {
+                val w = b.substring(words[k].first, words[k].last + 1)
+                if (k in late || !body.endsWith(w)) continue
+                val m = Match(body.dropLast(w.length).trimEnd(), false, b, words, late + k)
+                if (m.all < (better ?: best).all) {
+                    better = m
+                    at = k
+                }
+            }
+            best = better ?: break
+            late.add(at)
+            body = best.typed
+        }
+        return Progress(best.reached, best.wrong, best.all <= allowed && best.toTheEnd, best.mistakes, allowed)
+    }
+
+    private fun spans(plain: String): List<IntRange> = Regex("[^ ]+").findAll(plain).map { it.range }.toList()
+
+    /** How many letters differ, for every beginning of [b]. */
+    private fun distances(a: String, b: String): Array<IntArray> {
         val d = Array(a.length + 1) { IntArray(b.length + 1) }
         for (i in 0..a.length) d[i][0] = i
         for (j in 0..b.length) d[0][j] = j
         for (i in 1..a.length) for (j in 1..b.length) {
             d[i][j] = minOf(d[i - 1][j - 1] + if (a[i - 1] == b[j - 1]) 0 else 1, d[i - 1][j] + 1, d[i][j - 1] + 1)
         }
-        var reached = 0
-        for (j in 0..b.length) {
-            val better = d[a.length][j] - d[a.length][reached]
-            if (better < 0 || (better == 0 && kotlin.math.abs(j - a.length) < kotlin.math.abs(reached - a.length))) reached = j
-        }
+        return d
+    }
+
+    /** The letters of [b] that are wrong or missing in [a]. */
+    private fun wrongIn(a: String, b: String): Set<Int> {
+        val d = distances(a, b)
         val wrong = HashSet<Int>()
         var i = a.length
-        var j = reached
+        var j = b.length
         while (j > 0) {
             if (i > 0 && d[i][j] == d[i - 1][j - 1] + if (a[i - 1] == b[j - 1]) 0 else 1) {
                 if (a[i - 1] != b[j - 1]) wrong.add(j - 1)
@@ -317,11 +353,99 @@ object Puzzles {
                 j--
             }
         }
-        val allowed = b.length * percent / 100
-        val full = d[a.length][b.length]
-        // Allowed mistakes must not let him stop before the end of the line.
-        val atEnd = a.length >= b.length || a.endsWith(b.takeLast(2))
-        return Progress(reached, wrong, b.isNotEmpty() && full <= allowed && atEnd, d[a.length][reached], allowed)
+        return wrong
+    }
+
+    /** The words of [typed] laid beside those of [line]; the ones in [late] were typed at the end and are not missed. */
+    private class Match(val typed: String, open: Boolean, line: String, private val words: List<IntRange>, private val late: Set<Int>) {
+        private val a = spans(typed).map { typed.substring(it.first, it.last + 1) }
+        private val b = words.map { line.substring(it.first, it.last + 1) }
+        private val d = Array(a.size + 1) { IntArray(b.size + 1) }
+        // How each place was reached: typed words and words of the line used.
+        private val step = Array(a.size + 1) { Array(b.size + 1) { 0 to 0 } }
+
+        /** Mistakes so far, letters of the line behind him, and which of those are wrong. */
+        val mistakes: Int
+        val reached: Int
+        val wrong = HashSet<Int>()
+        /** Mistakes if he stopped here. */
+        val all: Int
+        /** The last word was typed, not only begun. */
+        val toTheEnd: Boolean
+
+        private fun missed(j: Int) = if (j in late) 0 else b[j].length
+
+        init {
+            for (i in 0..a.size) for (j in 0..b.size) {
+                if (i == 0 && j == 0) continue
+                var best = Int.MAX_VALUE
+                fun way(ti: Int, tj: Int, cost: () -> Int) {
+                    if (i < ti || j < tj) return
+                    val c = d[i - ti][j - tj] + cost()
+                    if (c < best) {
+                        best = c
+                        step[i][j] = ti to tj
+                    }
+                }
+                way(1, 1) { far(a[i - 1], b[j - 1]) }
+                way(0, 1) { missed(j - 1) }
+                way(1, 0) { 1 }
+                way(1, 2) { far(a[i - 1], b[j - 2] + b[j - 1]) + 1 }
+                way(2, 1) { far(a[i - 2] + a[i - 1], b[j - 1]) + 1 }
+                d[i][j] = best
+            }
+            all = d[a.size][b.size]
+            // Where he is: the place in the line with the fewest mistakes behind it, the likeliest one if several.
+            var cost = Int.MAX_VALUE
+            var count = 0
+            var place = 0
+            var at = a.size to 0
+            var begun = 0
+            fun spot(real: Int, letters: Int, i: Int, j: Int, part: Int) {
+                // Words after the place weigh all their letters here, so skipping one does not leave him standing before it.
+                var c = real
+                var k = i
+                while (k > 0 && step[k][j] == 1 to 0) c += a[--k].length - 1
+                if (c > cost || c == cost && kotlin.math.abs(letters - typed.length) >= kotlin.math.abs(place - typed.length)) return
+                cost = c
+                count = real
+                place = letters
+                at = i to j
+                begun = part
+            }
+            for (j in 0..b.size) spot(d[a.size][j], if (j == 0) 0 else words[j - 1].last + 1, a.size, j, 0)
+            if (open && a.isNotEmpty()) for (j in b.indices) {
+                val last = distances(a.last(), b[j]).last()
+                for (k in 1 until b[j].length) spot(d[a.size - 1][j] + last[k], words[j].first + k, a.size - 1, j, k)
+            }
+            mistakes = count
+            reached = place
+            if (begun > 0) wrongIn(a.last(), b[at.second].take(begun)).forEach { wrong.add(words[at.second].first + it) }
+            walk(at.first, at.second) { mine, from, to ->
+                val letters = (from until to).flatMap { words[it] }
+                if (mine != null) wrongIn(mine, b.subList(from, to).joinToString("")).forEach { wrong.add(letters[it]) }
+                else if (from !in late) wrong.addAll(letters)
+            }
+            var end = b.size - 1 in late
+            walk(a.size, b.size) { mine, _, to ->
+                if (mine != null && to == b.size && (mine.length >= b.last().length || mine.endsWith(b.last().takeLast(2)))) end = true
+            }
+            toTheEnd = end
+        }
+
+        private fun far(x: String, y: String) = distances(x, y)[x.length][y.length]
+
+        /** Back from a place to the start: what was typed for each stretch of the line's words, null if nothing was. */
+        private fun walk(i0: Int, j0: Int, each: (mine: String?, from: Int, to: Int) -> Unit) {
+            var i = i0
+            var j = j0
+            while (i > 0 || j > 0) {
+                val (ti, tj) = step[i][j]
+                if (tj > 0) each(if (ti == 0) null else a.subList(i - ti, i).joinToString(""), j - tj, j)
+                i -= ti
+                j -= tj
+            }
+        }
     }
 
     /** Squares to remember on a board of [cells]. */

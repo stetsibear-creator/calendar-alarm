@@ -562,7 +562,8 @@ class PuzzleViews(
             status.text = "Mistakes: ${p.mistakes} of ${p.allowed} allowed"
             status.setTextColor(Theme.fit(if (over) Theme.warn else Theme.dim, Theme.surface))
             // As many letters as the line has, with no more mistakes than allowed.
-            ready = !over && Puzzles.plain(typed).first.length >= Puzzles.plain(target).first.length
+            fun letters(t: String) = Puzzles.plain(t).first.count { it != ' ' }
+            ready = p.done && letters(typed) >= letters(target)
             offer()
         }
 

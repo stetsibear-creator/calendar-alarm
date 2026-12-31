@@ -109,6 +109,40 @@ class PlannerTest {
         assertTrue(Puzzles.progress("Feet on the floor lights on no going back", line, 20).done)
     }
 
+    @Test fun aSkippedWordCountsWhenTypedAtTheEnd() {
+        fun p(typed: String, line: String = "This is a test") = Puzzles.progress(typed, line, 0)
+        // Skipped: only that word is red, one mistake for each of its letters.
+        val skipped = p("This a test ")
+        assertEquals(2, skipped.mistakes)
+        assertEquals(setOf(5, 6), skipped.wrong)
+        assertFalse(skipped.done)
+        // Typed at the end, with or without a space, it is no mistake.
+        for (t in listOf("This a test is", "This a testis", "This a test  is  ", "This test is a", "This test a is")) {
+            assertEquals(t, 0, p(t).mistakes)
+            assertTrue(t, p(t).done)
+            assertEquals(t, emptySet<Int>(), p(t).wrong)
+        }
+        // Spelled wrong it does not count.
+        assertFalse(p("This a test iz").done)
+        assertFalse(p("Take the trash uot", "Take out the trash").done)
+        assertTrue(p("Take the trash out", "Take out the trash").done)
+    }
+
+    @Test fun aWordTooManyIsOneMistake() {
+        val line = "Take out the trash"
+        assertEquals(1, Puzzles.progress("Take out wonderful the trash", line, 10).mistakes)
+        assertTrue(Puzzles.progress("Take out wonderful the trash", line, 10).done)
+        assertEquals(1, Puzzles.progress("Take out the trash wonderful", line, 10).mistakes)
+        assertEquals(2, Puzzles.progress("Take many out wonderful the trash", line, 10).mistakes)
+        // A missing or extra space is one too.
+        assertEquals(1, Puzzles.progress("Takeout the trash", line, 10).mistakes)
+        assertEquals(1, Puzzles.progress("Take out the tra sh", line, 10).mistakes)
+        // On the way there, a word that is only begun is no mistake.
+        for (n in 1..line.length) assertEquals(line.take(n), 0, Puzzles.progress(line.take(n), line, 0).mistakes)
+        for (n in 1 until line.length) assertFalse(line.take(n), Puzzles.progress(line.take(n), line, 0).done)
+        assertTrue(Puzzles.progress(line, line, 0).done)
+    }
+
     @Test fun eachTypingChoiceAsksForItsOwnWords() {
         val lines = listOf("Breathe slowly.", "Take out the trash")
         fun ask(spec: String) = Puzzles.pieces(spec, lines, Random(1))
