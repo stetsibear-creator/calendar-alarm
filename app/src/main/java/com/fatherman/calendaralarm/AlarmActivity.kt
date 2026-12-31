@@ -116,6 +116,24 @@ class AlarmActivity : Activity() {
             if (measuredHeight > cap) super.onMeasure(widthSpec, MeasureSpec.makeMeasureSpec(cap, MeasureSpec.EXACTLY))
         }
     }
+    /** A thin track as long as the card with a piece on it: how much of the notes shows, and from where. */
+    private class ScrollMark(context: Context, private val of: ScrollView, private val ink: Int) : android.view.View(context) {
+        private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+        override fun onDraw(canvas: android.graphics.Canvas) {
+            val all = of.getChildAt(0)?.height ?: return
+            val seen = of.height
+            if (seen <= 0 || all <= seen) return
+            val w = width.toFloat()
+            val h = height.toFloat()
+            paint.color = (ink and 0x00FFFFFF) or 0x38000000
+            canvas.drawRoundRect(0f, 0f, w, h, w / 2, w / 2, paint)
+            val piece = maxOf(h * seen / all, w * 6)
+            val top = (h - piece) * (of.scrollY.toFloat() / (all - seen)).coerceIn(0f, 1f)
+            paint.color = (ink and 0x00FFFFFF) or (0xD0 shl 24)
+            canvas.drawRoundRect(0f, top, w, top + piece, w / 2, w / 2, paint)
+        }
+    }
+
     private var shownPuzzle: String? = null
     /** One puzzle of one ringing alarm, with that alarm's own reminders for the typing one. */
     private data class Task(val spec: String, val lines: List<String>)
@@ -262,9 +280,9 @@ class AlarmActivity : Activity() {
         middle = LinearLayout(this)
         bottom = LinearLayout(this)
         for (part in listOf(top, middle, bottom)) part.orientation = LinearLayout.VERTICAL
-        top.setPadding(dp(20), dp(20), dp(20), 0)
-        middle.setPadding(dp(20), dp(8), dp(20), dp(8))
-        bottom.setPadding(dp(20), dp(4), dp(20), dp(20))
+        top.setPadding(dp(20), dp(12), dp(20), 0)
+        middle.setPadding(dp(20), dp(8), dp(20), dp(4))
+        bottom.setPadding(dp(20), 0, dp(20), dp(14))
         // The middle takes all the room left over and centers what is in it.
         middle.gravity = Gravity.CENTER
         val scroll = ScrollView(this)
@@ -609,34 +627,39 @@ class AlarmActivity : Activity() {
         noteSeconds = written.filter { it.notesHush }.maxOfOrNull { Notes.seconds(it.notesSec, standard) } ?: Notes.seconds(0, standard)
         val box = Capped(this)
         box.background = Ui(this, middle).rounded(Theme.surface, 20).apply { setStroke(dp(3), Theme.thickLine) }
-        box.setPadding(dp(3), dp(3), dp(3), dp(3))
-        middle.addView(box, LinearLayout.LayoutParams(-1, -2).also { it.bottomMargin = dp(8) })
+        box.setPadding(dp(3), dp(6), dp(3), dp(3))
+        middle.addView(box, LinearLayout.LayoutParams(-1, -2))
         val words = LinearLayout(this)
         words.orientation = LinearLayout.VERTICAL
-        words.setPadding(dp(13), dp(9), dp(13), dp(9))
+        words.setPadding(dp(13), dp(4), dp(14), dp(4))
         written.map { it.notes.trim() to it.notesSize }.distinct().forEachIndexed { i, (note, size) ->
             val t = Ui(this, words, Theme.surface).text(note, Theme.text, size.toFloat())
             if (i > 0) t.setPadding(t.paddingLeft, dp(14), t.paddingRight, t.paddingBottom)
         }
         val scroll = ScrollView(this)
-        scroll.isScrollbarFadingEnabled = false
+        // Words fade only where more of them go on past the edge.
+        scroll.softEdges()
+        scroll.setFadingEdgeLength(dp(24))
+        scroll.isVerticalScrollBarEnabled = false
         scroll.addView(words, FrameLayout.LayoutParams(-1, -2))
-        // The words stop above the button in the corner.
-        box.addView(scroll, FrameLayout.LayoutParams(-1, -2).also { it.bottomMargin = dp(52) })
-        // Shown while there are more words under what can be seen.
+        // The words stop above the row at the bottom.
+        box.addView(scroll, FrameLayout.LayoutParams(-1, -2).also { it.bottomMargin = dp(42) })
+        // Where in the notes he is, drawn over their right margin so it takes no room.
+        val bar = ScrollMark(this, scroll, Theme.ink(Theme.surface))
+        box.addView(bar, FrameLayout.LayoutParams(dp(4), -1, Gravity.END).also { it.setMargins(0, dp(4), dp(6), dp(46)) })
+        // Shown while there are more words under what can be seen, on one line with "Mark as read".
         val more = android.widget.TextView(this)
         more.text = "\u25bc  More below"
-        more.textSize = 15f
+        more.textSize = 14f
         more.typeface = Fonts.bold
         more.setTextColor(Theme.ink(Theme.surface))
-        more.gravity = Gravity.CENTER_HORIZONTAL or Gravity.BOTTOM
-        more.setPadding(0, 0, 0, dp(4))
-        more.background = android.graphics.drawable.GradientDrawable(
-            android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
-            intArrayOf(Theme.surface and 0x00FFFFFF, Theme.surface, Theme.surface)
-        )
+        more.gravity = Gravity.CENTER
+        more.maxLines = 1
         more.visibility = android.view.View.INVISIBLE
-        box.addView(more, FrameLayout.LayoutParams(-1, dp(48), Gravity.BOTTOM).also { it.setMargins(dp(12), 0, dp(12), dp(52)) })
+        val row = LinearLayout(this)
+        row.gravity = Gravity.CENTER_VERTICAL
+        row.addView(more, LinearLayout.LayoutParams(0, -1, 1f))
+        box.addView(row, FrameLayout.LayoutParams(-1, dp(36), Gravity.BOTTOM).also { it.setMargins(dp(8), 0, dp(8), dp(3)) })
         val key = notesKey(list)
         val ui = Ui(this, middle, Theme.surface)
         val unread = key != notesRead
@@ -644,9 +667,9 @@ class AlarmActivity : Activity() {
         mark.textSize = 14f
         mark.minWidth = 0
         mark.minimumWidth = 0
-        mark.minHeight = dp(42)
-        mark.minimumHeight = dp(42)
-        mark.setPadding(dp(18), 0, dp(18), 0)
+        mark.minHeight = dp(34)
+        mark.minimumHeight = dp(34)
+        mark.setPadding(dp(16), 0, dp(16), 0)
         if (unread) ui.twice(mark, "Tap again") {
             notesRead = key
             render()
@@ -654,9 +677,10 @@ class AlarmActivity : Activity() {
             mark.isEnabled = false
             mark.setTextColor(Theme.fit(Theme.good, Theme.raised))
         }
-        box.addView(mark, FrameLayout.LayoutParams(-2, dp(42), Gravity.BOTTOM or Gravity.END).also { it.setMargins(0, 0, dp(8), dp(5)) })
+        row.addView(mark, LinearLayout.LayoutParams(-2, dp(34)))
         fun mark() {
             more.visibility = if (scroll.canScrollVertically(1)) android.view.View.VISIBLE else android.view.View.INVISIBLE
+            bar.invalidate()
         }
         scroll.setOnScrollChangeListener { _, _, _, _, _ -> mark() }
         var placed = false
@@ -827,12 +851,17 @@ class AlarmActivity : Activity() {
                 val since = if (sample != null && !trying) 0L else maxOf(now - at, 0L)
                 val minutes = since / 60_000L
                 val long = minutes > LONG_AGO
-                t.text = "Went off $minutes min ago"
+                val ago = "Went off $minutes min ago"
+                val step = stepWords()
+                t.text = if (step.isEmpty()) ago else android.text.SpannableString("$ago  \u00B7  $step").also {
+                    // The countdown to step two stays plain and readable beside a red "long ago".
+                    it.setSpan(android.text.style.ForegroundColorSpan(Theme.ink(Theme.surface)), ago.length, it.length, 0)
+                }
                 t.setTextColor(Theme.fit(if (long) Theme.bad else Theme.dim, Theme.surface))
                 t.typeface = if (long) Fonts.bold else Fonts.regular
                 // Bold beside any font and weight he picks.
                 t.paint.isFakeBoldText = long
-                t.postDelayed(this, 60_000L - since % 60_000L + 50L)
+                t.postDelayed(this, if (step.isEmpty()) minOf(1000L, 60_000L - since % 60_000L + 50L) else 500L)
             }
         }
         into.addView(t, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = gap })
@@ -903,7 +932,7 @@ class AlarmActivity : Activity() {
         val panel = LinearLayout(this)
         panel.orientation = LinearLayout.VERTICAL
         panel.background = Ui(this, into).rounded(Theme.surface, 28).apply { setStroke(dp(3), Theme.thickLine) }
-        panel.setPadding(dp(16), dp(10), dp(16), dp(14))
+        panel.setPadding(dp(16), dp(8), dp(16), dp(10))
         into.addView(panel, LinearLayout.LayoutParams(-1, -2))
         return panel
     }
@@ -946,11 +975,11 @@ class AlarmActivity : Activity() {
         panel.addView(date, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = closeUp(hours, date) })
         val ago = agoLine(panel, at)
         (ago.layoutParams as LinearLayout.LayoutParams).topMargin = closeUp(date, ago)
-        val title = ui.text(name, Theme.text, if (name.length > 40) 32f else 44f, true)
+        val title = ui.text(name, Theme.text, if (name.length > 40) 27f else 37f, true)
         title.gravity = Gravity.CENTER
         title.maxLines = 4
         title.ellipsize = android.text.TextUtils.TruncateAt.END
-        title.setPadding(0, dp(20), 0, dp(4))
+        title.setPadding(0, dp(6), 0, 0)
         if (a.source == Alarm.SOURCE_CALENDAR) {
             val at = Date(a.eventStart)
             ui.text(
@@ -1017,7 +1046,6 @@ class AlarmActivity : Activity() {
             quietBox = c
             countdown.run()
         }
-        if (sample == null || trying) stepCount(ui)
         // With everything set in the meantime there is nothing left to choose. No other alarm looks at any of it.
         val open = if (asksTomorrow && trying) AlarmEngine.Open(true, true) else if (asksTomorrow && !locked) AlarmEngine.open(this) else AlarmEngine.Open(false, false)
         val choosing = open.any
@@ -1076,7 +1104,7 @@ class AlarmActivity : Activity() {
         val open = timesOpen(can)
         val minutes = if (open == true && pick > 0) pick else AlarmLogic.snoozeMinutes(can, usual)
         // While solving there is no Dismiss beside it, and the puzzle gets the room.
-        val high = if (stage == Stage.PUZZLE) 60 else 84
+        val high = if (stage == Stage.PUZZLE) 60 else 67
         if (open != false && minutes > 0) {
             val b = big(ui, "Snooze " + spanText(minutes), false, high) {
                 // Pressed for a time he saw, so that one counts; else each start of a ring decides anew.
@@ -1092,7 +1120,7 @@ class AlarmActivity : Activity() {
                 val small = Ui(this, bottom, Theme.raised).label2("Default", 12f, Theme.ink(Theme.raised))
                 small.elevation = dp(8).toFloat()
                 small.includeFontPadding = false
-                both.addView(small, android.widget.FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.CENTER_HORIZONTAL).also { it.topMargin = dp(if (high > 60) 9 else 5) })
+                both.addView(small, android.widget.FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.CENTER_HORIZONTAL).also { it.topMargin = dp(if (high > 70) 9 else 5) })
                 bottom.addView(both, at, place)
             }
             return
@@ -1116,23 +1144,13 @@ class AlarmActivity : Activity() {
         bottom.addView(both, at, place)
     }
 
-    /** Small digits saying how soon step two begins; gone when none is coming. */
-    private fun stepCount(ui: Ui) {
-        val t = ui.text("", Theme.ink(Theme.alarmBottom), 14f)
-        t.gravity = Gravity.CENTER
-        t.visibility = android.view.View.GONE
-        val tick = object : Runnable {
-            override fun run() {
-                val at = if (sample != null) sampleTwoAt else AlarmService.stepTwoAt
-                val stops = if (sample != null) sample?.ring?.twoStop == true else AlarmService.stopsThen
-                val left = at - System.currentTimeMillis()
-                val coming = at > 0 && left > 0
-                t.visibility = if (coming) android.view.View.VISIBLE else android.view.View.GONE
-                if (coming) t.text = (if (stops) "Turns off in " else "Step 2 alarm in ") + Counting.countdown(left + 999)
-                if (t.parent != null) t.postDelayed(this, 500L)
-            }
-        }
-        tick.run()
+    /** How soon step two begins, or "" when none is coming. */
+    private fun stepWords(): String {
+        if (sample != null && !trying) return ""
+        val at = if (sample != null) sampleTwoAt else AlarmService.stepTwoAt
+        val stops = if (sample != null) sample?.ring?.twoStop == true else AlarmService.stopsThen
+        val left = at - System.currentTimeMillis()
+        return if (at > 0 && left > 0) (if (stops) "Turns off in " else "Step 2 in ") + Counting.countdown(left + 999) else ""
     }
 
     // ---------- puzzle ----------

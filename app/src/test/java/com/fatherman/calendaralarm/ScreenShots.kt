@@ -687,7 +687,7 @@ class ScreenShots {
         service.startCommand(0, 1)
         val screen = Robolectric.buildActivity(AlarmActivity::class.java).setup().get()
         ShadowLooper.idleMainLooper()
-        org.junit.Assert.assertNotNull(find(screen.window.decorView) { it.text.toString().startsWith("Step 2 alarm in ") })
+        org.junit.Assert.assertNotNull(find(screen.window.decorView) { it.text.toString().contains("Step 2 in ") })
         save(screen.window.decorView, "s2_ringing", 1660)
         ShadowLooper.idleMainLooper(130, java.util.concurrent.TimeUnit.SECONDS)
         AlarmStore(app).save(emptyList())
