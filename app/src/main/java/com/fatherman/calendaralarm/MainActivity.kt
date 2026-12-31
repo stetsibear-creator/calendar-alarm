@@ -887,8 +887,8 @@ class MainActivity : Activity() {
         content.setPadding(content.paddingLeft, content.paddingTop, content.paddingRight, content.paddingLeft * (if (tab == TONIGHT) 1 else 7) + high)
         add.translationY = -high.toFloat()
         if (tab == LUCID) lucidTab?.room((high / dp).toInt())
-        if (guided && tab == TONIGHT && left?.alarms != true) {
-            if (left?.checks == true) fadeToChecks() else guided = false
+        if (guided && tab == TONIGHT && left != null && !left.alarms) {
+            if (left.checks) fadeToChecks() else guided = false
         }
         if (!came) return
         ask.translationY = high.toFloat()
