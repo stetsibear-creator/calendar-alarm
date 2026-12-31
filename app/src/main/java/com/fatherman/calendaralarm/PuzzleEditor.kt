@@ -458,7 +458,7 @@ fun Ui.pasteList(later: (List<String>) -> Unit, done: (List<String>) -> Unit) = 
         val count = text("", Theme.text, 15f, true)
         count.gravity = Gravity.CENTER
         var found = emptyList<String>()
-        lateinit var both: List<android.view.View>
+        lateinit var both: List<android.widget.Button>
         fun read() {
             // A keyboard's own paste may leave signs like **bold**.
             found = Reminders.fromText(Rich.fromSigns(Rich.of(input.text)))
