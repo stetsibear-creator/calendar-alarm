@@ -136,6 +136,19 @@ class PlaysAsSetTest {
         // As often as it is set to, and not once more.
         while (true) {
             val ringing = AlarmEngine.ringing(app)
+            if (Ring.of(ringing[0], usual).snoozes >= Ring.NO_LIMIT) {
+                // No time of its own: only one he picks puts it off, and as often as he likes.
+                check("$w needs a picked time", false, AlarmEngine.snoozeRinging(app))
+                s.withIntent(android.content.Intent(app, AlarmService::class.java).setAction(AlarmService.ACTION_SNOOZE)
+                    .putExtra(AlarmService.EXTRA_SHOWN, arrayOf(a.id)).putExtra(AlarmService.EXTRA_MINUTES, 7)).startCommand(0, 1)
+                val later = AlarmStore(app).load().first { it.id == a.id }
+                check("$w picked snooze", 7L, Math.round((later.fireAt - System.currentTimeMillis()) / 60_000.0))
+                check("$w keeps its settings", a.ring, later.ring)
+                AlarmStore(app).save(AlarmStore(app).load().map { if (it.id == a.id) it.copy(fireAt = System.currentTimeMillis()) else it })
+                send(s, AlarmService.ACTION_RING, a)
+                light()
+                break
+            }
             if (!AlarmLogic.canSnooze(ringing, usual)) break
             left--
             send(s, AlarmService.ACTION_SNOOZE, ringing[0])
