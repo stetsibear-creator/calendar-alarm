@@ -594,7 +594,7 @@ class ScreenShots {
         app.render()
         org.junit.Assert.assertNotNull(shows("Get ready for bed"))
         save(root(), "pl_open", 2400)
-        app.open.add(SettingsScreen.LOADOUT)
+        app.open.addAll(listOf(SettingsScreen.ALL_DEFAULTS, SettingsScreen.LOADOUT))
         app.show(MainActivity.SETTINGS)
         app.render()
         org.junit.Assert.assertNotNull(shows("COUNTDOWN ON FOLDER AND NOTIFICATION"))
@@ -633,7 +633,7 @@ class ScreenShots {
         dialog("s2_off", 4200)
         app.show(MainActivity.SETTINGS)
         app.open.remove(SettingsScreen.SETUP)
-        app.open.add(SettingsScreen.LOADOUT)
+        app.open.addAll(listOf(SettingsScreen.ALL_DEFAULTS, SettingsScreen.LOADOUT))
         app.render()
         save(app.window.decorView, "s2_default_loadout", 9000)
         // An alarm there copies its settings to the other alarms of the default loadout only.
@@ -1835,7 +1835,7 @@ class ScreenShots {
                 .filterIsInstance<View>().first { it.hasOnClickListeners() }.performClick()
         }
         fun begin() {
-            app.open.add(SettingsScreen.TIMERS)
+            app.open.addAll(listOf(SettingsScreen.ALL_DEFAULTS, SettingsScreen.TIMERS))
             app.timerDefaultRows.add("sound")
             app.show(MainActivity.SETTINGS)
             val v = app.window.decorView
@@ -1850,7 +1850,7 @@ class ScreenShots {
         wait(1500)
         org.junit.Assert.assertFalse("sound" in app.timerDefaultRows)
         begin()
-        title("Timer")
+        title("Timers")
         org.junit.Assert.assertNull("the one around it", RingTest.what)
         wait(1500)
         org.junit.Assert.assertFalse(SettingsScreen.TIMERS in app.open)
@@ -1965,7 +1965,7 @@ class ScreenShots {
         app.render()
         ShadowLooper.idleMainLooper()
         save(app.window.decorView, "t_settings", 3400)
-        app.open.add(SettingsScreen.TIMERS)
+        app.open.addAll(listOf(SettingsScreen.ALL_DEFAULTS, SettingsScreen.TIMERS))
         app.show(MainActivity.SETTINGS)
         ShadowLooper.idleMainLooper()
         save(app.window.decorView, "t_gear", 3000)
@@ -2227,7 +2227,7 @@ class ScreenShots {
             org.junit.Assert.assertEquals(minOf(at.top - 16, most), page.scrollY)
             return page.scrollY to most
         }
-        val (y, most) = close(SettingsScreen.RINGING, SettingsScreen.RINGING)
+        val (y, most) = close(SettingsScreen.ALL_DEFAULTS, SettingsScreen.ALL_DEFAULTS)
         org.junit.Assert.assertTrue(y < most)
         val end = close(SettingsScreen.COLORS, SettingsScreen.COLORS)
         org.junit.Assert.assertEquals(end.second, end.first)
