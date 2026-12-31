@@ -16,7 +16,7 @@ object PageLook {
             .put("field", hex(Theme.field)).put("accent", hex(Theme.accent)).put("line", hex(Theme.line)).put("line2", hex(Theme.thickLine))
             .put("line3", hex(Theme.fineLine)).put("solid", Theme.folderSolid)
             .put("thin", 2 * Theme.border.toDouble()).put("fine", 2 * Theme.fineBorder.toDouble()).put("thick", 3 * Theme.thickBorder.toDouble())
-            .put("shape", Theme.shape.replaceFirstChar { it.uppercase() }).put("soft", Theme.soft.toDouble())
+            .put("shape", Theme.shape.replaceFirstChar { it.uppercase() }).put("soft", Theme.soft.toDouble()).put("custom", Theme.custom)
             // The reality check generator's fade: half of what its card on the Alarms tab has.
             .put("fade", hex(Theme.blend(Theme.accent, Theme.surface, if (Theme.custom) 0.275f else 0.07f)))
             .put("font", face.file).put("from", face.from).put("to", face.to)

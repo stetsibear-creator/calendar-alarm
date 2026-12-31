@@ -26,7 +26,7 @@ html.ck select option{background-color:var(--surface)!important;color:var(--text
 html.ck input[type=time]{color-scheme:var(--ck-fieldS)}
 html.ck .seg{background:var(--ck-inside)}
 /* rows and opening titles inside a card */
-html.ck .snd,html.ck .loRow,html.ck .techRow,html.ck .nitem,html.ck .recbox,html.ck .qPanel,html.ck .cueSlot,html.ck .dcQr,html.ck .ckset,html.ck .cueRow,html.ck .cueMix,html.ck .qPin,html.ck #hnBox>summary,html.ck #loBox>summary,html.ck #dcLoBox>summary,html.ck #running details:not(.src):not(.why)>summary,html.ck details details:not(.src):not(.why):not(.nts)>summary{border-width:var(--ck-fine)}
+html.ck .snd,html.ck .loRow,html.ck .techRow,html.ck .nitem,html.ck .recbox,html.ck .qPanel,html.ck .cueSlot,html.ck .dcQr,html.ck .ckset,html.ck .cueRow,html.ck .cueMix,html.ck .qPin,html.ck .dcBox,html.ck .qVol,html.ck .q,html.ck .cueTop>label,html.ck #hnBox>summary,html.ck #loBox>summary,html.ck #dcLoBox>summary,html.ck #running details:not(.src):not(.why)>summary,html.ck details details:not(.src):not(.why):not(.nts)>summary{border-width:var(--ck-fine)}
 html.ck #hnBox>summary,html.ck #loBox>summary,html.ck #dcLoBox>summary,html.ck #running details:not(.src):not(.why):not(.nts)>summary,html.ck details details:not(.src):not(.why):not(.nts)>summary{border-color:var(--ck-line3);background-color:var(--ck-btn);color:var(--ck-btnT)}
 html.ck #queue{border-color:var(--ck-line)}
 /* the shapes; shape.js draws them */
@@ -51,3 +51,15 @@ html.ck #hdRow{justify-content:flex-start!important;min-height:56px}
 
 /* A save waiting for its second tap: the green of Clock's own buttons. */
 html.ck button[data-saving],html.ck button.ghost[data-saving]{background-color:#1f8a4c;color:#fff}
+
+/* Switches, tick boxes, circles and slider handles in the shape he picked; shape.js draws them. Without his own look switches stay round, as in Clock. */
+html.ckSw label.swRow input,html.ckSw label.chk.sw input{border:0;border-radius:0;background:var(--ck-off) 0 0/62px 34px no-repeat!important}
+html.ckSw label.swRow input:checked,html.ckSw label.chk.sw input:checked{background-image:var(--ck-on)!important}
+html.ckSw label.swRow input::after,html.ckSw label.chk.sw input::after{top:5px;left:var(--ck-kOff);width:28px;height:24px;border-radius:0;background:var(--ck-knob) 0 0/100% 100% no-repeat}
+html.ckSw label.swRow input:checked::after,html.ckSw label.chk.sw input:checked::after{left:var(--ck-kOn)}
+html.ckp input[type=radio],html.ckp :not(.swRow):not(.sw)>input[type=checkbox]{-webkit-appearance:none;appearance:none;flex:none;width:26px!important;height:26px!important;border:0;background:var(--ck-tick0) 0 0/100% 100% no-repeat;cursor:pointer}
+html.ckp :not(.swRow):not(.sw)>input[type=checkbox]:checked{background-image:var(--ck-tick1)}
+html.ckp input[type=radio]:checked{background-image:var(--ck-pick1)}
+html.ckp input[type=range]::-webkit-slider-thumb{border:0;border-radius:0;box-shadow:none;background:var(--ck-thumb) 0 0/100% 100% no-repeat}
+html.ckp input[type=range]::-webkit-slider-runnable-track,html.ckp .dTrack,html.ckp .dFill{corner-shape:var(--ck-end)}
+#cueBox>.cuein,#cueBox .secin{gap:12px!important}#cueBox .cuegrp{gap:12px}#cuePractice{margin-top:12px}

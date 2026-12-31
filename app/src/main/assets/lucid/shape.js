@@ -53,7 +53,7 @@ function outline(W,H,B,K,soft,ended,cut,padL,padT,own){
 // ---- which parts of the page get a shape: pointed ends for buttons, cut corners for boxes ----
 const BTN='button:not(.star):not(.lnk),.chip';
 const CARD='.card';
-const BOX='#hnBox>summary,#loBox>summary,#dcLoBox>summary,#running details:not(.src):not(.why):not(.nts)>summary,details details:not(.src):not(.why):not(.nts):not(#secDrHow):not(#secCtHow)>summary,.snd,.loRow,.techRow,.nitem,.recbox,.qPanel,.cueSlot,.dcQr,#queue,.ckset,.cueRow,.cueMix,.qPin,#bkAsk,#extAsk .box';
+const BOX='#hnBox>summary,#loBox>summary,#dcLoBox>summary,#running details:not(.src):not(.why):not(.nts)>summary,details details:not(.src):not(.why):not(.nts):not(#secDrHow):not(#secCtHow)>summary,.snd,.loRow,.techRow,.nitem,.recbox,.qPanel,.cueSlot,.dcQr,#queue,.ckset,.cueRow,.cueMix,.qPin,.dcBox,.qVol,.cueTop>label,.q:not(.qPin),#bkAsk,#extAsk .box';
 const FIELD='input[type=number],input[type=time],input[type=text],input:not([type]),textarea,select';
 const ALL=[BTN,CARD,BOX,FIELD].join(',');
 const D=document.documentElement,made=new Map();
@@ -85,7 +85,7 @@ function two(e){
   if(d!==null)return d==='1';
   return(e.matches(TWO)||saves(e))&&!/^(Tap again|Sure|Back to)|\?$/.test(e.textContent);
 }
-const rgb=c=>{const m=String(c).match(/[\d.]+/g);if(m)return m.slice(0,3).map(Number);const h=String(c).trim().replace('#','');return[0,2,4].map(i=>parseInt(h.substr(i,2),16))};
+const rgb=c=>{const m=String(c).trim()[0]==='#'?null:String(c).match(/[\d.]+/g);if(m)return m.slice(0,3).map(Number);const h=String(c).trim().replace('#','');return[0,2,4].map(i=>parseInt(h.substr(i,2),16))};
 const apart=(a,b)=>Math.abs(a[0]-b[0])+Math.abs(a[1]-b[1])+Math.abs(a[2]-b[2]);
 // The colour of the second border (Theme.inner).
 function inner(fill){
@@ -136,8 +136,28 @@ function start(){
   mo.observe(D,{subtree:true,childList:true,attributes:true,attributeFilter:['class','style','aria-pressed','aria-expanded','disabled','open','readonly','data-two']});
   each(document.body,meet);mo.takeRecords();
 }
-window.clockShapes=function(k,s){
+// Switches, tick boxes, circles and slider handles: drawn once for each look and put on the page as pictures (look.css).
+const url=(W,H,x)=>'url("data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="'+W+'" height="'+H+'" viewBox="0 0 '+W+' '+H+'">'+x+'</svg>')+'")';
+function controls(own){
+  const s=getComputedStyle(D),v=n=>s.getPropertyValue(n).trim(),S=v('--surface'),line=v('--ck-line3'),fine=R(v('--ck-fine')),A=v('--accent'),I=v('--ink');
+  const mix=(a,b,t)=>{a=rgb(a);b=rgb(b);return'rgb('+a.map((x,i)=>Math.round(x*t+b[i]*(1-t))).join()+')'};
+  const form=(W,H,fill,bw,edge)=>{const[d,w]=outline(W,H,bw,kind,soft,true,0,99,0,99);return'<path d="'+d+'" fill="'+fill+'"'+(w?' stroke="'+edge+'" stroke-width="'+N(w)+'"':'')+'/>'};
+  const set=(n,x)=>D.style.setProperty(n,x);
+  D.classList.toggle('ckSw',own);
+  set('--ck-on',url(62,34,form(62,34,mix('#28b854',S,.6),fine,line)));
+  set('--ck-off',url(62,34,form(62,34,mix('#d63e3a',S,.6),fine,line)));
+  const gap=4+fine;
+  set('--ck-knob',url(28,24,form(28,24,mix(v('--text'),S,.88),0)));
+  set('--ck-kOff',N(gap*SL[kind][0])+'px');set('--ck-kOn',N(62-28-gap*SL[kind][1])+'px');
+  set('--ck-tick0',url(28,28,form(28,28,v('--ck-inside'),fine,line)));
+  set('--ck-tick1',url(28,28,form(28,28,A,fine,line)+'<path d="M8.8 14.2L12.6 18L19.4 10" fill="none" stroke="'+I+'" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>'));
+  set('--ck-pick1',url(28,28,form(28,28,v('--ck-inside'),fine,A)+'<g transform="translate(7 7) scale(.5)">'+form(28,28,A,0)+'</g>'));
+  set('--ck-thumb',url(30,30,form(30,30,A,3,I)));
+  set('--ck-end',kind==='Square'||kind==='Wavy'?'round':'bevel');
+}
+window.clockShapes=function(k,s,own){
   kind=SL[k]?k:'Hex';soft=s;
+  controls(own!==false);
   if(!on){if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>{if(!on)start()});else start();return}
   document.querySelectorAll(ALL).forEach(again);mo.takeRecords();
 };

@@ -240,7 +240,7 @@ input.seek{--tw:20px}.nvTk{position:absolute;top:0;bottom:0;width:3px;margin-lef
 .qVol{display:flex;flex-direction:column;gap:6px;padding:8px;border:1px solid var(--line);border-radius:10px}.qVol input[type=range]{width:100%}
 .qDiff{display:block;color:#ff5a5a;font-size:10px;line-height:11px;font-weight:var(--w7,700);letter-spacing:.3px;margin-bottom:2px}
 .qPanel select{padding:10px;border-radius:10px;border:1px solid var(--line);background-color:var(--bg);color:var(--text);font-size:16px}
-.qCue{opacity:.85}.qPin{border:1px solid var(--accent);border-radius:12px;padding:10px;display:block}.qPin.off{opacity:.7;border-color:var(--line)}.qPin small{color:var(--muted);font-size:13px}
+.qCue.off{opacity:.55}.qPin{border:1px solid var(--accent);border-radius:12px;padding:10px;display:block}.qPin.off{opacity:.7;border-color:var(--line)}.qPin small{color:var(--muted);font-size:13px}
 button:disabled{opacity:.4}
 
 /* toggle look: triangle on the left, same size as the text */
@@ -562,12 +562,23 @@ main>p,main>h1{color:var(--textB)}
     </section>
     <section class="card" id="cueCard">
       <details id="cueBox"><summary id="cueSum">TLR (dream cue)</summary><div class="cuein">
-      <div class="cueTop"><label class="chk sw"><input type="checkbox" id="cueOn"><span>Use the dream cue</span></label><label class="chk sw"><input type="checkbox" id="tcOn"><span><b>Set-time cues</b><small class="cTopSub">Cues at times you pick, with or without alarms. When on, the cues after DEILD and WBTB alarms are off.</small></span></label></div>
+      <div class="cueTop"><label class="chk sw"><input type="checkbox" id="cueOn"><span>Use the dream cue</span></label></div>
+      <div class="cset hidden">
+        <div class="row"><span class="val" id="cueMoveT"></span></div>
+        <input id="cueMove" type="range" min="1" max="30" step="1" aria-label="Minutes to pause after the phone moves">
+      </div>
+      <div class="cset hidden">
+        <div class="row"><span class="val" id="cueAwkT"></span></div>
+        <input id="cueAwk" type="range" min="1" max="120" step="1" data-snap="5" aria-label="Minutes to pause after you tap I am awake">
+      </div>
+      <div class="hidden"><select id="cueTune" aria-label="Cue sound"></select></div>
+      <details class="sec" id="secCueWhen"><summary>When it plays</summary><div class="secin">
       <div class="cset ckset" id="pracSet">
         <label class="chk ckT sw"><input type="checkbox" id="cuePracOn"><span id="cuePracT"></span></label>
         <input id="cuePrac" type="range" min="1" max="45" step="1" aria-label="Minutes of practice while falling asleep">
         <div class="chips"><button class="chip" data-set="cuePrac" data-v="20">20m</button><button class="chip" data-set="cuePrac" data-v="15">15m</button><button class="chip" data-set="cuePrac" data-v="0">Fall-asleep time</button></div>
       </div>
+      <div class="cueTop"><label class="chk sw"><input type="checkbox" id="tcOn"><span><b>Set-time cues</b><small class="cTopSub">At times you pick, in place of the cues after alarms.</small></span></label></div>
       <div class="cuegrp" id="afterBox">
       <div class="cset ckset" id="delaySet">
         <label class="chk ckT sw"><input type="checkbox" id="cueDelayOn"><span id="cueDelayT"></span></label>
@@ -583,7 +594,7 @@ main>p,main>h1{color:var(--textB)}
       </div>
       </div>
       <div class="cset ckset hidden" id="tcBox"><b id="tcSum" class="ckT">Set-time cues</b>
-      <p class="note" style="margin:0">Cues at set times after you fall asleep, with or without alarms. Each window is centered on its time; its length comes from "Cue for" above (short early in the night, long late).</p>
+      <p class="note" style="margin:0">Cues at set times after you fall asleep, with or without alarms. Each window is centered on its time; its length comes from "Length and gaps" (short early in the night, long late).</p>
       <div style="display:flex;flex-direction:column;gap:8px">
         <div id="tcRkList" style="display:flex;flex-direction:column;gap:8px"></div>
         <button class="ghost small" id="tcMore">+ Add another time (not ranked)</button>
@@ -597,6 +608,8 @@ main>p,main>h1{color:var(--textB)}
       <b class="note">Your timed cues</b>
       <div id="tcCusList" style="display:flex;flex-direction:column;gap:8px"></div>
       </div>
+      </div></details>
+      <details class="sec" id="secCueLen"><summary>Length and gaps</summary><div class="secin">
       <div class="ckset" id="cueCommon" style="display:flex;flex-direction:column;gap:20px">
       <div class="cset">
         <div class="row"><span class="val" id="cueDurT"></span></div>
@@ -610,6 +623,10 @@ main>p,main>h1{color:var(--textB)}
         <div id="cueGapWrap" style="position:relative;padding-top:20px"><b id="cueGapMid" style="position:absolute;top:0;transform:translateX(-50%);white-space:nowrap;pointer-events:none"></b><div class="dual" id="cueGapDual"><div class="dTrack"><div class="dFill" id="cueGapFill"></div></div><input id="cueGapLo" type="range" min="0" max="100" step="1" aria-label="Shortest gap between night cues"><input id="cueGapHi" type="range" min="0" max="100" step="1" aria-label="Longest gap between night cues"></div></div>
         <details class="src nts"><summary>Notes</summary><p class="note">Left handle: the shortest gap. Right handle: the longest. Each gap is picked at random between them, so the cues are never evenly spaced and are hard to predict.</p></details>
       </div>
+      </div>
+      </div></details>
+      <details class="sec" id="secCueSnd"><summary>Volume and sounds</summary><div class="secin">
+      <div class="ckset">
       <div class="cset">
         <div class="row"><span class="val" id="cueVolT"></span></div>
         <div class="dual" id="cueVolDual"><div class="dTrack"><div class="dFill" id="cueVolFill"></div></div><input id="cueVolLo" type="range" min="1" max="100" step="1" aria-label="Quietest cue volume"><input id="cueVol" type="range" min="1" max="100" step="1" aria-label="Loudest cue volume"></div><div class="tCol" style="align-self:flex-start;margin-top:6px"><button type="button" class="ghost small" id="cueHearB" data-tst="dream">Test</button><small class="tVol" data-tv="dream"></small></div>
@@ -618,16 +635,6 @@ main>p,main>h1{color:var(--textB)}
         <p class="note" style="margin:0">My suggestion (a guess; no study compares cue volumes): put the right handle just under the level that wakes you, and the left handle at the quietest level you can still hear awake with the phone face down. The home study picked a volume heard at the pillow that did not wake people.</p></details>
       </div>
       </div>
-      <div class="cset hidden">
-        <div class="row"><span class="val" id="cueMoveT"></span></div>
-        <input id="cueMove" type="range" min="1" max="30" step="1" aria-label="Minutes to pause after the phone moves">
-      </div>
-      <div class="cset hidden">
-        <div class="row"><span class="val" id="cueAwkT"></span></div>
-        <input id="cueAwk" type="range" min="1" max="120" step="1" data-snap="5" aria-label="Minutes to pause after you tap I am awake">
-      </div>
-      <div class="hidden"><select id="cueTune" aria-label="Cue sound"></select></div>
-      <details class="sec" id="secCueSnd"><summary>Cue sounds</summary><div class="secin">
       <div class="cueSnd" id="cueSnds">
         <div id="cueMix" class="cueMix"></div>
         <details class="sec cAll" id="qT_all"><summary id="qS_all">Sounds</summary><div class="secin"><b class="cGrp" id="qS_cue">Dream cue noises</b><div class="cList" id="qL_cue"></div><b class="cGrp" id="qS_rc">Reality check noises</b><div class="cList" id="qL_rc"></div><b class="cGrp" id="qS_note">Notification noises</b><div class="cList" id="qL_note"></div></div></details>
@@ -737,7 +744,7 @@ main>p,main>h1{color:var(--textB)}
     <section class="card" id="alarmsCard">
       <h2>Your alarms</h2>
       <div id="lastRun" class="note" style="white-space:pre-line;display:none"></div>
-      <p class="note hidden" id="qEmpty">No alarms yet. Pick the settings above, then tap Add this alarm.</p>
+      <p class="note hidden" id="qEmpty">No alarms yet. Pick the settings above, then tap Add.</p>
       <div id="queue" style="display:flex;flex-direction:column;gap:8px"></div>
       <p class="note hidden" id="qDiffNote" style="margin:0">Volume Differs: that alarm&rsquo;s volume is not the one set in its toggle. Tap its &#9835;, then &ldquo;Apply to all&rdquo; to give its volume to every alarm of that type.</p>
       <details id="loBox"><summary id="loSum">Loadouts</summary>
@@ -2239,7 +2246,7 @@ main>p,main>h1{color:var(--textB)}
     var q=$('queue');q.innerHTML='';
     var qsg=Q.length+'|'+S.regList.join(',')+'|'+S.drList.join(',');if(qsg!==QSIG){QSIG=qsg;QSOPEN=''}
     if(S.regVolT&&typeof S.regVolT==='object')for(var rvk in S.regVolT)if(S.regList.indexOf(+rvk)<0)delete S.regVolT[rvk];
-    $('qEmpty').classList.toggle('hidden',!!(Q.length||S.regOn||S.drOn));
+    $('qEmpty').classList.toggle('hidden',!!(Q.length||S.regOn||S.drOn||(typeof tcWindows==='function'&&tcWindows().length)));
     qCueRow(q);qCatchRow(q);
     Q.forEach(function(a,i){
       var t='DEILD '+(a.mode==='timer'?fmtA(a.h*60+a.m):fmt12(a.clock))+' - '+sndNm(a.sound)+' - '+a.vol+'%',w=false;
@@ -2258,10 +2265,15 @@ main>p,main>h1{color:var(--textB)}
       if(w)t+=' \u26a0 too close to another alarm';
       qRow(q,'c:'+tm0,t,w,'data-rmdr',String(di),'c',drSndFor(tm0),drVolFor(tm0),S.drVol);
     });
-    if(S.cueOn&&typeof tcWindows==='function')tcWindows().forEach(function(w){var c=document.createElement('div'),wn=tcWarn(w);c.className='q qCue'+(wn?' warn':'');var cs=document.createElement('span');cs.textContent='Set-time cue: '+tcLabel(w)+(wn?' \u26a0 '+wn:'');c.appendChild(cs);q.appendChild(c)});
+    // Set-time cues are listed, changed and removed like alarms. Sound and volume are the same for all of them, so that button opens those.
+    if(typeof tcWindows==='function')tcWindows().forEach(function(w){
+      var c=document.createElement('div'),wn=S.cueOn?tcWarn(w):'';c.className='q qCue'+(wn?' warn':'')+(S.cueOn?'':' off');
+      var cs=document.createElement('span');cs.textContent='Set-time cue '+(w.u?tcHm(w.a)+'\nuntil you wake up':tcHm(w.c)+'\n'+tcHm(w.a)+' to '+tcHm(w.b))+(wn?'\n\u26a0 '+wn:'');c.appendChild(cs);
+      var g=document.createElement('button');g.className='ghost small qS';g.textContent='\u266b';g.setAttribute('data-tcs','');g.setAttribute('aria-label','Sound and volume of the cues');c.appendChild(g);
+      c.appendChild(tcBin(w.k));q.appendChild(c)});
     if(previewing&&previewKind.charAt(0)==='Q'&&!pvEl())pvStop();tlPaint();
     $('qDiffNote').classList.toggle('hidden',!q.querySelector('.qDiff'));
-    $('start').disabled=false;if(!starting)$('start').textContent=(Q.length||S.regOn||S.drOn)?'Start all alarms':'Start with no alarms';
+    $('start').disabled=false;if(!starting)$('start').textContent=(Q.length||S.regOn||S.drOn)?'Start all alarms':S.cueOn&&typeof tcWindows==='function'&&tcWindows().length?'Start set-time cues':'Start with no alarms';
     if(typeof remPaint==='function')remPaint();
     if(typeof paintConf==='function')paintConf();
     if(typeof renderLO==='function')renderLO();
@@ -3287,7 +3299,7 @@ main>p,main>h1{color:var(--textB)}
     if(awakePh||testing||practicing)return;
     var ws=tcOffTonight?[]:tcWindows(),key=nightT0+'|'+(sleptBank||0)+'|'+JSON.stringify(ws);if(key===tcKey)return;tcKey=key;
     sessions=sessions.filter(function(s){return !s.tc});
-    ws.forEach(function(w){var st=nightT0+(w.a*60000-(sleptBank||0)),en=nightT0+(w.b*60000-(sleptBank||0));if(en>now+30000)sessions.push({start:st,end:en,nextAt:Math.max(st,now),n:0,lastCue:0,tc:true})});
+    tcFlat(ws).forEach(function(w){var st=nightT0+(w.a*60000-(sleptBank||0)),en=nightT0+(w.b*60000-(sleptBank||0));if(en>now+30000)sessions.push({start:st,end:en,nextAt:Math.max(st,now),n:0,lastCue:0,tc:true})});
   }
   function planSessions(now){
     if(!S.cueOn)return;
@@ -3553,17 +3565,27 @@ main>p,main>h1{color:var(--textB)}
     tcNorm();var w=[];
     S.tcUntil.forEach(function(a){w.push({k:'u'+a,c:-1,a:a,b:840,u:true})});
     S.tcCus.forEach(function(c){var L=durAt(c);w.push({k:'c'+c,c:c,a:Math.max(0,c-L/2),b:c+L/2})});
-    return w;
+    return w.sort(function(p,q){return p.a-q.a});
+  }
+  // Cues never play twice at once. Where two times meet, the one with a fixed time plays and "until I wake up" goes on after it.
+  function tcFlat(ws){
+    var at=[],out=[];ws.forEach(function(w){at.push(w.a,w.b)});
+    at.sort(function(p,q){return p-q});at=at.filter(function(x,i){return !i||x!==at[i-1]});
+    for(var i=0;i+1<at.length;i++){
+      var on=ws.filter(function(w){return w.a<=at[i]&&w.b>=at[i+1]});if(!on.length)continue;
+      var w=on.filter(function(x){return !x.u})[0]||on[0],l=out[out.length-1];
+      if(l&&l.k===w.k&&l.b===at[i])l.b=at[i+1];
+      else out.push({k:w.k,a:at[i]+(l&&l.b===at[i]?S.cueGapLo/60:0),b:at[i+1]});
+    }
+    return out;
   }
   function tcLabel(w){return w.u?'from '+tcHm(w.a)+' until you wake up':tcHm(w.c)+' ('+tcHm(w.a)+' to '+tcHm(w.b)+')'}
-  // orange warning: within 30 min of an alarm, or overlapping another timed window
+  // orange warning: within 30 min of an alarm. One that goes on until he wakes up is meant to go on past alarms.
   function tcWarn(w){
-    var out=[],all=tcWindows();
-    Q.forEach(function(a){var t=aAsleep(a);if(t!=null&&t>=w.a-30&&t<=w.b+30&&out.indexOf('a DEILD alarm')<0)out.push('a DEILD alarm')});
-    (S.regList||[]).forEach(function(t){if(t>=w.a-30&&t<=w.b+30&&out.indexOf('a WBTB alarm')<0)out.push('a WBTB alarm')});
-    var ov=all.some(function(o){return o.k!==w.k&&o.a<w.b&&w.a<o.b});
+    var out=[],end=w.u?w.a:w.b+30;
+    Q.forEach(function(a){var t=aAsleep(a);if(t!=null&&t>=w.a-30&&t<=end&&out.indexOf('a DEILD alarm')<0)out.push('a DEILD alarm')});
+    (S.regList||[]).forEach(function(t){if(t>=w.a-30&&t<=end&&out.indexOf('a WBTB alarm')<0)out.push('a WBTB alarm')});
     var t=out.length?'within 30 min of '+out.join(' and '):'';
-    if(ov)t+=(t?'; ':'')+'overlaps another timed cue';
     return t;
   }
   function tcHilite(){var h=parseInt($('tcH').value)||0,m=parseInt($('tcM').value)||0,k=(h*60+m)+($('tcUntil').checked?'u':'');document.querySelectorAll('[data-tcsug]').forEach(function(b){b.style.borderColor=b.getAttribute('data-tcsug')===k?'#7f8cff':''})}
@@ -3573,15 +3595,18 @@ main>p,main>h1{color:var(--textB)}
     ws.forEach(function(w){
       var wn=S.tcOn?tcWarn(w):'',r=document.createElement('div');r.className='q'+(wn?' warn':'');
       var sp=document.createElement('span');sp.textContent=tcLabel(w)+(wn?' \u26a0 '+wn:'');r.appendChild(sp);
-      var b=document.createElement('button');b.className='ghost small dcDel';b.innerHTML=ICO.bin;b.setAttribute('aria-label','Remove this time');b.setAttribute('data-tcx',w.k);r.appendChild(b);cl.appendChild(r);
+      r.appendChild(tcBin(w.k));cl.appendChild(r);
     });
     if(!ws.length){var p0=document.createElement('p');p0.className='note';p0.style.margin='0';p0.textContent='None yet.';cl.appendChild(p0)}
     $('tcSum').textContent='Set-time cues'+(ws.length?' ('+ws.length+' set)':'');
     tcHilite();
   }
-  $('tcCusList').addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-tcx]');if(!b)return;var k=b.getAttribute('data-tcx');
+  function tcBin(k){var b=document.createElement('button');b.className='ghost small dcDel';b.innerHTML=ICO.bin;b.setAttribute('aria-label','Remove this cue');b.setAttribute('data-tcx',k);return b}
+  ['tcCusList','queue'].forEach(function(id){$(id).addEventListener('click',function(e){
+    if(e.target.closest('[data-tcs]')){var c=$('cueBox'),n=$('secCueSnd');c.open=true;n.open=true;n.scrollIntoView({block:'start'});return}
+    var b=e.target.closest('[data-tcx]');if(!b)return;var k=b.getAttribute('data-tcx');
     if(!b.getAttribute('data-armed')){b.setAttribute('data-armed','1');b.textContent='Sure?';setTimeout(function(){if(b.isConnected){b.removeAttribute('data-armed');b.innerHTML=ICO.bin}},2500);return}
-    tcNorm();var v=+k.slice(1);if(k[0]==='u')S.tcUntil=S.tcUntil.filter(function(x){return x!==v});else S.tcCus=S.tcCus.filter(function(x){return x!==v});cueSave()});
+    tcNorm();var v=+k.slice(1);if(k[0]==='u')S.tcUntil=S.tcUntil.filter(function(x){return x!==v});else S.tcCus=S.tcCus.filter(function(x){return x!==v});cueSave()})});
   function tcAddOne(t,until){
     tcNorm();
     if(t<10){$('tcMsg').textContent='Pick a time at least 10 min after you fall asleep.';return false}
@@ -5144,7 +5169,7 @@ main>p,main>h1{color:var(--textB)}
       d:{sound:'lament',same:false,vol:70,fade:5,hold:5,out:5,awake:1,move:0.5,mode:'timer'},sh:{sil:0.5,sens:S.moveSens}};
   }
   /* Loading asks first only when the alarms now set are in no loadout. */
-  function loLoses(){var n=loNow();return !!(n.q.length||n.reg.list.length)&&!LO.some(function(x){return loSame(x,n)})}
+  function loLoses(){var n=loNow();return loAny(n)&&!LO.some(function(x){return loSame(x,n)})}
   function loById(id){if(id===TESTID)return TESTLO();for(var i=0;i<LO.length;i++)if(LO[i].id===id)return LO[i];return null}
   function loNow(){
     var rl=S.regList.slice(),o={q:Q.map(function(a){return JSON.parse(JSON.stringify(a))}),reg:{list:rl},cue:{on:!!S.cueOn,vol:S.cueVol,volLo:(volFix(),S.cueVolLo),prac:S.cuePrac,delay:S.cueDelay,wbtb:S.cueWbtb,dur:S.cueDur,gap:S.cueGap,gapLo:(gapFix(),S.cueGapLo),gapHi:S.cueGapHi,move:S.cueMovePause,awake:S.cueAwakePause,slots:cueSlotsNow(),rnd:(S.cueRnd||[]).slice(),fade:!!S.cueFade,only:S.cueOnlyGap,durLo:S.cueDurLo,durHi:S.cueDurHi,pracOn:S.cuePracOn!==false,delayOn:S.cueDelayOn!==false,wbOn:S.cueWbOn!==false,tc:{on:(tcNorm(),!!S.tcOn),sel:[],cus:(S.tcCus||[]).slice(),until:(S.tcUntil||[]).slice()}}};
@@ -5163,7 +5188,7 @@ main>p,main>h1{color:var(--textB)}
   function loPersist(){touched=true;try{localStorage.setItem('deild_lo',JSON.stringify(LO));localStorage.setItem('deild_lo_cur',LOCUR)}catch(e){}save();pushPrefs()}
   function loMsg(t){var m=$('loMsg');m.textContent=t;clearTimeout(loMsgT);loMsgT=setTimeout(function(){m.textContent=''},4000)}
   function loArmSet(k){loArm=k;clearTimeout(loArmT);loArmT=setTimeout(function(){loArm='';renderLO()},3000);renderLO()}
-  function loCnt(o){var r=(o.reg&&Array.isArray(o.reg.list))?o.reg.list.length:0;var c=(o.dr&&o.dr.list)?o.dr.list.length:0;return o.q.length+' DEILD, '+r+' WBTB'+(c?', '+c+' recall':'')}
+  function loCnt(o){var r=(o.reg&&Array.isArray(o.reg.list))?o.reg.list.length:0;var c=(o.dr&&o.dr.list)?o.dr.list.length:0;var n=loCues(o),l=[];if(o.q.length)l.push(o.q.length+' DEILD');if(r)l.push(r+' WBTB');if(c)l.push(c+' note prompt');if(n)l.push(n+' set-time cue'+(n>1?'s':''));return l.join(', ')||'No alarms'}
   function renderLO(){
     var cur=LOCUR?loById(LOCUR):null,ed=!!cur&&!loSame(loNow(),cur);
     $('loSum').textContent='Loadouts'+(cur?': '+cur.name+(ed?' (edited)':''):'');
@@ -5258,9 +5283,12 @@ main>p,main>h1{color:var(--textB)}
     S.regOn=S.regList.length>0;
     saveQ();LOCUR=lo.id;regSave();if(c)paintCue();loPersist();
   }
+  // Anything that is in "Your alarms" is worth saving, set-time cues too.
+  function loCues(o){var t=o.cue&&o.cue.tc;return t&&t.on!==false?(t.cus||[]).length+(t.until||[]).length+(t.sel||[]).length:0}
+  function loAny(o){return !!(o.q.length||(o.reg&&o.reg.list||[]).length||(o.dr&&o.dr.list||[]).length||loCues(o))}
   function loSaveNew(){
     var cur=loNow();
-    if(!cur.q.length&&!cur.reg.list.length&&!cur.dr.list.length){loMsg('Add alarms first.');return}
+    if(!loAny(cur)){loMsg('Add alarms or set-time cues first.');return}
     if(LO.length>=LOMAX){loMsg('Limit is '+LOMAX+'. Delete one first.');return}
     var nm=String($('loName').value||'').replace(/\s+/g,' ').trim().slice(0,30);
     if(!nm){var k=LO.length+1;nm='Loadout '+k;while(LO.some(function(x){return x.name===nm}))nm='Loadout '+(++k)}
@@ -5295,7 +5323,7 @@ main>p,main>h1{color:var(--textB)}
     }
     if(act==='upd'){
       var nw=loNow();
-      if(!nw.q.length&&!nw.reg.list.length&&!nw.dr.list.length){loMsg('No alarms to save. Add alarms first.');return}
+      if(!loAny(nw)){loMsg('Add alarms or set-time cues first.');return}
       if(loArm!==key){loArmSet(key);return}
       loArm='';lo.q=nw.q;lo.reg=nw.reg;lo.cue=nw.cue;lo.d=nw.d;lo.sh=nw.sh;lo.ct=nw.ct;lo.dr=nw.dr;lo.at=Date.now();LOCUR=lo.id;loPersist();renderLO();return;
     }
@@ -5490,7 +5518,7 @@ main>p,main>h1{color:var(--textB)}
     if(starting)return;
     var noAl=!Q.length&&!S.regOn&&!S.drOn;
     if(noAl&&!remShown){showRemCard();return}
-    if(noAl&&S.cueOn&&!startMode&&((S.tcOn&&tcWindows().length)||pracOn()||!S.tcOn)){ncShow();return}
+    if(noAl&&S.cueOn&&!startMode&&!tcWindows().length&&(pracOn()||!S.tcOn)){ncShow();return}
     var noCue=noAl&&startMode==='nocue',tcOff=noAl&&startMode==='train'&&!!(S.tcOn&&tcWindows().length);startMode='';
     if(!READY){$('loadNote').textContent='Loading instruments... try again in a moment.';return}
     if(AUD.pending>0){$('audioNote').textContent='Still getting your audio from your other devices. Try again in a moment.';return}

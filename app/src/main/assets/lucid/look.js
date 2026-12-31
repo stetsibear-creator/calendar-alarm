@@ -31,7 +31,7 @@
     var f=k.font?'@font-face{font-family:ClockFont;src:url(../fonts/'+k.font+'.ttf);font-weight:'+(k.from===k.to?'400':k.from+' '+k.to)+'}':'';
     if(st.textContent!==f)st.textContent=f;
     D.classList.add('ck');
-    if(window.clockShapes)clockShapes(k.shape,k.soft);
+    if(window.clockShapes)clockShapes(k.shape,k.soft,k.custom);
     return true;
   };
   window.clockLook();

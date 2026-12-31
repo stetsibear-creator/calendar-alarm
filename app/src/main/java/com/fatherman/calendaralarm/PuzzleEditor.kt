@@ -219,8 +219,8 @@ private fun Ui.typeOptions(spec: String, lines: List<String>, redraw: () -> Unit
     if (mode != Puzzles.FOLLOW) setting("Spelling mistakes allowed", "$percent%") {
         askNumber("Spelling mistakes allowed", percent, 0, Puzzles.MOST_MISTAKES, show = { "$it%" }) { set(made(percent = it), lines) }
     }
-    if (mode != Puzzles.ONE) setting("Fastest you may follow", "$speed words a minute") {
-        askNumber("Fastest you may follow (words a minute)", speed, Puzzles.SLOWEST_READING, Puzzles.FASTEST_READING, listOf(60, 120, 180, 240)) { set(made(speed = it), lines) }
+    if (mode != Puzzles.ONE) setting("Fastest reading speed", "$speed words/min") {
+        askNumber("Fastest reading speed (words a minute)", speed, Puzzles.SLOWEST_READING, Puzzles.FASTEST_READING, listOf(60, 120, 180, 240)) { set(made(speed = it), lines) }
     }
     val none = lines.isNotEmpty() && picks.none { it in every }
     label(if (mode == Puzzles.FOLLOW) (if (lines.isNotEmpty() && every.all { it in skip }) "REMINDERS (NONE TICKED: ALL ARE FOLLOWED)" else "REMINDERS (TICKED ONES ARE FOLLOWED)") else if (mode != Puzzles.PICK) "REMINDERS" else if (none) "REMINDERS (NONE TICKED: FOLLOW WITH FINGER)" else "REMINDERS (TICKED ONES ARE TYPED)")
