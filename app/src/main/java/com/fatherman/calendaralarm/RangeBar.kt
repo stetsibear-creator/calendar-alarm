@@ -1,7 +1,6 @@
 package com.fatherman.calendaralarm
 
 import android.graphics.Canvas
-import android.graphics.Paint
 import android.graphics.Typeface
 import android.text.SpannableString
 import android.text.Spanned
@@ -32,13 +31,15 @@ private class RangeBar(ui: Ui, private val name: String, a: Int, b: Int, private
     private val d = resources.displayMetrics.density
     private var from = a.coerceIn(least, most)
     private var to = b.coerceIn(from, most)
-    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val on = Theme.fit(Theme.accent, ui.back)
     private val off = Theme.buttonFill(ui.back)
     private val side = 18 * d
     private var holding = 0
     private var grab = 0f
-    private val handle = ui.rounded(on, 10, Hex.REGULAR).apply { setStroke((2 * d).toInt(), Theme.fineLine, Hex.FINE) }
+    // Drawn like the app's other sliders.
+    private val track = ui.rounded(off, 10, Hex.POINTED).apply { setStroke(ui.dp(2), ui.edge(), Hex.FINE) }
+    private val picked = ui.rounded(on, 0, Hex.POINTED).apply { setStroke(ui.dp(2), ui.edge(), Hex.FINE) }
+    private val handle = ui.rounded(on, 10, Hex.REGULAR).apply { setStroke(ui.dp(3), Theme.ink(on), Hex.FINE) }
 
     init {
         tell()
@@ -52,13 +53,14 @@ private class RangeBar(ui: Ui, private val name: String, a: Int, b: Int, private
 
     override fun onDraw(c: Canvas) {
         val y = height / 2f
-        paint.color = off
-        c.drawRoundRect(side, y - 5 * d, width - side, y + 5 * d, 5 * d, 5 * d, paint)
-        paint.color = on
-        c.drawRect(x(from), y - 5 * d, x(to), y + 5 * d, paint)
+        fun put(what: android.graphics.drawable.Drawable, a: Float, b: Float, high: Int) {
+            what.setBounds(a.toInt(), (y - high * d / 2).toInt(), b.toInt(), (y + high * d / 2).toInt())
+            what.draw(c)
+        }
+        put(track, side, width - side, 14)
+        put(picked, x(from), x(to), 14)
         for (at in listOf(x(from), x(to))) {
-            handle.setBounds((at - 13 * d).toInt(), (y - 13 * d).toInt(), (at + 13 * d).toInt(), (y + 13 * d).toInt())
-            handle.draw(c)
+            put(handle, at - 15 * d, at + 15 * d, 32)
         }
     }
 
