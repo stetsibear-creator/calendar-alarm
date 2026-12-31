@@ -289,6 +289,11 @@ class SettingsScreen(private val app: MainActivity) {
                 app.render()
             }
         }
+        pasteList("Save for later") { new ->
+            val all = Reminders.all(app)
+            Reminders.save(app, all + new.filter { l -> all.none { it.text == l } }.map { Reminder(Reminders.newId(), it) })
+            app.render()
+        }
     }
 
     /** Every setting an alarm has, as what a new one starts with. */

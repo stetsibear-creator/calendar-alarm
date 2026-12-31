@@ -143,6 +143,10 @@ private fun Ui.typeOptions(spec: String, lines: List<String>, redraw: () -> Unit
             }
         }
     )
+    pasteList("Add to alarm") { new ->
+        val all = (lines + new).distinct()
+        set(Puzzles.typeSpec(mode, percent, times, if (mode == Puzzles.PICK) picks + new.map(Puzzles::mark) else picks), all)
+    }
     label("SAVED")
     savedReminders(redraw, onDoubleTap = { gone ->
         Reminders.save(act, Reminders.all(act).filter { it.id != gone.id })
@@ -255,6 +259,38 @@ private fun Ui.tryPuzzle(specs: List<String>, lines: List<String>) {
         }
         closeButton(d, "Close")
     }.setOnDismissListener { views?.stop() }
+}
+
+/** Many reminders from one pasted text. What was copied last is already in the box. */
+fun Ui.pasteList(add: String, done: (List<String>) -> Unit) = wideButton(R.drawable.ic_copy, "Paste a list") {
+    val clip = try {
+        (act.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager).primaryClip
+            ?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(act)?.toString()?.take(20_000)
+    } catch (_: Throwable) {
+        null
+    }
+    sheet("Paste a list") { d, _ ->
+        val input = field(clip ?: "", "One reminder on each line", lines = true)
+        input.minLines = 4
+        input.maxLines = 10
+        val count = text("", Theme.text, 15f, true)
+        count.gravity = Gravity.CENTER
+        var found = emptyList<String>()
+        val b = button(add, true) {
+            if (found.isNotEmpty()) {
+                d.dismiss()
+                done(found)
+            }
+        }
+        fun read(s: String) {
+            found = Reminders.fromText(s)
+            count.text = if (found.size == 1) "1 reminder" else "${found.size} reminders"
+            usable(b, found.isNotEmpty())
+        }
+        input.addTextChangedListener(afterText { read(it) })
+        read(input.text.toString())
+        wideButton(R.drawable.ic_close, "Cancel") { d.dismiss() }
+    }
 }
 
 /** The saved reminders, starred first; each part can be dragged into order. */

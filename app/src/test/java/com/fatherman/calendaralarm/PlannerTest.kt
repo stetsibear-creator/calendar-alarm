@@ -109,6 +109,21 @@ class PlannerTest {
         assertTrue(Puzzles.progress("Feet on the floor lights on no going back", line, 20).done)
     }
 
+    @Test fun aPastedListBecomesSingleReminders() {
+        val three = listOf("Side of head", "Facial hair, all of it", "Eyebrows")
+        for (t in listOf(
+            "Side of head\nFacial hair, all of it\nEyebrows", "-Side of head\r\n-Facial hair, all of it\r\n\r\n-Eyebrows",
+            "\u2022 Side of head\n\u2022 Facial hair, all of it\n\u2022 Eyebrows\n", "\u2022 Side of head \u2022 Facial hair, all of it \u2022 Eyebrows",
+            "- Side of head - Facial hair, all of it - Eyebrows", "-Side of head -Facial hair, all of it -Eyebrows",
+            "1. Side of head\n2. Facial hair, all of it\n3) Eyebrows", "1. Side of head 2. Facial hair, all of it 3. Eyebrows",
+            "[ ] Side of head\n[x] Facial hair, all of it\n* Eyebrows\nEyebrows"
+        )) assertEquals(t, three, Reminders.fromText(t))
+        // A dash inside a sentence parts nothing.
+        assertEquals(listOf("Call mom - she is back", "Eat 2 eggs"), Reminders.fromText("Call mom - she is back\n- Eat 2 eggs"))
+        assertEquals(listOf("Call mom - she is back"), Reminders.fromText("Call mom - she is back"))
+        assertEquals(emptyList<String>(), Reminders.fromText(" \n - \n"))
+    }
+
     @Test fun aSkippedWordCountsWhenTypedAtTheEnd() {
         fun p(typed: String, line: String = "This is a test") = Puzzles.progress(typed, line, 0)
         // Skipped: only that word is red, one mistake for each of its letters.
