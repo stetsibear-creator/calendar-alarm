@@ -151,6 +151,9 @@ object AlarmLogic {
      */
     fun staysWhenDone(a: Alarm) = a.source == Alarm.SOURCE_PLAN || a.source == Alarm.SOURCE_REMINDER && a.repeatAt < 0 && a.role != Planner.TOMORROW
 
+    /** What a calendar alarm says while it waits. "Starting now" and "until event" are only true once it rings. */
+    fun whenItRings(label: String) = if (label == "Starting now") "When it starts" else label.replace(" until event", " before")
+
     fun spent(a: Alarm): Alarm = a.copy(
         enabled = false, ringing = false, ringingSince = 0L, snoozeCount = 0, fireAt = a.eventStart,
         label = if (a.source == Alarm.SOURCE_PLAN) a.label else "Reminder", held = false, upAt = 0L

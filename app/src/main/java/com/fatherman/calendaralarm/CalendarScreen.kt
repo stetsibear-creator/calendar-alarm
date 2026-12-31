@@ -25,7 +25,7 @@ class CalendarScreen(private val app: MainActivity) {
         for ((key, list) in events.take(60)) {
             val first = list[0]
             ui.fold("cal:$key", first.title + " (" + list.size + ")", fmt.format(Date(first.eventStart)), app.open, app::render, tag = list.firstOrNull { it.enabled }?.let { ui.badge(it.fireAt, true) }) {
-                for (a in list) line(ClockFormat("h:mm a").format(Date(a.fireAt)), a.label,
+                for (a in list) line(ClockFormat("h:mm a").format(Date(a.fireAt)), AlarmLogic.whenItRings(a.label),
                     SimpleDateFormat("EEE MMM d", Locale.getDefault()).format(Date(a.fireAt)) +
                         (if (a.quiet) " · Notification" else "") + if (CalendarExtras.has(prefs, a)) " · own settings" else "",
                     end = bareSwitch(a.enabled, a.title + " on or off") { switch(ui, a, it) }, ahead = if (a.quiet) null else a.ring, on = a.enabled) {
