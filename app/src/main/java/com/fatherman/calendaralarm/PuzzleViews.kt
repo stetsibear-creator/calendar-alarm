@@ -37,6 +37,7 @@ class PuzzleViews(
         handler.removeCallbacksAndMessages(null)
         release?.invoke()
         release = null
+        card = null
     }
 
     /** Which ringing this is, so leaving the screen does not start the wait for "Can't scan" again. */
@@ -400,9 +401,9 @@ class PuzzleViews(
 
     private fun typing(spec: String, lines: List<String>) {
         // The keyboard may not be available before the first unlock after a restart.
-        if (!Storage.isUnlocked(act)) {
+        if (!Storage.isUnlocked(act) && (lines.isEmpty() || Puzzles.pieces(spec, lines).any { it.typed })) {
             if (lines.isEmpty()) return math(Puzzles.MATH)
-            list(lines, emptyList())
+            list(lines)
             ui.button("I read it", true) { solved() }
             return
         }
@@ -412,20 +413,19 @@ class PuzzleViews(
         }
         val mode = Puzzles.mode(spec)
         val percent = Puzzles.mistakes(spec)
-        val once = Puzzles.targets(mode, from)
+        val once = Puzzles.pieces(spec, from)
         if (once.isEmpty()) return math(Puzzles.MATH)
-        val targets = (1..Puzzles.repeats(spec)).flatMap { if (mode == Puzzles.ONE) Puzzles.targets(mode, from) else once }
-        var index = 0
+        val targets = (1..Puzzles.repeats(spec)).flatMap { if (mode == Puzzles.ONE) Puzzles.pieces(spec, from) else once }
+        val asking = targets.indices.filter { targets[it].asks }
+        var index = asking[0]
         var done = false
         var ready = false
         var own: Button? = null
         val head = title("")
-        // For single words the reminders stay on screen, with the words to type marked.
-        if (mode == Puzzles.ENDS || mode == Puzzles.WORDS) list(from, once)
-        // On a panel of its own, so the words never lie on the background.
-        val line = Ui(act, box, Theme.surface).text("", Theme.text, 26f, true)
-        line.background = panel()
-        line.setPadding(ui.dp(16), ui.dp(18), ui.dp(16), ui.dp(18))
+        // Every reminder is on the card, whatever has to be done with it; the current one stands out.
+        val card = Card()
+        card.fill(targets)
+        var line = card.rows[0]
         val input = EditText(act)
         input.setTextColor(Theme.ink(Theme.field))
         input.setHintTextColor(Theme.fit(Theme.dim, Theme.field))
@@ -447,20 +447,22 @@ class PuzzleViews(
         status.background = ui.outlined(Theme.surface, 16, fine = false)
         status.setPadding(ui.dp(12), ui.dp(8), ui.dp(12), ui.dp(8))
 
+        var begin = {}
         fun advance() {
             if (!ready || done) return
-            if (index == targets.size - 1) {
+            if (index == asking.last()) {
                 done = true
                 solved()
             } else {
-                index++
-                input.text.clear()
+                card.after(index)
+                index = asking.first { it > index }
+                begin()
             }
         }
         if (gate == null) own = ui.button(lastLabel, true) { advance() }
 
         fun offer() {
-            val label = if (index == targets.size - 1) lastLabel else "Next"
+            val label = if (index == asking.last()) lastLabel else "Next"
             gate?.invoke(label, ready) { advance() }
             own?.let {
                 it.text = label
@@ -468,8 +470,80 @@ class PuzzleViews(
             }
         }
 
+        fun heading(many: String, one: String) = if (asking.size > 1) "$many: ${asking.indexOf(index) + 1} of ${asking.size}" else one
+
+        // ---------- followed with a finger ----------
+
+        var follow = Puzzles.Follow("")
+        var word = -1
+
+        fun light() {
+            val shown = SpannableString(follow.text)
+            if (follow.reached > 0) {
+                val end = follow.words[follow.reached - 1].last + 1
+                shown.setSpan(BackgroundColorSpan(Theme.accent), 0, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                shown.setSpan(ForegroundColorSpan(Theme.onAccent), 0, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            }
+            // The next word is underlined.
+            follow.words.getOrNull(follow.reached)?.let { shown.setSpan(UnderlineSpan(), it.first, it.last + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE) }
+            line.text = shown
+            head.text = heading("Follow with your finger", "Follow with your finger")
+            ready = follow.done
+            offer()
+        }
+
+        fun tooFast(on: Boolean) {
+            val want = if (on) View.VISIBLE else View.INVISIBLE
+            if (status.visibility != want) status.visibility = want
+            status.text = "Too fast, go back to the underlined word"
+            status.setTextColor(Theme.fit(Theme.warn, Theme.surface))
+        }
+
+        // While the finger is down the light follows it at reading speed, also when it rests.
+        val pace = object : Runnable {
+            override fun run() {
+                if (word < 0 || done || follow.done) return
+                if (follow.on(word, android.os.SystemClock.uptimeMillis())) {
+                    (act as? AlarmActivity)?.touched()
+                    light()
+                }
+                tooFast(!follow.done && follow.ahead(word))
+                handler.postDelayed(this, 30L)
+            }
+        }
+
+        @Suppress("ClickableViewAccessibility")
+        val finger = View.OnTouchListener { v, e ->
+            when (e.actionMasked) {
+                android.view.MotionEvent.ACTION_DOWN, android.view.MotionEvent.ACTION_MOVE -> {
+                    // The page must not scroll away under the finger.
+                    v.parent.requestDisallowInterceptTouchEvent(true)
+                    val before = word
+                    word = follow.wordAt(line.getOffsetForPosition(e.x, e.y))
+                    if (before < 0) {
+                        handler.removeCallbacks(pace)
+                        pace.run()
+                    }
+                }
+                else -> {
+                    word = -1
+                    follow.rest()
+                    tooFast(false)
+                    // A long one: the next lines come into view.
+                    val at = follow.words.getOrNull(follow.reached)
+                    val l = line.layout
+                    if (at != null && l != null) {
+                        val row = l.getLineForOffset(at.first)
+                        val top = l.getLineTop(row) + line.paddingTop
+                        line.requestRectangleOnScreen(android.graphics.Rect(0, top, line.width, top + 4 * line.lineHeight))
+                    }
+                }
+            }
+            true
+        }
+
         fun paint(typed: String) {
-            val target = targets[index]
+            val target = targets[index].text
             val p = Puzzles.progress(typed, target, percent)
             val places = Puzzles.plain(target).second
             val shown = SpannableString(target)
@@ -485,13 +559,14 @@ class PuzzleViews(
             // The next letter to type is underlined.
             places.getOrNull(p.reached)?.let { shown.setSpan(UnderlineSpan(), it, it + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE) }
             line.text = shown
-            head.text = if (targets.size > 1) "Type it: ${index + 1} of ${targets.size}" else "Type this"
+            head.text = heading("Type it", "Type this")
             val over = p.mistakes > p.allowed
             status.visibility = if (p.mistakes == 0) android.view.View.GONE else android.view.View.VISIBLE
             status.text = "Mistakes: ${p.mistakes} of ${p.allowed} allowed"
             status.setTextColor(Theme.fit(if (over) Theme.warn else Theme.dim, Theme.surface))
             // As many letters as the line has, with no more mistakes than allowed.
-            ready = !over && Puzzles.plain(typed).first.length >= Puzzles.plain(target).first.length
+            fun letters(t: String) = Puzzles.plain(t).first.count { it != ' ' }
+            ready = p.done && letters(typed) >= letters(target)
             offer()
         }
 
@@ -501,39 +576,166 @@ class PuzzleViews(
             override fun afterTextChanged(s: Editable?) {
                 (act as? AlarmActivity)?.touched()
                 val typed = s?.toString() ?: ""
-                if (done) return
+                if (done || !targets[index].typed) return
                 paint(typed)
             }
         })
-        paint("")
-        input.requestFocus()
+        val keys = act.getSystemService(android.content.Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager
+        begin = {
+            val piece = targets[index]
+            ready = false
+            word = -1
+            line = card.now(index, asking.filter { it >= index }, if (piece.typed) "type" else "follow")
+            input.visibility = if (piece.typed) View.VISIBLE else View.GONE
+            // Lines further apart, so the finger does not cover the next one.
+            line.setLineSpacing(0f, if (piece.typed) 1f else 1.45f)
+            line.setOnTouchListener(if (piece.typed) null else finger)
+            if (piece.typed) {
+                input.text.clear()
+                paint("")
+                input.requestFocus()
+                if (index != asking[0]) keys.showSoftInput(input, 0)
+            } else {
+                keys.hideSoftInputFromWindow(box.windowToken, 0)
+                follow = Puzzles.Follow(piece.text)
+                tooFast(false)
+                light()
+            }
+        }
+        begin()
     }
 
     /** The panel the notes of a ringing alarm are on. */
     private fun panel() = ui.rounded(Theme.surface, 20).apply { setStroke(ui.dp(3), Theme.thickLine) }
 
-    /** The reminders as bullets, with [marked] words highlighted. */
-    private fun list(lines: List<String>, marked: List<String>) {
+    private var card: Card? = null
+
+    /** Before each layout: the card finds its height anew. False without one. */
+    fun anew(): Boolean {
+        val c = card ?: return false
+        c.frame.forceLayout()
+        c.scroll.forceLayout()
+        return true
+    }
+
+    /** All reminders one under the other: as tall as there is room for without the page scrolling, past that it scrolls inside itself. */
+    private inner class Card {
+        val rows = ArrayList<TextView>()
+        private val column = LinearLayout(act)
+        private var at = 0
+        private var ahead = emptyList<Int>()
+
+        val scroll = object : android.widget.ScrollView(act) {
+            override fun onMeasure(w: Int, h: Int) = super.onMeasure(w, View.MeasureSpec.makeMeasureSpec(tallest(), View.MeasureSpec.AT_MOST))
+
+            override fun onInterceptTouchEvent(e: android.view.MotionEvent): Boolean {
+                // The page under it stays where it is.
+                if (e.actionMasked == android.view.MotionEvent.ACTION_DOWN && (canScrollVertically(1) || canScrollVertically(-1))) parent.requestDisallowInterceptTouchEvent(true)
+                return super.onInterceptTouchEvent(e)
+            }
+
+            override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) {
+                super.onSizeChanged(w, h, ow, oh)
+                // The keyboard came up: what he sees of the current one stays in view.
+                val row = rows.getOrNull(at) ?: return
+                if (oh in (h + 1)..Int.MAX_VALUE && row.top < scrollY + oh && row.bottom > scrollY + h) post { scrollTo(0, minOf(row.top, row.bottom - height)) }
+            }
+        }
+        val frame = android.widget.FrameLayout(act)
+        /** Shown while something to type or follow lies under what can be seen; a tap goes there. */
+        private val more = TextView(act)
+
+        private fun tallest(): Int {
+            val screen = act.resources.displayMetrics.heightPixels
+            val all = room?.invoke() ?: return screen * 35 / 100
+            var left = all - box.paddingTop - box.paddingBottom - frame.paddingTop - frame.paddingBottom
+            for (i in 0 until box.childCount) {
+                val c = box.getChildAt(i)
+                if (c.visibility == View.GONE) continue
+                val lp = c.layoutParams as LinearLayout.LayoutParams
+                left -= lp.topMargin + lp.bottomMargin
+                if (c === frame) continue
+                if (c.measuredHeight == 0) c.measure(
+                    View.MeasureSpec.makeMeasureSpec(act.resources.displayMetrics.widthPixels - box.paddingLeft - box.paddingRight, View.MeasureSpec.AT_MOST),
+                    View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+                )
+                left -= c.measuredHeight
+            }
+            return left.coerceAtLeast(ui.dp(96))
+        }
+
+        fun fill(pieces: List<Puzzles.Piece>) {
+            this@PuzzleViews.card = this
+            frame.background = panel()
+            frame.setPadding(ui.dp(8), ui.dp(8), ui.dp(8), ui.dp(8))
+            column.orientation = LinearLayout.VERTICAL
+            val on = Ui(act, column, Theme.surface)
+            for (p in pieces) {
+                val t = on.text(p.text, Theme.text, 22f, true)
+                t.setPadding(ui.dp(10), ui.dp(8), ui.dp(10), ui.dp(8))
+                // A pencil marks the ones to type, a dot the others.
+                val mark = act.getDrawable(if (p.typed) R.drawable.ic_edit else R.drawable.notes_dot)!!.mutate()
+                mark.setTint(if (p.typed) Theme.fit(Theme.accent, Theme.surface) else Theme.dim)
+                mark.setBounds(0, 0, ui.dp(18), ui.dp(18))
+                t.setCompoundDrawablesRelative(mark, null, null, null)
+                t.compoundDrawablePadding = ui.dp(10)
+                rows.add(t)
+            }
+            scroll.isScrollbarFadingEnabled = false
+            scroll.addView(column, android.widget.FrameLayout.LayoutParams(-1, -2))
+            frame.addView(scroll, android.widget.FrameLayout.LayoutParams(-1, -2))
+            more.textSize = 14f
+            more.typeface = Fonts.bold
+            more.setTextColor(Theme.ink(Theme.surface))
+            more.gravity = Gravity.CENTER_HORIZONTAL or Gravity.BOTTOM
+            more.setPadding(0, 0, 0, ui.dp(1))
+            more.background = android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(Theme.surface and 0x00FFFFFF, Theme.surface, Theme.surface)
+            )
+            more.visibility = View.INVISIBLE
+            more.setOnClickListener { under()?.let { scroll.smoothScrollTo(0, rows[it].top) } }
+            frame.addView(more, android.widget.FrameLayout.LayoutParams(-1, ui.dp(28), Gravity.BOTTOM))
+            box.addView(frame, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = ui.dp(8) })
+            scroll.setOnScrollChangeListener { _, _, _, _, _ -> sign() }
+            scroll.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> sign() }
+        }
+
+        /** The next one with something to do that begins below what can be seen. */
+        private fun under(): Int? = ahead.firstOrNull { rows[it].top + rows[it].paddingTop >= scroll.scrollY + scroll.height - ui.dp(12) }
+
+        private fun sign() {
+            val want = if (scroll.height > 0 && under() != null) View.VISIBLE else View.INVISIBLE
+            // Not while it is being laid out.
+            if (more.visibility != want) more.post { more.visibility = want }
+        }
+
+        /** The one after [index] comes to the top, whether it asks for anything or not. */
+        fun after(index: Int) {
+            val next = rows.getOrNull(index + 1) ?: return
+            scroll.post { scroll.smoothScrollTo(0, next.top) }
+        }
+
+        /** The row he is at now; [ahead] are those that still ask for something, this one too. */
+        fun now(index: Int, ahead: List<Int>, verb: String): TextView {
+            at = index
+            this.ahead = ahead
+            more.text = "\u25bc  More to $verb below"
+            rows.forEachIndexed { i, t ->
+                t.background = if (i == index) ui.rounded(Theme.blend(Theme.accent, Theme.surface, 0.16f), 14).apply { setStroke(ui.dp(2), Theme.accent) } else null
+            }
+            sign()
+            return rows[index]
+        }
+    }
+
+    /** The reminders as bullets. */
+    private fun list(lines: List<String>) {
         val card = LinearLayout(act)
         card.orientation = LinearLayout.VERTICAL
         card.background = panel()
         card.setPadding(ui.dp(16), ui.dp(12), ui.dp(16), ui.dp(12))
         box.addView(card, LinearLayout.LayoutParams(-1, -2).also { it.bottomMargin = ui.dp(8) })
-        val on = Ui(act, card, Theme.surface)
-        val left = marked.toMutableList()
-        for (r in lines) {
-            val s = SpannableString("\u2022  " + r)
-            var from = 3
-            while (left.isNotEmpty()) {
-                val at = s.indexOf(left.first(), from)
-                if (at < 0) break
-                val end = at + left.removeAt(0).length
-                s.setSpan(BackgroundColorSpan(Theme.accent), at, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-                s.setSpan(ForegroundColorSpan(Theme.onAccent), at, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-                from = end
-            }
-            on.text("", Theme.text, 22f, true).text = s
-        }
+        for (r in lines) Ui(act, card, Theme.surface).text("\u2022  " + r, Theme.text, 22f, true)
     }
 
     private object NoMenu : ActionMode.Callback {

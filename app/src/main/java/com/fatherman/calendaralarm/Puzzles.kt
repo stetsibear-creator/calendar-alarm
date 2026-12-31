@@ -12,7 +12,7 @@ object Puzzles {
     const val SCAN = "scan"
 
     val names = listOf(
-        MATH to "Math", MEMORY to "Memory pattern", TILES to "Sliding tiles", TYPE to "Type reminders",
+        MATH to "Math", MEMORY to "Memory pattern", TILES to "Sliding tiles", TYPE to "Reminders",
         SHAKE to "Shake phone", SCAN to "Scan barcode or QR code"
     )
 
@@ -30,9 +30,9 @@ object Puzzles {
     /** The settings of one of them changed. */
     fun replace(specs: String, new: String): String = join(split(specs).map { if (type(it) == type(new)) new else it })
 
-    /** What an alarm asks, in order. [reading]: it has reminders, typed first if there is no typing puzzle for them. */
+    /** What an alarm asks, in order. [reading]: it has reminders, read first if there is no reminder puzzle for them. */
     fun steps(specs: String, reading: Boolean): List<String> =
-        (if (reading && !has(specs, TYPE)) listOf(typeSpec(ENDS, 0)) else emptyList()) + split(specs)
+        (if (reading && !has(specs, TYPE)) listOf(typeSpec(FOLLOW, 0)) else emptyList()) + split(specs)
 
     /** A saved puzzle choice is its type, then its settings: "math:easy:add", "type:all:10". */
     fun type(spec: String): String = spec.substringBefore(':')
@@ -69,7 +69,7 @@ object Puzzles {
     /** The same puzzle with another level or number of repeats. */
     fun with(spec: String, level: String = level(spec), repeats: Int = repeats(spec)): String = when (type(spec)) {
         MATH -> mathSpec(level, kind(spec), repeats)
-        TYPE -> typeSpec(mode(spec), mistakes(spec), repeats)
+        TYPE -> typeSpec(mode(spec), mistakes(spec), repeats, picks(spec))
         MEMORY, TILES -> type(spec) + ":$level:$repeats"
         SHAKE -> shakeSpec(level, shakes(spec))
         else -> spec
@@ -190,34 +190,81 @@ object Puzzles {
     // ---------- typing ----------
 
     const val ALL = "all"
-    const val ENDS = "ends"
+    const val PICK = "pick"
     const val ONE = "one"
-    const val WORDS = "words"
+    const val FOLLOW = "follow"
     val modes = listOf(
-        ALL to "Every reminder in full", ENDS to "First and last word", ONE to "One random reminder", WORDS to "3 random words"
+        ALL to "Type all in full", PICK to "Type only the ticked ones", ONE to "Type one random", FOLLOW to "Follow with finger"
     )
-    val mistakeChoices = listOf(0, 5, 10, 20, 30)
+    const val MOST_MISTAKES = 50
 
-    fun mode(spec: String): String = part(spec, 1).takeIf { m -> modes.any { it.first == m } } ?: ALL
+    /** The first and last word, and three random words, were choices until v 16.9; the nearest to them is following. */
+    fun mode(spec: String): String = part(spec, 1).let { m -> if (m == "ends" || m == "words") FOLLOW else m }.takeIf { m -> modes.any { it.first == m } } ?: ALL
     /** Percent of a line's letters that may be wrong or missing. */
-    fun mistakes(spec: String): Int = part(spec, 2).toIntOrNull()?.coerceIn(0, 50) ?: 10
-    fun typeSpec(mode: String, mistakes: Int, repeats: Int = 1) = "$TYPE:$mode:$mistakes:$repeats"
+    fun mistakes(spec: String): Int = part(spec, 2).toIntOrNull()?.coerceIn(0, MOST_MISTAKES) ?: 10
+    /** The reminders ticked to be typed in full, by [mark]. */
+    fun picks(spec: String): Set<String> = part(spec, 4).split(',').filter { it.isNotEmpty() }.toSet()
+    /** Stands for a reminder in a choice, whatever its place in the list. */
+    fun mark(line: String): String = Integer.toHexString(normalize(line).hashCode())
+    fun typeSpec(mode: String, mistakes: Int, repeats: Int = 1, picks: Set<String> = emptySet()) =
+        "$TYPE:$mode:$mistakes:$repeats" + if (picks.isEmpty()) "" else ":" + picks.sorted().joinToString(",")
 
     fun words(text: String): List<String> = text.split(Regex("\\s+")).filter { normalize(it).isNotEmpty() }
 
-    /** What has to be typed, one piece at a time. */
-    fun targets(mode: String, texts: List<String>, r: Random = Random.Default): List<String> {
+    /** One reminder of the puzzle: typed in full, followed with a finger, or neither and only shown. */
+    data class Piece(val text: String, val typed: Boolean = false, val followed: Boolean = false) {
+        val asks get() = typed || followed
+    }
+
+    /** Every reminder in its order, and what has to be done with it. */
+    fun pieces(spec: String, texts: List<String>, r: Random = Random.Default): List<Piece> {
         val lines = texts.filter { normalize(it).isNotEmpty() }
         if (lines.isEmpty()) return emptyList()
-        return when (mode) {
-            ENDS -> listOf(words(lines.first()).first(), words(lines.last()).last())
-            ONE -> listOf(lines.random(r))
-            WORDS -> {
-                val all = lines.flatMap { words(it) }
-                all.indices.shuffled(r).take(3).sorted().map { all[it] }
-            }
-            else -> lines
+        val picks = picks(spec)
+        val one = r.nextInt(lines.size)
+        val list = when (mode(spec)) {
+            ONE -> lines.mapIndexed { i, l -> Piece(l, typed = i == one) }
+            PICK -> lines.map { Piece(it, typed = mark(it) in picks) }
+            FOLLOW -> lines.map { Piece(it, followed = true) }
+            else -> lines.map { Piece(it, typed = true) }
         }
+        // With none ticked there would be nothing to do.
+        return if (list.any { it.asks }) list else lines.map { Piece(it, followed = true) }
+    }
+
+    /**
+     * Following a line with a finger: a word lights up once the finger is on it, but no sooner than it takes to read,
+     * about 240 words a minute. A finger far ahead of the light does not move it.
+     */
+    class Follow(val text: String) {
+        val words: List<IntRange> = Regex("\\S+").findAll(text).map { it.range }.toList()
+        /** How many words are behind him. */
+        var reached = 0
+            private set
+        private var due = 0L
+        val done get() = reached >= words.size
+
+        private fun ms(word: Int) = 125L + 25L * (words[word].last - words[word].first + 1)
+
+        /** The word at the letter [at], or the one before it. */
+        fun wordAt(at: Int): Int = words.indexOfLast { it.first <= at }.coerceAtLeast(0)
+
+        /** The finger is on [word]. True if one more word is lit now. */
+        fun on(word: Int, now: Long): Boolean {
+            if (done || word < reached || ahead(word)) return false
+            if (due == 0L) due = now + ms(reached)
+            if (now < due) return false
+            reached++
+            due = if (done) 0L else now + ms(reached)
+            return true
+        }
+
+        /** Lifted or put down again: the word he is at takes its full time. */
+        fun rest() {
+            due = 0L
+        }
+
+        fun ahead(word: Int) = word > reached + 3
     }
 
     /** [text] as it is compared, and for each of its letters the place it has in [text]. */
@@ -246,23 +293,59 @@ object Puzzles {
      */
     class Progress(val reached: Int, val wrong: Set<Int>, val done: Boolean, val mistakes: Int, val allowed: Int)
 
+    /**
+     * Compared word by word. A wrong or missing letter is one mistake, a skipped word is one for each of its letters, a
+     * word too many is one however long it is, and so is a missing or extra space. A skipped word may still be typed at
+     * the very end, spelled right, with or without a space before it, and then is no mistake.
+     */
     fun progress(typed: String, target: String, percent: Int): Progress {
-        val a = plain(typed).first
         val b = plain(target).first
+        val allowed = b.length * percent / 100
+        val words = spans(b)
+        if (words.isEmpty()) return Progress(0, emptySet(), false, 0, allowed)
+        var body = plain(typed).first
+        // Without a space after it, the last word is still being typed.
+        var open = typed.isNotEmpty() && !typed.last().isWhitespace()
+        val late = HashSet<Int>()
+        var best = Match(body, open, b, words, late)
+        while (true) {
+            var better: Match? = null
+            var at = -1
+            for (k in words.indices) {
+                val w = b.substring(words[k].first, words[k].last + 1)
+                if (k in late || !body.endsWith(w)) continue
+                val m = Match(body.dropLast(w.length).trimEnd(), false, b, words, late + k)
+                if (m.all < (better ?: best).all) {
+                    better = m
+                    at = k
+                }
+            }
+            best = better ?: break
+            late.add(at)
+            body = best.typed
+        }
+        return Progress(best.reached, best.wrong, best.all <= allowed && best.toTheEnd, best.mistakes, allowed)
+    }
+
+    private fun spans(plain: String): List<IntRange> = Regex("[^ ]+").findAll(plain).map { it.range }.toList()
+
+    /** How many letters differ, for every beginning of [b]. */
+    private fun distances(a: String, b: String): Array<IntArray> {
         val d = Array(a.length + 1) { IntArray(b.length + 1) }
         for (i in 0..a.length) d[i][0] = i
         for (j in 0..b.length) d[0][j] = j
         for (i in 1..a.length) for (j in 1..b.length) {
             d[i][j] = minOf(d[i - 1][j - 1] + if (a[i - 1] == b[j - 1]) 0 else 1, d[i - 1][j] + 1, d[i][j - 1] + 1)
         }
-        var reached = 0
-        for (j in 0..b.length) {
-            val better = d[a.length][j] - d[a.length][reached]
-            if (better < 0 || (better == 0 && kotlin.math.abs(j - a.length) < kotlin.math.abs(reached - a.length))) reached = j
-        }
+        return d
+    }
+
+    /** The letters of [b] that are wrong or missing in [a]. */
+    private fun wrongIn(a: String, b: String): Set<Int> {
+        val d = distances(a, b)
         val wrong = HashSet<Int>()
         var i = a.length
-        var j = reached
+        var j = b.length
         while (j > 0) {
             if (i > 0 && d[i][j] == d[i - 1][j - 1] + if (a[i - 1] == b[j - 1]) 0 else 1) {
                 if (a[i - 1] != b[j - 1]) wrong.add(j - 1)
@@ -275,11 +358,99 @@ object Puzzles {
                 j--
             }
         }
-        val allowed = b.length * percent / 100
-        val full = d[a.length][b.length]
-        // Allowed mistakes must not let him stop before the end of the line.
-        val atEnd = a.length >= b.length || a.endsWith(b.takeLast(2))
-        return Progress(reached, wrong, b.isNotEmpty() && full <= allowed && atEnd, d[a.length][reached], allowed)
+        return wrong
+    }
+
+    /** The words of [typed] laid beside those of [line]; the ones in [late] were typed at the end and are not missed. */
+    private class Match(val typed: String, open: Boolean, line: String, private val words: List<IntRange>, private val late: Set<Int>) {
+        private val a = spans(typed).map { typed.substring(it.first, it.last + 1) }
+        private val b = words.map { line.substring(it.first, it.last + 1) }
+        private val d = Array(a.size + 1) { IntArray(b.size + 1) }
+        // How each place was reached: typed words and words of the line used.
+        private val step = Array(a.size + 1) { Array(b.size + 1) { 0 to 0 } }
+
+        /** Mistakes so far, letters of the line behind him, and which of those are wrong. */
+        val mistakes: Int
+        val reached: Int
+        val wrong = HashSet<Int>()
+        /** Mistakes if he stopped here. */
+        val all: Int
+        /** The last word was typed, not only begun. */
+        val toTheEnd: Boolean
+
+        private fun missed(j: Int) = if (j in late) 0 else b[j].length
+
+        init {
+            for (i in 0..a.size) for (j in 0..b.size) {
+                if (i == 0 && j == 0) continue
+                var best = Int.MAX_VALUE
+                fun way(ti: Int, tj: Int, cost: () -> Int) {
+                    if (i < ti || j < tj) return
+                    val c = d[i - ti][j - tj] + cost()
+                    if (c < best) {
+                        best = c
+                        step[i][j] = ti to tj
+                    }
+                }
+                way(1, 1) { far(a[i - 1], b[j - 1]) }
+                way(0, 1) { missed(j - 1) }
+                way(1, 0) { 1 }
+                way(1, 2) { far(a[i - 1], b[j - 2] + b[j - 1]) + 1 }
+                way(2, 1) { far(a[i - 2] + a[i - 1], b[j - 1]) + 1 }
+                d[i][j] = best
+            }
+            all = d[a.size][b.size]
+            // Where he is: the place in the line with the fewest mistakes behind it, the likeliest one if several.
+            var cost = Int.MAX_VALUE
+            var count = 0
+            var place = 0
+            var at = a.size to 0
+            var begun = 0
+            fun spot(real: Int, letters: Int, i: Int, j: Int, part: Int) {
+                // Words after the place weigh all their letters here, so skipping one does not leave him standing before it.
+                var c = real
+                var k = i
+                while (k > 0 && step[k][j] == 1 to 0) c += a[--k].length - 1
+                if (c > cost || c == cost && kotlin.math.abs(letters - typed.length) >= kotlin.math.abs(place - typed.length)) return
+                cost = c
+                count = real
+                place = letters
+                at = i to j
+                begun = part
+            }
+            for (j in 0..b.size) spot(d[a.size][j], if (j == 0) 0 else words[j - 1].last + 1, a.size, j, 0)
+            if (open && a.isNotEmpty()) for (j in b.indices) {
+                val last = distances(a.last(), b[j]).last()
+                for (k in 1 until b[j].length) spot(d[a.size - 1][j] + last[k], words[j].first + k, a.size - 1, j, k)
+            }
+            mistakes = count
+            reached = place
+            if (begun > 0) wrongIn(a.last(), b[at.second].take(begun)).forEach { wrong.add(words[at.second].first + it) }
+            walk(at.first, at.second) { mine, from, to ->
+                val letters = (from until to).flatMap { words[it] }
+                if (mine != null) wrongIn(mine, b.subList(from, to).joinToString("")).forEach { wrong.add(letters[it]) }
+                else if (from !in late) wrong.addAll(letters)
+            }
+            var end = b.size - 1 in late
+            walk(a.size, b.size) { mine, _, to ->
+                if (mine != null && to == b.size && (mine.length >= b.last().length || mine.endsWith(b.last().takeLast(2)))) end = true
+            }
+            toTheEnd = end
+        }
+
+        private fun far(x: String, y: String) = distances(x, y)[x.length][y.length]
+
+        /** Back from a place to the start: what was typed for each stretch of the line's words, null if nothing was. */
+        private fun walk(i0: Int, j0: Int, each: (mine: String?, from: Int, to: Int) -> Unit) {
+            var i = i0
+            var j = j0
+            while (i > 0 || j > 0) {
+                val (ti, tj) = step[i][j]
+                if (tj > 0) each(if (ti == 0) null else a.subList(i - ti, i).joinToString(""), j - tj, j)
+                i -= ti
+                j -= tj
+            }
+        }
     }
 
     /** Squares to remember on a board of [cells]. */

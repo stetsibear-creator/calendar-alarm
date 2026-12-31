@@ -231,15 +231,15 @@ class Prefs(context: Context) {
 
     /** What every new alarm starts with. Alarms that exist are not touched by a change here. */
     var alarmDefault: CalendarExtras.Extra
-        get() = CalendarExtras.decode(sp.getString("alarmDefault", "") ?: "") ?: CalendarExtras.Extra(usualRing().copy(vibrate = "", up = 0))
+        get() = CalendarExtras.decode(sp.getString("alarmDefault", "") ?: "", false) ?: CalendarExtras.Extra(usualRing().copy(vibrate = "", up = 0))
         set(v) { sp.edit().putString("alarmDefault", CalendarExtras.encode(v)).apply() }
 
     /** What calendar alarms without settings of their own use. */
     var calendarDefault: CalendarExtras.Extra
-        get() = CalendarExtras.decode(sp.getString("calendarDefault", "") ?: "") ?: CalendarExtras.Extra(usualRing().copy(vibrate = "", snoozes = 0, up = 0))
+        get() = CalendarExtras.decode(sp.getString("calendarDefault", "") ?: "", true) ?: CalendarExtras.Extra(usualRing().copy(vibrate = "", up = 0).choosing())
         set(v) { sp.edit().putString("calendarDefault", CalendarExtras.encode(v)).apply() }
 
-    /** The six times under "Not yet" when one of his own alarms rings, in minutes. */
+    /** The times "Snooze" offers when one of his own alarms rings, in minutes. */
     var notYetMinutes: List<Int>
         get() = ids("notYetMinutes").mapNotNull { it.toIntOrNull() }.takeIf { it.size == 6 } ?: listOf(5, 10, 15, 30, 60, 120)
         set(v) { sp.edit().putString("notYetMinutes", v.joinToString(",")).apply() }
@@ -387,10 +387,13 @@ class Prefs(context: Context) {
 
     private fun ids(key: String) = (sp.getString(key, "") ?: "").split(',').filter { it.isNotEmpty() }
 
-    /** A reminder time he just chose, which rings even if the morning is already answered. */
-    var tomorrowForce: Long
-        get() = sp.getLong("tomorrowForce", 0L)
-        set(v) { sp.edit().putLong("tomorrowForce", v).apply() }
+    /** The night whose main alarm rang last: that morning needs no alarms any more. */
+    var nightOver: String
+        get() = sp.getString("nightOver", "") ?: ""
+        set(v) { sp.edit().putString("nightOver", v).apply() }
+
+    /** When "Set alarm reminder" rings, or -1 while it is off or hidden. */
+    val reminderAt: Int get() = if (showReminder) tomorrowAt else -1
 
     /** Minutes after midnight for "Set alarm reminder", or -1 for off. */
     var tomorrowAt: Int

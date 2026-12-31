@@ -44,15 +44,14 @@ class LookTest {
     @Test
     fun copyingLeavesWhatTheOtherKindCantShow() {
         val ctx: Context = RuntimeEnvironment.getApplication()
-        val from = Ring("sunrise_bells", 40, snoozes = 7, again = 10, vibrate = "rapid", up = 9)
-        val mine = Ring("soft_chimes", 90, snoozes = 2, again = 0, vibrate = "", up = 5)
-        fun all(e: Ring, again: Boolean = true, up: Boolean = true, chime: Boolean = false, puzzle: Boolean = true) =
-            Copied(CalendarExtras.Extra(e, "math"), puzzle, again, up, chime)
-        assertEquals("One of his own gets everything", from, all(from).ring(mine, true, true))
-        assertEquals("A wake-up alarm has no Not done yet", from.copy(again = 0), all(from).ring(mine, false, true))
-        assertEquals("The reminder knows nothing of Are you up", from.copy(again = 0, up = 5), all(from, again = false, up = false).ring(mine, true, true))
+        val from = Ring("sunrise_bells", 40, snoozes = 7, choose = true, vibrate = "rapid", up = 9)
+        val mine = Ring("soft_chimes", 90, snoozes = 2, vibrate = "", up = 5)
+        fun all(e: Ring, up: Boolean = true, chime: Boolean = false, puzzle: Boolean = true) =
+            Copied(CalendarExtras.Extra(e, "math"), puzzle, up, chime)
+        assertEquals("One of his own gets everything", from, all(from).ring(mine, true))
+        assertEquals("The reminder knows nothing of Are you up", from.copy(up = 5), all(from, up = false).ring(mine, true))
         val soft = all(from, chime = true, puzzle = false)
-        assertEquals("A notification only gives its sound", mine.copy(sound = "sunrise_bells", loudness = 40), soft.ring(mine, true, true))
+        assertEquals("A notification only gives its sound", mine.copy(sound = "sunrise_bells", loudness = 40), soft.ring(mine, true))
         assertEquals("tiles", soft.puzzle("tiles"))
         // Through the saved list, to one that wakes and one of his own.
         val at = System.currentTimeMillis() + AlarmLogic.HOUR
@@ -61,9 +60,23 @@ class LookTest {
         AlarmStore(ctx).save(listOf(wake, own))
         for (a in listOf(wake, own)) AlarmEngine.restyle(ctx, ListOrder.key(a), all(from))
         val list = AlarmStore(ctx).load()
-        assertEquals(listOf(from.copy(again = 0), "math"), list.single { it.id == wake.id }.let { listOf(it.ring, it.puzzle) })
+        assertEquals(listOf(from, "math"), list.single { it.id == wake.id }.let { listOf(it.ring, it.puzzle) })
         assertEquals(from, list.single { it.id == own.id }.ring)
         AlarmStore(ctx).save(emptyList())
+    }
+
+    /** "Not yet" is a part of Snooze: nothing saved before may behave differently, or lose what it could do. */
+    @Test
+    fun snoozesSavedBeforeStayAsTheyWere() {
+        fun old(snoozes: Int, again: Int, calendar: Boolean = false) =
+            RingJson.read(org.json.JSONObject().put("snoozeMinutes", 9).put("snoozes", snoozes).put("again", again), calendar)!!.let { Triple(it.snoozes, it.snoozeMinutes, it.choose) }
+        assertEquals("only a snooze", Triple(3, 9, false), old(3, 0))
+        assertEquals("nothing", Triple(0, 9, false), old(0, 0))
+        assertEquals("only Not yet", Triple(Ring.NO_LIMIT, 0, true), old(0, 10))
+        assertEquals("both", Triple(Ring.NO_LIMIT, 9, true), old(3, 10))
+        assertEquals("a calendar alarm", Triple(Ring.NO_LIMIT, 0, true), old(0, 0, true))
+        // What is saved now is read as it is, for calendar alarms too.
+        for (r in listOf(Ring(snoozes = 0), Ring(snoozes = 2, choose = true), Ring().choosing())) assertEquals(r, RingJson.read(RingJson.write(r), true))
     }
 
     @Test

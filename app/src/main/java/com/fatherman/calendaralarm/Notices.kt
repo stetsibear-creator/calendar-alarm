@@ -68,10 +68,11 @@ object Notices {
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
             )
             val open = MainActivity.opening(ctx, 61, MainActivity.TIMER)
-            val title = TimerScreen.titleOf(ctx, id, name)
+            val (called, total) = TimerScreen.titleOf(ctx, id, name)
+            val title = (called + "  " + total).trim()
             // Its own layout: what was set, under it, large, the time left, and the two buttons beside them.
             fun press(action: String) = PendingIntent.getBroadcast(
-                ctx, 6, Intent(ctx, TimerNoticeReceiver::class.java).setAction(action)
+                ctx, 6, Intent(ctx, TimerNoticeReceiver::class.java).setAction(action).addFlags(Intent.FLAG_RECEIVER_FOREGROUND)
                     .setData(android.net.Uri.Builder().scheme("calalarm").authority("timer").appendPath(id).build())
                     .putExtra(TimerNoticeReceiver.EXTRA_ID, id),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
@@ -80,7 +81,10 @@ object Notices {
             val night = ctx.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK ==
                 android.content.res.Configuration.UI_MODE_NIGHT_YES
             val view = android.widget.RemoteViews(ctx.packageName, R.layout.timer_notice)
-            view.setTextViewText(R.id.timer_title, if (held) title + " \u00B7 paused" else title)
+            // The name stands out; the time it was set to keeps the layout's own faint gray.
+            val words = android.text.SpannableString(if (held) title + " \u00B7 paused" else title)
+            words.setSpan(android.text.style.ForegroundColorSpan(if (night) -1 else -0x1000000), 0, called.length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            view.setTextViewText(R.id.timer_title, words)
             view.setChronometerCountDown(R.id.timer_time, true)
             val ms = if (held) paused else endsAt - System.currentTimeMillis()
             view.setChronometer(R.id.timer_time, android.os.SystemClock.elapsedRealtime() + ms, null, !held)
@@ -95,7 +99,7 @@ object Notices {
                 view.setInt(R.id.timer_cancel, "setColorFilter", -1)
                 view.setContentDescription(R.id.timer_cancel, "Confirm: cancel timer")
             }
-            view.setOnClickPendingIntent(R.id.timer_cancel, press(TimerNoticeReceiver.CANCEL))
+            view.setOnClickPendingIntent(R.id.timer_cancel, press(if (TimerNoticeReceiver.asks(id)) TimerNoticeReceiver.SURE else TimerNoticeReceiver.CANCEL))
             nm.notify(
                 id, 0, Notification.Builder(ctx, CHANNEL_TIMER)
                     .appIcon(ctx)

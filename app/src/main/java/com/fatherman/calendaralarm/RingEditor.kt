@@ -143,12 +143,12 @@ private fun fadeWord(seconds: Int) = if (seconds <= 0) "Off" else fadeText(secon
 
 /**
  * Sound, vibration, flashlight, Govee lights and snooze. [onChange] only has to save; [redraw] draws again.
- * [chime] is for a notification: no snooze, no lights. [canAgain] adds "Ring until done"; alarms with their own "later" buttons leave it out.
+ * [chime] is for a notification: no snooze, no lights.
  * [upNow] adds "Are you up?" and is what counts while the alarm itself says nothing about it. [usual] is for the default
  * settings, where the sound that is picked becomes the usual one. A [timer] has no snooze, but the choice of its countdown notification.
  */
 fun Ui.ringRows(
-    current: Ring, open: MutableSet<String>, redraw: () -> Unit, canAgain: Boolean = false, chime: Boolean = false,
+    current: Ring, open: MutableSet<String>, redraw: () -> Unit, chime: Boolean = false,
     upNow: Int? = null, usual: Boolean = false, timer: Boolean = false, notes: Boolean = true,
     puzzle: (Ui.() -> Unit)? = null, preview: ((Ring) -> Unit)? = null, onChange: (Ring) -> Unit
 ) {
@@ -307,12 +307,21 @@ fun Ui.ringRows(
     // How it is stopped comes after what it does.
     testButtons(RingTest.ALL, "Test all")
 
-    val snooze = if (r.snoozes > 0) "${r.snoozeMinutes} min \u00B7 up to ${r.snoozes} time" + (if (r.snoozes == 1) "" else "s") else "Off"
+    val length = if (r.snoozeMinutes > 0) spanText(r.snoozeMinutes) else ""
+    val snooze = if (r.snoozes == 0) "Off" else (if (!r.choose) length else if (length.isEmpty()) "Pick when it rings" else "$length or pick") +
+        (if (r.snoozes >= Ring.NO_LIMIT) "" else " \u00B7 up to ${r.snoozes} time" + if (r.snoozes == 1) "" else "s")
     if (timer) check("Countdown notification", r.countdown) { set(r.copy(countdown = it)) }
     else expander("snooze", "Snooze", snooze, open, redraw) {
-        stepper("Times allowed (0 is off)", r.snoozes, 0, 20) { set(r.copy(snoozes = it)) }
-        if (r.snoozes > 0) setting("Length", "${r.snoozeMinutes} min") {
-            askNumber("Snooze length (minutes)", r.snoozeMinutes, 1, 120, listOf(5, 9, 10, 15)) { set(r.copy(snoozeMinutes = it)) }
+        val free = r.snoozes >= Ring.NO_LIMIT
+        if (!free) stepper("Times allowed (0 is off)", r.snoozes, 0, 20) { set(r.copy(snoozes = it)) }
+        switch("No limit", free) { set(r.copy(snoozes = if (it) Ring.NO_LIMIT else 3)) }
+        if (r.snoozes > 0) {
+            switch("Pick the time when it rings", r.choose) { set(r.copy(choose = it, snoozeMinutes = if (!it && r.snoozeMinutes == 0) 5 else r.snoozeMinutes)) }
+            // With times to pick from it needs none of its own.
+            if (r.choose) switch("Default time", r.snoozeMinutes > 0) { set(r.copy(snoozeMinutes = if (it) 5 else 0)) }
+            if (r.snoozeMinutes > 0) setting(if (r.choose) "Default length" else "Length", spanText(r.snoozeMinutes)) {
+                askDays("Snooze length", r.snoozeMinutes) { set(r.copy(snoozeMinutes = it)) }
+            }
         }
     }
     puzzle?.invoke(this)
@@ -326,9 +335,6 @@ fun Ui.ringRows(
             }
         }
     }
-
-    // How long is picked on the alarm screen, when it rings.
-    if (canAgain) switch("\"Not yet\" button when it rings", r.again > 0) { set(r.copy(again = if (it) 10 else 0)) }
 
     // The extras.
     if (notes && !timer) notesRow(r, open, redraw, usual, preview, { save(it) }) { set(it) }

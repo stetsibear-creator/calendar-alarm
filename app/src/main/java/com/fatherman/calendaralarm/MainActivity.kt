@@ -30,6 +30,8 @@ class MainActivity : Activity() {
         const val EXTRA_PANEL = "panel"
         /** Go to the reality check generator there. */
         const val EXTRA_DAY = "day"
+        /** From "Set alarm" on the reminder: with the alarms decided it goes on to the reality checks by itself. */
+        const val EXTRA_GUIDE = "guide"
         /** The tabs by their names. The first one was called Lucid; see [named]. */
         const val LUCID = "Sleep"
         const val TONIGHT = "Tonight"
@@ -158,6 +160,7 @@ class MainActivity : Activity() {
     /** The drop-downs of the tab he leaves close soon. The alarm generator is part of the Alarms tab. */
     private fun leaving(to: String) {
         fun whole(name: String) = if (name == TONIGHT) ALARMS else name
+        if (to != TONIGHT) guided = false
         closeLeft()
         if (whole(tab) != whole(to)) foldLater(whole(tab))
         leftOpen.back(whole(to))
@@ -208,6 +211,7 @@ class MainActivity : Activity() {
             startAt = it.getInt("scroll")
         }
         toDay = savedInstanceState == null && intent.getBooleanExtra(EXTRA_DAY, false)
+        guided = tab == TONIGHT && (savedInstanceState?.getBoolean(EXTRA_GUIDE) ?: intent.getBooleanExtra(EXTRA_GUIDE, false))
         if (savedInstanceState == null) intent.getStringExtra(EXTRA_PANEL)?.let { SettingsScreen.uncover(open, it) }
         val root = LinearLayout(this)
         root.orientation = LinearLayout.VERTICAL
@@ -254,6 +258,7 @@ class MainActivity : Activity() {
         if (intent.action == LucidTab.ACTION) lucid().arrive(intent)
         // A restore that is waiting for its page is finished at once, whatever tab shows.
         else if (com.fatherman.lucidalarms.Backup.pending(this) || SleepSounds.unknown(this)) lucid()
+        if (guided) guide()
     }
 
     // ---------- the Lucid tab ----------
@@ -374,6 +379,7 @@ class MainActivity : Activity() {
             leaving(to)
             intent.getStringExtra(EXTRA_PANEL)?.let { SettingsScreen.uncover(open, it) }
             show(to)
+            if (to == TONIGHT && intent.getBooleanExtra(EXTRA_GUIDE, false)) guide()
             return
         }
         show(LUCID)
@@ -621,7 +627,7 @@ class MainActivity : Activity() {
         return plus
     }
 
-    override fun onSaveInstanceState(outState: Bundle) {
+    public override fun onSaveInstanceState(outState: Bundle) {
         outState.putString(EXTRA_TAB, tab)
         outState.putBoolean("forNotice", forNotice)
         outState.putStringArrayList("open", ArrayList(open))
@@ -629,6 +635,7 @@ class MainActivity : Activity() {
         outState.putBoolean("openStays", openedOther)
         outState.putString("colorKey", colorKey)
         outState.putString("before", before)
+        outState.putBoolean(EXTRA_GUIDE, guided)
         outState.putInt("scroll", scroll.scrollY)
         super.onSaveInstanceState(outState)
     }
@@ -643,6 +650,8 @@ class MainActivity : Activity() {
 
     override fun onStart() {
         super.onStart()
+        middle.animate().cancel()
+        middle.alpha = 1f
         closeLeft()
         leftOpen.back(if (tab == TONIGHT) ALARMS else tab)
         shown = this
@@ -665,6 +674,8 @@ class MainActivity : Activity() {
 
     override fun onStop() {
         super.onStop()
+        // He left without deciding. Under the lock screen he has not even been here yet.
+        if (seen && !openedOther && !isChangingConfigurations) guided = false
         // Not for a file or a permission he is picking, or a look at the ringing screen: he comes back to where he was.
         if (!openedOther && !isChangingConfigurations && !AlarmActivity.visible) foldLater(if (tab == TONIGHT) ALARMS else tab)
         if (!isChangingConfigurations) lucidTab?.quiet()
@@ -823,19 +834,46 @@ class MainActivity : Activity() {
         render()
     }
 
+    /** He came from the reminder's "Set alarm" and has not left the alarm generator or the app since. */
+    private var guided = false
+    /** The app has been in front of him since then. */
+    private var seen = false
+
+    private fun guide() {
+        guided = true
+        seen = hasWindowFocus()
+        // Its page takes a moment to load, so it is ready by the time it is needed.
+        window.decorView.post { if (!isDestroyed) lucid() }
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) seen = true
+    }
+
+    /** The alarms are decided: this page fades out and the reality check generator fades in, open. */
+    private fun fadeToChecks() {
+        guided = false
+        middle.animate().alpha(0f).setDuration(380L).withEndAction {
+            if (isDestroyed) return@withEndAction
+            if (tab == TONIGHT) dayChecks()
+            middle.animate().alpha(1f).setDuration(480L).start()
+        }.start()
+    }
+
     /** Opened to go to the reality check generator, once the screen is there. */
     private var toDay = false
 
     // ---------- the card of the two generators ----------
 
-    /** After "Set alarm" on the reminder it lies over the end of both generators' pages until both are set or marked as none. */
+    /** After "Set alarm" on the reminder it lies over the end of every page until both generators are set or marked as none. */
     private lateinit var ask: LinearLayout
 
     /** Draws that card, or takes it away: for another day, on another page, or with nothing left to set. */
     fun asks() {
         val now = System.currentTimeMillis()
-        val left = if (prefs.askCard == Planner.comingMorning(now)) AlarmEngine.open(this, now = now) else null
-        val on = left != null && left.any && !staged && (tab == TONIGHT || tab == LUCID && lucidTopOk)
+        val left = if (prefs.askCard == Planner.comingMorning(now) && prefs.reminderAt >= 0) AlarmEngine.open(this, now = now) else null
+        val on = left != null && left.any && !staged && (tab != LUCID || lucidTopOk)
         val came = on && ask.visibility != View.VISIBLE
         ask.removeAllViews()
         ask.visibility = if (on) View.VISIBLE else View.GONE
@@ -846,8 +884,12 @@ class MainActivity : Activity() {
         )
         val high = if (on) ask.measuredHeight else 0
         // What it covers can be scrolled out from under it.
-        if (tab == TONIGHT) content.setPadding(content.paddingLeft, content.paddingTop, content.paddingRight, content.paddingLeft + high)
+        content.setPadding(content.paddingLeft, content.paddingTop, content.paddingRight, content.paddingLeft * (if (tab == TONIGHT) 1 else 7) + high)
+        add.translationY = -high.toFloat()
         if (tab == LUCID) lucidTab?.room((high / dp).toInt())
+        if (guided && tab == TONIGHT && left != null && !left.alarms) {
+            if (left.checks) fadeToChecks() else guided = false
+        }
         if (!came) return
         ask.translationY = high.toFloat()
         ask.animate().translationY(0f).setDuration(320L).start()
@@ -881,10 +923,11 @@ class MainActivity : Activity() {
             b.setOnClickListener { go() }
             card.addView(b, LinearLayout.LayoutParams(0, ui.dp(50), 1f).also { if (card.childCount > 0) it.marginStart = ui.dp(8) })
         }
-        half("Wake-up alarms", left.alarms, prefs.skipMorning == Planner.comingMorning(now), prefs.tonightName) {
+        // A generator he hid has no part in it.
+        if (prefs.showTonight) half("Wake-up alarms", left.alarms, prefs.skipMorning == Planner.comingMorning(now), prefs.tonightName) {
             if (tab == TONIGHT) scroll.smoothScrollTo(0, 0) else show(TONIGHT)
         }
-        half("Reality checks", left.checks, prefs.skipChecks == com.fatherman.lucidalarms.DayCue.coming(now), prefs.checkName) { dayChecks() }
+        if (prefs.showChecks) half("Reality checks", left.checks, prefs.skipChecks == com.fatherman.lucidalarms.DayCue.coming(now), prefs.checkName) { dayChecks() }
         Fonts.dress(ask)
     }
 

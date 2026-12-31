@@ -39,6 +39,24 @@ object Reminders {
         Prefs(ctx).remindersJson = arr.toString()
     }
 
+    private const val DOTS = "\u2022\u25E6\u25AA\u25AB\u2023\u25CF\u25CB\u25A0\u25A1\u2219\u2043\u27A4\u27A2\u2713\u2714\u2610\u2611\u00B7"
+    private const val DASHES = "-*+\u2013\u2014"
+
+    /**
+     * A pasted list as single reminders: one for each line, and one for each bullet where a line has several. Bullets,
+     * numbers and tick boxes before the words are left out. A dash within a line only parts it if the text is all one line.
+     */
+    fun fromText(text: String): List<String> {
+        var lines = text.split(Regex("[\\r\\n\\u2028\\u2029]+")).map { it.trim() }.filter { it.isNotEmpty() }
+        lines = lines.flatMap { it.split(Regex("[$DOTS]")) }.map { it.trim() }.filter { it.isNotEmpty() }
+        lines.singleOrNull()?.let { one ->
+            if (one[0] in DASHES) lines = one.split(Regex("(?:^|\\s+)" + Regex.escape(one[0].toString())))
+            else if (Regex("^1[.)]\\s").containsMatchIn(one)) lines = one.split(Regex("(?:^|\\s+)\\d{1,2}[.)]\\s+"))
+        }
+        return lines.map { it.trim().trimStart(*DASHES.toCharArray(), ' ').replace(Regex("^(\\[[ xX]?]|\\d{1,2}[.)](?=\\s))\\s*"), "").trim() }
+            .filter { Puzzles.normalize(it).isNotEmpty() }.distinct()
+    }
+
     /** Builds up to 16 stored an alarm's reminders by id; now the words themselves are stored. */
     fun resolve(saved: List<Reminder>, entries: List<String>): List<String> {
         val byId = saved.associate { it.id to it.text }

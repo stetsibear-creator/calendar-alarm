@@ -175,10 +175,10 @@ class ScreenShots {
         // Copying between the two kinds keeps each one's own list of sounds.
         val alarm = Ring(sound = "soft_chimes", fade = 30, strobe = "fast")
         val notice = Ring(sound = "n_ding", fade = 2)
-        org.junit.Assert.assertEquals("n_ding", notice.given(alarm, false, false, false, toChime = true).sound)
-        org.junit.Assert.assertEquals(ChimeService.MOST_FADE, notice.given(alarm, false, false, false, toChime = true).fade)
-        org.junit.Assert.assertEquals("soft_chimes", alarm.given(notice, true, false, false).sound)
-        org.junit.Assert.assertEquals("fast", alarm.given(notice, true, false, false).strobe)
+        org.junit.Assert.assertEquals("n_ding", notice.given(alarm, false, false, toChime = true).sound)
+        org.junit.Assert.assertEquals(ChimeService.MOST_FADE, notice.given(alarm, false, false, toChime = true).fade)
+        org.junit.Assert.assertEquals("soft_chimes", alarm.given(notice, true, false).sound)
+        org.junit.Assert.assertEquals("fast", alarm.given(notice, true, false).strobe)
     }
 
     /** A sound's settings without Save and Cancel, its wheel of titles, and the card that asks where to play while Bluetooth is there. */
@@ -412,15 +412,16 @@ class ScreenShots {
             ShadowLooper.idleMainLooper()
             save(a.window.decorView, name, 1664)
             for (w in words) org.junit.Assert.assertNotNull(w, find(a.window.decorView) { it.text.toString() == w })
+            org.junit.Assert.assertNull(find(a.window.decorView) { it.text.startsWith("No wake-up") || it.text.startsWith("No reality") })
             org.junit.Assert.assertEquals("Set reality checks" in words, find(a.window.decorView) { it.text.toString() == "Set reality checks" } != null)
             a.finish()
         }
-        ring("rb_both", "Set alarm", "No wake-up alarm", "Ask me again in 30 min")
+        ring("rb_both", "Set alarm", "Ask me again in 30 min")
         AlarmEngine.noAlarmTomorrow(app)
-        ring("rb_checks", "Set reality checks", "No reality checks\n(stop reminding me)", "Ask me again in 30 min")
+        ring("rb_checks", "Set reality checks", "Ask me again in 30 min")
         app.prefs.skipMorning = ""
         app.prefs.skipChecks = com.fatherman.lucidalarms.DayCue.coming(now)
-        ring("rb_alarms", "Set alarm", "No wake-up alarm\n(stop reminding me)")
+        ring("rb_alarms", "Set alarm", "Ask me again in 30 min")
         app.prefs.skipMorning = coming
         ring("rb_none", "Dismiss", "Everything is set")
         AlarmStore(app).save(emptyList())
@@ -432,14 +433,27 @@ class ScreenShots {
         save(app.window.decorView, "rb_page", 1664)
         org.junit.Assert.assertEquals("The whole name is on one line", 1, (find(app.window.decorView) { it.text.toString() == "Alarm sequence generator" } as android.widget.TextView).layout.lineCount)
         app.prefs.askCard = coming
-        for ((i, tab) in listOf(MainActivity.TONIGHT, MainActivity.LUCID).withIndex()) {
+        for ((i, tab) in listOf(MainActivity.TONIGHT, MainActivity.LUCID, MainActivity.ALARMS, MainActivity.TIMER, MainActivity.SETTINGS).withIndex()) {
             app.show(tab)
             ShadowLooper.idleMainLooper(1, java.util.concurrent.TimeUnit.SECONDS)
             org.junit.Assert.assertTrue(tab, card())
             save(app.window.decorView, "rb_card$i", 1664)
         }
+        // One he hid is left out; with the reminder hidden nothing is asked at all.
+        app.prefs.showChecks = false
         app.show(MainActivity.ALARMS)
+        org.junit.Assert.assertNull(described(app.window.decorView, "Reality check generator, "))
+        org.junit.Assert.assertNotNull(described(app.window.decorView, "Alarm sequence generator, "))
+        org.junit.Assert.assertFalse(AlarmEngine.open(app).checks)
+        app.prefs.showChecks = true
+        app.prefs.showReminder = false
+        AlarmEngine.entriesChanged(app)
+        app.render()
         org.junit.Assert.assertFalse(card())
+        org.junit.Assert.assertTrue(AlarmEngine.all(app).none { it.role == Planner.TOMORROW })
+        app.prefs.showReminder = true
+        AlarmEngine.entriesChanged(app)
+        org.junit.Assert.assertEquals(1, AlarmEngine.all(app).count { it.role == Planner.TOMORROW && it.repeatDays > 0 })
         AlarmEngine.noChecksTomorrow(app, true)
         app.prefs.customLook = false
         app.reskin()
@@ -456,6 +470,48 @@ class ScreenShots {
         app.prefs.askCard = "plan:2020-1-1"
         app.render()
         org.junit.Assert.assertFalse(card())
+    }
+
+    /** From the reminder's "Set alarm": the alarms decided, it goes on to the reality checks, but not once he left. */
+    @Test
+    @Config(sdk = [34], qualifiers = "w384dp-h832dp-xhdpi")
+    fun reminderLeadsOn() {
+        val coming = Planner.comingMorning(System.currentTimeMillis())
+        // The Sleep tab is the one whose page is on screen.
+        fun where(app: MainActivity) = android.os.Bundle().also { app.onSaveInstanceState(it) }.getString(MainActivity.EXTRA_TAB)
+        fun start(): org.robolectric.android.controller.ActivityController<MainActivity> {
+            Prefs(org.robolectric.RuntimeEnvironment.getApplication()).let { it.skipMorning = ""; it.skipChecks = ""; it.askCard = coming }
+            val at = MainActivity.open(org.robolectric.RuntimeEnvironment.getApplication(), MainActivity.TONIGHT).putExtra(MainActivity.EXTRA_GUIDE, true)
+            val c = Robolectric.buildActivity(MainActivity::class.java, at).setup()
+            c.get().prefs.skipMorning = ""
+            c.get().prefs.skipChecks = ""
+            c.get().prefs.askCard = coming
+            c.get().render()
+            ShadowLooper.idleMainLooper(1, java.util.concurrent.TimeUnit.SECONDS)
+            org.junit.Assert.assertEquals(MainActivity.TONIGHT, where(c.get()))
+            return c
+        }
+        fun decide(app: MainActivity): String? {
+            AlarmEngine.noAlarmTomorrow(app)
+            app.render()
+            ShadowLooper.idleMainLooper(2, java.util.concurrent.TimeUnit.SECONDS)
+            return where(app)
+        }
+        org.junit.Assert.assertEquals(MainActivity.LUCID, decide(start().get()))
+        // He looked at another tab in between.
+        val b = start().get()
+        b.show(MainActivity.ALARMS)
+        b.show(MainActivity.TONIGHT)
+        org.junit.Assert.assertEquals(MainActivity.TONIGHT, decide(b))
+        // He left the app in between.
+        val c = start()
+        c.windowFocusChanged(true)
+        c.pause().stop().start().resume()
+        org.junit.Assert.assertEquals(MainActivity.TONIGHT, decide(c.get()))
+        // The reality checks are decided already: nowhere to go.
+        val d = start().get()
+        AlarmEngine.noChecksTomorrow(d, true)
+        org.junit.Assert.assertEquals(MainActivity.TONIGHT, decide(d))
     }
 
     /** One tick list for folder and notification; "What will be set" starts closed; no notification is offered to start from. */
@@ -744,7 +800,65 @@ class ScreenShots {
         save(a.window.decorView, "r_notes_read", 1660)
         AlarmStore(app).save(old)
         a.finish()
-        puzzle(app, "type:ends:0", "r_typing_words")
+        puzzle(app, "type:follow:0", "r_follow")
+        // Ringing, all of an alarm's reminders are on one card; what is to be typed further down is announced.
+        run {
+            val now = System.currentTimeMillis()
+            val many = (1..9).map { "Reminder number $it, with a few more words so that it is long enough" }
+            val spec = Puzzles.typeSpec(Puzzles.PICK, 10, 1, setOf(Puzzles.mark(many[1]), Puzzles.mark(many[8])))
+            AlarmStore(app).save(listOf(Alarm("rem:r@$now", Alarm.SOURCE_REMINDER, "Read", "Reminder", now, now, ringing = true, ringingSince = now, puzzle = spec, read = many)))
+            val a = Robolectric.buildActivity(AlarmActivity::class.java).setup().get()
+            ShadowLooper.idleMainLooper()
+            find(a.window.decorView) { it.text.startsWith("Dismiss: ") }!!.performClick()
+            fun lay(high: Int) {
+                a.window.decorView.forceLayout()
+                repeat(2) {
+                    save(a.window.decorView, "r_card_$high", high)
+                    ShadowLooper.idleMainLooper(1, java.util.concurrent.TimeUnit.SECONDS)
+                }
+                save(a.window.decorView, "r_card_$high", high)
+            }
+            lay(1660)
+            for (l in many) org.junit.Assert.assertNotNull(l, find(a.window.decorView) { it.text.toString() == l })
+            val more = find(a.window.decorView) { it.text.endsWith("More to type below") }!!
+            org.junit.Assert.assertEquals(View.VISIBLE, more.visibility)
+            // With the keyboard up there is less room.
+            lay(980)
+            val box = find(a.window.decorView) { it is android.widget.EditText } as android.widget.EditText
+            box.setText(many[1])
+            ShadowLooper.idleMainLooper()
+            find(a.window.decorView) { it.text.toString() == "Next" }!!.performClick()
+            ShadowLooper.idleMainLooper(2, java.util.concurrent.TimeUnit.SECONDS)
+            save(a.window.decorView, "r_card_next", 980)
+            val third = find(a.window.decorView) { it.text.toString() == many[2] }!!
+            val scroll = third.parent.parent as android.widget.ScrollView
+            org.junit.Assert.assertEquals("the one after it is at the top", third.top, scroll.scrollY)
+            org.junit.Assert.assertEquals("", box.text.toString())
+            AlarmStore(app).save(old)
+            a.finish()
+        }
+        for ((ring, name) in listOf(Ring() to "q_set_fixed", Ring(choose = true) to "q_set_choose", Ring().choosing() to "q_set_free")) {
+            val page = android.widget.LinearLayout(app)
+            page.orientation = android.widget.LinearLayout.VERTICAL
+            page.setPadding(30, 30, 30, 30)
+            page.setBackgroundColor(Theme.surface)
+            Ui(app, page, Theme.surface).ringRows(ring, mutableSetOf("snooze"), {}) {}
+            Fonts.dress(page)
+            save(page, name, 2400)
+        }
+        // Its settings: how each is read, their order, and the mistakes as one row.
+        val reads = listOf("Take out the trash", "Call mom before noon", "Take the laundry out of the dryer and fold it")
+        for ((mode, name) in listOf(Puzzles.PICK to "r_set_pick", Puzzles.FOLLOW to "r_set_follow")) {
+            val page = android.widget.LinearLayout(app)
+            page.orientation = android.widget.LinearLayout.VERTICAL
+            page.setPadding(30, 30, 30, 30)
+            page.setBackgroundColor(Theme.surface)
+            Ui(app, page, Theme.surface).puzzleRow(Puzzles.typeSpec(mode, 10, 1, setOf(Puzzles.mark(reads[1]))), reads, mutableSetOf("puzzle"), {}, true, {}) { _, _ -> }
+            org.junit.Assert.assertEquals(mode == Puzzles.PICK, find(page) { it.text.startsWith("Spelling mistakes") } != null)
+            org.junit.Assert.assertNull(find(page) { it.text.startsWith("First and last") || it.text.startsWith("3 random") })
+            Fonts.dress(page)
+            save(page, name, 2600)
+        }
         puzzle(app, "type:all:0", "r_typing_all")
     }
 
@@ -787,21 +901,61 @@ class ScreenShots {
         org.junit.Assert.assertNotNull(find(screen.window.decorView) { t -> t.text.toString() == "Alarm 2/3" })
         save(screen.window.decorView, "q_fraction", 1660)
         // Open from the start, and a tap closes it.
-        org.junit.Assert.assertNotNull(find(screen.window.decorView) { t -> t.text.toString() == "24 h" })
-        find(screen.window.decorView) { t -> t.text.toString() == "Not yet" }!!.performClick()
+        org.junit.Assert.assertNotNull(find(screen.window.decorView) { t -> t.text.toString() == "Custom" })
+        find(screen.window.decorView) { t -> t.text.toString() == "Snooze" }!!.performClick()
         ShadowLooper.idleMainLooper()
-        org.junit.Assert.assertNull(find(screen.window.decorView) { t -> t.text.toString() == "24 h" })
+        org.junit.Assert.assertNull(find(screen.window.decorView) { t -> t.text.toString() == "Custom" })
         save(screen.window.decorView, "q_not_yet_calendar", 1660)
         // His own alarm looks the same, with its own times.
-        AlarmStore(app).save(listOf(Alarm("rem:q@$now", Alarm.SOURCE_REMINDER, "Take out the trash", "Reminder", now, now, ringing = true, ringingSince = now, ring = Ring(again = 10))))
+        AlarmStore(app).save(listOf(Alarm("rem:q@$now", Alarm.SOURCE_REMINDER, "Take out the trash", "Reminder", now, now, ringing = true, ringingSince = now, ring = Ring(choose = true, snoozeMinutes = 0))))
         val own = Robolectric.buildActivity(AlarmActivity::class.java).setup().get()
         ShadowLooper.idleMainLooper()
         save(own.window.decorView, "q_not_yet_closed", 1660)
-        find(own.window.decorView) { t -> t.text.toString() == "Not yet" }!!.performClick()
+        find(own.window.decorView) { t -> t.text.toString() == "Snooze" }!!.performClick()
         ShadowLooper.idleMainLooper()
         org.junit.Assert.assertNull(find(own.window.decorView) { t -> t.text.toString() == "24 h" })
         save(own.window.decorView, "q_not_yet", 1660)
+        fun words(s: String) = find(own.window.decorView) { t -> t.text.toString() == s }
+        // A tap only picks; the button at the bottom says what it does then. A second tap takes it back.
+        words("15 min")!!.performClick()
+        ShadowLooper.idleMainLooper()
+        org.junit.Assert.assertNotNull(words("Snooze 15 min"))
+        org.junit.Assert.assertTrue(AlarmEngine.ringing(app).isNotEmpty())
+        words("15 min")!!.performClick()
+        ShadowLooper.idleMainLooper()
+        org.junit.Assert.assertNull(words("Snooze 15 min"))
+        // Custom: wheels, two taps on Confirm, then it stands on the button, picked.
+        words("Custom")!!.performClick()
+        ShadowLooper.idleMainLooper()
+        val wheels = org.robolectric.shadows.ShadowDialog.getLatestDialog()
+        save(wheels.window!!.decorView, "q_custom_wheels", 900)
+        val ok = find(wheels.window!!.decorView) { t -> t.text.toString() == "Confirm" }!!
+        ok.performClick()
+        org.junit.Assert.assertTrue(wheels.isShowing)
+        ok.performClick()
+        ShadowLooper.idleMainLooper()
+        org.junit.Assert.assertFalse(wheels.isShowing)
+        org.junit.Assert.assertNull(words("Custom"))
+        org.junit.Assert.assertNotNull(words("Snooze 1 h"))
+        save(own.window.decorView, "q_custom_picked", 1660)
+        // Closed and opened again, nothing is picked.
         own.finish()
+        // With a default time the first tap opens the times, and the button then stands for that time. Nothing is picked again.
+        AlarmStore(app).save(listOf(Alarm("rem:q2@$now", Alarm.SOURCE_REMINDER, "Take out the trash", "Reminder", now, now, ringing = true, ringingSince = now, ring = Ring(choose = true, snoozeMinutes = 7))))
+        val third = Robolectric.buildActivity(AlarmActivity::class.java).setup().get()
+        ShadowLooper.idleMainLooper()
+        fun now(s: String) = find(third.window.decorView) { t -> t.text.toString() == s }
+        org.junit.Assert.assertNull(now("Custom"))
+        now("Snooze")!!.performClick()
+        ShadowLooper.idleMainLooper()
+        org.junit.Assert.assertNotNull(now("Custom"))
+        org.junit.Assert.assertNotNull(now("Snooze 7 min"))
+        save(third.window.decorView, "q_default_time", 1660)
+        now("30 min")!!.performClick()
+        ShadowLooper.idleMainLooper()
+        org.junit.Assert.assertNotNull(now("Snooze 30 min"))
+        third.finish()
+        org.junit.Assert.assertEquals("2 d 3 h 15 min", spanText(2 * 1440 + 3 * 60 + 15))
         AlarmStore(app).save(emptyList())
         screen.finish()
     }
@@ -1393,7 +1547,7 @@ class ScreenShots {
         org.junit.Assert.assertNotNull(find(a.window.decorView) { it.text.toString() == "Quiet\n30 s" })
         save(a.window.decorView, "n_ring", 2200)
         org.junit.Assert.assertEquals(ring, RingJson.read(RingJson.write(ring)))
-        org.junit.Assert.assertEquals(ring.notes, ring.given(Ring(), chime = false, again = true, up = true).notes)
+        org.junit.Assert.assertEquals(ring.notes, ring.given(Ring(), chime = false, up = true).notes)
         a.finish()
     }
 
@@ -1404,7 +1558,7 @@ class ScreenShots {
         val app = Robolectric.buildActivity(MainActivity::class.java).setup().get()
         val now = System.currentTimeMillis()
         val notes = (1..30).joinToString("\n") { "Line $it of a long note that goes on and on" }
-        val ring = Ring(notesOn = true, notes = notes, notesHush = true, again = 1)
+        val ring = Ring(notesOn = true, notes = notes, notesHush = true, choose = true, snoozeMinutes = 0)
         AlarmStore(app).save(listOf(Alarm("rem:l@$now", Alarm.SOURCE_REMINDER, "Light test", "Reminder", now, now, ringing = true, ringingSince = now, ring = ring)))
         val a = Robolectric.buildActivity(AlarmActivity::class.java).setup().get()
         ShadowLooper.idleMainLooper()
@@ -1417,7 +1571,7 @@ class ScreenShots {
             ShadowLooper.idleMainLooper()
         }
         fun still() {
-            var v: View? = find(root) { it.text.toString() == "Not yet" }
+            var v: View? = find(root) { it.text.startsWith("Line 1 of") }
             var outer: android.widget.ScrollView? = null
             while (v != null) {
                 if (v is android.widget.ScrollView) outer = v
@@ -1428,7 +1582,7 @@ class ScreenShots {
         lay()
         still()
         save(root, "n_long", 1664)
-        find(root) { it.text.toString() == "Not yet" }!!.performClick()
+        find(root) { it.text.toString() == "Snooze" }!!.performClick()
         ShadowLooper.idleMainLooper()
         lay()
         still()
@@ -1695,7 +1849,7 @@ class ScreenShots {
             page.setPadding(30, 30, 30, 30)
             page.setBackgroundColor(android.graphics.Color.LTGRAY)
             page.addView(v.apply(app, page))
-            org.junit.Assert.assertNotNull(find(page) { it.text.toString() == "Pasta  00 05 00" })
+            org.junit.Assert.assertNotNull(find(page) { it.text.toString() == "Pasta  (00 05 00)" })
             save(page, name, 200)
         }
         // Pause, resume and cancel from the notification.
@@ -1722,7 +1876,9 @@ class ScreenShots {
         org.junit.Assert.assertFalse(TimerNoticeReceiver.asks(id))
         x()
         press(TimerNoticeReceiver.CANCEL)
-        press(TimerNoticeReceiver.CANCEL)
+        // However late the second tap arrives, the red X cancels.
+        ShadowLooper.idleMainLooper(3, java.util.concurrent.TimeUnit.SECONDS)
+        press(TimerNoticeReceiver.SURE)
         org.junit.Assert.assertFalse(timers().any { it.id == id })
         org.junit.Assert.assertNull(notes.getNotification(id, 0))
         app.open.add(TimerScreen.SOUND)
@@ -1746,7 +1902,7 @@ class ScreenShots {
         page.setPadding(30, 30, 30, 30)
         page.setBackgroundColor(Theme.surface)
         Ui(app, page, Theme.surface).ringRows(
-            Ring(scene = "s", lightFade = 360, lightWhen = Ring.LIGHTS_LATER, pace = 200), mutableSetOf("lights", "vibration"), {}, canAgain = true, upNow = 0
+            Ring(scene = "s", lightFade = 360, lightWhen = Ring.LIGHTS_LATER, pace = 200), mutableSetOf("lights", "vibration"), {}, upNow = 0
         ) {}
         Fonts.dress(page)
         save(page, "p_lights", 1800)
@@ -1848,7 +2004,7 @@ class ScreenShots {
             val now = System.currentTimeMillis()
             AlarmStore(app).save(listOf(Alarm(
                 "rem:r@$now", Alarm.SOURCE_REMINDER, title, "Reminder", now, now, ringing = true, ringingSince = now,
-                role = role, puzzle = if (role.isEmpty()) "memory:hard" else "", ring = Ring(again = 10)
+                role = role, puzzle = if (role.isEmpty()) "memory:hard" else "", ring = Ring(choose = true)
             )))
             val a = Robolectric.buildActivity(AlarmActivity::class.java).setup().get()
             ShadowLooper.idleMainLooper()

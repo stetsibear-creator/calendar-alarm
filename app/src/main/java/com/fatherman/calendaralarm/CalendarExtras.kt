@@ -37,8 +37,8 @@ object CalendarExtras {
 
     fun repeats(prefs: Prefs, a: Alarm) = event(a) in series(prefs)
 
-    private fun parse(o: JSONObject?): Extra? = if (o == null) null else Extra(
-        RingJson.read(o.optJSONObject("ring")), o.optString("puzzle"),
+    private fun parse(o: JSONObject?, calendar: Boolean = true): Extra? = if (o == null) null else Extra(
+        RingJson.read(o.optJSONObject("ring"), calendar), o.optString("puzzle"),
         Reminders.decode(o.optString("read")), o.optBoolean("off"), o.optBoolean("quiet")
     )
 
@@ -50,7 +50,7 @@ object CalendarExtras {
         }
 
     fun encode(e: Extra): String = write(e).toString()
-    fun decode(s: String): Extra? = if (s.isEmpty()) null else parse(read(s))?.takeIf { it.ring != null }
+    fun decode(s: String, calendar: Boolean): Extra? = if (s.isEmpty()) null else parse(read(s), calendar)?.takeIf { it.ring != null }
 
     private fun JSONObject.set(key: String, e: Extra?) {
         if (e == null) remove(key) else put(key, write(e))

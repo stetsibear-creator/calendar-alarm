@@ -128,7 +128,10 @@ class SettingsScreen(private val app: MainActivity) {
             subfold("top:$key", name, app.open, app::render) {
                 switch("Show in the alarm list", shown) {
                     if (!it && on) confirm("You can't hide \"$name\" while it is on. $why", "OK") {}
-                    else show(it)
+                    else {
+                        show(it)
+                        AlarmEngine.entriesChanged(app)
+                    }
                     app.render()
                 }
                 setting("Name", name) {
@@ -151,8 +154,8 @@ class SettingsScreen(private val app: MainActivity) {
             app.checkRenamed()
         }
         entry(
-            "reminder", prefs.reminderName, prefs.showReminder, prefs.tomorrowAt >= 0,
-            "Turn off its switch on the Alarms tab first.", { prefs.showReminder = it }
+            // Hiding this one switches it off.
+            "reminder", prefs.reminderName, prefs.showReminder, false, "", { prefs.showReminder = it }
         ) {
             prefs.reminderName = it
             AlarmEngine.ensureTomorrow(app)
@@ -259,7 +262,7 @@ class SettingsScreen(private val app: MainActivity) {
         }
     }
 
-    /** The lines he can drop into an alarm's "Type reminders" puzzle. */
+    /** The lines he can drop into an alarm's "Reminders" puzzle. */
     private fun reminders(ui: Ui) = ui.subfold("Saved reminders", "Saved reminders", app.open, app::render) {
         savedReminders(app::render) { item ->
             sheet("Reminder") { d, _ ->
@@ -286,6 +289,11 @@ class SettingsScreen(private val app: MainActivity) {
                 app.render()
             }
         }
+        pasteList("Save for later") { new ->
+            val all = Reminders.all(app)
+            Reminders.save(app, all + new.filter { l -> all.none { it.text == l } }.map { Reminder(Reminders.newId(), it) })
+            app.render()
+        }
     }
 
     /** Every setting an alarm has, as what a new one starts with. */
@@ -298,7 +306,7 @@ class SettingsScreen(private val app: MainActivity) {
             if ((app.alarmDraft == null) != same) app.renderSoon()
         }
         val n = now()
-        ringRows(n.ring!!, app.alarmRows, app::render, canAgain = true, upNow = 0, usual = true, puzzle = {
+        ringRows(n.ring!!, app.alarmRows, app::render, upNow = 0, usual = true, puzzle = {
             puzzleRow(n.puzzle, n.read, app.alarmRows, app::render, n.ring.quiet, { q -> put(now().copy(ring = now().ring!!.copy(quiet = q))) }) { p, r ->
                 put(now().copy(puzzle = p, read = r))
             }

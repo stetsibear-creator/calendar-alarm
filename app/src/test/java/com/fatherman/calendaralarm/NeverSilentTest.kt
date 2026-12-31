@@ -91,10 +91,10 @@ class NeverSilentTest {
         assertFalse(players.any { it.isReallyPlaying })
     }
 
-    /** "Not yet", "Ask me again": so many minutes from now, wherever the phone is by then. */
+    /** A snooze, "Ask me again": so many minutes from now, wherever the phone is by then. */
     @Test fun whatWasPutOffDoesNotMoveWithTheTimeZone() {
         val now = 1_800_000_000_000L
-        val put = AlarmLogic.notDone(ringing().copy(fireAt = now, eventStart = now), now, Ring(again = 10), 10)
+        val put = AlarmLogic.snooze(ringing().copy(fireAt = now, eventStart = now), now, 10, Ring())
         val nag = Alarm("nag:5", Alarm.SOURCE_REMINDER, "Set alarm reminder", "", now + 5000, now + 5000, role = Planner.TOMORROW)
         val usual = Alarm("rem:3@3", Alarm.SOURCE_REMINDER, "Plain", "", now + 5000, now + 5000)
         val moved = AlarmLogic.rezone(listOf(put, nag, usual), TimeZone.getTimeZone("America/Denver"), TimeZone.getTimeZone("America/Chicago"))

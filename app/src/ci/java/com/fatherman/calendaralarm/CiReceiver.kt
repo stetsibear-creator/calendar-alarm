@@ -26,7 +26,7 @@ class CiReceiver : BroadcastReceiver() {
                 val d = Ring()
                 val ring = Ring(
                     sound = intent.getStringExtra("sound") ?: "", loudness = intent.getIntExtra("loud", 100), fade = intent.getIntExtra("fade", 0),
-                    snoozeMinutes = 1, snoozes = intent.getIntExtra("snoozes", 0), again = intent.getIntExtra("again", 0),
+                    snoozeMinutes = 1, snoozes = intent.getIntExtra("snoozes", 0), choose = intent.getIntExtra("again", 0) > 0,
                     vibrate = intent.getStringExtra("vib") ?: "", power = intent.getIntExtra("power", 100),
                     strobe = intent.getStringExtra("strobe") ?: "", flash = intent.getIntExtra("flash", 100), quiet = d.quiet,
                     up = intent.getIntExtra("up", 0)

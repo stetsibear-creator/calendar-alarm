@@ -109,12 +109,94 @@ class PlannerTest {
         assertTrue(Puzzles.progress("Feet on the floor lights on no going back", line, 20).done)
     }
 
+    @Test fun aPastedListBecomesSingleReminders() {
+        val three = listOf("Side of head", "Facial hair, all of it", "Eyebrows")
+        for (t in listOf(
+            "Side of head\nFacial hair, all of it\nEyebrows", "-Side of head\r\n-Facial hair, all of it\r\n\r\n-Eyebrows",
+            "\u2022 Side of head\n\u2022 Facial hair, all of it\n\u2022 Eyebrows\n", "\u2022 Side of head \u2022 Facial hair, all of it \u2022 Eyebrows",
+            "- Side of head - Facial hair, all of it - Eyebrows", "-Side of head -Facial hair, all of it -Eyebrows",
+            "1. Side of head\n2. Facial hair, all of it\n3) Eyebrows", "1. Side of head 2. Facial hair, all of it 3. Eyebrows",
+            "[ ] Side of head\n[x] Facial hair, all of it\n* Eyebrows\nEyebrows"
+        )) assertEquals(t, three, Reminders.fromText(t))
+        // A dash inside a sentence parts nothing.
+        assertEquals(listOf("Call mom - she is back", "Eat 2 eggs"), Reminders.fromText("Call mom - she is back\n- Eat 2 eggs"))
+        assertEquals(listOf("Call mom - she is back"), Reminders.fromText("Call mom - she is back"))
+        assertEquals(emptyList<String>(), Reminders.fromText(" \n - \n"))
+    }
+
+    @Test fun aSkippedWordCountsWhenTypedAtTheEnd() {
+        fun p(typed: String, line: String = "This is a test") = Puzzles.progress(typed, line, 0)
+        // Skipped: only that word is red, one mistake for each of its letters.
+        val skipped = p("This a test ")
+        assertEquals(2, skipped.mistakes)
+        assertEquals(setOf(5, 6), skipped.wrong)
+        assertFalse(skipped.done)
+        // Typed at the end, with or without a space, it is no mistake.
+        for (t in listOf("This a test is", "This a testis", "This a test  is  ", "This test is a", "This test a is")) {
+            assertEquals(t, 0, p(t).mistakes)
+            assertTrue(t, p(t).done)
+            assertEquals(t, emptySet<Int>(), p(t).wrong)
+        }
+        // Spelled wrong it does not count.
+        assertFalse(p("This a test iz").done)
+        assertFalse(p("Take the trash uot", "Take out the trash").done)
+        assertTrue(p("Take the trash out", "Take out the trash").done)
+    }
+
+    @Test fun aWordTooManyIsOneMistake() {
+        val line = "Take out the trash"
+        assertEquals(1, Puzzles.progress("Take out wonderful the trash", line, 10).mistakes)
+        assertTrue(Puzzles.progress("Take out wonderful the trash", line, 10).done)
+        assertEquals(1, Puzzles.progress("Take out the trash wonderful", line, 10).mistakes)
+        assertEquals(2, Puzzles.progress("Take many out wonderful the trash", line, 10).mistakes)
+        // A missing or extra space is one too.
+        assertEquals(1, Puzzles.progress("Takeout the trash", line, 10).mistakes)
+        assertEquals(1, Puzzles.progress("Take out the tra sh", line, 10).mistakes)
+        // On the way there, a word that is only begun is no mistake.
+        for (n in 1..line.length) assertEquals(line.take(n), 0, Puzzles.progress(line.take(n), line, 0).mistakes)
+        for (n in 1 until line.length) assertFalse(line.take(n), Puzzles.progress(line.take(n), line, 0).done)
+        assertTrue(Puzzles.progress(line, line, 0).done)
+    }
+
     @Test fun eachTypingChoiceAsksForItsOwnWords() {
         val lines = listOf("Breathe slowly.", "Take out the trash")
-        assertEquals(lines, Puzzles.targets(Puzzles.ALL, lines, Random(1)))
-        assertEquals(listOf("Breathe", "trash"), Puzzles.targets(Puzzles.ENDS, lines, Random(1)))
-        assertEquals(1, Puzzles.targets(Puzzles.ONE, lines, Random(1)).size)
-        assertEquals(3, Puzzles.targets(Puzzles.WORDS, lines, Random(1)).size)
+        fun ask(spec: String) = Puzzles.pieces(spec, lines, Random(1))
+        assertEquals(lines.map { Puzzles.Piece(it, typed = true) }, ask("type:all:10"))
+        assertEquals(lines.map { Puzzles.Piece(it, followed = true) }, ask("type:follow:10"))
+        assertEquals(lines, ask("type:one:10").map { it.text })
+        assertEquals(1, ask("type:one:10").count { it.asks })
+        // Only the ticked one is typed, wherever it stands; other changes keep the tick.
+        val spec = Puzzles.typeSpec(Puzzles.PICK, 10, 1, setOf(Puzzles.mark(lines[1])))
+        assertEquals(listOf(false, true), ask(Puzzles.with(spec, repeats = 3)).map { it.typed })
+        assertEquals(listOf(true, false), Puzzles.pieces(spec, lines.reversed()).map { it.typed })
+        assertEquals(listOf(spec, "math"), Puzzles.split(Puzzles.join(listOf(spec, "math"))))
+        assertEquals(1, ask(spec).count { it.asks })
+        // None ticked: there is still something to do.
+        assertTrue(ask("type:pick:10").all { it.followed })
+        // Two choices that are gone.
+        assertEquals(Puzzles.FOLLOW, Puzzles.mode("type:ends:0"))
+        assertEquals(Puzzles.FOLLOW, Puzzles.mode("type:words:0"))
+    }
+
+    @Test fun followingTakesAsLongAsReading() {
+        val f = Puzzles.Follow("Take out the trash tonight, all of it, before you go to bed")
+        // A finger that jumps to the end moves nothing.
+        assertFalse((0L..60_000L step 30L).any { f.on(f.words.size - 1, 1_000L + it) })
+        assertEquals(0, f.reached)
+        // One that stays with the light gets there at about 240 words a minute.
+        var now = 100_000L
+        val from = now
+        while (!f.done) {
+            f.on(minOf(f.reached + 1, f.words.size - 1), now)
+            now += 30L
+            assertTrue(now - from < 20_000L)
+        }
+        assertTrue("" + (now - from), now - from in 2_300L..4_500L)
+        // A finger that rests on one word gets no further than it.
+        val g = Puzzles.Follow("One two three")
+        for (t in 0L..5_000L step 30L) g.on(0, 1_000L + t)
+        assertEquals(1, g.reached)
+        assertEquals(1, g.wordAt(4))
     }
 
     @Test fun lightFadeEndsAtTheTargetAndStaysWithinLimits() {
@@ -208,7 +290,7 @@ class PlannerTest {
         assertEquals("mix", Puzzles.kind(m))
         val t = Puzzles.with("type:ends:20", repeats = 2)
         assertEquals(20, Puzzles.mistakes(t))
-        assertEquals(Puzzles.ENDS, Puzzles.mode(t))
+        assertEquals(Puzzles.FOLLOW, Puzzles.mode(t))
         assertEquals(2, Puzzles.repeats(t))
         val h = Puzzles.with("memory", level = "hard")
         val b = Puzzles.memory(h)

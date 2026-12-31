@@ -19,7 +19,7 @@ class PuzzleSetTest {
     }
 
     @Test fun remindersAreTypedOnce() {
-        assertEquals(listOf("type:ends:0:1", "math", "shake"), Puzzles.steps("math+shake", true))
+        assertEquals(listOf("type:follow:0:1", "math", "shake"), Puzzles.steps("math+shake", true))
         assertEquals(listOf("math", "type:all:10:1"), Puzzles.steps("math+type:all:10:1", true))
         assertEquals(emptyList<String>(), Puzzles.steps("", false))
     }

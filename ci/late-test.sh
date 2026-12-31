@@ -31,7 +31,7 @@ ci --es do dismiss --ez cheat true; silent; sleep 3
 # the rest ring with the screen off, as at night
 # (a banner that is still closing would light the screen again, so give it time to go)
 ci --es do sentence; dark; ci --es do add --es id typep --ei s 5 --es puzzle type
-waitlog "RANG: typep" 20; sleep 4; tap "Dismiss: Type reminders"; sleep 3; shot puzzle_type
+waitlog "RANG: typep" 20; sleep 4; tap "Dismiss: Reminders"; sleep 3; shot puzzle_type
 for w in feet%s on%s the%s floor%s lights%s on; do adb shell input text $w; sleep 3; done; sleep 2; shot puzzle_typed; dump > $OUT/typed_ui.txt
 check "it is quiet while typing" 'waitlog "QUIET 15 s" 3'
 tap "Dismiss"
@@ -103,7 +103,8 @@ check "it can be put off" 'tap "Ask me again in 1 min" && waitlog "DISMISSED: Se
 adb shell input keyevent HOME
 check "and asks again by itself" 'for i in $(seq 90); do [ $(alog | grep -c "RANG: Set tomorrow") -ge 2 ] && break; sleep 1; done; [ $(alog | grep -c "RANG: Set tomorrow") -ge 2 ] && waitsound 10'
 adb shell input keyevent WAKEUP; sleep 3
-check "No wake-up alarm ends the asking" 'tap "No wake-up alarm.*" && waitlog "No alarm tomorrow" 8 && sleep 2 && tap "No reality checks.*" && waitlog "No reality checks tomorrow" 8 && silent && sleep 2 && ! have | grep -q "nag:"'
+# "No wake-up alarm" left the ringing screen in v 17.0; "Set alarm" puts it off and opens the generator.
+check "Set alarm puts it off" 'tap "Set alarm" && waitlog "DISMISSED: Set tomorrow" 8 && silent && sleep 2 && have | grep -q "nag:"'
 adb shell input keyevent HOME; sleep 1
 adb logcat -d | grep -A30 "FATAL EXCEPTION" > $OUT/fatal.txt
 echo "crashes: $(grep -c 'FATAL EXCEPTION' $OUT/fatal.txt), of them on purpose: $(grep -c 'CI crash' $OUT/fatal.txt)" | tee -a $R; grep -E "Exception|at com.fatherman" $OUT/fatal.txt | head -20

@@ -11,6 +11,8 @@ class TimerNoticeReceiver : BroadcastReceiver() {
         const val PAUSE = "pause"
         const val RESUME = "resume"
         const val CANCEL = "cancel"
+        /** The X while it is red. It cancels however late the tap arrives. */
+        const val SURE = "sure"
 
         /** Which timer's X was tapped once, and until when a second tap counts. */
         private var asked = ""
@@ -24,28 +26,26 @@ class TimerNoticeReceiver : BroadcastReceiver() {
         when (intent.action) {
             PAUSE -> return TimerScreen.pause(context, id)
             RESUME -> return TimerScreen.resume(context, id)
+            SURE -> return cancel(context, id)
             CANCEL -> {
-                if (asks(id)) {
-                    asked = ""
-                    return TimerScreen.cancel(context, id)
-                }
+                // Tapped again before the red one was drawn.
+                if (asks(id)) return cancel(context, id)
                 asked = id
                 until = android.os.SystemClock.elapsedRealtime() + ASKS
                 show(context, id)
-                // Keeps the app awake until the X is itself again.
-                val wait = goAsync()
-                android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
-                    try {
-                        show(context, id)
-                    } finally {
-                        wait?.finish()
-                    }
-                }, ASKS + 50L)
+                // Never goAsync here: Android holds the second tap back until this one is finished, so it always came too late.
+                val app = context.applicationContext
+                android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ if (!asks(id)) show(app, id) }, ASKS + 50L)
                 return
             }
         }
         // Swiped away: it is put back.
         show(context, id)
+    }
+
+    private fun cancel(context: Context, id: String) {
+        asked = ""
+        TimerScreen.cancel(context, id)
     }
 
     private fun show(context: Context, id: String) {

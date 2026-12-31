@@ -257,6 +257,16 @@ class TogetherTest {
         // Only the reality checks: it asks for the alarms.
         AlarmEngine.alarmTomorrowAfterAll(c)
         assertEquals(1, nags())
+        // A morning whose main alarm has rung is not asked for again.
+        p.nightOver = Planner.comingMorning(now)
+        assertFalse(AlarmEngine.open(c).alarms)
+        p.nightOver = ""
+        // The folder's fraction: what is left, of what was set at first.
+        val f = DayCue.days(c).first { it.day == DayCue.coming() }
+        DayCue.removeCheck(c, f.day, f.list.first().at)
+        val g = DayCue.days(c).first { it.day == DayCue.coming() }
+        assertEquals(f.list.size, g.made)
+        assertEquals(f.list.size - 1, g.ahead(now).size)
         // Switched off, it asks for nothing any more.
         p.tomorrowAt = -1
         AlarmEngine.ensureTomorrow(c)

@@ -386,6 +386,37 @@ class Ui(val act: Activity, val box: LinearLayout, val back: Int = Theme.bg) {
         }
     }
 
+    /** Up to 30 days, hours and minutes on three wheels; two taps confirm. */
+    fun askDays(title: String, now: Int, onOk: (Int) -> Unit): Dialog {
+        var days = (now / 1440).coerceAtMost(30)
+        var hours = now / 60 % 24
+        var minutes = now % 60
+        return sheet(title) { d, _ ->
+            val r = columns()
+            fun total() = days * 1440 + hours * 60 + minutes
+            var ok: Button? = null
+            // No time at all can't be confirmed.
+            fun check() {
+                val b = ok ?: return
+                if (b.isEnabled == total() > 0) return
+                usable(b, total() > 0)
+                b.twice(b.isEnabled)
+            }
+            wheel(r, 31, days, false, "Days", { "$it d" }) { days = it; check() }
+            wheel(r, 24, hours, true, "Hours", { "$it h" }) { hours = it; check() }
+            wheel(r, 60, minutes, true, "Minutes", { "$it m" }) { minutes = it; check() }
+            val b = button("Confirm", true) {}
+            ok = b
+            twice(b, "Tap again") {
+                if (total() > 0) {
+                    d.dismiss()
+                    onOk(total())
+                }
+            }
+            wideButton(R.drawable.ic_close, "Cancel") { d.dismiss() }
+        }
+    }
+
     /** Up to 12 hours and some minutes, on two wheels. */
     fun askSpan(title: String, hours: Int, minutes: Int, onOk: (Int, Int) -> Unit) {
         var h = hours
