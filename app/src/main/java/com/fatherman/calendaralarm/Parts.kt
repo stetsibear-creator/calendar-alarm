@@ -230,6 +230,13 @@ private class Triangle(color: Int, private val long: Float, private val high: Fl
     override fun getOpacity() = android.graphics.PixelFormat.TRANSLUCENT
 }
 
+/** The same, with bold, italics and underlining. */
+fun afterRich(change: (String) -> Unit) = object : android.text.TextWatcher {
+    override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+    override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+    override fun afterTextChanged(s: android.text.Editable?) = change(s?.let { Rich.of(it) } ?: "")
+}
+
 fun afterText(change: (String) -> Unit) = object : android.text.TextWatcher {
     override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
     override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}

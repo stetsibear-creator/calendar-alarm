@@ -645,7 +645,8 @@ class AlarmActivity : Activity() {
         words.orientation = LinearLayout.VERTICAL
         words.setPadding(dp(13), dp(4), dp(14), dp(4))
         written.map { it.notes.trim() to it.notesSize }.distinct().forEachIndexed { i, (note, size) ->
-            val t = Ui(this, words, Theme.surface).text(note, Theme.text, size.toFloat())
+            val t = Ui(this, words, Theme.surface).text(Rich.clean(note), Theme.text, size.toFloat())
+            t.styled(note)
             if (i > 0) t.setPadding(t.paddingLeft, dp(14), t.paddingRight, t.paddingBottom)
         }
         val scroll = ScrollView(this)

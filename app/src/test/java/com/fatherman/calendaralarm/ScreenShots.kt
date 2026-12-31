@@ -3061,6 +3061,37 @@ class ScreenShots {
         org.junit.Assert.assertNotNull(find(app.window.decorView) { it.text.startsWith("Again at ") })
     }
 
+    /** Bold, italics and underlining from the clipboard to the box, the list, the ringing screen and back. */
+    @Test
+    @Config(sdk = [34], qualifiers = "w384dp-h832dp-xhdpi")
+    fun pastedStyles() {
+        val app = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        val html = "<ul><li><strong>Take</strong> out the <u>trash</u></li><li>Call <em>mom</em> before noon</li></ul>"
+        (app.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager).setPrimaryClip(android.content.ClipData.newHtmlText("x", "Take out the trash\nCall mom before noon", html))
+        val lines = Reminders.fromText(Rich.clipboard(app)!!)
+        org.junit.Assert.assertEquals(2, lines.size)
+        org.junit.Assert.assertTrue(lines.all { Rich.has(it) })
+        for (l in lines) org.junit.Assert.assertEquals(l, Rich.of(Rich.show(l)))
+        val page = android.widget.LinearLayout(app)
+        page.orientation = android.widget.LinearLayout.VERTICAL
+        page.setBackgroundColor(Theme.surface)
+        Reminders.save(app, lines.map { Reminder(Reminders.newId(), it) })
+        Ui(app, page, Theme.surface).puzzleRow(Puzzles.typeSpec(Puzzles.ALL, 10, 1), lines, mutableSetOf("puzzle"), {}, true, {}) { _, _ -> }
+        Fonts.dress(page)
+        save(page, "rich_list", 2400)
+        val now = System.currentTimeMillis()
+        for ((puzzle, name) in listOf("" to "rich_note", Puzzles.typeSpec(Puzzles.ALL, 10, 1) to "rich_puzzle")) {
+            AlarmStore(app).save(listOf(Alarm("rem:n@$now", Alarm.SOURCE_REMINDER, "Laundry", "Reminder", now, now, ringing = true, ringingSince = now, puzzle = puzzle, read = if (puzzle.isEmpty()) emptyList() else lines,
+                ring = Ring(notesOn = puzzle.isEmpty(), notes = lines.joinToString("\n")))))
+            val a = Robolectric.buildActivity(AlarmActivity::class.java).setup().get()
+            ShadowLooper.idleMainLooper()
+            if (puzzle.isNotEmpty()) find(a.window.decorView) { it.text.startsWith("Dismiss") }!!.performClick()
+            ShadowLooper.idleMainLooper()
+            save(a.window.decorView, name, 1660)
+            a.finish()
+        }
+    }
+
     /** The screens of "Are you up?" and the Sleep tab's alarms, tried out. */
     @Test
     @Config(sdk = [34], qualifiers = "w384dp-h832dp-xhdpi")

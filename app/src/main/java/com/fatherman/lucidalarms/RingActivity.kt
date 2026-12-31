@@ -14,6 +14,11 @@ import android.view.WindowManager
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
+import com.fatherman.calendaralarm.Fonts
+import com.fatherman.calendaralarm.Hex
+import com.fatherman.calendaralarm.Theme
+import com.fatherman.calendaralarm.Ui
+import com.fatherman.calendaralarm.pressable
 import java.lang.ref.WeakReference
 import java.util.Date
 
@@ -55,17 +60,6 @@ class RingActivity : Activity() {
         val opened = System.currentTimeMillis()
         val kind = if (trying.isEmpty()) AlarmService.curKind else if (trying == "recall") "wbtb" else trying
         val wbtb = kind == "wbtb"
-        val col = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            setBackgroundColor(Color.parseColor("#0F1B3D"))
-            setPadding(60, 60, 60, 60)
-        }
-        val moon = TextView(this).apply { text = "☾"; textSize = 72f; setTextColor(Color.parseColor("#F4E7B0")); gravity = Gravity.CENTER }
-        val time = TextView(this).apply {
-            text = com.fatherman.calendaralarm.ClockFormat("h:mm a").format(Date())
-            textSize = 56f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
-        }
         val recall = if (trying.isEmpty()) AlarmService.curRecall else trying == "recall"
         val title = when (kind) { "wbtb" -> if (recall) "Note prompt alarm" else "Wake back to bed alarm"; "deild" -> "Dream re-entry alarm"; else -> "Test alarm" }
         val msg = when (kind) {
@@ -73,48 +67,98 @@ class RingActivity : Activity() {
             "deild" -> "Stay still. Go back to sleep."
             else -> "Tap Stop to end it."
         }
-        val label = TextView(this).apply { text = title; textSize = 20f; setTextColor(Color.parseColor("#C9D0F0")); gravity = Gravity.CENTER; setPadding(0, 10, 0, 10) }
-        val note = TextView(this).apply { text = msg; textSize = 17f; setTextColor(Color.parseColor("#C9D0F0")); gravity = Gravity.CENTER; setPadding(0, 0, 0, 80) }
-        val stop = Button(this).apply {
-            text = if (wbtb) (if (recall) "I'm awake" else "I'm awake and ready") else "Stop"; textSize = 24f; setTextColor(Color.parseColor("#0F1B3D")); isAllCaps = false
-            background = GradientDrawable().apply { cornerRadius = 60f; setColor(Color.parseColor("#8A94FF")) }
-            setPadding(0, 40, 0, 40)
-            setOnClickListener { if (trying.isNotEmpty()) finish() else if (wbtb) turnOff() else { stopRing(null); finish() } }
+        val button = if (wbtb) (if (recall) "I'm awake" else "I'm awake and ready") else "Stop"
+        // The look he picked, like Clock's own ringing screen; should any of it fail, the plain one, which always works.
+        try { styled(title, msg, button, wbtb, opened) } catch (e: Throwable) {
+            tickH.removeCallbacksAndMessages(null)
+            NightService.err(this, "ringlook", Exception(e))
+            plain(title, msg, button, wbtb, opened)
         }
-        col.addView(moon); col.addView(time); col.addView(label)
-        // it can ring for many minutes, so the clock goes on
-        val clock = object : Runnable {
+    }
+
+    private fun press(wbtb: Boolean) {
+        if (trying.isNotEmpty()) finish() else if (wbtb) turnOff() else { stopRing(null); finish() }
+    }
+
+    /** Keeps the clock and, where they are shown, how long it has rung going. */
+    private fun run(time: TextView, date: TextView?, rings: TextView?, risen: TextView?, opened: Long) {
+        fun put(t: TextView?, words: String) { if (t != null && t.text.toString() != words) t.text = words }
+        fun m(ms: Long): String { val s = ms / 1000; return (s / 60).toString() + ":" + (s % 60).toString().padStart(2, '0') }
+        val tick = object : Runnable {
             override fun run() {
-                time.text = com.fatherman.calendaralarm.ClockFormat("h:mm a").format(Date())
+                put(time, com.fatherman.calendaralarm.ClockFormat("h:mm a").format(Date()))
+                put(date, java.text.SimpleDateFormat("EEEE, MMMM d", java.util.Locale.getDefault()).format(Date()))
+                if (rings != null) {
+                    val st = if (trying.isEmpty()) AlarmService.ringStats() else (System.currentTimeMillis() - opened).let { longArrayOf(it, minOf(it, 30_000L)) }
+                    put(rings, "Ringing for " + m(st[0]))
+                    put(risen, if (trying.isNotEmpty() || AlarmService.riseSec > 0) m(st[1]) + " of that was the fade in" else "No fade in: full volume from the start")
+                }
                 tickH.postDelayed(this, 1000)
             }
         }
-        tickH.post(clock)
-        if (wbtb) {
-            // how long it has been ringing, and how much of that was the fade in
-            val rt = TextView(this).apply { textSize = 20f; setTextColor(Color.WHITE); gravity = Gravity.CENTER; setPadding(0, 6, 0, 0) }
-            val rr = TextView(this).apply { textSize = 12f; setTextColor(Color.parseColor("#9AA3D6")); gravity = Gravity.CENTER; setPadding(0, 2, 0, 14) }
-            col.addView(rt); col.addView(rr)
-            fun m(ms: Long): String { val s = ms / 1000; return (s / 60).toString() + ":" + (s % 60).toString().padStart(2, '0') }
-            val tick = object : Runnable {
-                override fun run() {
-                    val st = if (trying.isEmpty()) AlarmService.ringStats() else (System.currentTimeMillis() - opened).let { longArrayOf(it, minOf(it, 30_000L)) }
-                    rt.text = "Ringing for " + m(st[0])
-                    rr.text = if (trying.isNotEmpty() || AlarmService.riseSec > 0) m(st[1]) + " of that was the fade in (still getting louder)" else "No fade in: full volume from the start"
-                    tickH.postDelayed(this, 1000)
-                }
-            }
-            tickH.post(tick)
+        tick.run()
+    }
+
+    private fun styled(title: String, msg: String, button: String, wbtb: Boolean, opened: Long) {
+        Theme.load(this)
+        window.setBackgroundDrawable(Theme.background(resources.displayMetrics.density))
+        val root = LinearLayout(this)
+        root.orientation = LinearLayout.VERTICAL
+        root.fitsSystemWindows = true
+        if (trying.isNotEmpty()) com.fatherman.calendaralarm.testStrip(this, root)
+        val out = Ui(this, root, Theme.alarmTop)
+        fun dp(v: Int) = out.dp(v)
+        val panel = LinearLayout(this)
+        panel.orientation = LinearLayout.VERTICAL
+        panel.background = out.rounded(Theme.surface, 28).apply { setStroke(dp(3), Theme.thickLine) }
+        panel.setPadding(dp(16), dp(16), dp(16), dp(20))
+        root.addView(panel, LinearLayout.LayoutParams(-1, -2).also { it.setMargins(dp(16), dp(20), dp(16), 0) })
+        val ui = Ui(this, panel, Theme.surface)
+        fun line(words: String, size: Float, color: Int, bold: Boolean = false) = ui.text(words, color, size, bold).also {
+            it.gravity = Gravity.CENTER
+            it.includeFontPadding = false
         }
-        col.addView(note)
-        col.addView(stop, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
-        if (trying.isEmpty()) setContentView(col) else {
-            com.fatherman.calendaralarm.Theme.load(this)
-            val whole = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-            com.fatherman.calendaralarm.testStrip(this, whole)
-            whole.addView(col, LinearLayout.LayoutParams(-1, 0, 1f))
-            setContentView(whole)
+        line("\u263E", 34f, Theme.dim)
+        val time = line("", 62f, Theme.text)
+        time.maxLines = 1
+        time.fontFeatureSettings = Fonts.figures
+        val date = line("", 22f, Theme.text)
+        val rings = if (wbtb) line("", 15f, Theme.dim) else null
+        val risen = if (wbtb) line("", 13f, Theme.dim) else null
+        line(title, 30f, Theme.text, true).setPadding(0, dp(12), 0, dp(4))
+        line(msg, 17f, Theme.text)
+        root.addView(android.view.View(this), LinearLayout.LayoutParams(-1, 0, 1f))
+        val b = out.button(button, true) { press(wbtb) }
+        b.textSize = 26f
+        b.typeface = Fonts.bold
+        b.maxLines = 2
+        b.background = pressable(out.rounded(Theme.go, 28, Hex.POINTED).also { it.setStroke(dp(3), Theme.blend(Theme.onGo, Theme.go, 0.55f)) }, Theme.onGo)
+        b.layoutParams = LinearLayout.LayoutParams(-1, dp(96)).also { it.setMargins(dp(16), dp(12), dp(16), dp(20)) }
+        run(time, date, rings, risen, opened)
+        setContentView(root)
+        Fonts.keep(root)
+    }
+
+    private fun plain(title: String, msg: String, button: String, wbtb: Boolean, opened: Long) {
+        val col = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setBackgroundColor(Color.parseColor("#0F1B3D"))
+            setPadding(60, 60, 60, 60)
         }
+        fun line(words: String, size: Float) = TextView(this).apply { text = words; textSize = size; setTextColor(Color.WHITE); gravity = Gravity.CENTER; setPadding(0, 8, 0, 8); col.addView(this) }
+        val time = line("", 56f)
+        line(title, 20f)
+        val rings = if (wbtb) line("", 20f) else null
+        line(msg, 17f)
+        col.addView(Button(this).apply {
+            text = button; textSize = 24f; setTextColor(Color.parseColor("#0F1B3D")); isAllCaps = false
+            background = GradientDrawable().apply { cornerRadius = 60f; setColor(Color.parseColor("#8A94FF")) }
+            setPadding(0, 40, 0, 40)
+            setOnClickListener { press(wbtb) }
+        }, LinearLayout.LayoutParams(-1, -2))
+        run(time, null, rings, null, opened)
+        setContentView(col)
     }
 
     private fun stopRing(how: String?) {

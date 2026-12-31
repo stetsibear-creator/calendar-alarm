@@ -492,7 +492,7 @@ class PuzzleViews(
         var word = -1
 
         fun light() {
-            val shown = SpannableString(follow.text)
+            val shown = SpannableString(Rich.show(targets[index].text))
             if (follow.reached > 0) {
                 val end = follow.words[follow.reached - 1].last + 1
                 shown.setSpan(BackgroundColorSpan(Theme.accent), 0, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
@@ -557,10 +557,10 @@ class PuzzleViews(
         }
 
         fun paint(typed: String) {
-            val target = targets[index].text
+            val target = Rich.clean(targets[index].text)
             val p = Puzzles.progress(typed, target, percent)
             val places = Puzzles.plain(target).second
-            val shown = SpannableString(target)
+            val shown = SpannableString(Rich.show(targets[index].text))
             var from0 = 0
             for (k in 0 until p.reached) {
                 val end = places[k] + 1
@@ -611,7 +611,7 @@ class PuzzleViews(
                 if (index != asking[0]) keys.showSoftInput(input, 0)
             } else {
                 keys.hideSoftInputFromWindow(box.windowToken, 0)
-                follow = Puzzles.Follow(piece.text, Puzzles.speed(spec))
+                follow = Puzzles.Follow(Rich.clean(piece.text), Puzzles.speed(spec))
                 tooFast(false)
                 light()
             }
@@ -685,7 +685,9 @@ class PuzzleViews(
             column.orientation = LinearLayout.VERTICAL
             val on = Ui(act, column, Theme.surface)
             for (p in pieces) {
-                val t = on.text(p.text, Theme.text, 22f, true)
+                // On words that are all bold his own bold would not show.
+                val t = on.text(Rich.clean(p.text), Theme.text, 22f, !Rich.has(p.text))
+                t.styled(p.text)
                 t.setPadding(ui.dp(10), ui.dp(8), ui.dp(10), ui.dp(8))
                 // A pencil marks the ones to type, a dot the others.
                 val mark = act.getDrawable(if (p.typed) R.drawable.ic_edit else R.drawable.notes_dot)!!.mutate()

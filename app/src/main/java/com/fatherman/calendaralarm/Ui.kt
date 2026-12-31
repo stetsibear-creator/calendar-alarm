@@ -282,13 +282,14 @@ class Ui(val act: Activity, val box: LinearLayout, val back: Int = Theme.bg) {
         return d
     }
 
-    fun field(current: String, hint: String = "", lines: Boolean = false): EditText {
-        val input = EditText(act)
+    /** [rich]: bold, italics and underlining stay, see [Rich]. */
+    fun field(current: String, hint: String = "", lines: Boolean = false, rich: Boolean = false): EditText {
+        val input = if (rich) RichText(act) else EditText(act)
         input.inputType = if (lines) InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or
             InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
         else InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
         if (lines) input.gravity = Gravity.TOP
-        input.setText(current)
+        input.setText(if (rich) Rich.show(current) else current)
         input.setSelection(input.text.length)
         input.hint = hint
         input.setTextColor(Theme.ink(Theme.field))
@@ -326,10 +327,10 @@ class Ui(val act: Activity, val box: LinearLayout, val back: Int = Theme.bg) {
         )
     }
 
-    fun askText(title: String, current: String, lines: Boolean = false, onOk: (String) -> Unit) {
+    fun askText(title: String, current: String, lines: Boolean = false, rich: Boolean = false, onOk: (String) -> Unit) {
         sheet(title) { d, _ ->
-            val input = field(current, lines = lines)
-            buttonsUnder(d, "Save") { onOk(input.text.toString().trim()) }
+            val input = field(current, lines = lines, rich = rich)
+            buttonsUnder(d, "Save") { onOk((if (rich) Rich.of(input.text) else input.text.toString()).trim()) }
         }
     }
 

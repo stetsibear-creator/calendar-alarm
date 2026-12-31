@@ -238,17 +238,17 @@ private fun Ui.typeOptions(spec: String, lines: List<String>, redraw: () -> Unit
     dragList(lines, { set(spec, it) }) { l, r ->
         val name = LinearLayout(act)
         name.orientation = LinearLayout.VERTICAL
-        if (mode == Puzzles.PICK) Ui(act, name, back).check(l, Puzzles.mark(l) in picks) { on ->
+        if (mode == Puzzles.PICK) Ui(act, name, back).check(Rich.clean(l), Puzzles.mark(l) in picks) { on ->
             set(ticked(if (on) picks + Puzzles.mark(l) else picks - Puzzles.mark(l)), lines)
-        } else if (mode == Puzzles.FOLLOW) Ui(act, name, back).check(l, Puzzles.mark(l) !in skip) { on ->
+        }.styled(l) else if (mode == Puzzles.FOLLOW) Ui(act, name, back).check(Rich.clean(l), Puzzles.mark(l) !in skip) { on ->
             set(made(skip = if (on) skip - Puzzles.mark(l) else skip + Puzzles.mark(l)), lines)
-        } else name.addView(label2(l, 16f).also { it.setPadding(dp(10), dp(8), dp(4), dp(8)) })
+        }.styled(l) else name.addView(label2(Rich.clean(l), 16f).also { it.styled(l); it.setPadding(dp(10), dp(8), dp(4), dp(8)) })
         r.addView(name, LinearLayout.LayoutParams(0, -2, 1f))
-        r.addView(iconButton(R.drawable.ic_trash, "Remove " + l, Theme.dim) { set(if (mode == Puzzles.PICK) ticked(picks - Puzzles.mark(l), lines - l) else spec, lines - l) },
+        r.addView(iconButton(R.drawable.ic_trash, "Remove " + Rich.clean(l), Theme.dim) { set(if (mode == Puzzles.PICK) ticked(picks - Puzzles.mark(l), lines - l) else spec, lines - l) },
             LinearLayout.LayoutParams(dp(44), dp(44)))
     }
-    val input = field(draft, "Type a reminder")
-    input.addTextChangedListener(afterText { draft = it })
+    val input = field(draft, "Type a reminder", rich = true)
+    input.addTextChangedListener(afterRich { draft = it })
     row(
         "Add to alarm" to {
             val l = draft.trim()
@@ -282,12 +282,12 @@ private fun Ui.typeOptions(spec: String, lines: List<String>, redraw: () -> Unit
         (act as? MainActivity)?.toast("Deleted")
         redraw()
     }, onEdit = { item ->
-        askText("Reminder", item.text) { new ->
+        askText("Reminder", item.text, rich = true) { new ->
             if (new.isNotBlank()) Reminders.save(act, Reminders.all(act).map { if (it.id == item.id) it.copy(text = new) else it })
             redraw()
         }
     }) {
-        input.setText(it.text)
+        input.setText(Rich.show(it.text))
         input.setSelection(input.text.length)
     }
     stepper("Times to solve it", times, 1, Puzzles.MOST_REPEATS) { set(Puzzles.with(spec, repeats = it), lines) }
@@ -397,14 +397,9 @@ private fun Ui.tryPuzzle(specs: List<String>, lines: List<String>) {
 
 /** Many reminders from one pasted text. What was copied last is already in the box. */
 fun Ui.pasteList(later: (List<String>) -> Unit, done: (List<String>) -> Unit) = wideButton(R.drawable.ic_copy, "Paste a list") {
-    val clip = try {
-        (act.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager).primaryClip
-            ?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(act)?.toString()?.take(20_000)
-    } catch (_: Throwable) {
-        null
-    }
+    val clip = Rich.clipboard(act)
     sheet("Paste a list") { d, _ ->
-        val input = field(clip ?: "", "One reminder on each line", lines = true)
+        val input = field(clip ?: "", "One reminder on each line", lines = true, rich = true)
         input.minLines = 4
         input.maxLines = 10
         val count = text("", Theme.text, 15f, true)
@@ -419,12 +414,13 @@ fun Ui.pasteList(later: (List<String>) -> Unit, done: (List<String>) -> Unit) = 
             }
         }
         fun read(s: String) {
-            found = Reminders.fromText(s)
+            // A keyboard's own paste may leave signs like **bold**.
+            found = Reminders.fromText(Rich.fromSigns(s))
             count.text = if (found.size == 1) "1 reminder" else "${found.size} reminders"
             for (b in both) usable(b, found.isNotEmpty())
         }
-        input.addTextChangedListener(afterText { read(it) })
-        read(input.text.toString())
+        input.addTextChangedListener(afterRich { read(it) })
+        read(Rich.of(input.text))
         wideButton(R.drawable.ic_close, "Cancel") { d.dismiss() }
     }
 }
@@ -443,24 +439,30 @@ private fun Ui.savedReminders(redraw: () -> Unit, onDelete: (Reminder) -> Unit, 
             star.setImageResource(if (item.star) R.drawable.ic_star else R.drawable.ic_star_off)
             star.setColorFilter(Theme.fit(if (item.star) Theme.accent else Theme.text, back))
             star.setPadding(dp(8), dp(8), dp(8), dp(8))
-            star.contentDescription = (if (item.star) "Unstar " else "Star ") + item.text
+            star.contentDescription = (if (item.star) "Unstar " else "Star ") + Rich.clean(item.text)
             star.background = pressable(frame(10, Hex.REGULAR), Theme.ink(back))
             star.setOnClickListener {
                 Reminders.save(act, Reminders.all(act).map { if (it.id == item.id) it.copy(star = !item.star) else it })
                 redraw()
             }
             r.addView(star, LinearLayout.LayoutParams(dp(38), dp(44)))
-            val words = label2(item.text, 15f)
+            val words = label2(Rich.clean(item.text), 15f)
+            words.styled(item.text)
             words.setPadding(dp(16), dp(10), dp(12), dp(10))
             words.background = pressable(frame(14, Hex.POINTED), Theme.ink(back))
             words.setOnClickListener { onTap(item) }
             r.addView(words, LinearLayout.LayoutParams(0, -2, 1f).also { it.marginStart = dp(3) })
-            r.addView(iconButton(R.drawable.ic_edit, "Change " + item.text, Theme.dim) { onEdit(item) }, LinearLayout.LayoutParams(dp(38), dp(44)).also { it.marginStart = dp(3) })
+            r.addView(iconButton(R.drawable.ic_edit, "Change " + Rich.clean(item.text), Theme.dim) { onEdit(item) }, LinearLayout.LayoutParams(dp(38), dp(44)).also { it.marginStart = dp(3) })
             r.addView(
-                iconButton(R.drawable.ic_trash, "Delete " + item.text, Theme.dim, told = "It goes from your saved list") { onDelete(item) },
+                iconButton(R.drawable.ic_trash, "Delete " + Rich.clean(item.text), Theme.dim, told = "It goes from your saved list") { onDelete(item) },
                 LinearLayout.LayoutParams(dp(38), dp(44)).also { it.marginStart = dp(3) }
             )
         }
     if (starred.isNotEmpty()) part(starred) { it + others }
     if (others.isNotEmpty()) part(others) { starred + it }
+}
+
+/** Shows [s] with its bold, italics and underlining, if it has any. */
+fun android.widget.TextView.styled(s: String) {
+    if (Rich.has(s)) text = Rich.show(s)
 }

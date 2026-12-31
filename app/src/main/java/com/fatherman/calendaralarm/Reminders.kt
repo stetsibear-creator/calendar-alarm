@@ -47,6 +47,12 @@ object Reminders {
      * numbers and tick boxes before the words are left out. A dash within a line only parts it if the text is all one line.
      */
     fun fromText(text: String): List<String> {
+        if (!Rich.has(text)) return split(text)
+        val (words, how) = Rich.styles(text)
+        return Rich.cut(words, how, split(words))
+    }
+
+    private fun split(text: String): List<String> {
         var lines = text.split(Regex("[\\r\\n\\u2028\\u2029]+")).map { it.trim() }.filter { it.isNotEmpty() }
         lines = lines.flatMap { it.split(Regex("[$DOTS]")) }.map { it.trim() }.filter { it.isNotEmpty() }
         lines.singleOrNull()?.let { one ->

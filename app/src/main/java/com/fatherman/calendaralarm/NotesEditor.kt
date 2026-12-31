@@ -87,7 +87,7 @@ private fun Ui.noteBox(words: String, size: Int, change: (String) -> Unit): Edit
     val holder = LinearLayout(act)
     holder.orientation = LinearLayout.VERTICAL
     frame.addView(holder, FrameLayout.LayoutParams(-1, -2))
-    val input: EditText = Ui(act, holder, back).field(words, "Notes...", lines = true)
+    val input: EditText = Ui(act, holder, back).field(words, "Notes...", lines = true, rich = true)
     input.minLines = 3
     input.textSize = size.toFloat()
     input.setPadding(input.paddingLeft, input.paddingTop, dp(58), input.paddingBottom)
@@ -106,7 +106,7 @@ private fun Ui.noteBox(words: String, size: Int, change: (String) -> Unit): Edit
                 s.delete(at - 1, at)
                 return
             }
-            change(s.toString())
+            change(Rich.of(s))
         }
     })
     val b = plainButton("\u2022 +", false)
@@ -117,7 +117,7 @@ private fun Ui.noteBox(words: String, size: Int, change: (String) -> Unit): Edit
     b.contentDescription = "Add a bullet point"
     b.setOnClickListener {
         val (new, at) = Notes.bullet(input.text.toString(), input.selectionStart.coerceAtLeast(0))
-        input.setText(new)
+        Rich.swap(input.text, new)
         input.setSelection(at)
         input.requestFocus()
     }
