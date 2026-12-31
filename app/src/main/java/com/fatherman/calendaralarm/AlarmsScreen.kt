@@ -982,7 +982,8 @@ class AlarmsScreen(private val app: MainActivity) {
             val upNow = if (plan) UpCheck.old(prefs, old!!.role) else 0
             subfold("settings", "Settings", openRows, redraw) {
                 ringRows(ring, openRows, redraw, chime = chime, upNow = upNow, puzzle = {
-                    if (!chime) puzzleRow(puzzle, read, openRows, redraw, ring.quiet, { ring = ring.copy(quiet = it) }) { p, r ->
+                    if (!chime) puzzleRow(puzzle, read, openRows, redraw, ring.quiet, { ring = ring.copy(quiet = it) },
+                        ring, { s, l -> ring = ring.copy(spare = s, spareRead = l) }) { p, r ->
                         puzzle = p
                         read = r
                     }

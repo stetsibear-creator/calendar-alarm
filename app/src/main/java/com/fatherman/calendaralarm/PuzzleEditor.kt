@@ -28,10 +28,15 @@ private fun summary(ui: Ui, specs: String, lines: List<String>): String {
 /** What is typed in the reminder box, kept while the settings around it are drawn again. */
 private var draft = ""
 
-/** The puzzle setting, opening in place like the others. [onChange] only has to save. */
+/**
+ * The puzzle setting, opening in place like the others. [onChange] only has to save. [own] holds the settings of puzzles that
+ * are not ticked and [onSpare] keeps them; what is not there comes from [defaults]. In a [template] they can be changed too.
+ */
 fun Ui.puzzleRow(
     current: String, currentLines: List<String>, open: MutableSet<String>, redraw: () -> Unit,
-    quiet: Boolean, onQuiet: (Boolean) -> Unit, onChange: (String, List<String>) -> Unit
+    quiet: Boolean, onQuiet: (Boolean) -> Unit,
+    own: Ring? = null, onSpare: ((String, List<String>) -> Unit)? = null, defaults: CalendarExtras.Extra = Prefs(act).alarmDefault, template: Boolean = false,
+    onChange: (String, List<String>) -> Unit
 ) = expander(
     "puzzle", "Puzzle to turn it off", summary(this, current, currentLines), open, redraw,
     warn = when {
@@ -49,6 +54,22 @@ fun Ui.puzzleRow(
     }
     fun change(new: String, texts: List<String> = lines) = set(Puzzles.replace(current, new), texts)
     val all = Puzzles.split(current)
+    /** Keeps the settings of one that is not ticked. */
+    fun keep(spec: String, texts: List<String>) {
+        val type = Puzzles.type(spec)
+        val others = Puzzles.split(own?.spare ?: "").filter { Puzzles.type(it) != type }
+        onSpare?.invoke(Puzzles.join(others + spec), if (type == Puzzles.TYPE) texts else own?.spareRead ?: emptyList())
+    }
+    /** What one that is not ticked starts with: how it was here, else how it is in the default settings. */
+    fun start(type: String): Pair<String, List<String>> {
+        val texts = Reminders.all(act)
+        Puzzles.spare(own?.spare ?: "", type)?.let { return it to Reminders.resolve(texts, own?.spareRead ?: emptyList()) }
+        if (!template) {
+            Puzzles.spare(defaults.puzzle, type)?.let { return it to Reminders.resolve(texts, defaults.read) }
+            defaults.ring?.let { d -> Puzzles.spare(d.spare, type)?.let { return it to Reminders.resolve(texts, d.spareRead) } }
+        }
+        return type to emptyList()
+    }
     if (all.size > 1) {
         // Dragged into the order they come in when it rings; the ones below follow it.
         label("ORDER (FIRST AT THE TOP)")
@@ -63,9 +84,25 @@ fun Ui.puzzleRow(
         val spec = all.firstOrNull { Puzzles.type(it) == type }
         val place = if (spec != null && all.size > 1) "${all.indexOf(spec) + 1}. " else ""
         check(place + name, spec != null) { on ->
-            val ticked = Puzzles.toggle(current, type, on)
+            if (!on && spec != null) keep(spec, lines)
+            val (first, texts) = if (on) start(type) else "" to emptyList()
             // The codes there are now; one added later for another alarm does not count here.
-            set(if (on && type == Puzzles.SCAN) Puzzles.replace(ticked, Puzzles.scanSpec(Codes.all(act).map { it.id })) else ticked)
+            val new = if (type == Puzzles.SCAN && on && Codes.of(Codes.all(act), first).isEmpty())
+                Puzzles.scanSpec(Codes.all(act).map { it.id }, Puzzles.wait(first), Puzzles.backup(first)) else first
+            val ticked = Puzzles.toggle(current, type, on).let { if (on) Puzzles.replace(it, new) else it }
+            set(ticked, if (on && type == Puzzles.TYPE && lines.isEmpty()) texts else lines)
+        }
+        if (spec == null && template) expander("spare:$type", "When switched on", "", open, redraw) {
+            val (was, texts) = start(type)
+            fun put(new: String, l: List<String> = texts) {
+                keep(new, l)
+                redraw()
+            }
+            when (type) {
+                Puzzles.TYPE -> typeOptions(was, texts, redraw, ::put)
+                Puzzles.SCAN -> scanOptions(was, redraw) { put(it) }
+                else -> options(was) { put(it) }
+            }
         }
         if (spec != null) innerCard {
             when (type) {

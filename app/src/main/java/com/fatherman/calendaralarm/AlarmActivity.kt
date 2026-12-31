@@ -692,7 +692,8 @@ class AlarmActivity : Activity() {
         val prefs = Prefs(this)
         val can = AlarmLogic.snoozable(list, prefs.usualRing())
         if (timesOpen(can) != true) return
-        val calendar = can.any { it.source == Alarm.SOURCE_CALENDAR }
+        // Of several alarms the newest one that lets him pick brings its buttons.
+        val from = can.filter { Ring.of(it, prefs.usualRing()).choose }.maxByOrNull { it.ringingSince } ?: return
         val panel = LinearLayout(this)
         panel.orientation = LinearLayout.VERTICAL
         panel.background = Ui(this, middle).rounded(Theme.surface, 28).apply { setStroke(dp(3), Theme.thickLine) }
@@ -700,13 +701,13 @@ class AlarmActivity : Activity() {
         middle.addView(panel, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = dp(8) })
         val inner = Ui(this, panel, Theme.surface)
         inner.label("SNOOZE FOR").gravity = Gravity.CENTER
-        // Five times of his and "Custom", which is always the last. A tap picks one, the Snooze button does it.
-        val times = (if (calendar) prefs.laterMinutes else prefs.notYetMinutes).take(5)
-        val buttons = times.map { m -> Triple(hoursText(m), !pickOwn && pick == m) {
+        // From the shortest to the longest, then "Custom" if there is one. A tap picks one, the Snooze button does it.
+        val all = prefs.snoozeTimes(Ring.of(from, prefs.usualRing()), from.source == Alarm.SOURCE_CALENDAR)
+        val buttons = all.filter { it != Ring.ASK }.map { m -> Triple(hoursText(m), !pickOwn && pick == m) {
             pick = if (!pickOwn && pick == m) 0 else m
             pickOwn = false
             render()
-        } } + Triple(if (custom > 0) spanText(custom) else CUSTOM, pickOwn) { askCustom() }
+        } } + (if (Ring.ASK in all) listOf(Triple(if (custom > 0) spanText(custom) else CUSTOM, pickOwn) { askCustom() }) else emptyList())
         for (three in buttons.chunked(3)) {
             val r = LinearLayout(this)
             for ((words, on, tap) in three) {
@@ -971,9 +972,22 @@ class AlarmActivity : Activity() {
         // While solving there is no Dismiss beside it, and the puzzle gets the room.
         val high = if (stage == Stage.PUZZLE) 60 else 84
         if (open != false && minutes > 0) {
-            big(ui, "Snooze " + spanText(minutes), false, high) {
+            val b = big(ui, "Snooze " + spanText(minutes), false, high) {
                 // Pressed for a time he saw, so that one counts; else each start of a ring decides anew.
                 send(AlarmService.ACTION_SNOOZE, if (open == null) 0 else minutes)
+            }
+            // Until he picks another time it is the default one, and says so.
+            if (open == true && pick == 0) {
+                val at = bottom.indexOfChild(b)
+                val place = b.layoutParams
+                bottom.removeView(b)
+                val both = android.widget.FrameLayout(this)
+                both.addView(b, android.widget.FrameLayout.LayoutParams(-1, -1))
+                val small = Ui(this, bottom, Theme.raised).label2("Default", 12f, Theme.ink(Theme.raised))
+                small.elevation = dp(8).toFloat()
+                small.includeFontPadding = false
+                both.addView(small, android.widget.FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.CENTER_HORIZONTAL).also { it.topMargin = dp(if (high > 60) 9 else 5) })
+                bottom.addView(both, at, place)
             }
             return
         }

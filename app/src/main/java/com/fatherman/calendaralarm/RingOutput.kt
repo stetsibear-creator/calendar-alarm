@@ -22,6 +22,15 @@ object RingJson {
         .also { if (r.echo != Echo()) it.put("echo", write(r.echo)) }
         .also { o -> r.stepTwo?.let { o.put("twoAfter", r.twoAfter).put("stepTwo", write(it)).put("twoStop", r.twoStop) } }
         .also { o -> if (r.ahead || r.aheadRing != null) o.put("ahead", r.ahead).put("aheadMin", r.aheadMin).put("aheadRing", r.aheadRing?.let { write(it) }) }
+        .also { o ->
+            if (r.times.isNotEmpty()) o.put("times", org.json.JSONArray(r.times))
+            if (r.snoozeSet > 0) o.put("snoozeSet", r.snoozeSet)
+            if (r.twoSet > 0) o.put("twoSet", r.twoSet)
+            if (r.twoStop) o.put("twoStop", true)
+            if (r.upSet > 0) o.put("upSet", r.upSet)
+            if (r.spare.isNotEmpty()) o.put("spare", r.spare)
+            if (r.spareRead.isNotEmpty()) o.put("spareRead", org.json.JSONArray(r.spareRead))
+        }
 
     fun write(e: Echo): JSONObject = JSONObject().put("on", e.on).put("lists", org.json.JSONArray(e.lists)).put("after", e.after).put("pick", e.pick)
 
@@ -59,7 +68,10 @@ object RingJson {
             notesOn = o.optBoolean("notesOn"), notes = o.optString("notes"), notesHush = o.optBoolean("notesHush"),
             notesSec = o.optInt("notesSec"), notesSize = o.optInt("notesSize", d.notesSize),
             twoAfter = o.optInt("twoAfter"), stepTwo = read(o.optJSONObject("stepTwo")), twoStop = o.optBoolean("twoStop"),
-            ahead = o.optBoolean("ahead"), aheadMin = o.optInt("aheadMin", Ring.AHEAD_MIN).coerceAtLeast(1), aheadRing = read(o.optJSONObject("aheadRing"))
+            ahead = o.optBoolean("ahead"), aheadMin = o.optInt("aheadMin", Ring.AHEAD_MIN).coerceAtLeast(1), aheadRing = read(o.optJSONObject("aheadRing")),
+            times = o.optJSONArray("times")?.let { a -> Ring.ordered((0 until a.length()).map { a.optInt(it) }) } ?: emptyList(),
+            snoozeSet = o.optInt("snoozeSet"), twoSet = o.optInt("twoSet"), upSet = o.optInt("upSet"), spare = o.optString("spare"),
+            spareRead = o.optJSONArray("spareRead")?.let { a -> (0 until a.length()).map { a.optString(it) } } ?: emptyList()
         )
     }
 

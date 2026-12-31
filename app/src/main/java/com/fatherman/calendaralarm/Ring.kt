@@ -84,7 +84,16 @@ data class Ring(
     val ahead: Boolean = false,
     val aheadMin: Int = AHEAD_MIN,
     /** Its sound, volume and fade in; null until it was first switched on. */
-    val aheadRing: Ring? = null
+    val aheadRing: Ring? = null,
+    /** The buttons "Snooze" opens, in minutes, sorted; [ASK] is "Custom" and always last. Empty: the times from before each alarm had its own. */
+    val times: List<Int> = emptyList(),
+    // What a switched-off setting goes back to when it is switched on; 0 is what the default settings say.
+    val snoozeSet: Int = 0,
+    val twoSet: Int = 0,
+    val upSet: Int = 0,
+    /** The settings of puzzles that are not ticked, and the reminders of theirs. */
+    val spare: String = "",
+    val spareRead: List<String> = emptyList()
 ) {
     /** Vibration or light only. */
     val silent get() = sound == Sounds.OFF
@@ -95,6 +104,23 @@ data class Ring(
         val d = from.firstOrNull { it.aheadRing != null } ?: return copy(ahead = true, aheadRing = Ring(sound = "n_chime", loudness = loudness.coerceAtLeast(1), vibrate = "", snoozes = 0))
         return copy(ahead = true, aheadMin = d.aheadMin, aheadRing = d.aheadRing)
     }
+
+    /** The default time of "Snooze" switched on or off, or for one without buttons its length. */
+    fun withDefault(on: Boolean, base: Ring?): Ring =
+        if (on) copy(snoozeMinutes = snoozeMinutes.takeIf { it > 0 } ?: defaultLength(base))
+        else copy(snoozeMinutes = 0, snoozeSet = if (snoozeMinutes > 0) snoozeMinutes else snoozeSet)
+
+    /** The default time that is on, or that comes back when it is switched on. */
+    fun defaultLength(base: Ring?): Int = listOfNotNull(snoozeMinutes, snoozeSet, base?.snoozeMinutes, base?.snoozeSet).firstOrNull { it > 0 } ?: 5
+
+    /** Step two switched on or off. The first time it is what [base] has, else a copy of step one. */
+    fun withTwo(on: Boolean, base: Ring?): Ring =
+        if (!on) copy(twoAfter = 0, twoSet = if (twoAfter > 0) twoAfter else twoSet)
+        else copy(twoAfter = twoLength(base), stepTwo = stepTwo ?: base?.stepTwo ?: copy(twoAfter = 0, stepTwo = null), twoStop = if (stepTwo == null && base != null) twoStop || base.twoStop else twoStop)
+
+    fun twoLength(base: Ring?): Int = listOfNotNull(twoAfter, twoSet, base?.twoAfter, base?.twoSet).firstOrNull { it > 0 } ?: 120
+
+    fun upLength(base: Ring?, usual: Int): Int = listOfNotNull(up, upSet, base?.up, base?.upSet).firstOrNull { it > 0 } ?: usual
 
     /** What plays once step two has begun: these settings with step two's sound, light and lights. */
     fun stepped(): Ring {
@@ -108,6 +134,11 @@ data class Ring(
     companion object {
         const val NO_LIMIT = 1_000
         const val AHEAD_MIN = 5
+        /** Among [times]: the button "Custom". */
+        const val ASK = 0
+
+        /** The buttons from the shortest to the longest, with "Custom" as if it were the longest. */
+        fun ordered(times: List<Int>): List<Int> = times.filter { it > 0 }.sorted() + times.filter { it == ASK }.take(1)
 
         const val PULSE = "pulse"
         const val LIGHTS_END = "end"

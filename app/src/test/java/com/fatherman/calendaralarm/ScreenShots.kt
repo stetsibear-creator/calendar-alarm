@@ -2880,4 +2880,47 @@ class ScreenShots {
         ShadowLooper.idleMainLooper()
         save(app.window.decorView, "tab_list")
     }
+
+    /** The snooze settings with their buttons, the wheels of one, and what default settings show of all that is off. */
+    @Test
+    @Config(sdk = [34], qualifiers = "w384dp-h832dp-xhdpi")
+    fun snoozeButtons() {
+        val app = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        fun page(ring: Ring, template: Boolean, open: MutableSet<String>, onChange: (Ring) -> Unit = {}): android.widget.LinearLayout {
+            val page = android.widget.LinearLayout(app)
+            page.orientation = android.widget.LinearLayout.VERTICAL
+            page.setPadding(30, 30, 30, 30)
+            page.setBackgroundColor(Theme.surface)
+            Ui(app, page, Theme.surface).ringRows(ring, open, {}, template = template, upNow = 0, puzzle = {
+                puzzleRow("", emptyList(), open, {}, true, {}, ring, { _, _ -> }, template = template) { _, _ -> }
+            }) { onChange(it) }
+            Fonts.dress(page)
+            return page
+        }
+        var now = Ring().choosing()
+        fun again() = page(now, false, mutableSetOf("snooze")) { now = it }
+        save(again(), "z_default_off", 2600)
+        now = now.copy(snoozeMinutes = 5, snoozes = 4)
+        val on = again()
+        save(on, "z_default_on", 2600)
+        org.junit.Assert.assertNull(find(on) { it.text.toString() == "No limit" })
+        find(on) { it.contentDescription?.startsWith("No limit") == true }!!.performClick()
+        org.junit.Assert.assertEquals(Ring.NO_LIMIT, now.snoozes)
+        // While one button is "Custom", no other can become it; once it is a time, another can.
+        find(again()) { it.text.toString() == "30 min" }!!.performClick()
+        ShadowLooper.idleMainLooper()
+        var d = org.robolectric.shadows.ShadowDialog.getLatestDialog()
+        org.junit.Assert.assertFalse(find(d.window!!.decorView) { it.text.startsWith("Custom") }!!.isEnabled)
+        save(d.window!!.decorView, "z_wheel_taken", 1660)
+        d.dismiss()
+        now = now.copy(times = listOf(5, 10, 15, 30, 60, 120))
+        find(again()) { it.text.toString() == "15 min" }!!.performClick()
+        ShadowLooper.idleMainLooper()
+        d = org.robolectric.shadows.ShadowDialog.getLatestDialog()
+        save(d.window!!.decorView, "z_wheel", 1660)
+        find(d.window!!.decorView) { it.text.toString() == "Custom" }!!.performClick()
+        org.junit.Assert.assertEquals(listOf(5, 10, 30, 60, 120, Ring.ASK), now.times)
+        val all = mutableSetOf("sound", "vibration", "flash", "two", "snooze", "ahead", "up", "puzzle", "spare:math")
+        save(page(Ring(vibrate = "", snoozes = 0, snoozeMinutes = 0, choose = true, up = 0), true, all), "z_template", 9000)
+    }
 }

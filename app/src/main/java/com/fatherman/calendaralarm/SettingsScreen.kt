@@ -68,10 +68,6 @@ class SettingsScreen(private val app: MainActivity) {
                 subfold(QUIET, QUIET, app.open, app::render) { quietTimes(this) }
                 reminders(this)
             }
-            notYetTimes(prefs.notYetMinutes) {
-                prefs.notYetMinutes = it
-                app.render()
-            }
             ringChecks(app)
         }
         calendar(ui)
@@ -307,7 +303,8 @@ class SettingsScreen(private val app: MainActivity) {
         }
         val n = now()
         ringRows(n.ring!!, app.alarmRows, app::render, upNow = 0, usual = true, puzzle = {
-            puzzleRow(n.puzzle, n.read, app.alarmRows, app::render, n.ring.quiet, { q -> put(now().copy(ring = now().ring!!.copy(quiet = q))) }) { p, r ->
+            puzzleRow(n.puzzle, n.read, app.alarmRows, app::render, n.ring.quiet, { q -> put(now().copy(ring = now().ring!!.copy(quiet = q))) },
+                n.ring, { s, l -> put(now().copy(ring = now().ring!!.copy(spare = s, spareRead = l))) }, template = true) { p, r ->
                 put(now().copy(puzzle = p, read = r))
             }
         }) { put(now().copy(ring = it)) }
@@ -336,8 +333,9 @@ class SettingsScreen(private val app: MainActivity) {
             if ((app.calendarDraft == null) != same) app.renderSoon()
         }
         val n = now()
-        ringRows(n.ring!!, app.calendarRows, app::render, notes = false, puzzle = {
-            puzzleRow(n.puzzle, n.read, app.calendarRows, app::render, n.ring.quiet, { q -> put(now().copy(ring = now().ring!!.copy(quiet = q))) }) { p, r ->
+        ringRows(n.ring!!, app.calendarRows, app::render, notes = false, template = true, calendar = true, puzzle = {
+            puzzleRow(n.puzzle, n.read, app.calendarRows, app::render, n.ring.quiet, { q -> put(now().copy(ring = now().ring!!.copy(quiet = q))) },
+                n.ring, { s, l -> put(now().copy(ring = now().ring!!.copy(spare = s, spareRead = l))) }, template = true) { p, r ->
                 put(now().copy(puzzle = p, read = r))
             }
         }) { put(now().copy(ring = it)) }
@@ -381,10 +379,6 @@ class SettingsScreen(private val app: MainActivity) {
                 prefs.allDayUseReminders = it
                 app.refreshAsync()
             }
-        }
-        notYetTimes(prefs.laterMinutes) {
-            prefs.laterMinutes = it
-            app.render()
         }
     }
 

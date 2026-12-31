@@ -27,6 +27,9 @@ object Puzzles {
     fun toggle(specs: String, type: String, on: Boolean): String =
         join(split(specs).filter { type(it) != type } + if (on) listOf(type) else emptyList())
 
+    /** The one of [type] in [specs], if it is there. */
+    fun spare(specs: String, type: String): String? = split(specs).firstOrNull { type(it) == type }
+
     /** The settings of one of them changed. */
     fun replace(specs: String, new: String): String = join(split(specs).map { if (type(it) == type(new)) new else it })
 

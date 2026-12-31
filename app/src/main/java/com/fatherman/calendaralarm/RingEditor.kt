@@ -145,18 +145,22 @@ private fun fadeWord(seconds: Int) = if (seconds <= 0) "Off" else fadeText(secon
  * Sound, vibration, flashlight, Govee lights and snooze. [onChange] only has to save; [redraw] draws again.
  * [chime] is for a notification: no snooze, no lights.
  * [upNow] adds "Are you up?" and is what counts while the alarm itself says nothing about it. [usual] is for the default
- * settings, where the sound that is picked becomes the usual one. [defaults] is what "Notify before" starts from, if not the default alarm settings. A [timer] has no snooze, but the choice of its countdown notification.
+ * settings, where the sound that is picked becomes the usual one. A [template] is any set of default settings: there, what
+ * is switched off can be set all the same, for when it is switched on. [calendar] is for calendar alarms. [defaults] is what "Notify before" starts from, if not the default alarm settings. A [timer] has no snooze, but the choice of its countdown notification.
  */
 fun Ui.ringRows(
     current: Ring, open: MutableSet<String>, redraw: () -> Unit, chime: Boolean = false,
     upNow: Int? = null, usual: Boolean = false, timer: Boolean = false, notes: Boolean = true,
-    puzzle: (Ui.() -> Unit)? = null, preview: ((Ring) -> Unit)? = null, defaults: Ring? = null, onChange: (Ring) -> Unit
+    puzzle: (Ui.() -> Unit)? = null, preview: ((Ring) -> Unit)? = null, defaults: Ring? = null,
+    template: Boolean = usual, calendar: Boolean = false, onChange: (Ring) -> Unit
 ) {
     var r = if (chime) current.copy(fade = minOf(current.fade, ChimeService.MOST_FADE)) else current
     fun save(new: Ring) {
         r = new
         onChange(new)
     }
+    /** What a setting starts from when it is switched on. */
+    val base = if (template) null else defaults ?: Prefs(act).alarmDefault.ring
     /** Turns one test on or off; a changed setting restarts a test that is running. */
     fun test(part: String, bluetooth: Boolean = false) {
         val blinks = r.strobe.isNotEmpty() && (part == RingTest.FLASH || part == RingTest.ALL)
@@ -193,14 +197,14 @@ fun Ui.ringRows(
 
     expander("sound", if (usual) "Usual sound" else "Sound", soundText(), open, redraw,
         warn = if (!chime && r.silent && r.vibrate.isEmpty() && r.strobe.isEmpty() && r.scene.isEmpty()) "No sound, vibration or light" else "") { shown ->
-        if (chime || !r.silent) {
+        if (chime || !r.silent || template) {
             slider("Volume", r.loudness, 1, 100, { save(r) }) {
                 r = r.copy(loudness = it)
                 shown.text = soundText()
                 if (testingTwo == null) RingTest.volume(it)
                 for (v in volumes) v()
             }
-            testButtons(RingTest.SOUND, "Test")
+            if (chime || !r.silent) testButtons(RingTest.SOUND, "Test")
         }
         if (usual) {
             label("TAP A SOUND TO MAKE IT THE USUAL ONE. EVERY ALARM SET TO \"USUAL\" PLAYS IT.")
@@ -233,7 +237,8 @@ fun Ui.ringRows(
     fun buzzText() = Ring.name(Ring.vibrations, r.vibrate) + if (r.vibrate.isNotEmpty()) " \u00B7 ${r.power}%" + (if (r.pace != 100 && r.vibrate != "nonstop") " \u00B7 speed ${r.pace}%" else "") else ""
     expander("vibration", "Vibration", buzzText(), open, redraw) { shown ->
         chips(Ring.vibrations, r.vibrate) { set(r.copy(vibrate = it), RingTest.VIBRATION) }
-        if (r.vibrate.isNotEmpty()) {
+        if (r.vibrate.isEmpty() && template) whenOn()
+        if (r.vibrate.isNotEmpty() || template) {
             slider("Strength", r.power, 10, 100, { set(r, RingTest.VIBRATION) }) {
                 r = r.copy(power = it)
                 shown.text = buzzText()
@@ -243,20 +248,22 @@ fun Ui.ringRows(
                 r = r.copy(pace = it)
                 shown.text = buzzText()
             }
-            testButton(RingTest.VIBRATION, "Test vibration")
+            if (r.vibrate.isNotEmpty()) testButton(RingTest.VIBRATION, "Test vibration")
         }
     }
 
-    val dims = r.strobe.isNotEmpty() && Strobe.canDim(act)
-    fun flashText() = flashWords(r, dims)
+    val dims = (r.strobe.isNotEmpty() || template) && Strobe.canDim(act)
+    fun flashText() = flashWords(r, dims && r.strobe.isNotEmpty())
     expander("flash", "Flashlight", flashText(), open, redraw) { shown ->
         chips(Ring.strobes, r.strobe) { set(r.copy(strobe = it), RingTest.FLASH) }
+        if (r.strobe.isEmpty() && template) whenOn()
         if (dims) slider("Strength", r.flash, 1, 100, { set(r, RingTest.FLASH) }) {
             r = r.copy(flash = it)
             shown.text = flashText()
         }
         // A light that stays on has no speed.
-        if (r.strobe.isNotEmpty() && r.strobe != "on") slider("Speed", minOf(r.blink, Ring.fastest(r.strobe)), Ring.SLOWEST_BLINK, Ring.fastest(r.strobe), { set(r, RingTest.FLASH) }) {
+        val most = if (r.strobe.isEmpty()) Ring.fastest("slow") else Ring.fastest(r.strobe)
+        if ((r.strobe.isNotEmpty() || template) && r.strobe != "on") slider("Speed", minOf(r.blink, most), Ring.SLOWEST_BLINK, most, { set(r, RingTest.FLASH) }) {
             r = r.copy(blink = it)
             shown.text = flashText()
         }
@@ -280,7 +287,8 @@ fun Ui.ringRows(
         if (scenes.isEmpty()) note("No scenes yet (Settings, When an alarm rings, Govee lights)")
         else {
             chips(listOf("" to "Off") + scenes.map { it.id to it.name }, scene?.id ?: "") { set(r.copy(scene = it, lightFade = lightFade)) }
-            if (scene != null) {
+            if (scene == null && template) whenOn()
+            if (scene != null || template) {
                 setting("Light change time", fadeText(lightFade)) {
                     askLength("Light change time", lightFade, 60) { set(r.copy(lightFade = it)) }
                 }
@@ -289,7 +297,7 @@ fun Ui.ringRows(
                 if (r.lightWhen == Ring.LIGHTS_LATER) setting("Ends after the alarm by", "${r.lightEnd} min") {
                     askNumber("Lights done this long after the alarm (minutes)", r.lightEnd, 1, 120, listOf(2, 5, 10, 15, 30)) { set(r.copy(lightEnd = it)) }
                 }
-                countingButton("Test lights", {
+                if (scene != null) countingButton("Test lights", {
                     if (!LightService.testing || lightsTwo) null
                     else if (LightService.testEnds == 0L) "calling lights"
                     else Counting.countdown(LightService.testEnds - SystemClock.elapsedRealtime())
@@ -302,7 +310,7 @@ fun Ui.ringRows(
         }
     }
 
-    if (!timer) stepTwoRow(r, open, redraw) { set(it) }
+    if (!timer) stepTwoRow(r, open, redraw, base, template) { set(it) }
 
     // How it is stopped comes after what it does.
     testButtons(RingTest.ALL, "Test all")
@@ -312,27 +320,28 @@ fun Ui.ringRows(
         (if (r.snoozes >= Ring.NO_LIMIT) "" else " \u00B7 up to ${r.snoozes} time" + if (r.snoozes == 1) "" else "s")
     if (timer) check("Countdown notification", r.countdown) { set(r.copy(countdown = it)) }
     else expander("snooze", "Snooze", snooze, open, redraw) {
-        val free = r.snoozes >= Ring.NO_LIMIT
-        if (!free) stepper("Times allowed (0 is off)", r.snoozes, 0, 20) { set(r.copy(snoozes = it)) }
-        switch("No limit", free) { set(r.copy(snoozes = if (it) Ring.NO_LIMIT else 3)) }
-        if (r.snoozes > 0) {
-            switch("Pick the time when it rings", r.choose) { set(r.copy(choose = it, snoozeMinutes = if (!it && r.snoozeMinutes == 0) 5 else r.snoozeMinutes)) }
-            // With times to pick from it needs none of its own.
-            if (r.choose) switch("Default time", r.snoozeMinutes > 0) { set(r.copy(snoozeMinutes = if (it) 5 else 0)) }
-            if (r.snoozeMinutes > 0) setting(if (r.choose) "Default length" else "Length", spanText(r.snoozeMinutes)) {
-                askDays("Snooze length", r.snoozeMinutes) { set(r.copy(snoozeMinutes = it)) }
+        stepper("Times allowed (0 is off)", minOf(r.snoozes, Ring.NO_LIMIT), 0, 20, endless = Ring.NO_LIMIT) { set(r.copy(snoozes = it)) }
+        if (r.snoozes == 0 && template) whenOn()
+        if (r.snoozes > 0 || template) {
+            switch("Pick the time when it rings", r.choose) { set(r.copy(choose = it).let { n -> if (it || n.snoozeMinutes > 0) n else n.withDefault(true, base) }) }
+            if (!r.choose) setting("Length", spanText(r.defaultLength(base))) {
+                askDays("Snooze length", r.defaultLength(base)) { set(r.copy(snoozeMinutes = it)) }
             }
+            if (r.choose || template) snoozeButtons(r, calendar) { set(it) }
+            if (r.choose) defaultButton(r, base, template) { set(it) }
         }
     }
     puzzle?.invoke(this)
-    aheadRow(r, open, redraw, if (timer) "goes off" else "rings", listOfNotNull(defaults, Prefs(act).alarmDefault.ring), { save(it) }) { set(it) }
+    aheadRow(r, open, redraw, if (timer) "goes off" else "rings", listOfNotNull(defaults, Prefs(act).alarmDefault.ring), template, { save(it) }) { set(it) }
 
     if (upNow != null) {
         val up = if (r.up >= 0) r.up else upNow
         expander("up", "Are you up?", if (up > 0) "Asks after " + hoursText(up) else "Off", open, redraw) {
-            switch("Ask after it is turned off", up > 0) { set(r.copy(up = if (it) Prefs(act).upMinutes else 0)) }
-            if (up > 0) setting("Time until it asks", hoursText(up)) {
-                askNumber("Time until it asks (minutes)", up, 1, 60, listOf(3, 5, 10, 15, 30)) { set(r.copy(up = it)) }
+            val length = if (up > 0) up else r.upLength(base, Prefs(act).upMinutes)
+            switch("Ask after it is turned off", up > 0) { set(if (it) r.copy(up = length) else r.copy(up = 0, upSet = length)) }
+            if (up == 0 && template) whenOn()
+            if (up > 0 || template) setting("Time until it asks", hoursText(length)) {
+                askNumber("Time until it asks (minutes)", length, 1, 60, listOf(3, 5, 10, 15, 30)) { set(if (up > 0) r.copy(up = it) else r.copy(upSet = it)) }
             }
         }
     }
@@ -353,20 +362,67 @@ private var testingAhead = false
 /** The light test that runs is the one of step two. */
 private var lightsTwo = false
 
+/** Over what is only used once the setting is switched on. */
+internal fun Ui.whenOn() {
+    label("USED WHEN SWITCHED ON")
+}
+
+/** The buttons "Snooze" opens when it rings, from the shortest to the longest; a tap changes one. */
+private fun Ui.snoozeButtons(r: Ring, calendar: Boolean, set: (Ring) -> Unit) {
+    val times = Prefs(act).snoozeTimes(r, calendar)
+    label("SNOOZE BUTTONS")
+    for (three in times.withIndex().chunked(3)) row(*three.map { (i, m) ->
+        fun put(new: Int) {
+            if (new in times && new != m) (act as? MainActivity)?.toast("There is a button for that already")
+            else set(r.copy(times = Ring.ordered(times.mapIndexed { j, x -> if (i == j) new else x })))
+        }
+        (if (m == Ring.ASK) CUSTOM else hoursText(m)) to fun() {
+            askDays("Snooze button", if (m == Ring.ASK) 60 else m, taken = m != Ring.ASK && Ring.ASK in times, isCustom = m == Ring.ASK, custom = { put(Ring.ASK) }) { put(it) }
+            Unit
+        }
+    }.toTypedArray())
+}
+
+/** The button that takes the place of "Snooze" once the others are open: its switch is on it, and a tap changes its time. */
+private fun Ui.defaultButton(r: Ring, base: Ring?, template: Boolean, set: (Ring) -> Unit) {
+    val on = r.snoozeMinutes > 0
+    val length = r.defaultLength(base)
+    val line = hrow(8)
+    line.background = pressable(outlined(Theme.raised, 20, style = Hex.POINTED), Theme.ink(Theme.raised))
+    line.minimumHeight = dp(68)
+    line.setPadding(dp(24), dp(6), dp(18), dp(6))
+    val ink = Theme.ink(Theme.raised)
+    val words = vcolumn(line)
+    words.gravity = Gravity.CENTER
+    fun put(s: String, size: Float, color: Int) {
+        val t = label2(s, size, color)
+        t.gravity = Gravity.CENTER
+        words.addView(t, LinearLayout.LayoutParams(-1, -2))
+    }
+    if (on || template) put(if (on) "Default" else "Default when on: " + spanText(length), 12f, Theme.fit(Theme.dim, Theme.raised))
+    put(if (on) "Snooze " + spanText(length) else "Snooze", 18f, ink)
+    line.addView(bareSwitch(on, "Default snooze time on or off") { set(r.withDefault(it, base)) })
+    if (on || template) line.setOnClickListener {
+        askDays("Default snooze time", length) { set(if (on) r.copy(snoozeMinutes = it) else r.copy(snoozeSet = it)) }
+    }
+}
+
 /** A second set of sound, flashlight and lights, for when nothing is done about the alarm. */
-private fun Ui.stepTwoRow(r: Ring, open: MutableSet<String>, redraw: () -> Unit, set: (Ring) -> Unit) {
+private fun Ui.stepTwoRow(r: Ring, open: MutableSet<String>, redraw: () -> Unit, base: Ring?, template: Boolean, set: (Ring) -> Unit) {
     val on = r.twoAfter > 0 && r.stepTwo != null
     val words = if (!on) "Off" else (if (r.twoStop) "Turns off after " else "After ") + fadeText(r.twoAfter)
     expander("two", "Step two", words, open, redraw) {
         // It starts as a copy of step one, so only what should differ has to be changed.
         switch("Switch if I don't dismiss or snooze", on) {
-            set(r.copy(twoAfter = if (it) 120 else 0, stepTwo = r.stepTwo ?: r.copy(twoAfter = 0, stepTwo = null)))
+            set(r.withTwo(it, base))
         }
-        val t = r.stepTwo
-        if (!on || t == null) return@expander
+        if (!on && !template) return@expander
+        if (!on) whenOn()
+        val t = r.stepTwo ?: r.copy(twoAfter = 0, stepTwo = null)
         val after = if (r.twoStop) "Turns off after" else "Switches after"
-        setting(after, fadeText(r.twoAfter)) {
-            askLength(after, r.twoAfter, 60) { set(r.copy(twoAfter = maxOf(it, 5))) }
+        val length = r.twoLength(base)
+        setting(after, fadeText(length)) {
+            askLength(after, length, 60) { n -> maxOf(n, 5).let { set(if (on) r.copy(twoAfter = it) else r.copy(twoSet = it)) } }
         }
         switch("Turn the alarm off instead", r.twoStop) { set(r.copy(twoStop = it)) }
         if (r.twoStop) return@expander
@@ -401,15 +457,17 @@ private fun Ui.stepTwoRow(r: Ring, open: MutableSet<String>, redraw: () -> Unit,
             }
             soundList(two.sound, true, open, { two.copy(sound = it) }, redraw, second = true) { change(two.copy(sound = it)) }
         }
-        val dims = two.strobe.isNotEmpty() && Strobe.canDim(act)
-        fun flash() = flashWords(two, dims)
+        val dims = (two.strobe.isNotEmpty() || template) && Strobe.canDim(act)
+        fun flash() = flashWords(two, dims && two.strobe.isNotEmpty())
         expander("twoFlash", "Flashlight", flash(), open, redraw) { shown ->
             chips(Ring.strobes, two.strobe) { change(two.copy(strobe = it)) }
+            if (two.strobe.isEmpty() && template) whenOn()
             if (dims) slider("Strength", two.flash, 1, 100, { change(two) }) {
                 two = two.copy(flash = it)
                 shown.text = flash()
             }
-            if (two.strobe.isNotEmpty() && two.strobe != "on") slider("Speed", minOf(two.blink, Ring.fastest(two.strobe)), Ring.SLOWEST_BLINK, Ring.fastest(two.strobe), { change(two) }) {
+            val most = if (two.strobe.isEmpty()) Ring.fastest("slow") else Ring.fastest(two.strobe)
+            if ((two.strobe.isNotEmpty() || template) && two.strobe != "on") slider("Speed", minOf(two.blink, most), Ring.SLOWEST_BLINK, most, { change(two) }) {
                 two = two.copy(blink = it)
                 shown.text = flash()
             }
@@ -424,9 +482,10 @@ private fun Ui.stepTwoRow(r: Ring, open: MutableSet<String>, redraw: () -> Unit,
             if (scenes.isEmpty()) note("No scenes yet (Settings, When an alarm rings, Govee lights)")
             else {
                 chips(listOf("" to "Off") + scenes.map { it.id to it.name }, scene?.id ?: "") { change(two.copy(scene = it, lightFade = fade)) }
-                if (scene != null) {
+                if (scene == null && template) whenOn()
+                if (scene != null || template) {
                     setting("Light change time", fadeText(fade)) { askLength("Light change time", fade, 60) { change(two.copy(lightFade = it)) } }
-                    countingButton("Test lights", {
+                    if (scene != null) countingButton("Test lights", {
                         if (!LightService.testing || !lightsTwo) null
                         else if (LightService.testEnds == 0L) "calling lights"
                         else Counting.countdown(LightService.testEnds - SystemClock.elapsedRealtime())
@@ -443,12 +502,13 @@ private fun Ui.stepTwoRow(r: Ring, open: MutableSet<String>, redraw: () -> Unit,
 
 /** A notification some time before: whether, how long before, and all a notification can be set to. [defaults] are what it starts from. */
 private fun Ui.aheadRow(
-    r: Ring, open: MutableSet<String>, redraw: () -> Unit, rings: String, defaults: List<Ring>, keep: (Ring) -> Unit, set: (Ring) -> Unit
+    r: Ring, open: MutableSet<String>, redraw: () -> Unit, rings: String, defaults: List<Ring>, template: Boolean, keep: (Ring) -> Unit, set: (Ring) -> Unit
 ) = expander("ahead", "Notify before", if (r.ahead) spanText(r.aheadMin) + " before" else "Off", open, redraw) {
     switch("Notify me before it $rings", r.ahead) { set(r.withAhead(it, *defaults.toTypedArray())) }
-    val a = r.aheadRing
-    if (!r.ahead || a == null) return@expander
-    setting("Time before", spanText(r.aheadMin)) { askDays("Notify before", r.aheadMin) { set(r.copy(aheadMin = it)) } }
+    if (!r.ahead && !template) return@expander
+    if (!r.ahead) whenOn()
+    val a = r.aheadRing ?: r.withAhead(true, *defaults.toTypedArray()).aheadRing ?: return@expander
+    setting("Time before", spanText(r.aheadMin)) { askDays("Notify before", r.aheadMin) { set(r.copy(aheadMin = it, aheadRing = a)) } }
     var n: Ring = a
     val volumes = ArrayList<() -> Unit>()
     fun test(part: String, bluetooth: Boolean) {

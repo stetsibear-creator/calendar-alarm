@@ -386,12 +386,30 @@ class Ui(val act: Activity, val box: LinearLayout, val back: Int = Theme.bg) {
         }
     }
 
-    /** Up to 30 days, hours and minutes on three wheels; two taps confirm. */
-    fun askDays(title: String, now: Int, onOk: (Int) -> Unit): Dialog {
+    /**
+     * Up to 30 days, hours and minutes on three wheels; two taps confirm. [custom] adds a button "Custom" over them; with
+     * [taken] that is another button already, so it can't be tapped.
+     */
+    fun askDays(title: String, now: Int, taken: Boolean = false, isCustom: Boolean = false, custom: (() -> Unit)? = null, onOk: (Int) -> Unit): Dialog {
         var days = (now / 1440).coerceAtMost(30)
         var hours = now / 60 % 24
         var minutes = now % 60
         return sheet(title) { d, _ ->
+            if (custom != null) {
+                val b = plainButton(if (taken) "Custom (another button is)" else CUSTOM, false)
+                if (isCustom) {
+                    b.background = pressable(outlined(Theme.accent, 16, style = Hex.POINTED), Theme.onAccent)
+                    b.setTextColor(Theme.onAccent)
+                }
+                b.isSelected = isCustom
+                b.isEnabled = !taken
+                b.alpha = if (taken) 0.4f else 1f
+                if (!taken) b.setOnClickListener {
+                    d.dismiss()
+                    custom()
+                }
+                box.addView(b, full(8))
+            }
             val r = columns()
             fun total() = days * 1440 + hours * 60 + minutes
             var ok: Button? = null

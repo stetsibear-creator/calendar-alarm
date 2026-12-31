@@ -55,6 +55,8 @@ fun Ui.notesRow(
             val row = hrow(6)
             row.addView(label2("Note quiet button", 16f), LinearLayout.LayoutParams(0, -2, 1f))
             quietLength(row)
+            switch("Quiet button in new notes", r.notesHush) { set(r.copy(notesHush = it)) }
+            slider("Text size", r.notesSize, Notes.SMALLEST, Notes.LARGEST, { set(r) }, "") { keep(r.copy(notesSize = it)) }
             return@expander
         }
         switch("Show a note when it rings", r.notesOn) { set(r.copy(notesOn = it)) }

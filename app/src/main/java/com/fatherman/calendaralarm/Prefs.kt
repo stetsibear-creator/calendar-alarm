@@ -239,15 +239,13 @@ class Prefs(context: Context) {
         get() = CalendarExtras.decode(sp.getString("calendarDefault", "") ?: "", true) ?: CalendarExtras.Extra(usualRing().copy(vibrate = "", up = 0).choosing())
         set(v) { sp.edit().putString("calendarDefault", CalendarExtras.encode(v)).apply() }
 
-    /** The times "Snooze" offers when one of his own alarms rings, in minutes. */
-    var notYetMinutes: List<Int>
-        get() = ids("notYetMinutes").mapNotNull { it.toIntOrNull() }.takeIf { it.size == 6 } ?: listOf(5, 10, 15, 30, 60, 120)
-        set(v) { sp.edit().putString("notYetMinutes", v.joinToString(",")).apply() }
+    // The times "Snooze" offered before each alarm had its own; alarms from then still go by them.
+    private fun oldTimes(key: String, first: List<Int>) = ids(key).mapNotNull { it.toIntOrNull() }.takeIf { it.size == 6 } ?: first
 
-    /** The same for calendar alarms. */
-    var laterMinutes: List<Int>
-        get() = ids("laterMinutes").mapNotNull { it.toIntOrNull() }.takeIf { it.size == 6 } ?: listOf(5, 15, 30, 60, 300, 1440)
-        set(v) { sp.edit().putString("laterMinutes", v.joinToString(",")).apply() }
+    /** The buttons "Snooze" opens for an alarm with the settings [r]; [Ring.ASK] is "Custom". */
+    fun snoozeTimes(r: Ring, calendar: Boolean): List<Int> = r.times.ifEmpty {
+        Ring.ordered((if (calendar) oldTimes("laterMinutes", listOf(5, 15, 30, 60, 300)) else oldTimes("notYetMinutes", listOf(5, 10, 15, 30, 60))).take(5) + Ring.ASK)
+    }
 
     /** His own Govee key; it stays on the phone and goes only to Govee. */
     var goveeKey: String

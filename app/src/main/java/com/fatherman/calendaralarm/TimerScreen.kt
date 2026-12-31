@@ -423,7 +423,7 @@ class TimerScreen(private val app: MainActivity) {
     /** The same settings under the gear. */
     internal fun defaults(ui: Ui) {
         vibrationIsNew()
-        ui.ringRows(app.timerDraft ?: usual, app.timerDefaultRows, app::render, timer = true) { new ->
+        ui.ringRows(app.timerDraft ?: usual, app.timerDefaultRows, app::render, timer = true, template = true) { new ->
             val same = app.timerDraft == null
             app.timerDraft = new.takeIf { it != usual }
             if ((app.timerDraft == null) != same) app.renderSoon()

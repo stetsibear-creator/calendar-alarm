@@ -430,29 +430,36 @@ fun Ui.setting(name: String, value: String, under: String = "", onClick: () -> U
 }
 
 /** A number with a round minus and plus beside it. Tapping the number types it. */
-fun Ui.stepper(name: String, value: Int, min: Int, max: Int, onChange: (Int) -> Unit) {
+/** [endless] is the value that means "no limit"; it has a button of its own and shows as an infinity sign. Counting goes on from [finite]. */
+fun Ui.stepper(name: String, value: Int, min: Int, max: Int, endless: Int? = null, finite: Int = 3, onChange: (Int) -> Unit) {
+    val free = value == endless
     val r = hrow()
     r.minimumHeight = dp(52)
     r.setPadding(dp(2), dp(4), 0, dp(4))
     r.addView(label2(name, 16f), LinearLayout.LayoutParams(0, -2, 1f))
-    fun round(s: String, what: String, on: Boolean, to: Int) {
+    fun round(s: String, what: String, on: Boolean, to: Int, picked: Boolean = false) {
         val t = label2(s, 22f, Theme.text)
+        val fill = if (picked) Theme.accent else Theme.raised
         t.gravity = Gravity.CENTER
         t.includeFontPadding = false
-        t.background = pressable(outlined(Theme.raised, 20, style = Hex.REGULAR), Theme.ink(Theme.raised))
-        t.setTextColor(Theme.ink(Theme.raised))
+        t.background = pressable(outlined(fill, 20, style = Hex.REGULAR), Theme.ink(fill))
+        t.setTextColor(Theme.ink(fill))
         t.alpha = if (on) 1f else 0.35f
         t.contentDescription = "$what $name"
         if (on) t.setOnClickListener { onChange(to) }
         r.addView(t, LinearLayout.LayoutParams(dp(40), dp(40)))
     }
-    round("\u2212", "Less", value > min, value - 1)
-    val n = label2(value.toString(), 20f, Theme.accent)
+    round("\u2212", "Less", free || value > min, if (free) finite else value - 1)
+    val n = label2(if (free) "\u221E" else value.toString(), 20f, Theme.accent)
     n.gravity = Gravity.CENTER
     n.background = pressable(frame(8), Theme.ink(back))
-    n.setOnClickListener { askNumber(name, value, min, max) { onChange(it) } }
+    n.setOnClickListener { askNumber(name, if (free) finite else value, min, max) { onChange(it) } }
     r.addView(n, LinearLayout.LayoutParams(dp(48), dp(40)).also { it.marginStart = dp(4); it.marginEnd = dp(4) })
-    round("+", "More", value < max, value + 1)
+    round("+", "More", !free && value < max, value + 1)
+    if (endless != null) {
+        round("\u221E", "No limit,", true, endless, free)
+        (r.getChildAt(r.childCount - 1).layoutParams as LinearLayout.LayoutParams).marginStart = dp(6)
+    }
 }
 
 /** Seven round weekday buttons; bit 0 is Sunday. */

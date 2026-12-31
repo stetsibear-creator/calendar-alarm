@@ -597,12 +597,12 @@ class TonightScreen(private val app: MainActivity) {
                 ringRows(ringOf(s), openRows, redraw, chime = s.notify, upNow = upNow, puzzle = {
                     if (!s.notify) puzzleRow(s.puzzle, s.read, openRows, redraw, ringOf(now()).quiet, { q ->
                         change { it.copy(ring = ringOf(now()).copy(quiet = q)) }
-                    }) { p, r -> change { it.copy(puzzle = p, read = r) } }
+                    }, ringOf(s), { x, l -> change { it.copy(ring = ringOf(now()).copy(spare = x, spareRead = l)) } }, template = template) { p, r -> change { it.copy(puzzle = p, read = r) } }
                 }, preview = { ring ->
                     val x = now()
                     val minutes = Math.floorMod(shown().let { it.readyAt - it.lead - it.toEnd(id) }, 24 * 60)
                     AlarmActivity.preview(app, name(), minutes, x.puzzle, x.read, ring)
-                }) { r -> change { it.copy(ring = r) } }
+                }, template = template) { r -> change { it.copy(ring = r) } }
                 // In Settings it reaches only the other alarms of the default loadout.
                 val targets = if (template) defaultTargets(id) else loadoutTargets(app, id) + CopyTargets.alarms(app)
                 if (targets.isNotEmpty()) copyTo(targets, if (template) null else ({
