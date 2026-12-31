@@ -128,7 +128,10 @@ class SettingsScreen(private val app: MainActivity) {
             subfold("top:$key", name, app.open, app::render) {
                 switch("Show in the alarm list", shown) {
                     if (!it && on) confirm("You can't hide \"$name\" while it is on. $why", "OK") {}
-                    else show(it)
+                    else {
+                        show(it)
+                        AlarmEngine.entriesChanged(app)
+                    }
                     app.render()
                 }
                 setting("Name", name) {
@@ -151,8 +154,8 @@ class SettingsScreen(private val app: MainActivity) {
             app.checkRenamed()
         }
         entry(
-            "reminder", prefs.reminderName, prefs.showReminder, prefs.tomorrowAt >= 0,
-            "Turn off its switch on the Alarms tab first.", { prefs.showReminder = it }
+            // Hiding this one switches it off.
+            "reminder", prefs.reminderName, prefs.showReminder, false, "", { prefs.showReminder = it }
         ) {
             prefs.reminderName = it
             AlarmEngine.ensureTomorrow(app)

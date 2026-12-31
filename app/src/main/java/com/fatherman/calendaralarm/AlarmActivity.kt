@@ -858,22 +858,13 @@ class AlarmActivity : Activity() {
         val unread = stage == Stage.MAIN && unread(list)
         val again = list.map { Ring.of(it, usual).again }.filter { it > 0 }.minOrNull()
         if (choosing && !unread) {
-            // With both left, the alarms come first; the card there leads on to the reality checks.
-            if (open.any) big(ui, if (open.alarms) "Set alarm" else "Set reality checks", true) {
-                val to = MainActivity.open(this, if (open.alarms) MainActivity.TONIGHT else MainActivity.LUCID).putExtra(MainActivity.EXTRA_DAY, !open.alarms)
+            // With both left, the alarms come first; once they are decided, the app leads on to the reality checks.
+            big(ui, if (open.alarms) "Set alarm" else "Set reality checks", true) {
+                val to = MainActivity.open(this, if (open.alarms) MainActivity.TONIGHT else MainActivity.LUCID).putExtra(MainActivity.EXTRA_DAY, !open.alarms).putExtra(MainActivity.EXTRA_GUIDE, open.alarms)
                 Prefs(this).askCard = Planner.comingMorning(System.currentTimeMillis())
                 // Nothing is set yet, so this counts as "Ask me again": no recording or lights until it is answered.
                 turnOff(askAgain = Prefs(this).nagMinutes > 0)
                 startActivity(to)
-            }
-            val stops = if (Prefs(this).nagMinutes > 0 && open.alarms != open.checks) "\n(stop reminding me)" else ""
-            if (open.any) big(ui, (if (open.alarms) "No wake-up alarm" else "No reality checks") + stops, false) {
-                if (open.alarms) AlarmEngine.noAlarmTomorrow(this) else AlarmEngine.noChecksTomorrow(this, true)
-                if (!AlarmEngine.open(this).any) turnOff() else {
-                    // The other half is still to be answered, in quiet.
-                    AlarmService.quietNow()
-                    render()
-                }
             }
         }
         if (AlarmLogic.canSnooze(list, usual)) {

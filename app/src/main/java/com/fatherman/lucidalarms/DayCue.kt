@@ -127,14 +127,15 @@ object DayCue {
     }
 
     /** One generated day. [none] was switched off by "No reality checks". The sound files are "dc" and [slot] times ten plus their place. */
-    class Day(val day: String, val slot: Int, val cfg: JSONObject, val zone: String, val paused: Boolean, val none: Boolean, val list: List<Check>) {
+    class Day(val day: String, val slot: Int, val cfg: JSONObject, val zone: String, val paused: Boolean, val none: Boolean, val list: List<Check>, val made: Int = list.size) {
+        /** [made] is how many were set for the day at first; the ones that are over or deleted still count in it. */
         fun ahead(now: Long) = list.filter { it.at > now }
         /** Something of it will still be heard. */
         fun on(now: Long) = !paused && list.any { it.on && it.at > now }
-        fun with(cfg: JSONObject = this.cfg, zone: String = this.zone, paused: Boolean = this.paused, none: Boolean = this.none, list: List<Check> = this.list, slot: Int = this.slot) =
-            Day(day, slot, cfg, zone, paused, none, list)
+        fun with(cfg: JSONObject = this.cfg, zone: String = this.zone, paused: Boolean = this.paused, none: Boolean = this.none, list: List<Check> = this.list, slot: Int = this.slot, made: Int = this.made) =
+            Day(day, slot, cfg, zone, paused, none, list, made)
 
-        fun json(): JSONObject = JSONObject().put("day", day).put("slot", slot).put("cfg", cfg).put("zone", zone).put("paused", paused).put("none", none)
+        fun json(): JSONObject = JSONObject().put("day", day).put("slot", slot).put("cfg", cfg).put("zone", zone).put("paused", paused).put("none", none).put("made", made)
             .put("list", JSONArray().also { a -> for (k in list) a.put(JSONObject().put("at", k.at).put("on", k.on).putOpt("own", k.own)) })
     }
 
@@ -142,9 +143,10 @@ object DayCue {
 
     private fun read(o: JSONObject): Day? {
         if (!o.optString("day").matches(Regex("\\d{4}-\\d{1,2}-\\d{1,2}"))) return null
+        val list = checksOf(o.optJSONArray("list"))
         return Day(
             o.getString("day"), o.optInt("slot"), o.optJSONObject("cfg") ?: JSONObject(), o.optString("zone").ifEmpty { TimeZone.getDefault().id },
-            o.optBoolean("paused"), o.optBoolean("none"), checksOf(o.optJSONArray("list"))
+            o.optBoolean("paused"), o.optBoolean("none"), list, o.optInt("made", list.size)
         )
     }
 
@@ -317,7 +319,7 @@ object DayCue {
             if (list.isEmpty()) {
                 fits = false
                 d
-            } else d.with(cfg = cfg, list = d.list.filter { it.at <= now } + list)
+            } else (d.list.filter { it.at <= now } + list).let { all -> d.with(cfg = cfg, list = all, made = if (anew) all.size else d.made) }
         }
         return fits
     }

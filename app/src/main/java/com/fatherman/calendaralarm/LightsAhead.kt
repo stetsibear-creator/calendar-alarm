@@ -53,7 +53,7 @@ object LightsAhead {
         val usual = Prefs(ctx).usualRing()
         val coming = list.filter { it.enabled && !it.ringing && it.fireAt > now && LightTimes.fresh(it) }
             // Already answered, this reminder will not ring.
-            .filter { it.role != Planner.TOMORROW || it.fireAt == Prefs(ctx).tomorrowForce || !AlarmEngine.handled(ctx, list, now) }
+            .filter { it.role != Planner.TOMORROW || !AlarmEngine.handled(ctx, list, now) }
             .mapNotNull { a -> changeOf(ctx, a, Ring.of(a, usual))?.let { Note(it, a.fireAt, false) } }
         val old = load(ctx)
         val gone = old.filter { it.begun && it.alarmAt > now && it.change.end > now && coming.none { c -> c.change == it.change } }

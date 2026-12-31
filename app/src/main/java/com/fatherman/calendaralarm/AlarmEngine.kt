@@ -216,12 +216,14 @@ object AlarmEngine {
         // The question for this day has come up, whether it has to be asked or not.
         if (a.role == Planner.TOMORROW) Prefs(ctx).askedFor = Planner.comingMorning(now)
         // Already answered for the coming morning, so there is nothing to ask.
-        if (a.role == Planner.TOMORROW && a.fireAt != Prefs(ctx).tomorrowForce && handled(ctx, list, now)) {
+        if (a.role == Planner.TOMORROW && handled(ctx, list, now)) {
             s.addDone(listOf(id), now)
             s.save(list.filter { it.id != id } + listOfNotNull(AlarmLogic.nextRepeat(a, now)))
             AlarmLog.add(ctx, "Not needed, tomorrow is already set", AlarmLog.group(a))
             return false
         }
+        // Its morning is over once its main alarm has rung, however long the folder stays.
+        if (a.source == Alarm.SOURCE_PLAN && Planner.mainOf(list.filter { it.group == a.group })?.id == id) Prefs(ctx).nightOver = a.group
         val lateMs = now - a.fireAt
         // The next repeat is set now, so the series never depends on this one being turned off.
         val next = AlarmLogic.nextRepeat(a, now)
@@ -338,7 +340,7 @@ object AlarmEngine {
     /** True once the coming morning has its alarms, or he said it gets none. The reality checks are asked for beside it, see [handled]. */
     fun covered(ctx: Context, list: List<Alarm>, now: Long): Boolean {
         val morning = Planner.comingMorning(now)
-        return Prefs(ctx).skipMorning == morning || list.filter { it.source == Alarm.SOURCE_PLAN && Planner.sameDay(it.group, morning) }
+        return Prefs(ctx).skipMorning == morning || Planner.sameDay(Prefs(ctx).nightOver, morning) || list.filter { it.source == Alarm.SOURCE_PLAN && Planner.sameDay(it.group, morning) }
             .groupBy { it.group }.values.any { Planner.mainOf(it)?.enabled == true }
     }
 
@@ -348,8 +350,9 @@ object AlarmEngine {
     }
 
     fun open(ctx: Context, list: List<Alarm> = all(ctx), now: Long = System.currentTimeMillis()) =
-        Open(!covered(ctx, list, now), try {
-            !DayCue.handled(ctx, now)
+        // What he hid from the top of the alarm list is not asked for.
+        Open(Prefs(ctx).showTonight && !covered(ctx, list, now), try {
+            Prefs(ctx).showChecks && !DayCue.handled(ctx, now)
         } catch (t: Throwable) {
             // Then it asks about the alarms alone, as it always did.
             AlarmLog.add(ctx, "Reality checks not read: " + t.javaClass.simpleName)
@@ -371,7 +374,6 @@ object AlarmEngine {
         // Said twice for the same morning, the ones turned off the first time still count.
         val before = if (Prefs(ctx).skipMorning == morning) Prefs(ctx).skipped else emptySet()
         Prefs(ctx).skipMorning = morning
-        Prefs(ctx).tomorrowForce = 0L
         AlarmLog.add(ctx, "No alarm tomorrow")
         val off = all(ctx).filter {
             it.source == Alarm.SOURCE_PLAN && Planner.sameDay(it.group, morning) && it.enabled && !it.ringing
@@ -394,10 +396,7 @@ object AlarmEngine {
     fun noChecksTomorrow(ctx: Context, on: Boolean) {
         DayCue.none(ctx, on)
         AlarmLog.add(ctx, if (on) "No reality checks tomorrow" else "Reality checks tomorrow after all")
-        if (on) {
-            Prefs(ctx).tomorrowForce = 0L
-            answeredTomorrow(ctx)
-        } else askStill(ctx)
+        if (on) answeredTomorrow(ctx) else askStill(ctx)
     }
 
     /** Something of the coming day was taken back. If its question has already come up, it comes back by itself. */
@@ -412,20 +411,28 @@ object AlarmEngine {
         put(ctx, daily.copy(id = "nag:$at", fireAt = at, eventStart = at, repeatDays = 0, repeatAt = -1, label = "Still not set", snoozeCount = 0))
     }
 
-    /** Call after he picks the reminder's time or switches it on: the next one must be heard. */
-    fun ringNextReminder(ctx: Context) {
-        val next = all(ctx).firstOrNull { it.role == Planner.TOMORROW && it.repeatDays > 0 } ?: return
+    /** What to tell him after he picks the reminder's time or switches it on, if its next one stays silent; else empty. */
+    fun silentReminder(ctx: Context): String {
+        val list = all(ctx)
         val now = System.currentTimeMillis()
-        // Only needed if already answered; otherwise answering later still silences it.
-        val force = next.fireAt - now < 12 * AlarmLogic.HOUR && handled(ctx, all(ctx), now)
-        Prefs(ctx).tomorrowForce = if (force) next.fireAt else 0L
+        val next = list.firstOrNull { it.role == Planner.TOMORROW && it.repeatDays > 0 } ?: return ""
+        if (Planner.comingMorning(next.fireAt) != Planner.comingMorning(now) || !handled(ctx, list, now)) return ""
+        return "Nothing is left to set for " + java.text.SimpleDateFormat("EEEE", java.util.Locale.getDefault()).format(java.util.Date(Planner.comingNoon(now))) + ", so it won't ring before that"
+    }
+
+    /** One of the entries at the top of the alarm list was hidden or shown again. */
+    fun entriesChanged(ctx: Context) {
+        ensureTomorrow(ctx)
+        answeredTomorrow(ctx)
+        askStill(ctx)
     }
 
     /** Keeps the daily "Set alarm reminder" matching its settings. */
     fun ensureTomorrow(ctx: Context) {
         val prefs = Prefs(ctx)
         val list = all(ctx)
-        val at = prefs.tomorrowAt
+        // Hidden, it is off; shown again, it is back as it was.
+        val at = prefs.reminderAt
         val daily = list.filter { it.role == Planner.TOMORROW && it.repeatDays > 0 }
         // Builds up to 10 made one of these with each night's plan.
         val old = list.filter { it.role == Planner.TOMORROW && it.group.startsWith("plan:") && !it.ringing }

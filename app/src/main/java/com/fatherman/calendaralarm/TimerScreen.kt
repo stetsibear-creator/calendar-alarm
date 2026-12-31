@@ -25,15 +25,15 @@ class TimerScreen(private val app: MainActivity) {
         /** The time a timer was set to, always as hours, minutes and seconds with two digits each. */
         fun digits(seconds: Int) = String.format(java.util.Locale.US, "%02d %02d %02d", seconds / 3600, seconds / 60 % 60, seconds % 60)
 
-        /** [name] with the time the running timer [id] was set to, unless it says so already. */
-        fun titleOf(ctx: Context, id: String, name: String): String {
+        /** The name of the running timer [id], [name] if it is not known, and the time it was set to in parentheses. */
+        fun titleOf(ctx: Context, id: String, name: String): Pair<String, String> {
             val all = try {
                 JSONArray(Storage.ctx(ctx).getSharedPreferences("timers", Context.MODE_PRIVATE).getString("running", "[]"))
             } catch (_: Throwable) {
                 JSONArray()
             }
-            val t = (0 until all.length()).mapNotNull { all.optJSONObject(it) }.firstOrNull { it.optString("id") == id } ?: return name
-            return t.optString("name").ifEmpty { "Timer" } + "  " + digits(t.optInt("total"))
+            val t = (0 until all.length()).mapNotNull { all.optJSONObject(it) }.firstOrNull { it.optString("id") == id } ?: return name to ""
+            return t.optString("name").ifEmpty { "Timer" } to "(" + digits(t.optInt("total")) + ")"
         }
 
         private fun running(ctx: Context): List<JSONObject> = try {

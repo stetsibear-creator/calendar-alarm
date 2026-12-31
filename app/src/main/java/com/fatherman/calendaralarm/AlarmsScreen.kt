@@ -258,7 +258,7 @@ class AlarmsScreen(private val app: MainActivity) {
         // The last one can pass between reading and drawing.
         if (ahead.isEmpty()) return
         val next = if (d.paused) null else ahead.firstOrNull { it.on }?.at
-        group(ui, true, "day:" + d.day, title, if (next == null) "Off" else "Next at " + time.format(Date(next)), ahead.size, if (d.paused) 0 else ahead.count { it.on }, next, null, false, { r ->
+        group(ui, true, "day:" + d.day, title, if (next == null) "Off" else "Next at " + time.format(Date(next)), maxOf(d.made, ahead.size), ahead.size, next, null, false, { r ->
             if (!app.picking) r.addView(bareSwitch(!d.paused, "$title on or off") {
                 DayCue.pause(c, d.day, !it)
                 if (it) AlarmEngine.answeredTomorrow(app) else reopened(DayCue.window(d.day, d.cfg).first)
@@ -758,7 +758,7 @@ class AlarmsScreen(private val app: MainActivity) {
         // On again at the time it had.
         prefs.tomorrowAt = if (on) prefs.tomorrowLast else -1
         AlarmEngine.ensureTomorrow(app)
-        AlarmEngine.ringNextReminder(app)
+        if (on) AlarmEngine.silentReminder(app).let { if (it.isNotEmpty()) app.toast(it) }
         app.render()
     }
 
@@ -805,7 +805,6 @@ class AlarmsScreen(private val app: MainActivity) {
                 val new = if (pick.days == 127) 0 else pick.days
                 if (pick.days == 0) app.toast("Pick at least one day") else {
                     d.dismiss()
-                    val moved = prefs.tomorrowAt != minutes
                     if (name.trim() != prefs.reminderName) prefs.reminderName = name.trim()
                     prefs.tomorrowDays = new
                     prefs.nagMinutes = wait
@@ -813,8 +812,8 @@ class AlarmsScreen(private val app: MainActivity) {
                     // Saved, it is on, like any alarm.
                     prefs.tomorrowAt = minutes
                     AlarmEngine.ensureTomorrow(app)
-                    if (moved) AlarmEngine.ringNextReminder(app)
-                    AlarmEngine.all(app).filter { it.role == Planner.TOMORROW && it.repeatDays > 0 }.minOfOrNull { it.fireAt }
+                    val silent = AlarmEngine.silentReminder(app)
+                    if (silent.isNotEmpty()) app.toast(silent) else AlarmEngine.all(app).filter { it.role == Planner.TOMORROW && it.repeatDays > 0 }.minOfOrNull { it.fireAt }
                         ?.let { app.toast("Alarm set for " + dayText(it) + " " + time.format(Date(it))) }
                     app.render()
                 }

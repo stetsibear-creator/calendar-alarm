@@ -412,15 +412,16 @@ class ScreenShots {
             ShadowLooper.idleMainLooper()
             save(a.window.decorView, name, 1664)
             for (w in words) org.junit.Assert.assertNotNull(w, find(a.window.decorView) { it.text.toString() == w })
+            org.junit.Assert.assertNull(find(a.window.decorView) { it.text.startsWith("No wake-up") || it.text.startsWith("No reality") })
             org.junit.Assert.assertEquals("Set reality checks" in words, find(a.window.decorView) { it.text.toString() == "Set reality checks" } != null)
             a.finish()
         }
-        ring("rb_both", "Set alarm", "No wake-up alarm", "Ask me again in 30 min")
+        ring("rb_both", "Set alarm", "Ask me again in 30 min")
         AlarmEngine.noAlarmTomorrow(app)
-        ring("rb_checks", "Set reality checks", "No reality checks\n(stop reminding me)", "Ask me again in 30 min")
+        ring("rb_checks", "Set reality checks", "Ask me again in 30 min")
         app.prefs.skipMorning = ""
         app.prefs.skipChecks = com.fatherman.lucidalarms.DayCue.coming(now)
-        ring("rb_alarms", "Set alarm", "No wake-up alarm\n(stop reminding me)")
+        ring("rb_alarms", "Set alarm", "Ask me again in 30 min")
         app.prefs.skipMorning = coming
         ring("rb_none", "Dismiss", "Everything is set")
         AlarmStore(app).save(emptyList())
@@ -432,14 +433,27 @@ class ScreenShots {
         save(app.window.decorView, "rb_page", 1664)
         org.junit.Assert.assertEquals("The whole name is on one line", 1, (find(app.window.decorView) { it.text.toString() == "Alarm sequence generator" } as android.widget.TextView).layout.lineCount)
         app.prefs.askCard = coming
-        for ((i, tab) in listOf(MainActivity.TONIGHT, MainActivity.LUCID).withIndex()) {
+        for ((i, tab) in listOf(MainActivity.TONIGHT, MainActivity.LUCID, MainActivity.ALARMS, MainActivity.TIMER, MainActivity.SETTINGS).withIndex()) {
             app.show(tab)
             ShadowLooper.idleMainLooper(1, java.util.concurrent.TimeUnit.SECONDS)
             org.junit.Assert.assertTrue(tab, card())
             save(app.window.decorView, "rb_card$i", 1664)
         }
+        // One he hid is left out; with the reminder hidden nothing is asked at all.
+        app.prefs.showChecks = false
         app.show(MainActivity.ALARMS)
+        org.junit.Assert.assertNull(described(app.window.decorView, "Reality check generator, "))
+        org.junit.Assert.assertNotNull(described(app.window.decorView, "Alarm sequence generator, "))
+        org.junit.Assert.assertFalse(AlarmEngine.open(app).checks)
+        app.prefs.showChecks = true
+        app.prefs.showReminder = false
+        AlarmEngine.entriesChanged(app)
+        app.render()
         org.junit.Assert.assertFalse(card())
+        org.junit.Assert.assertTrue(AlarmEngine.all(app).none { it.role == Planner.TOMORROW })
+        app.prefs.showReminder = true
+        AlarmEngine.entriesChanged(app)
+        org.junit.Assert.assertEquals(1, AlarmEngine.all(app).count { it.role == Planner.TOMORROW && it.repeatDays > 0 })
         AlarmEngine.noChecksTomorrow(app, true)
         app.prefs.customLook = false
         app.reskin()
@@ -456,6 +470,45 @@ class ScreenShots {
         app.prefs.askCard = "plan:2020-1-1"
         app.render()
         org.junit.Assert.assertFalse(card())
+    }
+
+    /** From the reminder's "Set alarm": the alarms decided, it goes on to the reality checks, but not once he left. */
+    @Test
+    @Config(sdk = [34], qualifiers = "w384dp-h832dp-xhdpi")
+    fun reminderLeadsOn() {
+        val coming = Planner.comingMorning(System.currentTimeMillis())
+        fun start(): org.robolectric.android.controller.ActivityController<MainActivity> {
+            val at = MainActivity.open(ApplicationProvider.getApplicationContext(), MainActivity.TONIGHT).putExtra(MainActivity.EXTRA_GUIDE, true)
+            val c = Robolectric.buildActivity(MainActivity::class.java, at).setup()
+            c.get().prefs.skipMorning = ""
+            c.get().prefs.skipChecks = ""
+            c.get().prefs.askCard = coming
+            c.get().render()
+            ShadowLooper.idleMainLooper(1, java.util.concurrent.TimeUnit.SECONDS)
+            org.junit.Assert.assertEquals(MainActivity.TONIGHT, c.get().tab)
+            return c
+        }
+        fun decide(app: MainActivity): String {
+            AlarmEngine.noAlarmTomorrow(app)
+            app.render()
+            ShadowLooper.idleMainLooper(2, java.util.concurrent.TimeUnit.SECONDS)
+            return app.tab
+        }
+        org.junit.Assert.assertEquals(MainActivity.LUCID, decide(start().get()))
+        // He looked at another tab in between.
+        val b = start().get()
+        b.show(MainActivity.ALARMS)
+        b.show(MainActivity.TONIGHT)
+        org.junit.Assert.assertEquals(MainActivity.TONIGHT, decide(b))
+        // He left the app in between.
+        val c = start()
+        c.windowFocusChanged(true)
+        c.pause().stop().start().resume()
+        org.junit.Assert.assertEquals(MainActivity.TONIGHT, decide(c.get()))
+        // The reality checks are decided already: nowhere to go.
+        val d = start().get()
+        AlarmEngine.noChecksTomorrow(d, true)
+        org.junit.Assert.assertEquals(MainActivity.TONIGHT, decide(d))
     }
 
     /** One tick list for folder and notification; "What will be set" starts closed; no notification is offered to start from. */
@@ -1695,7 +1748,7 @@ class ScreenShots {
             page.setPadding(30, 30, 30, 30)
             page.setBackgroundColor(android.graphics.Color.LTGRAY)
             page.addView(v.apply(app, page))
-            org.junit.Assert.assertNotNull(find(page) { it.text.toString() == "Pasta  00 05 00" })
+            org.junit.Assert.assertNotNull(find(page) { it.text.toString() == "Pasta  (00 05 00)" })
             save(page, name, 200)
         }
         // Pause, resume and cancel from the notification.
@@ -1722,7 +1775,9 @@ class ScreenShots {
         org.junit.Assert.assertFalse(TimerNoticeReceiver.asks(id))
         x()
         press(TimerNoticeReceiver.CANCEL)
-        press(TimerNoticeReceiver.CANCEL)
+        // However late the second tap arrives, the red X cancels.
+        ShadowLooper.idleMainLooper(3, java.util.concurrent.TimeUnit.SECONDS)
+        press(TimerNoticeReceiver.SURE)
         org.junit.Assert.assertFalse(timers().any { it.id == id })
         org.junit.Assert.assertNull(notes.getNotification(id, 0))
         app.open.add(TimerScreen.SOUND)

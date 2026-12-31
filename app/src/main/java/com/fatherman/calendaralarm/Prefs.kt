@@ -387,10 +387,13 @@ class Prefs(context: Context) {
 
     private fun ids(key: String) = (sp.getString(key, "") ?: "").split(',').filter { it.isNotEmpty() }
 
-    /** A reminder time he just chose, which rings even if the morning is already answered. */
-    var tomorrowForce: Long
-        get() = sp.getLong("tomorrowForce", 0L)
-        set(v) { sp.edit().putLong("tomorrowForce", v).apply() }
+    /** The night whose main alarm rang last: that morning needs no alarms any more. */
+    var nightOver: String
+        get() = sp.getString("nightOver", "") ?: ""
+        set(v) { sp.edit().putString("nightOver", v).apply() }
+
+    /** When "Set alarm reminder" rings, or -1 while it is off or hidden. */
+    val reminderAt: Int get() = if (showReminder) tomorrowAt else -1
 
     /** Minutes after midnight for "Set alarm reminder", or -1 for off. */
     var tomorrowAt: Int
