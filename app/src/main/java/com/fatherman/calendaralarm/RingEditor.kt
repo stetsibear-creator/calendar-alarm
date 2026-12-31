@@ -145,12 +145,12 @@ private fun fadeWord(seconds: Int) = if (seconds <= 0) "Off" else fadeText(secon
  * Sound, vibration, flashlight, Govee lights and snooze. [onChange] only has to save; [redraw] draws again.
  * [chime] is for a notification: no snooze, no lights.
  * [upNow] adds "Are you up?" and is what counts while the alarm itself says nothing about it. [usual] is for the default
- * settings, where the sound that is picked becomes the usual one. A [timer] has no snooze, but the choice of its countdown notification.
+ * settings, where the sound that is picked becomes the usual one. [defaults] is what "Notify before" starts from, if not the default alarm settings. A [timer] has no snooze, but the choice of its countdown notification.
  */
 fun Ui.ringRows(
     current: Ring, open: MutableSet<String>, redraw: () -> Unit, chime: Boolean = false,
     upNow: Int? = null, usual: Boolean = false, timer: Boolean = false, notes: Boolean = true,
-    puzzle: (Ui.() -> Unit)? = null, preview: ((Ring) -> Unit)? = null, onChange: (Ring) -> Unit
+    puzzle: (Ui.() -> Unit)? = null, preview: ((Ring) -> Unit)? = null, defaults: Ring? = null, onChange: (Ring) -> Unit
 ) {
     var r = if (chime) current.copy(fade = minOf(current.fade, ChimeService.MOST_FADE)) else current
     fun save(new: Ring) {
@@ -325,6 +325,7 @@ fun Ui.ringRows(
         }
     }
     puzzle?.invoke(this)
+    aheadRow(r, open, redraw, if (timer) "goes off" else "rings", listOfNotNull(defaults, Prefs(act).alarmDefault.ring), { save(it) }) { set(it) }
 
     if (upNow != null) {
         val up = if (r.up >= 0) r.up else upNow
@@ -343,6 +344,12 @@ fun Ui.ringRows(
 
 /** Which part of step two is being tested, so that step one's button of the same kind does not count too. */
 private var testingTwo: Ring? = null
+    set(v) {
+        field = v
+        testingAhead = false
+    }
+/** The test that runs is the one of "Notify before". It is not step one's either, so [testingTwo] is set then too. */
+private var testingAhead = false
 /** The light test that runs is the one of step two. */
 private var lightsTwo = false
 
@@ -371,7 +378,7 @@ private fun Ui.stepTwoRow(r: Ring, open: MutableSet<String>, redraw: () -> Unit,
             set(r.copy(stepTwo = new))
         }
         fun Ui.test(part: String, name: String) {
-            fun mine() = testingTwo != null && RingTest.what == part
+            fun mine() = testingTwo != null && !testingAhead && RingTest.what == part
             countingButton(name, { if (mine()) Counting.countdown(RingTest.left) else null }, {
                 testingTwo = two
                 RingTest.start(act, two, part) { redraw() }
@@ -384,10 +391,10 @@ private fun Ui.stepTwoRow(r: Ring, open: MutableSet<String>, redraw: () -> Unit,
             if (!two.silent) slider("Volume", two.loudness, 1, 100, { set(r.copy(stepTwo = two)) }) {
                 two = two.copy(loudness = it)
                 shown.text = words()
-                if (testingTwo != null) RingTest.volume(it)
+                if (testingTwo != null && !testingAhead) RingTest.volume(it)
                 volume()
             }
-            if (!two.silent) volume = testRow("Test", { two }, { testingTwo != null && RingTest.what == RingTest.SOUND }) { bt ->
+            if (!two.silent) volume = testRow("Test", { two }, { testingTwo != null && !testingAhead && RingTest.what == RingTest.SOUND }) { bt ->
                 testingTwo = two
                 RingTest.start(act, two, RingTest.SOUND, onBluetooth = bt) { redraw() }
                 redraw()
@@ -432,6 +439,46 @@ private fun Ui.stepTwoRow(r: Ring, open: MutableSet<String>, redraw: () -> Unit,
             }
         }
     }
+}
+
+/** A notification some time before: whether, how long before, and all a notification can be set to. [defaults] are what it starts from. */
+private fun Ui.aheadRow(
+    r: Ring, open: MutableSet<String>, redraw: () -> Unit, rings: String, defaults: List<Ring>, keep: (Ring) -> Unit, set: (Ring) -> Unit
+) = expander("ahead", "Notify before", if (r.ahead) spanText(r.aheadMin) + " before" else "Off", open, redraw) {
+    switch("Notify me before it $rings", r.ahead) { set(r.withAhead(it, *defaults.toTypedArray())) }
+    val a = r.aheadRing
+    if (!r.ahead || a == null) return@expander
+    setting("Time before", spanText(r.aheadMin)) { askDays("Notify before", r.aheadMin) { set(r.copy(aheadMin = it)) } }
+    var n: Ring = a
+    val volumes = ArrayList<() -> Unit>()
+    fun test(part: String, bluetooth: Boolean) {
+        testingTwo = n
+        testingAhead = true
+        RingTest.start(act, n, part, true, bluetooth) { redraw() }
+        redraw()
+    }
+    fun Ui.tests(part: String) {
+        volumes.add(testRow("Test", { n }, { testingAhead && RingTest.what == part }) { test(part, it) })
+    }
+    fun change(new: Ring) {
+        if (testingAhead) RingTest.stop()
+        set(r.copy(aheadRing = new))
+    }
+    fun words() = soundWords(n, true, fade = false)
+    expander("aheadSound", "Sound", words(), open, redraw) { shown ->
+        slider("Volume", n.loudness, 1, 100, { keep(r.copy(aheadRing = n)) }) {
+            n = n.copy(loudness = it)
+            shown.text = words()
+            if (testingAhead) RingTest.volume(it)
+            for (v in volumes) v()
+        }
+        tests(RingTest.SOUND)
+        soundList(n.sound, false, open, { n.copy(sound = it) }, redraw, chime = true, second = true) { change(n.copy(sound = it)) }
+    }
+    setting("Fade in", fadeWord(n.fade)) {
+        askSeconds("Fade in", n.fade, ChimeService.MOST_FADE) { change(n.copy(fade = it)) }
+    }
+    tests(RingTest.ALL)
 }
 
 /** The phone shows a flashlight sign in its top row, which would jump in and out with every flash. */

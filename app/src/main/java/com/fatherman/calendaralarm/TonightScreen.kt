@@ -500,6 +500,7 @@ class TonightScreen(private val app: MainActivity) {
     private fun step(ui: Ui, l: Loadout, s: Step, at: Long) = with(ui) {
         val extras = ArrayList<String>()
         if (s.notify) extras.add("notification")
+        s.ring?.takeIf { it.ahead && !s.notify }?.let { extras.add("notify ${spanText(it.aheadMin)} before") }
         if (!s.notify && s.puzzle.isNotEmpty()) extras.add("puzzle: " + Puzzles.name(s.puzzle))
         val r = hrow(8)
         r.background = pressable(frame(14), Theme.ink(back))

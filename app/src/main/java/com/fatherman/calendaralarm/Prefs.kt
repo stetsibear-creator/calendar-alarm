@@ -267,6 +267,11 @@ class Prefs(context: Context) {
         get() = sp.getString("lightsAhead", "") ?: ""
         set(v) { sp.edit().putString("lightsAhead", v).apply() }
 
+    /** See NoticeAhead. */
+    var noticesAhead: String
+        get() = sp.getString("noticesAhead", "") ?: ""
+        set(v) { sp.edit().putString("noticesAhead", v).commit() }
+
     /** How each bulb was reached over Bluetooth the last time; see BulbLink. */
     var bulbLinks: Map<String, String>
         get() = (sp.getString("bulbLinks", "") ?: "").split('\n').filter { '=' in it }.associate { it.substringBefore('=') to it.substringAfter('=') }

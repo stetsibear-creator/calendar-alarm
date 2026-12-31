@@ -28,7 +28,7 @@ class CalendarScreen(private val app: MainActivity) {
                 for (a in list) line(ClockFormat("h:mm a").format(Date(a.fireAt)), a.label,
                     SimpleDateFormat("EEE MMM d", Locale.getDefault()).format(Date(a.fireAt)) +
                         (if (a.quiet) " · Notification" else "") + if (CalendarExtras.has(prefs, a)) " · own settings" else "",
-                    end = bareSwitch(a.enabled, a.title + " on or off") { switch(ui, a, it) }) {
+                    end = bareSwitch(a.enabled, a.title + " on or off") { switch(ui, a, it) }, ahead = if (a.quiet) null else a.ring, on = a.enabled) {
                     edit(this, "This reminder", a, true)
                 }
                 button(if (list.size == 1) "Alarm settings for this event" else "Alarm settings for all ${list.size}") {
@@ -87,7 +87,7 @@ class CalendarScreen(private val app: MainActivity) {
                 puzzleRow(now.puzzle, now.read, openRows, redraw, now.ring?.quiet ?: true, { q ->
                     change(now.copy(ring = ring().copy(quiet = q)))
                 }) { p, r -> change(now.copy(puzzle = p, read = r)) }
-            }, preview = { AlarmActivity.preview(app, a.copy(id = "preview", puzzle = now.puzzle, read = now.read, ring = it, ringing = false)) }) { change(now.copy(ring = it)) }
+            }, preview = { AlarmActivity.preview(app, a.copy(id = "preview", puzzle = now.puzzle, read = now.read, ring = it, ringing = false)) }, defaults = prefs.calendarDefault.ring) { change(now.copy(ring = it)) }
             copyTo(CopyTargets.events(app, a), {
                 val c = java.util.Calendar.getInstance().also { it.timeInMillis = a.fireAt }
                 Twin(a.title, c.get(java.util.Calendar.HOUR_OF_DAY) * 60 + c.get(java.util.Calendar.MINUTE), date = a.fireAt)

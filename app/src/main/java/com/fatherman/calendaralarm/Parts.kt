@@ -6,8 +6,8 @@ import android.widget.TextView
 
 /** Pieces several screens share. */
 
-/** One row of a timeline: the clock time on the left, what happens on the right. */
-fun Ui.line(left: String, right: String, under: String = "", end: android.view.View? = null, onClick: (() -> Unit)? = null) {
+/** One row of a timeline: the clock time on the left, what happens on the right. [ahead] are settings whose "Notify before" stands above the time. */
+fun Ui.line(left: String, right: String, under: String = "", end: android.view.View? = null, ahead: Ring? = null, on: Boolean = true, onClick: (() -> Unit)? = null) {
     val r = LinearLayout(act)
     r.orientation = LinearLayout.HORIZONTAL
     r.gravity = Gravity.CENTER_VERTICAL
@@ -34,12 +34,20 @@ fun Ui.line(left: String, right: String, under: String = "", end: android.view.V
     }
     r.addView(col, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
     if (end != null) r.addView(end, LinearLayout.LayoutParams(-2, -2).also { it.marginStart = dp(8) })
-    if (onClick != null) {
-        r.background = pressable(frame(), Theme.ink(back))
-        r.setPadding(dp(12), dp(8), dp(8), dp(8))
-        r.setOnClickListener { onClick() }
+    var whole = r
+    if (ahead?.ahead == true) {
+        whole = LinearLayout(act)
+        whole.orientation = LinearLayout.VERTICAL
+        aheadLine(whole, ahead, on)
+        whole.addView(r, LinearLayout.LayoutParams(-1, -2))
+        r.setPadding(0, 0, 0, 0)
     }
-    box.addView(r, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).also {
+    if (onClick != null) {
+        whole.background = pressable(frame(), Theme.ink(back))
+        whole.setPadding(dp(12), dp(8), dp(8), dp(8))
+        whole.setOnClickListener { onClick() }
+    }
+    box.addView(whole, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).also {
         if (onClick != null) it.topMargin = dp(6)
     })
 }
@@ -321,6 +329,26 @@ private class Fraction : android.text.style.ReplacementSpan() {
 /** "2 d 3 h 15 min", without what is zero. */
 fun spanText(minutes: Int): String =
     listOf(minutes / 1440 to "d", minutes / 60 % 24 to "h", minutes % 60 to "min").filter { it.first > 0 }.joinToString(" ") { "${it.first} ${it.second}" }
+
+/**
+ * "Notify 5 min before" with a small bell, to stand right above the time on a card. Nothing without that setting, or when
+ * the whole time is not longer than that ([length] in seconds, for timers). [indent] lines it up with the time.
+ */
+fun Ui.aheadLine(into: LinearLayout, r: Ring?, on: Boolean = true, length: Int = Int.MAX_VALUE, indent: Int = 0) {
+    if (r == null || !r.ahead || length / 60.0 <= r.aheadMin) return
+    val row = LinearLayout(act)
+    row.gravity = android.view.Gravity.CENTER_VERTICAL
+    row.setPadding(dp(indent), 0, 0, 0)
+    val bell = android.widget.ImageView(act)
+    bell.setImageResource(R.drawable.ic_bell_full)
+    row.addView(bell, LinearLayout.LayoutParams(dp(12), dp(12)).also { it.marginEnd = dp(4) })
+    val words = label2("Notify ${spanText(r.aheadMin)} before", 11f, Theme.fit(Theme.dim, back))
+    words.includeFontPadding = false
+    words.maxLines = 1
+    row.addView(words)
+    if (!on) row.alpha = 0.6f
+    into.addView(row, LinearLayout.LayoutParams(-2, -2))
+}
 
 /** The last button under "Not yet". */
 const val CUSTOM = "Custom"

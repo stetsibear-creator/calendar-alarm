@@ -51,6 +51,16 @@ class ChimeService : Service() {
             }
         }
 
+        /** Takes the notification [id] away, with its sound if that still plays. */
+        fun clear(ctx: Context, id: Int) = Handler(Looper.getMainLooper()).post {
+            live?.takeIf { it.noteId == id }?.let {
+                it.silence()
+                it.stopForeground(STOP_FOREGROUND_REMOVE)
+                it.stopSelf()
+            }
+            ctx.getSystemService(android.app.NotificationManager::class.java).cancel(id)
+        }
+
         /** A real alarm takes over the sound, vibration and flashlight. */
         fun hush() {
             live?.end()

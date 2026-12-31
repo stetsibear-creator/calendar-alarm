@@ -547,6 +547,11 @@ object AlarmEngine {
         Countdown.update(ctx)
         UpCheck.update(ctx, asked)
         BatteryCheck.update(ctx)
+        try {
+            NoticeAhead.sync(ctx, all(ctx), System.currentTimeMillis())
+        } catch (t: Throwable) {
+            AlarmLog.add(ctx, "Notify before not planned: " + t.javaClass.simpleName)
+        }
         // Last, so trouble with the lights cannot touch the alarms.
         try {
             LightsAhead.sync(ctx, all(ctx), System.currentTimeMillis())

@@ -79,10 +79,22 @@ data class Ring(
     /** The alarm turns itself off after [twoAfter] instead of switching to [stepTwo]. */
     val twoStop: Boolean = false,
     /** Flashlight speed in percent, never past [fastest] for its pattern. */
-    val blink: Int = 100
+    val blink: Int = 100,
+    /** "Notify before": a notification [aheadMin] minutes before it goes off. */
+    val ahead: Boolean = false,
+    val aheadMin: Int = AHEAD_MIN,
+    /** Its sound, volume and fade in; null until it was first switched on. */
+    val aheadRing: Ring? = null
 ) {
     /** Vibration or light only. */
     val silent get() = sound == Sounds.OFF
+
+    /** Switched on for the first time, "Notify before" starts as [from] says: the default settings of its kind, best first. */
+    fun withAhead(on: Boolean, vararg from: Ring): Ring {
+        if (!on || aheadRing != null) return copy(ahead = on)
+        val d = from.firstOrNull { it.aheadRing != null } ?: return copy(ahead = true, aheadRing = Ring(sound = "n_chime", loudness = loudness.coerceAtLeast(1), vibrate = "", snoozes = 0))
+        return copy(ahead = true, aheadMin = d.aheadMin, aheadRing = d.aheadRing)
+    }
 
     /** What plays once step two has begun: these settings with step two's sound, light and lights. */
     fun stepped(): Ring {
@@ -95,6 +107,7 @@ data class Ring(
 
     companion object {
         const val NO_LIMIT = 1_000
+        const val AHEAD_MIN = 5
 
         const val PULSE = "pulse"
         const val LIGHTS_END = "end"

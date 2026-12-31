@@ -18,7 +18,7 @@ import android.widget.CheckBox
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
-import android.widget.TextClock
+import android.widget.TextView
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -35,6 +35,9 @@ class AlarmActivity : Activity() {
     }
 
     companion object {
+        /** Minutes of ringing after which "Went off ... ago" turns red. */
+        private const val LONG_AGO = 3
+
         /** True while this screen is the one being looked at. */
         @Volatile
         var visible = false
@@ -734,18 +737,10 @@ class AlarmActivity : Activity() {
         }
     }
 
-    private fun clock(format: String, size: Float, light: Boolean): TextClock {
-        val t = TextClock(this)
-        fun set() {
-            val now = java.util.Calendar.getInstance()
-            val f = Hours.pattern(format, now.get(java.util.Calendar.HOUR_OF_DAY))
-            t.format12Hour = f
-            t.format24Hour = f
-            // Written anew when the next hour starts.
-            val left = 3_600_000L - (now.get(java.util.Calendar.MINUTE) * 60_000L + now.get(java.util.Calendar.SECOND) * 1_000L)
-            if (Hours.zero && 'h' in format) t.postDelayed(::set, left)
-        }
-        set()
+    /** The moment [at], when it went off. It stands still: how long ago that was is under it. */
+    private fun clock(at: Long, format: String, size: Float, light: Boolean): TextView {
+        val t = TextView(this)
+        t.text = ClockFormat(format).format(Date(at))
         t.textSize = size
         t.gravity = Gravity.CENTER
         t.includeFontPadding = false
@@ -755,8 +750,36 @@ class AlarmActivity : Activity() {
         return t
     }
 
+    /** "Went off 2 min ago", counted on by itself; red and bold once it is more than [LONG_AGO] minutes. */
+    private fun agoLine(into: LinearLayout, at: Long) {
+        val t = TextView(this)
+        t.textSize = 13f
+        t.gravity = Gravity.CENTER
+        t.includeFontPadding = false
+        val tick = object : Runnable {
+            private var first = true
+            override fun run() {
+                // What is drawn anew starts its own.
+                if (!first && !t.isAttachedToWindow) return
+                first = false
+                val now = System.currentTimeMillis()
+                val since = if (sample != null) 0L else maxOf(now - at, 0L)
+                val minutes = since / 60_000L
+                val long = minutes > LONG_AGO
+                t.text = "Went off $minutes min ago"
+                t.setTextColor(Theme.fit(if (long) Theme.bad else Theme.dim, Theme.surface))
+                t.typeface = if (long) Fonts.bold else Fonts.regular
+                // Bold beside any font and weight he picks.
+                t.paint.isFakeBoldText = long
+                t.postDelayed(this, 60_000L - since % 60_000L + 50L)
+            }
+        }
+        into.addView(t, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = dp(4) })
+        tick.run()
+    }
+
     /** Makes all of [parts] smaller by the same share if their widest words would not fit in the panel. */
-    private fun fitAcross(vararg parts: Pair<TextClock, String>) {
+    private fun fitAcross(vararg parts: Pair<TextView, String>) {
         val room = resources.displayMetrics.widthPixels - dp(80)
         val need = parts.sumOf { (t, widest) -> t.paint.measureText(widest).toDouble() }.toFloat()
         if (need <= room) return
@@ -764,15 +787,16 @@ class AlarmActivity : Activity() {
     }
 
     /** The time and the name on one line, in their own panel. */
-    private fun oneLine(name: String, part: String): LinearLayout {
+    private fun oneLine(name: String, part: String, at: Long): LinearLayout {
         val panel = panel(top)
         val ui = Ui(this, panel, Theme.surface)
         val r = ui.hrow()
-        r.addView(clock("h:mm a", 24f, false))
+        r.addView(clock(at, "h:mm a", 24f, false))
         val t = ui.label2(name, 20f)
         if (part.isNotEmpty()) r.addView(ui.label2(part, 20f), LinearLayout.LayoutParams(-2, -2).also { it.marginStart = dp(12) })
         t.gravity = Gravity.END
         r.addView(t, LinearLayout.LayoutParams(0, -2, 1f).also { it.marginStart = dp(16) })
+        agoLine(panel, at)
         return panel
     }
 
@@ -792,29 +816,33 @@ class AlarmActivity : Activity() {
         smallHead = null
         val a = list.last()
         val name = if (list.size == 1) a.title else list.joinToString(" + ") { it.title }
+        // Of several, the one that began last, as its sound is the one that leads.
+        val newest = list.maxByOrNull { it.ringingSince } ?: a
+        val at = if (newest.ringingSince > 0) newest.ringingSince else newest.fireAt
         val part = if (a.parts > 1) "${a.part}/${a.parts}" else ""
         if (stage == Stage.PUZZLE) {
-            val panel = oneLine(name, part)
+            val panel = oneLine(name, part, at)
             val all = done.size + open(tasks(list)).size
             if (all > 1) Ui(this, panel, Theme.surface).text("Puzzle ${done.size + 1} of $all", Theme.text, 16f).gravity = Gravity.CENTER
             return
         }
         val panel = panel(top)
         bigHead = panel
-        smallHead = oneLine(name, part).also { it.visibility = android.view.View.GONE }
+        smallHead = oneLine(name, part, at).also { it.visibility = android.view.View.GONE }
         val ui = Ui(this, panel, Theme.surface)
         val r = ui.hrow()
         r.gravity = Gravity.CENTER or Gravity.BOTTOM
         r.isBaselineAligned = true
-        val hours = clock("h:mm", 92f, true)
-        val half = clock(" a", 32f, false)
-        val morning = java.util.Calendar.getInstance().get(java.util.Calendar.AM_PM) == java.util.Calendar.AM
+        val hours = clock(at, "h:mm", 92f, true)
+        val half = clock(at, " a", 32f, false)
+        val morning = java.util.Calendar.getInstance().also { it.timeInMillis = at }.get(java.util.Calendar.AM_PM) == java.util.Calendar.AM
         half.setTextColor(if (morning) Theme.amColor(Theme.surface) else Theme.pmColor(Theme.surface))
         // Wide fonts must not push AM or PM off the screen.
         fitAcross(hours to "12:00", half to " PM")
         r.addView(hours)
         r.addView(half)
-        val date = clock("EEEE, MMMM d", 26f, false)
+        agoLine(panel, at)
+        val date = clock(at, "EEEE, MMMM d", 26f, false)
         fitAcross(date to "Wednesday, September 30")
         panel.addView(date, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = dp(8) })
         val title = ui.text(name, Theme.text, if (name.length > 40) 32f else 44f, true)

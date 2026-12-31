@@ -622,6 +622,7 @@ class AlarmsScreen(private val app: MainActivity) {
         fun words(s: String) = col.addView(label2(s, 14.3f, ink))
         val day = if (AlarmLogic.again(a)) "Again at " + time.format(Date(a.fireAt)) else if (a.repeatDays > 0 || !a.enabled && !Picking.isPlan(a)) AlarmLogic.shortRepeat(a) else dayText(a.fireAt)
         if (folder.isEmpty()) words(a.title)
+        aheadLine(col, a.ring, a.enabled, indent = 16)
         clockLine(this, col, AlarmLogic.clockMinutes(a), a.enabled)
         // The day is quieter than the name.
         val quiet = Theme.fit(Theme.dim, back)
@@ -755,6 +756,7 @@ class AlarmsScreen(private val app: MainActivity) {
         // Only as wide as its words, so its middle is theirs.
         col.addView(title, LinearLayout.LayoutParams(-2, -2))
         titles.add(title to emptyList())
+        aheadLine(col, prefs.tomorrowRing, on, indent = 16)
         clockLine(this, col, if (on) prefs.tomorrowAt else prefs.tomorrowLast, on)
         dayLine(this, col, if (on && again != null) "Again at " + time.format(Date(again.fireAt)) else AlarmLogic.shortDays(prefs.tomorrowDays), if (on) next else null)
         r.addView(bareSwitch(on, prefs.reminderName + " on or off") { switchReminder(it) })

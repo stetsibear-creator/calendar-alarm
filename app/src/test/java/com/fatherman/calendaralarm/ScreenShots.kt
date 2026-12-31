@@ -70,6 +70,70 @@ class ScreenShots {
         save(org.robolectric.shadows.ShadowDialog.getLatestDialog().window!!.decorView, "quick_wheel", 900)
     }
 
+    /** "Notify before" on every card and in the settings, "Load" beside "Play timer", and the time it went off. */
+    @Test
+    @Config(sdk = [34], qualifiers = "w384dp-h832dp-xhdpi")
+    fun notifyBefore() {
+        val app = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        app.prefs.customLook = false
+        Theme.load(app)
+        val now = System.currentTimeMillis()
+        val on = Ring(sound = "calm_kalimba", loudness = 60).withAhead(true)
+        fun shot(tab: String, name: String, high: Int = 1782) {
+            app.show(tab)
+            app.render()
+            ShadowLooper.idleMainLooper()
+            save(app.window.decorView, name, high)
+        }
+        app.prefs.tomorrowAt = 1200
+        app.prefs.tomorrowRing = on.copy(aheadMin = 90)
+        val h = 3_600_000L
+        AlarmStore(app).save(listOf(
+            Alarm("rem:1@1", Alarm.SOURCE_REMINDER, "Stonks", "", now + 9 * h, now + 9 * h, ring = on),
+            Alarm("rem:2@1", Alarm.SOURCE_REMINDER, "Trash", "", now + 10 * h, now + 10 * h, ring = Ring()),
+            Alarm("plan:wake@1", Alarm.SOURCE_PLAN, "WAKE UP NOW", "Wake-up", now + 11 * h, now + 11 * h, group = "n1", role = "wake", ring = on),
+            Alarm("7_${now + 5 * h}_1", Alarm.SOURCE_CALENDAR, "Dentist", "Starting now", now + 5 * h, now + 5 * h, ring = on),
+        ))
+        app.open.add("n1")
+        shot(MainActivity.ALARMS, "nb_alarms", 2600)
+        app.open.add("cal:7_${now + 5 * h}")
+        shot(MainActivity.CALENDAR, "nb_calendar")
+        val saved = { id: String, name: String, s: Int -> org.json.JSONObject().put("id", id).put("name", name).put("s", s).put("ring", RingJson.write(on).toString()).put("pin", false) }
+        Storage.ctx(app).getSharedPreferences("timers", android.content.Context.MODE_PRIVATE).edit()
+            .putString("loadouts", org.json.JSONArray(listOf(saved("a", "Pasta", 660), saved("b", "Tea", 240))).toString())
+            .putString("recents", org.json.JSONArray(listOf(saved("c", "", 900), saved("d", "Nap", 1200))).toString()).commit()
+        app.open.add(TimerScreen.LOADOUTS)
+        shot(MainActivity.TIMER, "nb_timer", 3000)
+        app.timerAsk = "a"
+        app.render()
+        save(app.window.decorView, "nb_ask", 3000)
+        fun press(words: String) = find(app.window.decorView) { it.isShown && it.text.toString().endsWith(words) && it.text.length < words.length + 4 }!!.performClick()
+        press("Load")
+        ShadowLooper.idleMainLooper()
+        org.junit.Assert.assertEquals(660, app.timerSeconds)
+        org.junit.Assert.assertEquals("Pasta", app.timerName)
+        // Timers saved before they had a vibration of their own lose it.
+        org.junit.Assert.assertEquals(on.copy(vibrate = ""), app.timerRing)
+        org.junit.Assert.assertEquals("", app.timerAsk)
+        app.timerAsk = "d"
+        app.render()
+        press("Play timer")
+        shot(MainActivity.TIMER, "nb_running", 1782)
+        Ui(app, android.widget.LinearLayout(app)).sheet("Change alarm") { _, redraw -> ringRows(on, hashSetOf("ahead"), redraw) {} }
+        dialog("nb_settings", 2600)
+        Ui(app, android.widget.LinearLayout(app)).sheet("Change alarm") { _, redraw -> ringRows(on, hashSetOf("ahead", "aheadSound"), redraw) {} }
+        dialog("nb_sound", 3200)
+        for ((name, ago) in listOf("nb_ring" to 0L, "nb_ring_late" to 4L)) {
+            val since = now - ago * 60_000L - 1_000L
+            AlarmStore(app).save(listOf(Alarm("rem:9@1", Alarm.SOURCE_REMINDER, "Stonks", "Reminder", since, since, ringing = true, ringingSince = since, puzzle = "math")))
+            val a = Robolectric.buildActivity(AlarmActivity::class.java).setup().get()
+            ShadowLooper.idleMainLooper()
+            org.junit.Assert.assertNotNull(find(a.window.decorView) { it.isShown && it.text.toString() == "Went off $ago min ago" })
+            org.junit.Assert.assertNotNull(find(a.window.decorView) { it.isShown && it.text.toString() == ClockFormat("h:mm").format(java.util.Date(since)) })
+            save(a.window.decorView, name, 1782)
+        }
+    }
+
     /** The screens changed after the review of December 29. */
     @Test
     @Config(sdk = [34], qualifiers = "w384dp-h832dp-xhdpi")

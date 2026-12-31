@@ -201,16 +201,39 @@ class TimerScreen(private val app: MainActivity) {
 
     private fun title(t: Saved) = if (t.name.isEmpty()) lengthName(t.seconds) else t.name + "  \u00B7  " + lengthName(t.seconds)
 
-    /** What a tapped timer turns into until it is tapped again. */
+    /** What a tapped timer turns into for a moment: "Load", and three times as wide "Play timer". */
     private fun question(ui: Ui, t: Saved): android.view.View? {
         if (app.timerAsk != t.id) return null
-        val b = ui.pictureButton(R.drawable.ic_play, "Play timer?", main = true) {
+        val r = LinearLayout(app)
+        r.isBaselineAligned = false
+        fun put(b: android.widget.Button, share: Float) {
+            b.minWidth = 0
+            b.minimumWidth = 0
+            b.maxLines = 1
+            r.addView(b, LinearLayout.LayoutParams(0, ui.dp(56), share).also { if (r.childCount > 0) it.marginStart = ui.dp(6) })
+        }
+        put(ui.plainButton("Load", false).also {
+            it.setPadding(ui.dp(4), 0, ui.dp(4), 0)
+            it.contentDescription = "Load " + title(t) + " to change it"
+            it.setOnClickListener { load(t) }
+        }, 1f)
+        put(ui.pictureButton(R.drawable.ic_play, "Play timer", main = true) {
             app.timerAsk = ""
             begin(t.name, t.seconds, t.ring)
-        }
-        b.minHeight = ui.dp(56)
-        b.minimumHeight = b.minHeight
-        return b
+        }, 3f)
+        return r
+    }
+
+    /** Puts its time, name and settings on the wheels, to change something before it is started. */
+    private fun load(t: Saved) {
+        RingTest.stop()
+        app.timerAsk = ""
+        app.timerSeconds = t.seconds
+        app.timerName = t.name
+        // Up to where the wheels are. Opening the tab starts from the default settings, so its own come after that.
+        app.show(MainActivity.TIMER)
+        app.timerRing = t.ring.takeIf { it != usual }
+        app.render()
     }
 
     private fun ask(t: Saved) {
@@ -236,6 +259,7 @@ class TimerScreen(private val app: MainActivity) {
             // The time stays on one line; names and songs show in full.
             if (line === time) line.maxLines = 1
             line.includeFontPadding = false
+            if (line === time) ui.aheadLine(col, t.ring, length = t.seconds)
             col.addView(line)
         }
         into.setOnClickListener { ask(t) }
@@ -339,6 +363,7 @@ class TimerScreen(private val app: MainActivity) {
             it.maxLines = 2
             it.includeFontPadding = false
         })
+        aheadLine(col, t.ring, length = t.total)
         val time = label2(Counting.countdown(now()), 28f)
         time.typeface = Fonts.bold
         time.includeFontPadding = false
@@ -376,7 +401,7 @@ class TimerScreen(private val app: MainActivity) {
     private fun settingsRow(ui: Ui) {
         var r = app.timerRing ?: usual
         ui.expander(SOUND, "Settings", ui.soundWords(r), app.open, { RingTest.stop(); app.render() }) {
-            ringRows(r, app.timerRows, app::render, timer = true) {
+            ringRows(r, app.timerRows, app::render, timer = true, defaults = usual) {
                 val same = r == usual
                 r = it
                 app.timerRing = it
