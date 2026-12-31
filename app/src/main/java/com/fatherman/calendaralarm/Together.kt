@@ -80,7 +80,7 @@ object Together {
             val one = list[i]
             val next = list.getOrNull(i + 1)
             val own = one.at(next?.since ?: now)
-            val mix = Mix(own, stronger(before, own), one.since + one.ring.soundIn * 1000L, (if (one.ring.soundIn > 0) one.ring.soundIn else NO_FADE) * 1000L)
+            val mix = Mix(own, stronger(before, own), one.since + one.ring.slowest * 1000L, (if (one.ring.soundIn > 0) one.ring.soundIn else NO_FADE) * 1000L)
             if (next == null) return mix
             // The next one goes by what these two had become when it came.
             before = if (next.since >= mix.louderFrom) mix.target.copy(loudness = louder(mix.target.loudness)) else mix.target

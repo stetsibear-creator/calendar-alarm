@@ -65,6 +65,12 @@ class TogetherTest {
         assertEquals(30, m.begins.power)
     }
 
+    @Test fun allFadesOfTheNewestEndFirst() {
+        val list = listOf(one(0, Ring(loudness = 90)), one(60, Ring(loudness = 40, vibrate = "heartbeat", buzzFade = 120)))
+        assertEquals(40, Together.mix(list, s(175))!!.loudness(s(175)))
+        assertEquals(90, Together.mix(list, s(260))!!.loudness(s(260)))
+    }
+
     @Test fun aThirdGoesByTheFirstTwoMerged() {
         val a = one(0, Ring(loudness = 50, power = 60))
         val b = one(10, Ring(loudness = 20, power = 80))

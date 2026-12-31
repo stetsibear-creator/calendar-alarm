@@ -88,8 +88,12 @@ function two(e){
 const rgb=c=>{const m=String(c).trim()[0]==='#'?null:String(c).match(/[\d.]+/g);if(m)return m.slice(0,3).map(Number);const h=String(c).trim().replace('#','');return[0,2,4].map(i=>parseInt(h.substr(i,2),16))};
 const apart=(a,b)=>Math.abs(a[0]-b[0])+Math.abs(a[1]-b[1])+Math.abs(a[2]-b[2]);
 // The colour of the second border (Theme.inner).
+const FIXED=['#1f8a4c','#7a2430','#b3261e'];
 function inner(fill){
-  const s=getComputedStyle(D),f=rgb(fill),a=rgb(s.getPropertyValue('--accent')),r=rgb(s.getPropertyValue('--ck-btn'));
+  const f=rgb(fill);
+  // Green and red are no colors of his: they get their own, halfway to white.
+  if(FIXED.some(c=>apart(rgb(c),f)<12))return'rgb('+f.map(v=>Math.round(v*.5+127.5)).join()+')';
+  const s=getComputedStyle(D),a=rgb(s.getPropertyValue('--accent')),r=rgb(s.getPropertyValue('--ck-btn'));
   const c=apart(a,f)>=90?a:apart(r,f)>=60?r:(f[0]*299+f[1]*587+f[2]*114)/1000>140?[16,16,20]:[255,255,255];
   return'rgb('+c.map((v,i)=>Math.round(v*.6+f[i]*.4)).join()+')';
 }
