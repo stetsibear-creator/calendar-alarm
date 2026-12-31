@@ -670,7 +670,7 @@ class AlarmsScreen(private val app: MainActivity) {
         val day = if (dayText(at) == "Today") "" else AlarmLogic.tabDay(at, now) + " "
         val words = "Again " + day + "at " + time.format(Date(at))
         val c = LinearLayout(ui.act)
-        c.background = ui.rounded(Theme.surface and 0x00FFFFFF or (0x80 shl 24), 18).apply { setStroke(1, Theme.dim, Hex.FINE) }
+        c.background = ui.rounded(Theme.surface and 0x00FFFFFF or (0x80 shl 24), 18).apply { setStroke(ui.dp(1), Theme.dim, Hex.FINE) }
         val hidden = ui.dp(30)
         c.setPadding(0, hidden + ui.dp(4), 0, ui.dp(5))
         val line = LinearLayout(ui.act)

@@ -267,7 +267,9 @@ class UpActivity : Activity() {
         // Not left behind once its time is over.
         handler.postDelayed(::render, maxOf(a.fireAt - System.currentTimeMillis(), 0L) + 3_000L)
         root.removeAllViews()
+        fun room() { if (trying) root.addView(android.view.View(this), LinearLayout.LayoutParams(-1, 0, 1f)) }
         if (trying) testStrip(this, root)
+        room()
         val side = dp(20)
         val panel = LinearLayout(this)
         panel.orientation = LinearLayout.VERTICAL
@@ -285,6 +287,7 @@ class UpActivity : Activity() {
         b.typeface = Fonts.bold
         b.background = pressable(ui.rounded(Theme.go, 28, Hex.POINTED).also { it.setStroke(dp(3), Theme.blend(Theme.onGo, Theme.go, 0.55f)) }, Theme.onGo)
         b.layoutParams = LinearLayout.LayoutParams(-1, dp(220)).also { it.setMargins(side, dp(24), side, side) }
+        room()
         Fonts.dress(window.decorView)
     }
 }
