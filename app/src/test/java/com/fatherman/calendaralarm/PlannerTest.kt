@@ -165,6 +165,13 @@ class PlannerTest {
         assertEquals(lines.map { Puzzles.Piece(it, followed = true) }, ask("type:follow:10"))
         assertEquals(lines, ask("type:one:10").map { it.text })
         assertEquals(1, ask("type:one:10").count { it.asks })
+        // As many random ones as he likes, and at most all; other changes keep the number.
+        val some = Puzzles.typeSpec(Puzzles.ONE, 10, 1, many = 3)
+        assertEquals(3, Puzzles.many(Puzzles.with(some, repeats = 2)))
+        assertEquals(2, ask(some).count { it.typed })
+        assertEquals(3, Puzzles.pieces(some, (1..9).map { "Number $it" }, Random(1)).count { it.typed })
+        val both = Puzzles.typeSpec(Puzzles.ONE, 10, 1, setOf("ab"), 4)
+        assertEquals(setOf("ab") to 4, Puzzles.picks(both) to Puzzles.many(both))
         // Only the ticked one is typed, wherever it stands; other changes keep the tick.
         val spec = Puzzles.typeSpec(Puzzles.PICK, 10, 1, setOf(Puzzles.mark(lines[1])))
         assertEquals(listOf(false, true), ask(Puzzles.with(spec, repeats = 3)).map { it.typed })

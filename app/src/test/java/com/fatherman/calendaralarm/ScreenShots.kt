@@ -848,13 +848,16 @@ class ScreenShots {
         }
         // Its settings: how each is read, their order, and the mistakes as one row.
         val reads = listOf("Take out the trash", "Call mom before noon", "Take the laundry out of the dryer and fold it")
-        for ((mode, name) in listOf(Puzzles.PICK to "r_set_pick", Puzzles.FOLLOW to "r_set_follow")) {
+        for ((mode, name) in listOf(Puzzles.PICK to "r_set_pick", Puzzles.ALL to "r_set_all", Puzzles.ONE to "r_set_random", Puzzles.FOLLOW to "r_set_follow")) {
             val page = android.widget.LinearLayout(app)
             page.orientation = android.widget.LinearLayout.VERTICAL
             page.setPadding(30, 30, 30, 30)
             page.setBackgroundColor(Theme.surface)
-            Ui(app, page, Theme.surface).puzzleRow(Puzzles.typeSpec(mode, 10, 1, setOf(Puzzles.mark(reads[1]))), reads, mutableSetOf("puzzle"), {}, true, {}) { _, _ -> }
-            org.junit.Assert.assertEquals(mode == Puzzles.PICK, find(page) { it.text.startsWith("Spelling mistakes") } != null)
+            Ui(app, page, Theme.surface).puzzleRow(Puzzles.typeSpec(mode, 10, 1, setOf(Puzzles.mark(reads[1])), if (mode == Puzzles.ONE) 2 else 1), reads, mutableSetOf("puzzle"), {}, true, {}) { _, _ -> }
+            org.junit.Assert.assertEquals(mode != Puzzles.FOLLOW, find(page) { it.text.startsWith("Spelling mistakes") } != null)
+            org.junit.Assert.assertEquals(mode == Puzzles.PICK, find(page) { it.text.toString() == "Select all" } != null)
+            org.junit.Assert.assertEquals(mode == Puzzles.ALL, find(page) { it.text.toString() == "Unselect all" } != null)
+            org.junit.Assert.assertNotNull(find(page) { it.text.toString() == if (mode == Puzzles.ONE) "Type 2 random" else "Type 1 random" })
             org.junit.Assert.assertNull(find(page) { it.text.startsWith("First and last") || it.text.startsWith("3 random") })
             Fonts.dress(page)
             save(page, name, 2600)

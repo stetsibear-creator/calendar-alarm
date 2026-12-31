@@ -407,9 +407,9 @@ class PuzzleViews(
             ui.button("I read it", true) { solved() }
             return
         }
-        // With nothing added to the alarm, one saved reminder is asked for.
+        // With nothing added to the alarm, saved ones are asked for: one, or as many random ones as he set.
         val from = lines.ifEmpty {
-            listOf(Reminders.all(act).map { it.text }.ifEmpty { Puzzles.DEFAULT_SENTENCES }.random())
+            Reminders.all(act).map { it.text }.ifEmpty { Puzzles.DEFAULT_SENTENCES }.shuffled().take(if (Puzzles.mode(spec) == Puzzles.ONE) Puzzles.many(spec) else 1)
         }
         val mode = Puzzles.mode(spec)
         val percent = Puzzles.mistakes(spec)
