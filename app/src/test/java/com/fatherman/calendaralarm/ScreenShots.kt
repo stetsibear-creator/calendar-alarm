@@ -995,6 +995,34 @@ class ScreenShots {
         screen.finish()
     }
 
+    /** A short note fills the free room, and still leaves all of it that the snooze times need. */
+    @Test
+    @Config(sdk = [34], qualifiers = "w384dp-h832dp-xhdpi")
+    fun shortNoteWithTheTimesOpen() {
+        val app = org.robolectric.RuntimeEnvironment.getApplication()
+        val now = System.currentTimeMillis()
+        val ring = Ring(notesOn = true, notes = "Keys", choose = true, snoozeMinutes = 0)
+        AlarmStore(app).save(listOf(Alarm("rem:s@$now", Alarm.SOURCE_REMINDER, "Short", "Reminder", now, now, ringing = true, ringingSince = now, ring = ring)))
+        val a = Robolectric.buildActivity(AlarmActivity::class.java).setup().get()
+        ShadowLooper.idleMainLooper()
+        val root = a.window.decorView
+        fun lay() {
+            root.forceLayout()
+            root.measure(View.MeasureSpec.makeMeasureSpec(768, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(1664, View.MeasureSpec.EXACTLY))
+            root.layout(0, 0, 768, 1664)
+            ShadowLooper.idleMainLooper()
+        }
+        lay()
+        save(root, "p_short_note", 1664)
+        find(root) { it.text.toString() == "Snooze" }!!.performClick()
+        ShadowLooper.idleMainLooper()
+        lay()
+        lay()
+        org.junit.Assert.assertTrue("the last time button has no room", find(root) { it.text.toString() == "Custom" }!!.height > 0)
+        save(root, "p_short_note_times", 1664)
+        a.finish()
+    }
+
     /** One event with three alarms: the ringing screen says which of them this is. */
     @Test
     @Config(sdk = [34], qualifiers = "w384dp-h832dp-xhdpi")

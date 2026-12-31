@@ -111,29 +111,35 @@ class AlarmActivity : Activity() {
 
     private class Capped(context: Context) : FrameLayout(context) {
         var cap = Int.MAX_VALUE
+        /** What scrolls inside, and the color of the mark that says where in it he is. */
+        var of: ScrollView? = null
+        var ink = 0
+        private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+
+        /** A thin track down the right margin with a piece on it: how much of the notes shows, and from where. It takes no room. */
+        override fun dispatchDraw(canvas: android.graphics.Canvas) {
+            super.dispatchDraw(canvas)
+            val view = of ?: return
+            val all = view.getChildAt(0)?.height ?: return
+            val seen = view.height
+            if (seen <= 0 || all <= seen) return
+            val d = resources.displayMetrics.density
+            val w = 4 * d
+            val left = width - 10 * d
+            val from = view.top + 4 * d
+            val h = seen - 8 * d
+            paint.color = (ink and 0x00FFFFFF) or 0x38000000
+            canvas.drawRoundRect(left, from, left + w, from + h, w / 2, w / 2, paint)
+            val piece = maxOf(h * seen / all, w * 6)
+            val top = from + (h - piece) * (view.scrollY.toFloat() / (all - seen)).coerceIn(0f, 1f)
+            paint.color = (ink and 0x00FFFFFF) or (0xD0 shl 24)
+            canvas.drawRoundRect(left, top, left + w, top + piece, w / 2, w / 2, paint)
+        }
         override fun onMeasure(widthSpec: Int, heightSpec: Int) {
             super.onMeasure(widthSpec, heightSpec)
             if (measuredHeight > cap) super.onMeasure(widthSpec, MeasureSpec.makeMeasureSpec(cap, MeasureSpec.EXACTLY))
         }
     }
-    /** A thin track as long as the card with a piece on it: how much of the notes shows, and from where. */
-    private class ScrollMark(context: Context, private val of: ScrollView, private val ink: Int) : android.view.View(context) {
-        private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
-        override fun onDraw(canvas: android.graphics.Canvas) {
-            val all = of.getChildAt(0)?.height ?: return
-            val seen = of.height
-            if (seen <= 0 || all <= seen) return
-            val w = width.toFloat()
-            val h = height.toFloat()
-            paint.color = (ink and 0x00FFFFFF) or 0x38000000
-            canvas.drawRoundRect(0f, 0f, w, h, w / 2, w / 2, paint)
-            val piece = maxOf(h * seen / all, w * 6)
-            val top = (h - piece) * (of.scrollY.toFloat() / (all - seen)).coerceIn(0f, 1f)
-            paint.color = (ink and 0x00FFFFFF) or (0xD0 shl 24)
-            canvas.drawRoundRect(0f, top, w, top + piece, w / 2, w / 2, paint)
-        }
-    }
-
     private var shownPuzzle: String? = null
     /** One puzzle of one ringing alarm, with that alarm's own reminders for the typing one. */
     private data class Task(val spec: String, val lines: List<String>)
@@ -349,15 +355,21 @@ class AlarmActivity : Activity() {
             return tall - room
         }
         card?.cap = Int.MAX_VALUE
+        card?.minimumHeight = 0
+        // The notes card grows into whatever room is left over.
+        fun fill(over: Int) {
+            if (over < 0 && card != null) card.minimumHeight = card.measuredHeight - over
+        }
         bigHead?.visibility = android.view.View.VISIBLE
         smallHead?.visibility = android.view.View.GONE
         var over = measure()
-        if (over <= 0) return
+        if (over <= 0) return fill(over)
         if (over > (card?.let { it.measuredHeight - dp(110) } ?: 0) && smallHead != null) {
             bigHead?.visibility = android.view.View.GONE
             smallHead?.visibility = android.view.View.VISIBLE
             over = measure()
         }
+        fill(over)
         if (over > 0 && card != null) {
             card.cap = maxOf(dp(110), card.measuredHeight - over)
             card.forceLayout()
@@ -644,9 +656,8 @@ class AlarmActivity : Activity() {
         scroll.addView(words, FrameLayout.LayoutParams(-1, -2))
         // The words stop above the row at the bottom.
         box.addView(scroll, FrameLayout.LayoutParams(-1, -2).also { it.bottomMargin = dp(42) })
-        // Where in the notes he is, drawn over their right margin so it takes no room.
-        val bar = ScrollMark(this, scroll, Theme.ink(Theme.surface))
-        box.addView(bar, FrameLayout.LayoutParams(dp(4), -1, Gravity.END).also { it.setMargins(0, dp(4), dp(6), dp(46)) })
+        box.of = scroll
+        box.ink = Theme.ink(Theme.surface)
         // Shown while there are more words under what can be seen, on one line with "Mark as read".
         val more = android.widget.TextView(this)
         more.text = "\u25bc  More below"
@@ -680,7 +691,7 @@ class AlarmActivity : Activity() {
         row.addView(mark, LinearLayout.LayoutParams(-2, dp(34)))
         fun mark() {
             more.visibility = if (scroll.canScrollVertically(1)) android.view.View.VISIBLE else android.view.View.INVISIBLE
-            bar.invalidate()
+            box.invalidate()
         }
         scroll.setOnScrollChangeListener { _, _, _, _, _ -> mark() }
         var placed = false
