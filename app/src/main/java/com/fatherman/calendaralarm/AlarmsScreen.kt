@@ -35,7 +35,10 @@ class AlarmsScreen(private val app: MainActivity) {
         }
         lineUp(ui)
 
-        val mine = Picking.mine(waiting)
+        val every = Picking.mine(waiting)
+        askedAgain = AlarmLogic.askedAgain(every)
+        val tabs = askedAgain.values.flatten().map { it.id }.toSet()
+        val mine = every.filter { it.id !in tabs }
             .sortedWith(compareBy({ !it.pinned }, { AlarmLogic.clockMinutes(it) }, { it.fireAt }))
         app.picked.retainAll(Picking.items(waiting).map { it.id }.toSet())
         val folders = Folders.all(app)
@@ -46,7 +49,7 @@ class AlarmsScreen(private val app: MainActivity) {
         for (pinned in listOf(true, false)) section(
             ui, if (pinned && made.childCount > 0) NEAR else FAR, folders.filter { it.pinned == pinned } + mine.filter { it.pinned == pinned && it.folder !in known }
         ) { into, item ->
-            if (item is Folder) folder(into, item, mine.filter { it.folder == item.id }) else row(into, item as Alarm)
+            if (item is Folder) folder(into, item, mine.filter { it.folder == item.id }) else listed(into, item as Alarm)
         }
     }
 
@@ -536,7 +539,8 @@ class AlarmsScreen(private val app: MainActivity) {
             else -> ""
         }
         val ticked = app.picking && f.id in app.pickedFolders
-        group(ui, false, key, f.name, under, inside.size, on, inside.filter { it.enabled }.let { l -> l.filter { !it.quiet }.ifEmpty { l } }.minOfOrNull { it.fireAt },
+        val copies = inside.flatMap { askedAgain[it.id.substringBefore('@')].orEmpty() }.distinct()
+        group(ui, false, key, f.name, under, inside.size, on, (inside + copies).filter { it.enabled }.let { l -> l.filter { !it.quiet }.ifEmpty { l } }.minOfOrNull { it.fireAt },
             { Picking.toggleFolder(app, f.id) }, ticked, { r ->
             if (app.picking) {
                 tick(r, ticked)
@@ -557,10 +561,10 @@ class AlarmsScreen(private val app: MainActivity) {
                     }
                 }
                 // With alarms in it, the first tap asks what goes; there each answer that deletes takes two.
-                small(r, R.drawable.ic_trash, "Delete folder", "", inside.isNotEmpty()) { deleteFolder(this, f, inside) }
+                small(r, R.drawable.ic_trash, "Delete folder", "", inside.isNotEmpty()) { deleteFolder(this, f, inside + copies) }
             }
         }, {
-            for (pinned in listOf(true, false)) section(this, if (pinned) NEAR else 2 * NEAR, inside.filter { it.pinned == pinned }) { into, a -> row(into, a as Alarm, f.name) }
+            for (pinned in listOf(true, false)) section(this, if (pinned) NEAR else 2 * NEAR, inside.filter { it.pinned == pinned }) { into, a -> listed(into, a as Alarm, f.name) }
         }, start = if (app.picking) null else ({ r ->
             pin(r, f.pinned, f.name) {
                 Folders.save(app, f.copy(pinned = !f.pinned))
@@ -601,6 +605,72 @@ class AlarmsScreen(private val app: MainActivity) {
         titles.add(title to emptyList())
         r.addView(label2("\u203A", 30f, Theme.dim))
         r.contentDescription = name
+    }
+
+    /** The snoozed copies of repeating alarms, by their series (see [AlarmLogic.askedAgain]). */
+    private var askedAgain: Map<String, List<Alarm>> = emptyMap()
+
+    /** An alarm's card, with a tab under it for each time it was asked to ring again. */
+    private fun listed(ui: Ui, a: Alarm, folder: String = "") {
+        val later = if (a.repeatDays > 0) askedAgain[a.id.substringBefore('@')].orEmpty() else emptyList()
+        if (later.isEmpty()) {
+            row(ui, a, folder)
+            return
+        }
+        // Card and tabs are one thing, so they are dragged together.
+        val one = LinearLayout(ui.act)
+        one.orientation = LinearLayout.VERTICAL
+        ui.box.addView(one, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = ui.dp(10) })
+        val inner = Ui(ui.act, one, ui.back)
+        row(inner, a, folder)
+        (one.getChildAt(0).layoutParams as LinearLayout.LayoutParams).apply { topMargin = 0; bottomMargin = 0 }
+        for (copy in later) againTab(inner, a, copy)
+    }
+
+    /** Very thin and see-through, hanging from the card: when it rings again. */
+    private fun againTab(ui: Ui, a: Alarm, copy: Alarm) {
+        val words = AlarmLogic.tabDay(copy.fireAt, System.currentTimeMillis()) + " " + time.format(Date(copy.fireAt))
+        val t = ui.label2("\u21BB  $words", 12f, Theme.text)
+        t.maxLines = 1
+        t.gravity = android.view.Gravity.CENTER
+        t.background = Hanging(Theme.blend(Theme.surface, ui.back, 0.6f), Theme.line, ui.dp(1).toFloat(), ui.dp(10).toFloat())
+        t.setPadding(ui.dp(14), ui.dp(1), ui.dp(14), ui.dp(3))
+        t.contentDescription = a.title + " rings again " + words
+        if (!app.picking) t.setOnClickListener { edit(ui, a) }
+        ui.box.addView(t, LinearLayout.LayoutParams(-2, -2).also { it.gravity = android.view.Gravity.CENTER_HORIZONTAL })
+    }
+
+    /** A tab's shape: no line along the top, so it never doubles the card's border. */
+    private class Hanging(private val fill: Int, private val line: Int, private val wide: Float, private val round: Float) : android.graphics.drawable.Drawable() {
+        private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+
+        override fun draw(canvas: android.graphics.Canvas) {
+            val half = wide / 2
+            val l = bounds.left + half
+            val r = bounds.right - half
+            val top = bounds.top.toFloat()
+            val b = bounds.bottom - half
+            val path = android.graphics.Path()
+            path.moveTo(l, top)
+            path.lineTo(l, b - round)
+            path.quadTo(l, b, l + round, b)
+            path.lineTo(r - round, b)
+            path.quadTo(r, b, r, b - round)
+            path.lineTo(r, top)
+            paint.style = android.graphics.Paint.Style.FILL
+            paint.color = fill
+            canvas.drawPath(path, paint)
+            paint.style = android.graphics.Paint.Style.STROKE
+            paint.strokeWidth = wide
+            paint.color = line
+            canvas.drawPath(path, paint)
+        }
+
+        override fun setAlpha(alpha: Int) {}
+        override fun setColorFilter(filter: android.graphics.ColorFilter?) {}
+
+        @Deprecated("Deprecated in Java")
+        override fun getOpacity() = android.graphics.PixelFormat.TRANSLUCENT
     }
 
     /** One alarm: a big time, its switch and its pin. */

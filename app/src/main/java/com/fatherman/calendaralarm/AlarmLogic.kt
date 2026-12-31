@@ -1,6 +1,9 @@
 package com.fatherman.calendaralarm
 
 import java.util.Calendar
+import java.util.Locale
+import java.util.Date
+import java.text.SimpleDateFormat
 import java.util.TimeZone
 
 /** One alarm. Saved to disk, so it survives a crash, an app update and a phone restart. */
@@ -254,6 +257,26 @@ object AlarmLogic {
     /** One button snoozes them all, so the shortest length counts; 0 if none has one. */
     fun snoozeMinutes(ringing: List<Alarm>, usual: Ring): Int =
         ringing.map { Ring.of(it, usual).snoozeMinutes }.filter { it > 0 }.minOrNull() ?: 0
+
+    /**
+     * The snoozed copies of repeating alarms, by their series. In the list such a copy is no card of its own, only a
+     * thin tab under the alarm it belongs to.
+     */
+    fun askedAgain(list: List<Alarm>): Map<String, List<Alarm>> {
+        fun series(a: Alarm) = a.id.substringBefore('@')
+        val repeating = list.filter { it.repeatDays > 0 }.map { series(it) }.toSet()
+        return list.filter { again(it) && !it.ringing && series(it) in repeating }.sortedBy { it.fireAt }.groupBy { series(it) }
+    }
+
+    /** When such a tab says it rings: the day of the week, or month and day from a week away on. */
+    fun tabDay(at: Long, now: Long, zone: TimeZone = TimeZone.getDefault()): String {
+        fun noon(t: Long) = Calendar.getInstance(zone).apply {
+            timeInMillis = t
+            set(Calendar.HOUR_OF_DAY, 12); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+        }.timeInMillis
+        val days = Math.round((noon(at) - noon(now)) / (24.0 * HOUR))
+        return SimpleDateFormat(if (days >= 7) "MMM d" else "EEE", Locale.getDefault()).apply { timeZone = zone }.format(Date(at))
+    }
 
     fun snooze(a: Alarm, now: Long, minutes: Int, usual: Ring): Alarm = a.copy(
         fireAt = now + minutes * MINUTE,

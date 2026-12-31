@@ -2863,4 +2863,21 @@ class ScreenShots {
         org.junit.Assert.assertTrue(saved("Work").quiet)
         org.junit.Assert.assertEquals(1, saved("Work").repeatDays)
     }
+
+    /** An alarm asked to ring again hangs as a tab under its own card. */
+    @Test
+    fun askedAgain() {
+        val app = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        app.prefs.hiddenProblems = app.problems.map { it.name }.toSet()
+        val now = System.currentTimeMillis()
+        val next = now + 6 * 24 * AlarmLogic.HOUR
+        AlarmStore(app).save(listOf(
+            Alarm("rem:t@$next", Alarm.SOURCE_REMINDER, "Trim BodEE", "", next, next, repeatDays = 7, repeatAt = AlarmLogic.clockMinutes(Alarm("x", Alarm.SOURCE_REMINDER, "", "", next, next)), pinned = true),
+            Alarm("rem:t@$now", Alarm.SOURCE_REMINDER, "Trim BodEE", "Snoozed", now + 24 * AlarmLogic.HOUR, now - AlarmLogic.HOUR, repeatAt = 1)
+        ))
+        app.show(MainActivity.ALARMS)
+        app.render()
+        ShadowLooper.idleMainLooper()
+        save(app.window.decorView, "tab_list")
+    }
 }

@@ -52,7 +52,13 @@ object Picking {
     fun isPlan(f: Folder) = f.id.startsWith("plan:")
 
     /** Everything that can be picked: his own alarms and Tonight's, which lie in the folder of their night. */
-    fun items(all: List<Alarm>) = mine(all) + all.filter { isPlan(it) && !it.ringing }.map { it.copy(folder = it.group) }
+    fun items(all: List<Alarm>): List<Alarm> {
+        // A snoozed copy has no card to tick; it goes along with its alarm.
+        val tabs = AlarmLogic.askedAgain(mine(all)).values.flatten().map { it.id }.toSet()
+        return everyOne(all).filter { it.id !in tabs }
+    }
+
+    private fun everyOne(all: List<Alarm>) = mine(all) + all.filter { isPlan(it) && !it.ringing }.map { it.copy(folder = it.group) }
 
     /** One night as a folder: his name for it, or the day of the wake-up. */
     fun night(app: MainActivity, group: String, list: List<Alarm>): Folder {
@@ -68,7 +74,7 @@ object Picking {
         .map { (group, list) -> night(app, group, list) } + Folders.all(app)
 
     private fun chosen(app: MainActivity) =
-        chosen(items(AlarmEngine.all(app)), folders(app), app.picked, app.pickedFolders)
+        chosen(everyOne(AlarmEngine.all(app)), folders(app), app.picked, app.pickedFolders)
 
     /** Leaves selecting. */
     fun stop(app: MainActivity) {
