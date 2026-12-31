@@ -211,20 +211,25 @@ object Puzzles {
 
     fun words(text: String): List<String> = text.split(Regex("\\s+")).filter { normalize(it).isNotEmpty() }
 
-    /** One reminder of the puzzle: typed in full, or followed with a finger. */
-    data class Piece(val text: String, val typed: Boolean)
+    /** One reminder of the puzzle: typed in full, followed with a finger, or neither and only shown. */
+    data class Piece(val text: String, val typed: Boolean = false, val followed: Boolean = false) {
+        val asks get() = typed || followed
+    }
 
-    /** What has to be done, one reminder at a time, in their order. */
+    /** Every reminder in its order, and what has to be done with it. */
     fun pieces(spec: String, texts: List<String>, r: Random = Random.Default): List<Piece> {
         val lines = texts.filter { normalize(it).isNotEmpty() }
         if (lines.isEmpty()) return emptyList()
         val picks = picks(spec)
-        return when (mode(spec)) {
-            ONE -> listOf(Piece(lines.random(r), true))
-            PICK -> lines.map { Piece(it, mark(it) in picks) }
-            FOLLOW -> lines.map { Piece(it, false) }
-            else -> lines.map { Piece(it, true) }
+        val one = r.nextInt(lines.size)
+        val list = when (mode(spec)) {
+            ONE -> lines.mapIndexed { i, l -> Piece(l, typed = i == one) }
+            PICK -> lines.map { Piece(it, typed = mark(it) in picks) }
+            FOLLOW -> lines.map { Piece(it, followed = true) }
+            else -> lines.map { Piece(it, typed = true) }
         }
+        // With none ticked there would be nothing to do.
+        return if (list.any { it.asks }) list else lines.map { Piece(it, followed = true) }
     }
 
     /**

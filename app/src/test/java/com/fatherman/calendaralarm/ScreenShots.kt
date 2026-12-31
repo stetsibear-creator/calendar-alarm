@@ -480,6 +480,7 @@ class ScreenShots {
         // The Sleep tab is the one whose page is on screen.
         fun where(app: MainActivity) = android.os.Bundle().also { app.onSaveInstanceState(it) }.getString(MainActivity.EXTRA_TAB)
         fun start(): org.robolectric.android.controller.ActivityController<MainActivity> {
+            Prefs(org.robolectric.RuntimeEnvironment.getApplication()).let { it.skipMorning = ""; it.skipChecks = ""; it.askCard = coming }
             val at = MainActivity.open(org.robolectric.RuntimeEnvironment.getApplication(), MainActivity.TONIGHT).putExtra(MainActivity.EXTRA_GUIDE, true)
             val c = Robolectric.buildActivity(MainActivity::class.java, at).setup()
             c.get().prefs.skipMorning = ""
@@ -800,6 +801,42 @@ class ScreenShots {
         AlarmStore(app).save(old)
         a.finish()
         puzzle(app, "type:follow:0", "r_follow")
+        // Ringing, all of an alarm's reminders are on one card; what is to be typed further down is announced.
+        run {
+            val now = System.currentTimeMillis()
+            val many = (1..9).map { "Reminder number $it, with a few more words so that it is long enough" }
+            val spec = Puzzles.typeSpec(Puzzles.PICK, 10, 1, setOf(Puzzles.mark(many[1]), Puzzles.mark(many[8])))
+            AlarmStore(app).save(listOf(Alarm("rem:r@$now", Alarm.SOURCE_REMINDER, "Read", "Reminder", now, now, ringing = true, ringingSince = now, puzzle = spec, read = many)))
+            val a = Robolectric.buildActivity(AlarmActivity::class.java).setup().get()
+            ShadowLooper.idleMainLooper()
+            find(a.window.decorView) { it.text.startsWith("Dismiss: ") }!!.performClick()
+            fun lay(high: Int) {
+                a.window.decorView.forceLayout()
+                repeat(2) {
+                    save(a.window.decorView, "r_card_$high", high)
+                    ShadowLooper.idleMainLooper(1, java.util.concurrent.TimeUnit.SECONDS)
+                }
+                save(a.window.decorView, "r_card_$high", high)
+            }
+            lay(1660)
+            for (l in many) org.junit.Assert.assertNotNull(l, find(a.window.decorView) { it.text.toString() == l })
+            val more = find(a.window.decorView) { it.text.endsWith("More to type below") }!!
+            org.junit.Assert.assertEquals(View.VISIBLE, more.visibility)
+            // With the keyboard up there is less room.
+            lay(980)
+            val box = a.window.decorView.let { v -> fun f(x: View): android.widget.EditText? = if (x is android.widget.EditText) x else if (x is android.view.ViewGroup) (0 until x.childCount).firstNotNullOfOrNull { f(x.getChildAt(it)) } else null; f(v) }!!
+            box.setText(many[1])
+            ShadowLooper.idleMainLooper()
+            find(a.window.decorView) { it.text.toString() == "Next" }!!.performClick()
+            ShadowLooper.idleMainLooper(2, java.util.concurrent.TimeUnit.SECONDS)
+            save(a.window.decorView, "r_card_next", 980)
+            val third = find(a.window.decorView) { it.text.toString() == many[2] }!!
+            val scroll = third.parent.parent as android.widget.ScrollView
+            org.junit.Assert.assertEquals("the one after it is at the top", third.top, scroll.scrollY)
+            org.junit.Assert.assertEquals("", box.text.toString())
+            AlarmStore(app).save(old)
+            a.finish()
+        }
         // Its settings: how each is read, their order, and the mistakes as one row.
         val reads = listOf("Take out the trash", "Call mom before noon", "Take the laundry out of the dryer and fold it")
         for ((mode, name) in listOf(Puzzles.PICK to "r_set_pick", Puzzles.FOLLOW to "r_set_follow")) {

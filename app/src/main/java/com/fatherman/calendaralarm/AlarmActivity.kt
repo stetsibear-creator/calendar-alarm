@@ -223,6 +223,8 @@ class AlarmActivity : Activity() {
                 val room = MeasureSpec.getSize(heightSpec)
                 this@AlarmActivity.left = room - this@AlarmActivity.top.measuredHeight
                 if (this@AlarmActivity.stage != Stage.PUZZLE && room > 0) fit(widthSpec, room)
+                // The card of the reminders takes what the keyboard leaves.
+                else if (this@AlarmActivity.stage == Stage.PUZZLE && puzzleViews?.anew() == true) this@AlarmActivity.middle.forceLayout()
                 super.onMeasure(widthSpec, heightSpec)
             }
         }

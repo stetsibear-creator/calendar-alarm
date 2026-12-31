@@ -104,11 +104,14 @@ private fun Ui.typeOptions(spec: String, lines: List<String>, redraw: () -> Unit
     val times = Puzzles.repeats(spec)
     val picks = Puzzles.picks(spec)
     label("HOW YOU READ THEM")
-    chips(Puzzles.modes, mode) { set(Puzzles.typeSpec(it, percent, times, picks), lines) }
+    // The ticks start with every reminder ticked.
+    chips(Puzzles.modes, mode) {
+        set(Puzzles.typeSpec(it, percent, times, if (it == Puzzles.PICK) picks.ifEmpty { lines.map(Puzzles::mark).toSet() } else picks), lines)
+    }
     if (mode != Puzzles.FOLLOW) setting("Spelling mistakes allowed", "$percent%") {
         askNumber("Spelling mistakes allowed", percent, 0, Puzzles.MOST_MISTAKES, show = { "$it%" }) { set(Puzzles.typeSpec(mode, it, times, picks), lines) }
     }
-    label(if (mode == Puzzles.PICK) "REMINDERS (TICKED = TYPED, OTHERS = FINGER)" else "REMINDERS")
+    label(if (mode == Puzzles.PICK) "REMINDERS (TICKED ONES ARE TYPED)" else "REMINDERS")
     if (lines.isEmpty()) text("None yet, so it asks a random saved one", Theme.dim, 14f)
     dragList(lines, { set(spec, it) }) { l, r ->
         val name = LinearLayout(act)
@@ -127,7 +130,7 @@ private fun Ui.typeOptions(spec: String, lines: List<String>, redraw: () -> Unit
             val l = draft.trim()
             if (Puzzles.normalize(l).isNotEmpty()) {
                 draft = ""
-                set(spec, if (l in lines) lines else lines + l)
+                set(Puzzles.typeSpec(mode, percent, times, if (mode == Puzzles.PICK) picks + Puzzles.mark(l) else picks), if (l in lines) lines else lines + l)
             }
         },
         "Save for later" to {

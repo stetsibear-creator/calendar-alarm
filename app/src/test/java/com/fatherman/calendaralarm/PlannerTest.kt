@@ -146,14 +146,18 @@ class PlannerTest {
     @Test fun eachTypingChoiceAsksForItsOwnWords() {
         val lines = listOf("Breathe slowly.", "Take out the trash")
         fun ask(spec: String) = Puzzles.pieces(spec, lines, Random(1))
-        assertEquals(lines.map { Puzzles.Piece(it, true) }, ask("type:all:10"))
-        assertEquals(lines.map { Puzzles.Piece(it, false) }, ask("type:follow:10"))
-        assertEquals(1, ask("type:one:10").size)
+        assertEquals(lines.map { Puzzles.Piece(it, typed = true) }, ask("type:all:10"))
+        assertEquals(lines.map { Puzzles.Piece(it, followed = true) }, ask("type:follow:10"))
+        assertEquals(lines, ask("type:one:10").map { it.text })
+        assertEquals(1, ask("type:one:10").count { it.asks })
         // Only the ticked one is typed, wherever it stands; other changes keep the tick.
         val spec = Puzzles.typeSpec(Puzzles.PICK, 10, 1, setOf(Puzzles.mark(lines[1])))
         assertEquals(listOf(false, true), ask(Puzzles.with(spec, repeats = 3)).map { it.typed })
         assertEquals(listOf(true, false), Puzzles.pieces(spec, lines.reversed()).map { it.typed })
         assertEquals(listOf(spec, "math"), Puzzles.split(Puzzles.join(listOf(spec, "math"))))
+        assertEquals(1, ask(spec).count { it.asks })
+        // None ticked: there is still something to do.
+        assertTrue(ask("type:pick:10").all { it.followed })
         // Two choices that are gone.
         assertEquals(Puzzles.FOLLOW, Puzzles.mode("type:ends:0"))
         assertEquals(Puzzles.FOLLOW, Puzzles.mode("type:words:0"))
