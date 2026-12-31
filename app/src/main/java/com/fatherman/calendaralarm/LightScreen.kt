@@ -5,8 +5,8 @@ import android.text.InputType
 import android.widget.LinearLayout
 import java.util.UUID
 
-/** The gear section for Govee: his key, his bulbs and his scenes. */
-fun Ui.lightSettings(app: MainActivity) {
+/** His Govee key, bulbs and scenes, the same in every alarm. */
+fun Ui.lightSettings(app: MainActivity, redraw: () -> Unit) {
     val prefs = Prefs(app)
     val bulbs = Govee.bulbs(app)
 
@@ -21,7 +21,7 @@ fun Ui.lightSettings(app: MainActivity) {
                     Govee.saveBulbs(app, it)
                     app.toast("Found ${it.size} light" + if (it.size == 1) "" else "s")
                 }.onFailure { app.toast("Did not work: " + (it.message ?: it.javaClass.simpleName)) }
-                app.render()
+                redraw()
             }
         }.start()
     }
@@ -40,20 +40,20 @@ fun Ui.lightSettings(app: MainActivity) {
     label("SCENES")
     val scenes = Govee.scenes(app)
     if (scenes.isEmpty()) note("None yet")
-    for (s in scenes) setting(s.name, "") { sceneSheet(app, s) }
+    for (s in scenes) setting(s.name, "") { sceneSheet(app, s, redraw) }
     if (bulbs.isNotEmpty()) wideButton(R.drawable.ic_add, "New scene", main = true) {
-        sceneSheet(app, LightScene(UUID.randomUUID().toString().take(8), "Scene ${scenes.size + 1}", 0, bulbs.map { it.copy(mode = "white") }))
+        sceneSheet(app, LightScene(UUID.randomUUID().toString().take(8), "Scene ${scenes.size + 1}", 0, bulbs.map { it.copy(mode = "white") }), redraw)
     }
     row("Find lights again" to { find(prefs.goveeKey) }, "Remove key" to {
         prefs.goveeKey = ""
-        app.render()
+        redraw()
     })
 }
 
 private val bulbModes = listOf("color" to "Color", "white" to "White", "off" to "Off", "" to "Leave it")
 private val warmths = listOf(2700 to "Warm", 3500 to "Soft", 4500 to "Neutral", 6500 to "Daylight")
 
-private fun Ui.sceneSheet(app: MainActivity, start: LightScene) {
+private fun Ui.sceneSheet(app: MainActivity, start: LightScene, changed: () -> Unit) {
     // Lights found after the scene was made are offered too.
     var s = start.copy(bulbs = start.bulbs + Govee.bulbs(app).filter { b -> start.bulbs.none { it.device == b.device } })
 
@@ -113,7 +113,7 @@ private fun Ui.sceneSheet(app: MainActivity, start: LightScene) {
     }
     d.setOnDismissListener {
         if (!deleted) keep()
-        app.render()
+        changed()
     }
 }
 

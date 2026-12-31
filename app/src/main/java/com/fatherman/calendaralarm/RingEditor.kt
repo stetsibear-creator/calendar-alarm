@@ -211,7 +211,7 @@ fun Ui.ringRows(
             if (chime || !r.silent) testButtons(RingTest.SOUND, "Test")
         }
         if (usual) {
-            label("TAP A SOUND TO MAKE IT THE USUAL ONE. EVERY ALARM SET TO \"USUAL\" PLAYS IT.")
+            label("PLAYS IN EVERY ALARM SET TO \"USUAL SOUND\"")
             val prefs = Prefs(act)
             // Until it is saved as default, the new one only stands in [r].
             soundList(r.sound.ifEmpty { prefs.soundKey }, false, open, { r.copy(sound = it) }, redraw) {
@@ -295,7 +295,8 @@ fun Ui.ringRows(
         else -> " \u00B7 " + Ring.name(Ring.lightTimes, r.lightWhen).replaceFirstChar { it.lowercase() }
     }
     expander("lights", "Govee lights", lights, open, redraw) {
-        if (scenes.isEmpty()) note("No scenes yet (Settings, When an alarm rings, Govee lights)")
+        val app = act as? MainActivity
+        if (scenes.isEmpty()) app?.let { lightSettings(it, redraw) }
         else {
             chips(listOf("" to "Off") + scenes.map { it.id to it.name }, scene?.id ?: "") { set(r.copy(scene = it, lightFade = lightFade)) }
             if (scene == null && template) whenOn()
@@ -318,6 +319,7 @@ fun Ui.ringRows(
                     LightService.start(act, scene.id, lightFade, restart = true, why = "Test lights")
                 }, { LightService.stopTest(act) }).let { Testing.mark(it) }
             }
+            if (app != null) expander("bulbs", "Scenes and lights", "", open, redraw) { lightSettings(app, redraw) }
         }
     }
 
@@ -493,7 +495,7 @@ private fun Ui.stepTwoRow(r: Ring, open: MutableSet<String>, redraw: () -> Unit,
         val fade = if (two.lightFade >= 0) two.lightFade else (scene?.fadeMinutes ?: 0) * 60
         val lights = if (scene == null) "Off" else scene.name + (if (fade > 0) " \u00B7 over ${fadeText(fade)}" else " \u00B7 at once")
         expander("twoLights", "Govee lights", lights, open, redraw) {
-            if (scenes.isEmpty()) note("No scenes yet (Settings, When an alarm rings, Govee lights)")
+            if (scenes.isEmpty()) note("No scenes yet. Make one in the \"Govee lights\" row above.")
             else {
                 chips(listOf("" to "Off") + scenes.map { it.id to it.name }, scene?.id ?: "") { change(two.copy(scene = it, lightFade = fade)) }
                 if (scene == null && template) whenOn()

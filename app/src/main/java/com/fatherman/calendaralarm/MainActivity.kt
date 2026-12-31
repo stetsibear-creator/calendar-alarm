@@ -963,6 +963,7 @@ class MainActivity : Activity() {
     fun settings(panel: String) {
         leaving(SETTINGS)
         SettingsScreen.uncover(open, panel)
+        if (panel == SettingsScreen.ECHO) alarmRows.add("echo")
         show(SETTINGS)
     }
 

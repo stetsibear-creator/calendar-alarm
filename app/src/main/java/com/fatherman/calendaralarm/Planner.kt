@@ -186,11 +186,6 @@ object Planner {
     fun mainOf(list: List<Alarm>): Alarm? =
         list.firstOrNull { it.role == WAKE_FINAL && !it.quiet } ?: list.filter { !it.quiet }.maxByOrNull { it.eventStart }
 
-    /** The alarm that says to get in bed; without the normal one, the last before the night's long gap. */
-    fun bedOf(list: List<Alarm>): Alarm? = list.firstOrNull { it.role == BED_WIND }
-        ?: list.filter { !it.quiet }.sortedBy { it.eventStart }.zipWithNext().maxByOrNull { (a, b) -> b.eventStart - a.eventStart }
-            ?.takeIf { (a, b) -> b.eventStart - a.eventStart >= SLEEP * AlarmLogic.MINUTE }?.first
-
     /** The last alarm of a night that is on, out of those on its folder if any of them is. */
     fun nightEnd(list: List<Alarm>): Alarm? {
         val on = list.filter { it.enabled && !it.quiet }

@@ -68,11 +68,6 @@ class AlarmService : Service() {
             live?.hush(seconds)
         }
 
-        /** Ends the quiet spell at once. */
-        fun loudNow() {
-            live?.unhush()
-        }
-
         /** The alarm screen is up, so the notification steps back and shows no banner. */
         fun screenShown() {
             live?.let {
@@ -397,16 +392,6 @@ class AlarmService : Service() {
         } catch (t: Throwable) {
             AlarmLog.add(this, "Could not open the alarm screen: " + t.javaClass.simpleName)
         }
-    }
-
-    private fun unhush() {
-        if (sound == null) return
-        quietUntil = 0L
-        noteUntil = 0L
-        sound?.quiet(0)
-        beside { blue?.quiet(0) }
-        handler.removeCallbacks(buzzAgain)
-        buzzAgain.run()
     }
 
     /** [again] is for the button under the notes, which starts the time over. */

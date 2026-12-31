@@ -22,7 +22,6 @@ class SettingsScreen(private val app: MainActivity) {
     companion object {
         const val SETUP = "Permissions"
         const val ECHO = "Play after dismiss"
-        const val QUIET = "Quiet while I touch the screen"
         const val LOG = "Alarm log"
         const val BACKUP = "Backup"
         const val DEFAULTS = "Default alarm settings"
@@ -30,7 +29,6 @@ class SettingsScreen(private val app: MainActivity) {
         /** Which calendars ring is kept with the calendar defaults: one place for calendar alarms. */
         const val CALENDAR = CALENDAR_DEFAULTS
         const val TIMERS = "Timer"
-        const val RINGING = "When an alarm rings"
         const val ALL_DEFAULTS = "Default settings"
         const val ALARM_DEFAULTS_TITLE = "Alarms"
         const val NOTICE_DEFAULTS = "Default notification settings"
@@ -44,8 +42,9 @@ class SettingsScreen(private val app: MainActivity) {
         /** Opens [panel] and the one it lies in. */
         fun uncover(open: MutableSet<String>, panel: String) {
             open.add(panel)
-            if (panel == ECHO) open.add(RINGING)
-            if (panel in listOf(DEFAULTS, NOTICE_DEFAULTS, CALENDAR_DEFAULTS, LOADOUT, TIMERS)) open.add(ALL_DEFAULTS)
+            // His files are in the row of that name of the default alarm settings.
+            if (panel == ECHO) open.add(DEFAULTS)
+            if (panel in listOf(ECHO, DEFAULTS, NOTICE_DEFAULTS, CALENDAR_DEFAULTS, LOADOUT, TIMERS)) open.add(ALL_DEFAULTS)
         }
     }
 
@@ -65,28 +64,22 @@ class SettingsScreen(private val app: MainActivity) {
                 }
             }
         }
-        ui.fold(ALL_DEFAULTS, ALL_DEFAULTS, "Defaults for new alarms, and calendars", app.open, app::render) {
+        ui.fold(ALL_DEFAULTS, ALL_DEFAULTS, "What new alarms and timers start with", app.open, app::render) {
             defaults(this)
             noticeDefaults(this)
             calendarDefaults(this)
             subfold(LOADOUT, "Loadouts", app.open, app::render, forNew("loadouts")) { TonightScreen(app).defaultLoadout(this) }
             subfold(TIMERS, "Timers", app.open, app::render, forNew("timers")) { TimerScreen(app).defaults(this) }
         }
-        ui.fold(RINGING, RINGING, "Play after dismiss, lights, puzzles", app.open, app::render) {
-            subfold(ECHO, ECHO, app.open, app::render) { echoSettings(app) }
-            subfold("Govee lights", "Govee lights", app.open, app::render) { lightSettings(app) }
-            subfold("Puzzles", "Puzzles", app.open, app::render, "Quiet time, saved reminders") {
-                subfold(QUIET, QUIET, app.open, app::render) { quietTimes(this) }
-                reminders(this)
-            }
-            ringChecks(app)
-        }
         topEntries(ui)
         val under = if (prefs.customLook) "Colors, background, shapes, borders, font, app icon" else "Custom look, app icon"
         ui.fold(COLORS, COLORS, under, app.open, app::render) {
             appearance(app) { icons(this) }
         }
-        ui.fold(ADVANCED, ADVANCED, "Alarm screen, late alarms, calendar", app.open, app::render) { advanced(this) }
+        ui.fold(ADVANCED, ADVANCED, "Alarm screen, battery warning, late alarms", app.open, app::render) {
+            ringChecks(app)
+            advanced(this)
+        }
         // A little group of their own.
         log(ui)
         backup(ui)
@@ -106,8 +99,8 @@ class SettingsScreen(private val app: MainActivity) {
         one("Time to answer \"Are you up?\"", "minute", prefs.answerMinutes, 1, 30, 3) { prefs.answerMinutes = it }
         one("If the phone was off, alarms ring late by up to", "hour", prefs.lateHours, 1, 12, 2) { prefs.lateHours = it }
         one("Scan puzzle goes away after", "minute", prefs.placeMinutes, 1, 60, AlarmLogic.PLACE_MINUTES) { prefs.placeMinutes = it }
-        ui.setting("Generators set the next day from", clockText(prefs.dayTurn)) {
-            ui.askTime(prefs.dayTurn, "Generators set the next day from") {
+        ui.setting("Generators switch to tomorrow at", clockText(prefs.dayTurn)) {
+            ui.askTime(prefs.dayTurn, "Generators switch to tomorrow at") {
                 prefs.dayTurn = it
                 app.render()
             }
@@ -163,47 +156,6 @@ class SettingsScreen(private val app: MainActivity) {
         ) {
             prefs.reminderName = it
             AlarmEngine.ensureTomorrow(app)
-        }
-    }
-
-    /** The usual length, and five quick buttons: a tap loads one, a double tap changes it. */
-    private fun quietTimes(ui: Ui) = with(ui) {
-        val times = prefs.quietButtons
-        val shown = text("", Theme.text, 16f)
-        val r = hrow(6)
-        val buttons = times.map { n ->
-            val b = plainButton("$n s", false)
-            b.setPadding(0, 0, 0, 0)
-            b.minWidth = 0
-            b.minimumWidth = 0
-            r.addView(b, android.widget.LinearLayout.LayoutParams(0, dp(56), 1f).also {
-                it.marginStart = dp(3)
-                it.marginEnd = dp(3)
-            })
-            b
-        }
-        val taps = ArrayList<TwoTaps>()
-        fun paint() {
-            shown.text = "Keeps quiet for ${prefs.quietSeconds} seconds"
-            buttons.forEachIndexed { i, b ->
-                val on = times[i] == prefs.quietSeconds
-                b.background = outlined(if (on) Theme.accent else Theme.raised, 16, style = Hex.POINTED)
-                b.setTextColor(if (on) Theme.onAccent else Theme.ink(Theme.raised))
-            }
-            for (t in taps) t.show()
-        }
-        paint()
-        buttons.forEachIndexed { i, b ->
-            taps.add(TwoTaps(b, {
-                prefs.quietSeconds = times[i]
-                paint()
-            }) {
-                askNumber("Quiet for (seconds)", times[i], 5, 120) { n ->
-                    prefs.quietButtons = times.mapIndexed { j, x -> if (i == j) n else x }
-                    prefs.quietSeconds = n
-                    app.render()
-                }
-            })
         }
     }
 
@@ -266,40 +218,6 @@ class SettingsScreen(private val app: MainActivity) {
         }
     }
 
-    /** The lines he can drop into an alarm's "Reminders" puzzle. */
-    private fun reminders(ui: Ui) = ui.subfold("Saved reminders", "Saved reminders", app.open, app::render) {
-        savedReminders(app::render) { item ->
-            sheet("Reminder") { d, _ ->
-                var text = item.text
-                field(text).addTextChangedListener(afterText { text = it })
-                pictureRow(
-                    Choice(R.drawable.ic_close, "", "Cancel") { d.dismiss() },
-                    Choice(R.drawable.ic_trash, "", "Delete reminder") {
-                        d.dismiss()
-                        Reminders.save(app, Reminders.all(app).filter { it.id != item.id })
-                        app.render()
-                    },
-                    Choice(0, "Save", main = true) {
-                        d.dismiss()
-                        if (text.isNotBlank()) Reminders.save(app, Reminders.all(app).map { if (it.id == item.id) it.copy(text = text.trim()) else it })
-                        app.render()
-                    }, high = 56
-                )
-            }
-        }
-        button("Add a reminder") {
-            askText("New reminder", "") { text ->
-                if (text.isNotEmpty()) Reminders.save(app, Reminders.all(app) + Reminder(Reminders.newId(), text))
-                app.render()
-            }
-        }
-        pasteList("Save for later") { new ->
-            val all = Reminders.all(app)
-            Reminders.save(app, all + new.filter { l -> all.none { it.text == l } }.map { Reminder(Reminders.newId(), it) })
-            app.render()
-        }
-    }
-
     /** Every setting an alarm has, as what a new one starts with. */
     private fun defaults(ui: Ui) = ui.subfold(DEFAULTS, ALARM_DEFAULTS_TITLE, app.open, app::render, forNew("alarms")) {
         // What he changes waits here until "Save as default".
@@ -312,7 +230,7 @@ class SettingsScreen(private val app: MainActivity) {
         val n = now()
         ringRows(n.ring!!, app.alarmRows, app::render, upNow = 0, usual = true, puzzle = {
             puzzleRow(n.puzzle, n.read, app.alarmRows, app::render, n.ring.quiet, { q -> put(now().copy(ring = now().ring!!.copy(quiet = q))) },
-                n.ring, { s, l -> put(now().copy(ring = now().ring!!.copy(spare = s, spareRead = l))) }, template = true) { p, r ->
+                n.ring, { s, l -> put(now().copy(ring = now().ring!!.copy(spare = s, spareRead = l))) }, template = true, length = true) { p, r ->
                 put(now().copy(puzzle = p, read = r))
             }
         }) { put(now().copy(ring = it)) }

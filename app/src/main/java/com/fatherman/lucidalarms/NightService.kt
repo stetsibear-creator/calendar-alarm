@@ -59,7 +59,6 @@ class NightService : Service(), SensorEventListener {
         }
 
         fun plan(c: Context): JSONObject = try { JSONObject(Store.prefs(c).getString("nightPlan", "{}")) } catch (e: Exception) { JSONObject() }
-        fun moveMin(c: Context, kind: String): Double = plan(c).optDouble(if (kind == "wbtb") "regMove" else "deildMove", 0.0)
     }
 
     private class Sess(val start: Long, val end: Long, var next: Long, val page: Boolean)

@@ -1,6 +1,6 @@
 package com.fatherman.calendaralarm
 
-/** "Play after dismiss" of one alarm, and the same files in the settings. */
+/** "Play after dismiss" of one alarm; his files are the same in every alarm. */
 
 fun Ui.echoRow(r: Ring, open: MutableSet<String>, redraw: () -> Unit, set: (Echo) -> Unit) {
     val e = r.echo
@@ -62,10 +62,4 @@ private fun Ui.fileList(files: List<Music>, picked: String, redraw: () -> Unit, 
         if (starred.isNotEmpty()) part(starred) { it + others }
         if (others.isNotEmpty()) part(others) { starred + it }
     }
-}
-
-/** Every file: tap or gear to change it. */
-fun Ui.echoSettings(app: MainActivity) {
-    fileList(Alexa.files(app), "", app::render) { editClip(app, it, app::render) }
-    chooseFile(app::render) { app.render() }
 }

@@ -724,7 +724,7 @@ class ScreenShots {
         app.editingLoadout = null
         app.show(MainActivity.SETTINGS)
         app.open.remove(SettingsScreen.SETUP)
-        app.open.addAll(listOf(SettingsScreen.COLORS, SettingsScreen.RINGING, "Puzzles", SettingsScreen.QUIET))
+        app.open.addAll(listOf(SettingsScreen.COLORS, SettingsScreen.ADVANCED))
         app.render()
         shot("p_settings_off", 4200)
         ringing(app, "p_ringing")
@@ -1033,7 +1033,7 @@ class ScreenShots {
         ShadowLooper.idleMainLooper(700, java.util.concurrent.TimeUnit.MILLISECONDS)
         val root = a.window.decorView
         org.junit.Assert.assertTrue(find(root) { it.text.toString() == "When they ring" } != null)
-        org.junit.Assert.assertTrue(find(root) { it.text.toString() == "Google Calendar alarms" } == null)
+        for (gone in listOf("Google Calendar alarms", "When an alarm rings")) org.junit.Assert.assertTrue(find(root) { it.text.toString() == gone } == null)
         root.measure(View.MeasureSpec.makeMeasureSpec(768, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(3400, View.MeasureSpec.EXACTLY))
         root.layout(0, 0, 768, 3400)
         save(root, "p_calendar_card", 3400)
@@ -1208,14 +1208,14 @@ class ScreenShots {
         save(app.window.decorView, "a_closed_from_below", 1660)
         app.open.removeAll(setOf("look:font", "font:Future", "font:Fun"))
         SettingsScreen.uncover(app.open, SettingsScreen.ECHO)
-        org.junit.Assert.assertTrue(SettingsScreen.RINGING in app.open)
+        org.junit.Assert.assertTrue(SettingsScreen.DEFAULTS in app.open && SettingsScreen.ALL_DEFAULTS in app.open)
         app.open.addAll(listOf(
-            SettingsScreen.CALENDAR, SettingsScreen.ALL_DEFAULTS, SettingsScreen.DEFAULTS, SettingsScreen.NOTICE_DEFAULTS, SettingsScreen.CALENDAR_DEFAULTS, "Govee lights", "Puzzles", "Saved reminders", "Top of the alarm list", "top:tonight",
-            SettingsScreen.QUIET, SettingsScreen.COLORS, "look:icon"
+            SettingsScreen.CALENDAR, SettingsScreen.ALL_DEFAULTS, SettingsScreen.DEFAULTS, SettingsScreen.NOTICE_DEFAULTS, SettingsScreen.CALENDAR_DEFAULTS, "Top of the alarm list", "top:tonight",
+            SettingsScreen.ADVANCED, SettingsScreen.COLORS, "look:icon"
         ))
         app.render()
         shot("a_settings_all", 9000)
-        app.alarmRows.addAll(listOf("sound", "vibration", "up", "puzzle"))
+        app.alarmRows.addAll(listOf("sound", "vibration", "up", "puzzle", "spare:type", "lights", "echo"))
         app.render()
         shot("a_defaults", 7000)
         app.alarmRows.clear()
@@ -1284,11 +1284,6 @@ class ScreenShots {
     fun ringChecks() {
         val app = Robolectric.buildActivity(MainActivity::class.java).setup().get()
         app.show(MainActivity.SETTINGS)
-        app.open.clear()
-        app.open.add(SettingsScreen.RINGING)
-        app.render()
-        ShadowLooper.idleMainLooper()
-        save(app.window.decorView, "u_settings", 4200)
         app.open.clear()
         app.open.add(SettingsScreen.ADVANCED)
         app.render()
@@ -2311,7 +2306,7 @@ class ScreenShots {
         app.open.clear()
         app.show(MainActivity.SETTINGS)
         wait(400)
-        fun whole() = app.window.decorView.findViewWithTag<View>("fold:" + SettingsScreen.RINGING)
+        fun whole() = app.window.decorView.findViewWithTag<View>("fold:Top of the alarm list")
         val closed = whole().height
         // The test's own Android finishes every movement at once unless told otherwise.
         org.robolectric.shadows.ShadowChoreographer.setFrameDelay(java.time.Duration.ofMillis(16))
@@ -2588,7 +2583,7 @@ class ScreenShots {
     @Test
     fun defaultsAreSavedOnPurpose() {
         val app = Robolectric.buildActivity(MainActivity::class.java).setup().get()
-        app.open.addAll(listOf(SettingsScreen.RINGING, SettingsScreen.ALL_DEFAULTS, SettingsScreen.DEFAULTS))
+        app.open.addAll(listOf(SettingsScreen.ALL_DEFAULTS, SettingsScreen.DEFAULTS))
         app.alarmRows.add("vibration")
         app.show(MainActivity.SETTINGS)
         fun find(s: String) = find(app.window.decorView) { it.text.toString() == s }
@@ -2800,7 +2795,7 @@ class ScreenShots {
             dialog(name, high)
         }
         fun settings(name: String) {
-            ui.sheet(SettingsScreen.ECHO) { _, _ -> echoSettings(app) }
+            ui.sheet("Change alarm") { _, redraw -> ringRows(Ring(), hashSetOf("echo"), redraw) {} }
             dialog(name, 1300)
         }
         rows("e_row_new", "echo", Ring())

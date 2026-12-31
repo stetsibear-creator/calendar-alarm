@@ -120,6 +120,4 @@ object Govee {
         for (s in list) a.put(JSONObject().put("id", s.id).put("name", s.name).put("fade", s.fadeMinutes).put("bulbs", bulbArray(s.bulbs)))
         Prefs(ctx).lightScenes = a.toString()
     }
-
-    fun sceneName(ctx: Context, id: String): String = scenes(ctx).firstOrNull { it.id == id }?.name ?: ""
 }

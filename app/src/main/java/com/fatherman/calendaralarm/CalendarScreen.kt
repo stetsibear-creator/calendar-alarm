@@ -10,11 +10,11 @@ class CalendarScreen(private val app: MainActivity) {
         val prefs = app.prefs
         val fmt = ClockFormat("EEE MMM d, h:mm a")
         ui.pictureRow(
-            Choice(R.drawable.ic_refresh, "Check now") {
+            Choice(R.drawable.ic_refresh, "Refresh") {
                 app.refreshAsync()
-                app.toast("Checking...")
+                app.toast("Refreshing...")
             },
-            Choice(R.drawable.ic_gear, "Settings", "Calendar settings") { app.settings(SettingsScreen.CALENDAR) }
+            Choice(R.drawable.ic_gear, "Calendar settings") { app.settings(SettingsScreen.CALENDAR) }
         )
         if (prefs.lastError.isNotEmpty()) ui.text("Problem: " + prefs.lastError, Theme.bad)
 
