@@ -218,26 +218,32 @@ class Ui(val act: Activity, val box: LinearLayout, val back: Int = Theme.bg) {
         box.addView(w, full(8))
     }
 
-    fun check(s: String, checked: Boolean, onChange: (Boolean) -> Unit): CheckBox {
+    /** [slim]: for long lists, a low row whose words get nearly all of its width. */
+    fun check(s: String, checked: Boolean, slim: Boolean = false, onChange: (Boolean) -> Unit): CheckBox {
         val w = CheckBox(act)
         w.text = s
         w.maxLines = Int.MAX_VALUE
         w.ellipsize = null
         w.setTextColor(Theme.fit(Theme.text, back))
-        val size = dp(28)
+        val size = dp(if (slim) 20 else 28)
         val states = android.graphics.drawable.StateListDrawable()
         // The box keeps its distance from the border round the line.
-        fun away(t: Tick) = android.graphics.drawable.InsetDrawable(t, dp(12), 0, 0, 0)
+        fun away(t: Tick) = android.graphics.drawable.InsetDrawable(t, dp(if (slim) 2 else 12), 0, 0, 0)
         states.addState(intArrayOf(android.R.attr.state_checked), away(Tick(true, Theme.accent, Theme.onAccent, Theme.onAccent, size)))
         states.addState(intArrayOf(), away(Tick(false, Theme.bg, Theme.fineLine, Theme.onAccent, size)))
         w.buttonTintList = null
         // Clear of the border.
-        w.buttonDrawable = android.graphics.drawable.InsetDrawable(states, dp(10), 0, 0, 0)
+        w.buttonDrawable = android.graphics.drawable.InsetDrawable(states, dp(if (slim) 8 else 10), 0, 0, 0)
         w.isChecked = checked
         w.background = frame(8)
-        w.setPadding(dp(10), dp(8), dp(14), dp(8))
+        if (slim) {
+            w.textSize = 15f
+            w.minHeight = dp(36)
+            w.minimumHeight = dp(36)
+            w.setPadding(dp(8), dp(4), dp(8), dp(4))
+        } else w.setPadding(dp(10), dp(8), dp(14), dp(8))
         w.setOnCheckedChangeListener { _, v -> onChange(v) }
-        box.addView(w, full(6))
+        box.addView(w, full(if (slim) 0 else 6))
         return w
     }
 
@@ -317,7 +323,7 @@ class Ui(val act: Activity, val box: LinearLayout, val back: Int = Theme.bg) {
     /** The X that shuts a pop-up without doing anything. */
     fun closeButton(d: Dialog, what: String = "Cancel") = wideButton(R.drawable.ic_close, "", what) { d.dismiss() }
 
-    private fun buttonsUnder(d: Dialog, ok: String, onOk: () -> Unit) {
+    internal fun buttonsUnder(d: Dialog, ok: String, onOk: () -> Unit) {
         pictureRow(
             Choice(0, "Cancel") { d.dismiss() },
             Choice(0, ok, main = true) {

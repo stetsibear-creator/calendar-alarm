@@ -27,6 +27,8 @@ private fun summary(ui: Ui, specs: String, lines: List<String>): String {
 
 /** What is typed in the reminder box, kept while the settings around it are drawn again. */
 private var draft = ""
+/** The same in the box of the saved ones. */
+private var draftSaved = ""
 
 /**
  * The puzzle setting, opening in place like the others. [onChange] only has to save. [own] holds the settings of puzzles that
@@ -224,14 +226,21 @@ private fun Ui.typeOptions(spec: String, lines: List<String>, open: MutableSet<S
     if (mode != Puzzles.ONE) setting("Fastest reading speed", "$speed words/min") {
         askNumber("Fastest reading speed (words a minute)", speed, Puzzles.SLOWEST_READING, Puzzles.FASTEST_READING, listOf(60, 120, 180, 240)) { set(made(speed = it), lines) }
     }
+    val size = Puzzles.size(spec)
+    setting("Text size", "$size") { askSize(size, lines.firstOrNull() ?: "Take out the trash") { set(made(size = it), lines) } }
     fun add(l: String) {
         val all = Reminders.mergeLines(lines, listOf(l))
         set(if (mode == Puzzles.PICK) ticked(picks + Puzzles.mark(l), all) else spec, all)
     }
     val none = lines.isNotEmpty() && picks.none { it in every }
     // What this alarm asks for stands on a card of its own.
-    innerCard {
-        label(if (mode == Puzzles.FOLLOW) (if (lines.isNotEmpty() && every.all { it in skip }) "REMINDERS (NONE TICKED: ALL ARE FOLLOWED)" else "REMINDERS (TICKED ONES ARE FOLLOWED)") else if (mode != Puzzles.PICK) "REMINDERS" else if (none) "REMINDERS (NONE TICKED: FOLLOW WITH FINGER)" else "REMINDERS (TICKED ONES ARE TYPED)")
+    innerCard(wide = true) {
+        label("IN THIS ALARM" + when {
+            lines.isEmpty() || mode == Puzzles.ONE -> ""
+            mode == Puzzles.FOLLOW -> if (every.all { it in skip }) " (NONE TICKED: ALL ARE FOLLOWED)" else " (TICKED ONES ARE FOLLOWED)"
+            none -> " (NONE TICKED: FOLLOW WITH FINGER)"
+            else -> " (TICKED ONES ARE TYPED)"
+        })
         val top = LinearLayout(act)
         top.gravity = Gravity.CENTER_VERTICAL
         fun small(name: String, run: () -> Unit) = plainButton(name, false).also { b ->
@@ -263,29 +272,29 @@ private fun Ui.typeOptions(spec: String, lines: List<String>, open: MutableSet<S
         box.addView(top, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = dp(4) })
         if (lines.isEmpty()) text("None yet, so it asks a random saved one", Theme.dim, 14f)
         val many = shownOf("alarm", lines.size, open)
-        dragList(lines.take(many), { set(spec, it + lines.drop(many)) }) { l, r ->
+        dragList(lines.take(many), { set(spec, it + lines.drop(many)) }, slim = true) { l, r ->
             val name = LinearLayout(act)
             name.orientation = LinearLayout.VERTICAL
-            if (mode == Puzzles.PICK) Ui(act, name, back).check(Rich.clean(l), Puzzles.mark(l) in picks) { on ->
+            if (mode == Puzzles.PICK) Ui(act, name, back).check(Rich.clean(l), Puzzles.mark(l) in picks, slim = true) { on ->
                 set(ticked(if (on) picks + Puzzles.mark(l) else picks - Puzzles.mark(l)), lines)
-            }.styled(l) else if (mode == Puzzles.FOLLOW) Ui(act, name, back).check(Rich.clean(l), Puzzles.mark(l) !in skip) { on ->
+            }.styled(l) else if (mode == Puzzles.FOLLOW) Ui(act, name, back).check(Rich.clean(l), Puzzles.mark(l) !in skip, slim = true) { on ->
                 set(made(skip = if (on) skip - Puzzles.mark(l) else skip + Puzzles.mark(l)), lines)
-            }.styled(l) else name.addView(label2(Rich.clean(l), 16f).also { it.text = Rich.dotted(l, dp(8), Theme.dim); it.setPadding(dp(10), dp(8), dp(4), dp(8)) })
+            }.styled(l) else name.addView(label2(Rich.clean(l), 15f).also {
+                it.text = Rich.dotted(l, dp(8), Theme.dim)
+                it.minHeight = dp(36)
+                it.gravity = Gravity.CENTER_VERTICAL
+                it.setPadding(dp(10), dp(4), dp(8), dp(4))
+                it.background = frame(8)
+            }, LinearLayout.LayoutParams(-1, -2))
             r.addView(name, LinearLayout.LayoutParams(0, -2, 1f))
-            r.addView(iconButton(R.drawable.ic_trash, "Remove " + Rich.clean(l), Theme.dim) { set(if (mode == Puzzles.PICK) ticked(picks - Puzzles.mark(l), lines - l) else spec, lines - l) },
-                LinearLayout.LayoutParams(dp(44), dp(44)).also { it.marginStart = dp(4) })
+            r.addView(iconButton(R.drawable.ic_trash, "Remove " + Rich.clean(l), Theme.dim, size = 36) { set(if (mode == Puzzles.PICK) ticked(picks - Puzzles.mark(l), lines - l) else spec, lines - l) },
+                LinearLayout.LayoutParams(dp(34), dp(36)).also { it.marginStart = dp(4) })
         }
         showMore("alarm", lines.size, open, redraw)
     }
     val input = field(draft, "Type a reminder", rich = true)
     input.addTextChangedListener(afterRich { draft = it })
-    var size = Puzzles.size(spec)
     input.textSize = size.toFloat()
-    // The words in the box grow and shrink under his finger; the alarm writes the reminders as large.
-    slider("Text size", size, Notes.SMALLEST, Notes.LARGEST, { set(made(size = size), lines) }, "") {
-        size = it
-        input.textSize = it.toFloat()
-    }
     row(
         "Add to alarm" to {
             val l = draft.trim()
@@ -293,38 +302,37 @@ private fun Ui.typeOptions(spec: String, lines: List<String>, open: MutableSet<S
                 draft = ""
                 add(l)
             }
-        },
-        "Save for later" to {
-            val l = draft.trim()
-            if (Puzzles.normalize(l).isNotEmpty()) {
-                Reminders.save(act, Reminders.mergeSaved(Reminders.all(act), listOf(l)))
-                (act as? MainActivity)?.toast("Saved to the list")
-                redraw()
-            }
         }
     )
-    pasteList(later = { new ->
-        val old = Reminders.all(act)
-        val now = Reminders.mergeSaved(old, new)
-        Reminders.save(act, now)
-        val more = now.size - old.size
-        (act as? MainActivity)?.toast("$more saved" + if (more < new.size) ", ${new.size - more} already there" else "")
-        redraw()
-    }) { new ->
-        val all = Reminders.mergeLines(lines, new)
-        set(if (mode == Puzzles.PICK) ticked(picks + new.map(Puzzles::mark), all) else spec, all)
-    }
-    expander("savedReminders", "Saved reminders", "${Reminders.all(act).size}", open, redraw, plain = true) {
-        savedReminders(open, redraw, onDelete = { gone ->
-            Reminders.save(act, Reminders.all(act).filter { it.id != gone.id })
-            (act as? MainActivity)?.toast("Deleted")
-            redraw()
-        }, onEdit = { item ->
-            askText("Reminder", item.text, rich = true) { new ->
-                if (new.isNotBlank()) Reminders.save(act, Reminders.all(act).map { if (it.id == item.id) it.copy(text = new) else it })
-                redraw()
+    // Everything about the ones he keeps for any alarm is in here.
+    expander("savedReminders", "Reminders", "${Reminders.all(act).size}", open, redraw, plain = true, wide = true) {
+        val new = field(draftSaved, "Type one to save", rich = true)
+        new.addTextChangedListener(afterRich { draftSaved = it })
+        row(
+            "Save for later" to {
+                val l = draftSaved.trim()
+                if (Puzzles.normalize(l).isNotEmpty()) {
+                    val old = Reminders.all(act)
+                    val now = Reminders.mergeSaved(old, listOf(l))
+                    Reminders.save(act, now)
+                    draftSaved = ""
+                    (act as? MainActivity)?.toast(if (now.size > old.size) "Saved" else "Already saved")
+                    redraw()
+                }
             }
-        }, onTap = {
+        )
+        pasteList(later = { pasted ->
+            val old = Reminders.all(act)
+            val now = Reminders.mergeSaved(old, pasted)
+            Reminders.save(act, now)
+            val more = now.size - old.size
+            (act as? MainActivity)?.toast("$more saved" + if (more < pasted.size) ", ${pasted.size - more} already there" else "")
+            redraw()
+        }) { pasted ->
+            val all = Reminders.mergeLines(lines, pasted)
+            set(if (mode == Puzzles.PICK) ticked(picks + pasted.map(Puzzles::mark), all) else spec, all)
+        }
+        savedReminders(open, redraw, onTap = {
             input.setText(Rich.show(it.text))
             input.setSelection(input.text.length)
         }) {
@@ -489,8 +497,46 @@ fun Ui.pasteList(later: (List<String>) -> Unit, done: (List<String>) -> Unit) = 
     }
 }
 
-/** The saved reminders, starred first; each part can be dragged into order. One tap puts the words in the box, a second one adds them to the alarm. */
-private fun Ui.savedReminders(open: MutableSet<String>, redraw: () -> Unit, onDelete: (Reminder) -> Unit, onEdit: (Reminder) -> Unit, onTap: (Reminder) -> Unit, onAdd: (Reminder) -> Unit) {
+/** The words of a reminder grow and shrink under his finger. */
+private fun Ui.askSize(now: Int, words: String, onOk: (Int) -> Unit) = sheet("Text size") { d, _ ->
+    var size = now
+    lateinit var shown: android.widget.TextView
+    innerCard {
+        shown = text(Rich.clean(words), Theme.text, now.toFloat())
+        shown.styled(words)
+    }
+    slider("Text size", now, Notes.SMALLEST, Notes.LARGEST, {}, "") {
+        size = it
+        shown.textSize = it.toFloat()
+    }
+    buttonsUnder(d, "Save") { onOk(size) }
+}
+
+/** One saved reminder: its words, its star, or away with it. */
+private fun Ui.editSaved(item: Reminder, redraw: () -> Unit) = sheet("Reminder") { d, _ ->
+    val words = field(item.text, lines = true, rich = true)
+    var star = item.star
+    check("Star (stays at the top)", star) { star = it }
+    fun keep(list: List<Reminder>) {
+        d.dismiss()
+        Reminders.save(act, list)
+        redraw()
+    }
+    pictureRow(
+        Choice(R.drawable.ic_close, "", "Cancel") { d.dismiss() },
+        Choice(R.drawable.ic_trash, "", "Delete reminder", told = "It goes from your saved list") { keep(Reminders.all(act).filter { it.id != item.id }) },
+        Choice(0, "Save", main = true) {
+            val new = Rich.of(words.text).trim()
+            keep(Reminders.all(act).map { if (it.id == item.id) it.copy(text = new.ifEmpty { it.text }, star = star) else it })
+        }, high = 56
+    )
+}
+
+/**
+ * The saved reminders, starred first; each part can be dragged into order. One tap puts the words in the box, a second one
+ * adds them to the alarm. The words get the room; star and trash can are behind the pencil.
+ */
+private fun Ui.savedReminders(open: MutableSet<String>, redraw: () -> Unit, onTap: (Reminder) -> Unit, onAdd: (Reminder) -> Unit) {
     val all = Reminders.all(act)
     if (all.isEmpty()) {
         note("None yet")
@@ -498,29 +544,23 @@ private fun Ui.savedReminders(open: MutableSet<String>, redraw: () -> Unit, onDe
     }
     val (starred, others) = all.partition { it.star }
     fun Ui.part(list: List<Reminder>, whole: (List<Reminder>) -> List<Reminder>) =
-        dragList(list, { Reminders.save(act, whole(it)); redraw() }) { item, r ->
-            val star = android.widget.ImageView(act)
-            star.setImageResource(if (item.star) R.drawable.ic_star else R.drawable.ic_star_off)
-            star.setColorFilter(Theme.fit(if (item.star) Theme.accent else Theme.text, back))
-            star.setPadding(dp(8), dp(8), dp(8), dp(8))
-            star.contentDescription = (if (item.star) "Unstar " else "Star ") + Rich.clean(item.text)
-            star.background = pressable(frame(10, Hex.REGULAR), Theme.ink(back))
-            star.setOnClickListener {
-                Reminders.save(act, Reminders.all(act).map { if (it.id == item.id) it.copy(star = !item.star) else it })
-                redraw()
-            }
-            r.addView(star, LinearLayout.LayoutParams(dp(38), dp(44)))
+        dragList(list, { Reminders.save(act, whole(it)); redraw() }, slim = true) { item, r ->
             val words = label2(Rich.clean(item.text), 15f)
-            words.text = Rich.dotted(item.text, dp(8), Theme.dim)
-            words.setPadding(dp(16), dp(10), dp(12), dp(10))
-            words.background = pressable(frame(14, Hex.POINTED), Theme.ink(back))
+            if (item.star) {
+                words.styled(item.text)
+                val star = act.getDrawable(R.drawable.ic_star)!!.mutate()
+                star.setTint(Theme.fit(Theme.accent, Theme.buttonFill(back)))
+                star.setBounds(0, 0, dp(16), dp(16))
+                words.setCompoundDrawablesRelative(star, null, null, null)
+                words.compoundDrawablePadding = dp(6)
+            } else words.text = Rich.dotted(item.text, dp(8), Theme.dim)
+            words.minHeight = dp(36)
+            words.gravity = Gravity.CENTER_VERTICAL
+            words.setPadding(dp(10), dp(5), dp(10), dp(5))
+            words.background = pressable(frame(8), Theme.ink(back))
             TwoTaps(words, { onTap(item) }) { onAdd(item) }
-            r.addView(words, LinearLayout.LayoutParams(0, -2, 1f).also { it.marginStart = dp(3) })
-            r.addView(iconButton(R.drawable.ic_edit, "Change " + Rich.clean(item.text), Theme.dim) { onEdit(item) }, LinearLayout.LayoutParams(dp(38), dp(44)).also { it.marginStart = dp(3) })
-            r.addView(
-                iconButton(R.drawable.ic_trash, "Delete " + Rich.clean(item.text), Theme.dim, told = "It goes from your saved list") { onDelete(item) },
-                LinearLayout.LayoutParams(dp(38), dp(44)).also { it.marginStart = dp(3) }
-            )
+            r.addView(words, LinearLayout.LayoutParams(0, -2, 1f))
+            r.addView(iconButton(R.drawable.ic_edit, "Change " + Rich.clean(item.text), Theme.dim, size = 36) { editSaved(item, redraw) }, LinearLayout.LayoutParams(dp(34), dp(36)).also { it.marginStart = dp(4) })
         }
     if (starred.isNotEmpty()) part(starred) { it + others }
     val many = shownOf("saved", others.size, open)

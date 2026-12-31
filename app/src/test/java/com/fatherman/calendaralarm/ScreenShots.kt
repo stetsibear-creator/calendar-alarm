@@ -3090,6 +3090,7 @@ class ScreenShots {
         Ui(app, page, Theme.surface).puzzleRow(Puzzles.typeSpec(Puzzles.ALL, 10, 1, cut = true), lines, mutableSetOf("puzzle", "savedReminders"), {}, true, {}) { _, new -> added = new }
         Fonts.dress(page)
         save(page, "rich_list", 3000)
+        inHisAlarm(app)
         // A double tap on a saved one adds it.
         val saved = find(page) { it.text.toString() == "Water the plants - only the big ones" }!!
         saved.performClick()
@@ -3106,6 +3107,57 @@ class ScreenShots {
             save(a.window.decorView, name, 1660)
             a.finish()
         }
+    }
+
+    /** The lists inside a real alarm's pop-up, with a wide bold font and thick borders: words need their room there too. */
+    private fun inHisAlarm(app: MainActivity) {
+        val p = app.prefs
+        val was = Triple(p.font, p.borderWidth, p.fineBorder)
+        val saved = Reminders.all(app)
+        p.font = "merriweather"
+        p.borderWidth = 4
+        p.fineBorder = 3
+        for ((k, c) in mapOf("surface" to "#3A203F", "raised" to "#4F1755", "bg" to "#430015", "line" to "#000000", "line2" to "#000000", "line3" to "#000000")) p.setColorOverride(k, c)
+        Theme.load(app)
+        Fonts.load(app, p)
+        val lines = listOf("This is a test", "This is another test", "This is an aditional test", "Humility is not thinking less of yourself, but thinking of yourself less. -Some Author")
+        Reminders.save(app, lines.mapIndexed { i, l -> Reminder("r$i", l, i == 3) })
+        for ((mode, name) in listOf(Puzzles.FOLLOW to "his_follow", Puzzles.ONE to "his_random")) {
+            val open = mutableSetOf("settings", "puzzle", "savedReminders")
+            val d = Ui(app, android.widget.LinearLayout(app)).sheet("Alarm") { _, redraw ->
+                settingsFold(open, redraw, { "" }) { puzzleRow(Puzzles.typeSpec(mode, 10, 1), lines, open, redraw, true, {}) { _, _ -> } }
+            }
+            ShadowLooper.idleMainLooper()
+            val whole = find(d.window!!.decorView) { it.text.toString() == "Reminders" }!!.let { v -> generateSequence(v.parent) { it.parent }.first { it is android.widget.ScrollView } as android.view.ViewGroup }.getChildAt(0)
+            save(whole, name, 3900)
+            // No word is broken in two.
+            fun look(v: View) {
+                if (v is android.widget.TextView && v.isShown && lines.any { it == v.text.toString() }) for (i in 0 until v.layout.lineCount - 1) {
+                    val end = v.layout.getLineEnd(i)
+                    org.junit.Assert.assertTrue("broken: " + v.text, v.text[end - 1].isWhitespace() || !v.text[end - 1].isLetter())
+                }
+                if (v is android.view.ViewGroup) for (i in 0 until v.childCount) look(v.getChildAt(i))
+            }
+            look(whole)
+            if (mode == Puzzles.ONE) {
+                find(whole) { it.text.toString() == "Text size" }!!.let { v -> generateSequence(v.parent) { it.parent }.first { (it as View).hasOnClickListeners() } as View }.performClick()
+                ShadowLooper.idleMainLooper()
+                save(org.robolectric.shadows.ShadowDialog.getLatestDialog().window!!.decorView, "his_size", 900)
+                org.robolectric.shadows.ShadowDialog.getLatestDialog().dismiss()
+                described(whole, "Change Humility")!!.performClick()
+                ShadowLooper.idleMainLooper()
+                save(org.robolectric.shadows.ShadowDialog.getLatestDialog().window!!.decorView, "his_edit", 1100)
+                org.robolectric.shadows.ShadowDialog.getLatestDialog().dismiss()
+            }
+            d.dismiss()
+        }
+        p.font = was.first
+        p.borderWidth = was.second
+        p.fineBorder = was.third
+        for (k in listOf("surface", "raised", "bg", "line", "line2", "line3")) p.resetColor(k)
+        Theme.load(app)
+        Fonts.load(app, p)
+        Reminders.save(app, saved)
     }
 
     /** One bar with two handles; only a touch on a handle moves it. */

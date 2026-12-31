@@ -400,6 +400,15 @@ fun Ui.wider(by: Int, build: Ui.() -> Unit) {
     Ui(act, l, back).build()
 }
 
+/** Lets a card reach [WIDER] further to both sides than the rest of what is on [Ui.box]. */
+internal fun Ui.widen(p: LinearLayout.LayoutParams) {
+    p.marginStart = -dp(WIDER)
+    p.marginEnd = -dp(WIDER)
+    box.clipToPadding = false
+}
+
+private const val WIDER = 6
+
 /** A setting: its name on the left, its value on the right. It reads as a line to edit, not a button. */
 fun Ui.setting(name: String, value: String, under: String = "", onClick: () -> Unit): TextView? {
     val r = hrow(8)
@@ -497,7 +506,7 @@ fun Ui.bareSwitch(on: Boolean, what: String, onChange: (Boolean) -> Unit): HexSw
  * Rows that can be put in another order by dragging the handle on their left.
  * [fill] fills the space to the right of the handle. A row can show what [instead] gives and nothing else.
  */
-fun <T> Ui.dragList(items: List<T>, onMove: (List<T>) -> Unit, height: Int = 52, edge: ((T) -> Drawable)? = null, small: SmallCell? = null,
+fun <T> Ui.dragList(items: List<T>, onMove: (List<T>) -> Unit, height: Int = 52, edge: ((T) -> Drawable)? = null, small: SmallCell? = null, slim: Boolean = false,
     instead: (Ui.(T) -> View?)? = null, fill: Ui.(T, LinearLayout) -> Unit) {
     val list = LinearLayout(act)
     list.orientation = LinearLayout.VERTICAL
@@ -514,10 +523,10 @@ fun <T> Ui.dragList(items: List<T>, onMove: (List<T>) -> Unit, height: Int = 52,
         val handle = ImageView(act)
         handle.setImageResource(R.drawable.ic_drag)
         handle.setColorFilter(Theme.ink(Theme.buttonFill(back)))
-        handle.setPadding(dp(8), dp(8), dp(8), dp(8))
+        if (slim) handle.setPadding(dp(4), dp(8), dp(4), dp(8)) else handle.setPadding(dp(8), dp(8), dp(8), dp(8))
         handle.contentDescription = "Drag to move"
-        handle.background = frame(10, Hex.REGULAR)
-        r.addView(handle, LinearLayout.LayoutParams(dp(small?.wide ?: 36), dp(height)))
+        handle.background = if (slim) frame(8) else frame(10, Hex.REGULAR)
+        r.addView(handle, LinearLayout.LayoutParams(dp(if (slim) 24 else small?.wide ?: 36), dp(if (slim) 36 else height)))
         val content = LinearLayout(act)
         content.orientation = LinearLayout.HORIZONTAL
         content.gravity = Gravity.CENTER_VERTICAL
@@ -533,7 +542,7 @@ fun <T> Ui.dragList(items: List<T>, onMove: (List<T>) -> Unit, height: Int = 52,
             r.background = edge(item)
             r.setPadding(dp(10), dp(6), dp(10), dp(6))
         }
-        list.addView(r, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = dp(6) })
+        list.addView(r, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = dp(if (slim) 4 else 6) })
 
         var startY = 0f
         var target = from
@@ -605,14 +614,18 @@ fun Ui.heroCard(onClick: (() -> Unit)? = null, fixed: Boolean = false, alarm: Bo
 }
 
 /** A panel inside a panel. */
-fun Ui.innerCard(build: Ui.() -> Unit) {
+/** [wide]: for lists, it reaches almost to the border of the card it is on. */
+fun Ui.innerCard(wide: Boolean = false, build: Ui.() -> Unit) {
     val inner = LinearLayout(act)
     inner.orientation = LinearLayout.VERTICAL
     // One inside another takes turns between two shades, so each level can be told apart.
     val fill = if (back == Theme.bg) Theme.surface else Theme.bg
     inner.background = rounded(fill, 18).apply { setStroke(dp(2), Theme.line) }
-    inner.setPadding(dp(12), dp(10), dp(12), dp(10))
-    box.addView(inner, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = dp(12) })
+    inner.setPadding(dp(if (wide) 8 else 12), dp(if (wide) 6 else 10), dp(if (wide) 8 else 12), dp(if (wide) 8 else 10))
+    box.addView(inner, LinearLayout.LayoutParams(-1, -2).also {
+        it.topMargin = dp(if (wide) 8 else 12)
+        if (wide) widen(it)
+    })
     Ui(act, inner, fill).build()
 }
 

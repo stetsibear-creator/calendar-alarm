@@ -52,7 +52,7 @@ fun Ui.askWhere(onPick: (Boolean) -> Unit) {
 /** One setting: its name on the left, what it is set to on the right, and its details underneath once tapped. */
 fun Ui.expander(
     key: String, title: String, value: String, open: MutableSet<String>, redraw: () -> Unit,
-    warn: String = "", plain: Boolean = false, brief: Boolean = false, build: Ui.(TextView) -> Unit
+    warn: String = "", plain: Boolean = false, brief: Boolean = false, wide: Boolean = false, build: Ui.(TextView) -> Unit
 ) {
     val isOpen = key in open
     val mark = ((open as? Rows)?.mark ?: "") + key
@@ -63,7 +63,10 @@ fun Ui.expander(
         inner.background = rounded(android.graphics.Color.TRANSPARENT, 20).apply { setStroke(dp(2), Theme.line) }
         inner.setPadding(dp(7), dp(7), dp(7), dp(4))
     }
-    box.addView(inner, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = dp(8) })
+    box.addView(inner, LinearLayout.LayoutParams(-1, -2).also {
+        it.topMargin = dp(8)
+        if (wide && isOpen) widen(it)
+    })
     val r = Ui(act, inner, back).hrow()
     r.minimumHeight = dp(50)
     r.setPadding(dp(14), dp(6), dp(12), dp(6))
@@ -101,7 +104,7 @@ fun Ui.expander(
     if (!isOpen) return
     val body = LinearLayout(act)
     body.orientation = LinearLayout.VERTICAL
-    body.setPadding(dp(8), 0, dp(8), dp(12))
+    body.setPadding(dp(if (wide) 1 else 8), 0, dp(if (wide) 1 else 8), dp(if (wide) 6 else 12))
     inner.addView(body, LinearLayout.LayoutParams(-1, -2))
     with(Ui(act, body, back)) {
         build(v)
