@@ -1023,6 +1023,22 @@ class ScreenShots {
         a.finish()
     }
 
+    /** Which calendars ring is inside Default settings > Calendar alarms, and nowhere else. */
+    @Test
+    @Config(sdk = [34], qualifiers = "w384dp-h832dp-xhdpi")
+    fun oneCalendarCard() {
+        val a = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        ShadowLooper.idleMainLooper()
+        a.settings(SettingsScreen.CALENDAR)
+        ShadowLooper.idleMainLooper(700, java.util.concurrent.TimeUnit.MILLISECONDS)
+        val root = a.window.decorView
+        org.junit.Assert.assertTrue(find(root) { it.text.toString() == "When they ring" } != null)
+        org.junit.Assert.assertTrue(find(root) { it.text.toString() == "Google Calendar alarms" } == null)
+        root.measure(View.MeasureSpec.makeMeasureSpec(768, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(3400, View.MeasureSpec.EXACTLY))
+        root.layout(0, 0, 768, 3400)
+        save(root, "p_calendar_card", 3400)
+    }
+
     /** One event with three alarms: the ringing screen says which of them this is. */
     @Test
     @Config(sdk = [34], qualifiers = "w384dp-h832dp-xhdpi")
@@ -2295,7 +2311,7 @@ class ScreenShots {
         app.open.clear()
         app.show(MainActivity.SETTINGS)
         wait(400)
-        fun whole() = app.window.decorView.findViewWithTag<View>("fold:" + SettingsScreen.CALENDAR)
+        fun whole() = app.window.decorView.findViewWithTag<View>("fold:" + SettingsScreen.RINGING)
         val closed = whole().height
         // The test's own Android finishes every movement at once unless told otherwise.
         org.robolectric.shadows.ShadowChoreographer.setFrameDelay(java.time.Duration.ofMillis(16))

@@ -21,13 +21,14 @@ import java.util.TimeZone
 class SettingsScreen(private val app: MainActivity) {
     companion object {
         const val SETUP = "Permissions"
-        const val CALENDAR = "Google Calendar alarms"
         const val ECHO = "Play after dismiss"
         const val QUIET = "Quiet while I touch the screen"
         const val LOG = "Alarm log"
         const val BACKUP = "Backup"
         const val DEFAULTS = "Default alarm settings"
         const val CALENDAR_DEFAULTS = "Default calendar alarm settings"
+        /** Which calendars ring is kept with the calendar defaults: one place for calendar alarms. */
+        const val CALENDAR = CALENDAR_DEFAULTS
         const val TIMERS = "Timer"
         const val RINGING = "When an alarm rings"
         const val ALL_DEFAULTS = "Default settings"
@@ -64,7 +65,7 @@ class SettingsScreen(private val app: MainActivity) {
                 }
             }
         }
-        ui.fold(ALL_DEFAULTS, ALL_DEFAULTS, "What new alarms, notifications, loadouts and timers start with", app.open, app::render) {
+        ui.fold(ALL_DEFAULTS, ALL_DEFAULTS, "What new alarms start with, and which calendars ring", app.open, app::render) {
             defaults(this)
             noticeDefaults(this)
             calendarDefaults(this)
@@ -80,7 +81,6 @@ class SettingsScreen(private val app: MainActivity) {
             }
             ringChecks(app)
         }
-        calendar(ui)
         topEntries(ui)
         val under = if (prefs.customLook) "Colors, background, shapes, borders, font, app icon" else "Custom look, app icon"
         ui.fold(COLORS, COLORS, under, app.open, app::render) {
@@ -310,6 +310,7 @@ class SettingsScreen(private val app: MainActivity) {
             if ((app.alarmDraft == null) != same) app.renderSoon()
         }
         val n = now()
+        label("HOW NEW CALENDAR ALARMS RING")
         ringRows(n.ring!!, app.alarmRows, app::render, upNow = 0, usual = true, puzzle = {
             puzzleRow(n.puzzle, n.read, app.alarmRows, app::render, n.ring.quiet, { q -> put(now().copy(ring = now().ring!!.copy(quiet = q))) },
                 n.ring, { s, l -> put(now().copy(ring = now().ring!!.copy(spare = s, spareRead = l))) }, template = true) { p, r ->
@@ -352,8 +353,9 @@ class SettingsScreen(private val app: MainActivity) {
 
     /** The same for calendar alarms, which follow it until they get settings of their own. */
     private fun calendarDefaults(ui: Ui) = ui.subfold(
-        CALENDAR_DEFAULTS, "Calendar alarms", app.open, app::render, forNew("calendar alarms")
+        CALENDAR_DEFAULTS, "Calendar alarms", app.open, app::render, "Which calendars ring, when, and default settings"
     ) {
+        calendar(this)
         fun now() = app.calendarDraft ?: prefs.calendarDefault
         fun put(new: CalendarExtras.Extra) {
             val same = app.calendarDraft == null
@@ -379,7 +381,7 @@ class SettingsScreen(private val app: MainActivity) {
         }
     }
 
-    private fun calendar(ui: Ui) = ui.fold(CALENDAR, CALENDAR, "Which calendars ring, and when", app.open, app::render) {
+    private fun calendar(ui: Ui) = with(ui) {
         calendars(this)
         panel("When they ring") {
             switch("Ring when the event starts", prefs.alarmAtStart) {
@@ -446,7 +448,7 @@ class SettingsScreen(private val app: MainActivity) {
                 if (CalendarList.load(app).none { it.defaultOn }) addGoogleAccount()
                 else {
                     app.settings(CALENDAR)
-                    app.toast("Tick your calendar again under $CALENDAR")
+                    app.toast("Tick your calendar again under $ALL_DEFAULTS > Calendar alarms")
                 }
             Health.Item.BLUETOOTH ->
                 // Android asks once more; an app can't switch it on by itself.
