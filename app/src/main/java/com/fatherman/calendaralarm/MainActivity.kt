@@ -154,7 +154,15 @@ class MainActivity : Activity() {
     private val folder = android.os.Handler(android.os.Looper.getMainLooper())
 
     private fun closeLeft() {
-        if (LUCID in leftOpen.close(android.os.SystemClock.elapsedRealtime())) lucidTab?.fold()
+        val gone = leftOpen.close(android.os.SystemClock.elapsedRealtime())
+        gone.forEach(::clearRows)
+        if (LUCID in gone) lucidTab?.fold()
+    }
+
+    /** The drop-downs inside a tab's settings are kept apart from [open]. */
+    private fun clearRows(name: String) {
+        if (name == SETTINGS) for (rows in listOf(alarmRows, calendarRows, noticeRows, timerDefaultRows)) rows.clear()
+        if (name == TIMER) timerRows.clear()
     }
 
     /** The drop-downs of the tab he leaves close soon. The alarm generator is part of the Alarms tab. */
@@ -170,8 +178,7 @@ class MainActivity : Activity() {
     private fun foldNow(name: String) {
         open.removeAll(drawn)
         drawn.clear()
-        if (name == SETTINGS) for (rows in listOf(alarmRows, calendarRows, noticeRows, timerDefaultRows)) rows.clear()
-        if (name == TIMER) timerRows.clear()
+        clearRows(name)
         leftOpen.back(name)
         if (name == LUCID) lucidTab?.fold()
     }

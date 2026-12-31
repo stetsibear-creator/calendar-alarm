@@ -72,7 +72,7 @@ object Puzzles {
     /** The same puzzle with another level or number of repeats. */
     fun with(spec: String, level: String = level(spec), repeats: Int = repeats(spec)): String = when (type(spec)) {
         MATH -> mathSpec(level, kind(spec), repeats)
-        TYPE -> typeSpec(mode(spec), mistakes(spec), repeats, picks(spec), many(spec), speed(spec), skipped(spec))
+        TYPE -> typeSpec(mode(spec), mistakes(spec), repeats, picks(spec), many(spec), speed(spec), skipped(spec), size(spec), cuts(spec))
         MEMORY, TILES -> type(spec) + ":$level:$repeats"
         SHAKE -> shakeSpec(level, shakes(spec))
         else -> spec
@@ -212,10 +212,24 @@ object Puzzles {
     const val MOST_RANDOM = 99
     /** Stands for a reminder in a choice, whatever its place in the list. */
     fun mark(line: String): String = Integer.toHexString(normalize(line).hashCode())
-    fun typeSpec(mode: String, mistakes: Int, repeats: Int = 1, picks: Set<String> = emptySet(), many: Int = 1, speed: Int = READING, skip: Set<String> = emptySet()): String {
-        val tail = mutableListOf(picks.sorted().joinToString(","), if (many == 1) "" else "$many", if (speed == READING) "" else "$speed", skip.sorted().joinToString(","))
+    fun typeSpec(mode: String, mistakes: Int, repeats: Int = 1, picks: Set<String> = emptySet(), many: Int = 1, speed: Int = READING, skip: Set<String> = emptySet(), size: Int = TEXT, cut: Boolean = false): String {
+        val tail = mutableListOf(picks.sorted().joinToString(","), if (many == 1) "" else "$many", if (speed == READING) "" else "$speed", skip.sorted().joinToString(","), if (size == TEXT) "" else "$size", if (cut) "-" else "")
         while (tail.isNotEmpty() && tail.last().isEmpty()) tail.removeAt(tail.size - 1)
         return (listOf("$TYPE:$mode:$mistakes:$repeats") + tail).joinToString(":")
+    }
+
+    /** How large the reminders are written, until he picks another size. */
+    const val TEXT = 22
+    fun size(spec: String): Int = part(spec, 8).toIntOrNull()?.coerceIn(Notes.SMALLEST, Notes.LARGEST) ?: TEXT
+
+    /** What comes after a dash is only shown. */
+    fun cuts(spec: String): Boolean = part(spec, 9) == "-"
+
+    /** How many letters of [line] are typed or followed: all, or with [cut] those before its first dash. One inside a word is none. */
+    fun until(line: String, cut: Boolean): Int {
+        if (!cut) return line.length
+        val at = Regex("[-\\u2013\\u2014](?=\\s|$)").findAll(line).firstOrNull { normalize(line.substring(0, it.range.first)).isNotEmpty() } ?: return line.length
+        return line.substring(0, at.range.first).trimEnd().length
     }
 
     /** Words a minute a finger may go at most, until he picks another. */

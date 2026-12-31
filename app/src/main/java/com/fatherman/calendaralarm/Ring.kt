@@ -159,7 +159,7 @@ data class Ring(
     fun stepped(): Ring {
         val t = stepTwo ?: return this
         return copy(
-            sound = t.sound, loudness = t.loudness, fade = t.fade, synced = t.synced, soundFade = t.soundFade, buzzFade = buzzIn, flashFade = t.flashFade, strobe = t.strobe, flash = t.flash, blink = t.blink,
+            sound = t.sound, loudness = t.loudness, fade = 0, synced = false, soundFade = t.soundIn, buzzFade = buzzIn, flashFade = t.flashIn, strobe = t.strobe, flash = t.flash, blink = t.blink,
             scene = t.scene, lightFade = t.lightFade, lightWhen = "", twoAfter = 0, stepTwo = null, twoStop = false
         )
     }

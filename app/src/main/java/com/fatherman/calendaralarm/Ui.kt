@@ -479,8 +479,9 @@ class Ui(val act: Activity, val box: LinearLayout, val back: Int = Theme.bg) {
             fun paint() {
                 buttons.forEachIndexed { i, b ->
                     val on = times[i] == v
-                    b.background = outlined(if (on) Theme.accent else Theme.raised, 16, style = Hex.POINTED)
-                    b.setTextColor(if (on) Theme.onAccent else Theme.ink(Theme.raised))
+                    val fill = if (on) Theme.accent else Theme.buttonFill(back)
+                    b.background = outlined(fill, 16, style = Hex.POINTED)
+                    b.setTextColor(if (on) Theme.onAccent else Theme.ink(fill))
                 }
                 for (t in taps) t.show()
             }

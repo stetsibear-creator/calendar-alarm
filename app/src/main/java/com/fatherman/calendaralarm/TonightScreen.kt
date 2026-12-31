@@ -450,13 +450,13 @@ class TonightScreen(private val app: MainActivity) {
         val extras = ArrayList<String>()
         if (p.quiet) extras.add("notification")
         if (!p.quiet && p.step.puzzle.isNotEmpty()) extras.add("puzzle: " + Puzzles.name(p.step.puzzle))
-        if (gone) extras.add("off, already past")
         val r = hrow(6)
         r.background = rounded(Theme.surface, 12).apply { setStroke(dp(2), android.graphics.Color.BLACK, Hex.FINE) }
         r.setPadding(dp(12), dp(8), dp(10), dp(8))
         val row = Ui(act, r, Theme.surface)
         val at = row.label2(time.format(Date(p.at)), 16f, Theme.accent)
         // An X drawn over just the time, corner to corner.
+        if (gone) at.contentDescription = time.format(Date(p.at)) + ", already past"
         if (gone) at.foreground = Cross(Theme.fit(Theme.bad, Theme.surface), dp(2).toFloat())
         val column = LinearLayout(act)
         column.addView(at)

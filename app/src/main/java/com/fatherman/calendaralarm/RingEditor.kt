@@ -395,10 +395,11 @@ private fun Ui.defaultButton(r: Ring, base: Ring?, template: Boolean, set: (Ring
     val on = r.snoozeMinutes > 0
     val length = r.defaultLength(base)
     val line = hrow(8)
-    line.background = pressable(outlined(Theme.raised, 20, style = Hex.POINTED), Theme.ink(Theme.raised))
+    val fill = Theme.buttonFill(back)
+    line.background = pressable(outlined(fill, 20, style = Hex.POINTED), Theme.ink(fill))
     line.minimumHeight = dp(68)
     line.setPadding(dp(24), dp(6), dp(18), dp(6))
-    val ink = Theme.ink(Theme.raised)
+    val ink = Theme.ink(fill)
     val words = vcolumn(line)
     words.gravity = Gravity.CENTER
     fun put(s: String, size: Float, color: Int) {
@@ -406,7 +407,7 @@ private fun Ui.defaultButton(r: Ring, base: Ring?, template: Boolean, set: (Ring
         t.gravity = Gravity.CENTER
         words.addView(t, LinearLayout.LayoutParams(-1, -2))
     }
-    if (on || template) put(if (on) "Default" else "Default when on: " + spanText(length), 12f, Theme.fit(Theme.dim, Theme.raised))
+    if (on || template) put(if (on) "Default" else "Default when on: " + spanText(length), 12f, Theme.fit(Theme.dim, fill))
     put(if (on) "Snooze " + spanText(length) else "Snooze", 18f, ink)
     line.addView(bareSwitch(on, "Default snooze time on or off") { set(r.withDefault(it, base)) })
     if (on || template) line.setOnClickListener {

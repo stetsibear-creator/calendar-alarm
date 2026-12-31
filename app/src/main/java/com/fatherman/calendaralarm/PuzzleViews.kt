@@ -426,7 +426,8 @@ class PuzzleViews(
         val head = title("")
         // Every reminder is on the card, whatever has to be done with it; the current one stands out.
         val card = Card()
-        card.fill(targets)
+        val cut = Puzzles.cuts(spec)
+        card.fill(targets, Puzzles.size(spec), cut)
         var line = card.rows[0]
         val input = EditText(act)
         input.setTextColor(Theme.ink(Theme.field))
@@ -434,6 +435,7 @@ class PuzzleViews(
         input.background = ui.outlined(Theme.field, 16, true)
         input.setPadding(ui.dp(16), ui.dp(14), ui.dp(16), ui.dp(14))
         input.hint = "Type here"
+        input.textSize = Puzzles.size(spec).toFloat()
         input.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
         // Long lines still wrap, but the Enter key is "Next" and not a new line.
         input.setHorizontallyScrolling(false)
@@ -492,7 +494,7 @@ class PuzzleViews(
         var word = -1
 
         fun light() {
-            val shown = SpannableString(Rich.show(targets[index].text))
+            val shown = SpannableString(quietly(targets[index].text, cut))
             if (follow.reached > 0) {
                 val end = follow.words[follow.reached - 1].last + 1
                 shown.setSpan(BackgroundColorSpan(Theme.accent), 0, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
@@ -557,10 +559,10 @@ class PuzzleViews(
         }
 
         fun paint(typed: String) {
-            val target = Rich.clean(targets[index].text)
+            val target = Rich.clean(targets[index].text).let { it.substring(0, Puzzles.until(it, cut)) }
             val p = Puzzles.progress(typed, target, percent)
             val places = Puzzles.plain(target).second
-            val shown = SpannableString(Rich.show(targets[index].text))
+            val shown = SpannableString(quietly(targets[index].text, cut))
             var from0 = 0
             for (k in 0 until p.reached) {
                 val end = places[k] + 1
@@ -611,12 +613,20 @@ class PuzzleViews(
                 if (index != asking[0]) keys.showSoftInput(input, 0)
             } else {
                 keys.hideSoftInputFromWindow(box.windowToken, 0)
-                follow = Puzzles.Follow(Rich.clean(piece.text), Puzzles.speed(spec))
+                follow = Puzzles.Follow(Rich.clean(piece.text).let { it.substring(0, Puzzles.until(it, cut)) }, Puzzles.speed(spec))
                 tooFast(false)
                 light()
             }
         }
         begin()
+    }
+
+    /** The words with their styles; with [cut], what comes after a dash is faded, because nothing has to be done with it. */
+    private fun quietly(line: String, cut: Boolean): CharSequence {
+        val words = Rich.clean(line)
+        val from = Puzzles.until(words, cut)
+        if (from >= words.length) return Rich.show(line)
+        return SpannableString(Rich.show(line)).also { it.setSpan(ForegroundColorSpan(Theme.fit(Theme.dim, Theme.surface)), from, words.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE) }
     }
 
     /** The panel the notes of a ringing alarm are on. */
@@ -678,7 +688,7 @@ class PuzzleViews(
             return left.coerceAtLeast(ui.dp(96))
         }
 
-        fun fill(pieces: List<Puzzles.Piece>) {
+        fun fill(pieces: List<Puzzles.Piece>, size: Int, cut: Boolean) {
             this@PuzzleViews.card = this
             frame.background = panel()
             frame.setPadding(ui.dp(8), ui.dp(8), ui.dp(8), ui.dp(8))
@@ -686,8 +696,8 @@ class PuzzleViews(
             val on = Ui(act, column, Theme.surface)
             for (p in pieces) {
                 // On words that are all bold his own bold would not show.
-                val t = on.text(Rich.clean(p.text), Theme.text, 22f, !Rich.has(p.text))
-                t.styled(p.text)
+                val t = on.text(Rich.clean(p.text), Theme.text, size.toFloat(), !Rich.has(p.text))
+                t.text = quietly(p.text, cut && p.asks)
                 t.setPadding(ui.dp(10), ui.dp(8), ui.dp(10), ui.dp(8))
                 // A pencil marks the ones to type, a dot the others.
                 val mark = act.getDrawable(if (p.typed) R.drawable.ic_edit else R.drawable.notes_dot)!!.mutate()

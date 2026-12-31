@@ -442,13 +442,13 @@ object RingTest {
             it.start()
         }
         if (chime && part == ALL) Buzz.notice(c)
-        if (!chime && (part == ALL || part == VIBRATION)) Buzz.start(c, r.vibrate, r.power, r.pace, if (part == ALL) r.buzzIn else 0)
-        if (!chime && (part == ALL || part == FLASH)) Strobe.start(c, r.strobe, r.flash, r.blink, if (part == ALL) r.flashIn else 0)
+        if (!chime && (part == ALL || part == VIBRATION)) Buzz.start(c, r.vibrate, r.power, r.pace, r.buzzIn)
+        if (!chime && (part == ALL || part == FLASH)) Strobe.start(c, r.strobe, r.flash, r.blink, r.flashIn)
         // Long enough to listen through a song, and all together at least until it is as loud as it gets.
         val lasts = if (chime) Sounds.NOTICE_MS else when (part) {
             SOUND -> 600_000L
             ALL -> maxOf(20_000L, (if (onBluetooth) maxOf(BlueRules.fade(r.soundIn), r.slowest) else r.slowest) * 1000L + 10_000L)
-            else -> 20_000L
+            else -> maxOf(20_000L, (if (part == FLASH) r.flashIn else r.buzzIn) * 1000L + 10_000L)
         }
         until = SystemClock.elapsedRealtime() + lasts
         handler.postDelayed({ stop() }, lasts)

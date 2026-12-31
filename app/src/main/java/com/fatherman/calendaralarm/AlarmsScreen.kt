@@ -414,8 +414,7 @@ class AlarmsScreen(private val app: MainActivity) {
             warned("These were made by ${prefs.checkName}. A change here is for every one still to come on ${DayCue.name(d.day)}, only that day. New hours or gaps pick new times.")
             setting("From", words(start)) { askTime(start, "From") { start = it; redraw() } }
             setting("Until", words(end)) { askTime(end, "Until") { end = it; redraw() } }
-            slider("Shortest gap", lo, 1, 180, {}, " min") { lo = it; if (hi < lo) hi = lo }
-            slider("Longest gap", hi, 1, 180, {}, " min") { hi = it; if (lo > hi) lo = hi }
+            rangeBar("Gap", lo, hi, 1, 240, "min") { a, b -> lo = a; hi = b }
             val now = vol ?: d.cfg.optInt("vol", 40)
             slider("Volume", now, 1, 100, {}) { vol = it }
             label("SOUND")

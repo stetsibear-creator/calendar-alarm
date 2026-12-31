@@ -100,14 +100,14 @@ fun Ui.puzzleRow(
                 redraw()
             }
             when (type) {
-                Puzzles.TYPE -> typeOptions(was, texts, redraw, ::put)
+                Puzzles.TYPE -> typeOptions(was, texts, open, redraw, ::put)
                 Puzzles.SCAN -> scanOptions(was, redraw) { put(it) }
                 else -> options(was) { put(it) }
             }
         }
         if (spec != null) innerCard {
             when (type) {
-                Puzzles.TYPE -> typeOptions(spec, lines, redraw, ::change)
+                Puzzles.TYPE -> typeOptions(spec, lines, open, redraw, ::change)
                 Puzzles.SCAN -> scanOptions(spec, redraw) { change(it) }
                 else -> options(spec) { change(it) }
             }
@@ -147,8 +147,9 @@ private fun Ui.quietTimes(redraw: () -> Unit) {
         shown.text = "A touch keeps it quiet for ${prefs.quietSeconds} seconds"
         buttons.forEachIndexed { i, b ->
             val on = times[i] == prefs.quietSeconds
-            b.background = outlined(if (on) Theme.accent else Theme.raised, 16, style = Hex.POINTED)
-            b.setTextColor(if (on) Theme.onAccent else Theme.ink(Theme.raised))
+            val fill = if (on) Theme.accent else Theme.buttonFill(back)
+            b.background = outlined(fill, 16, style = Hex.POINTED)
+            b.setTextColor(if (on) Theme.onAccent else Theme.ink(fill))
         }
         for (t in taps) t.show()
     }
@@ -188,7 +189,7 @@ private fun Ui.options(spec: String, set: (String) -> Unit) {
     stepper("Times to solve it", times, 1, Puzzles.MOST_REPEATS) { set(Puzzles.with(spec, repeats = it)) }
 }
 
-private fun Ui.typeOptions(spec: String, lines: List<String>, redraw: () -> Unit, set: (String, List<String>) -> Unit) {
+private fun Ui.typeOptions(spec: String, lines: List<String>, open: MutableSet<String>, redraw: () -> Unit, set: (String, List<String>) -> Unit) {
     // Typing all is the same as every one ticked.
     val typesAll = Puzzles.mode(spec) == Puzzles.ALL
     val mode = if (typesAll) Puzzles.PICK else Puzzles.mode(spec)
@@ -201,8 +202,9 @@ private fun Ui.typeOptions(spec: String, lines: List<String>, redraw: () -> Unit
     val skip = Puzzles.skipped(spec)
     fun made(
         mode: String = Puzzles.mode(spec), percent: Int = Puzzles.mistakes(spec), picks: Set<String> = Puzzles.picks(spec), many: Int = Puzzles.many(spec),
-        speed: Int = Puzzles.speed(spec), skip: Set<String> = Puzzles.skipped(spec)
-    ) = Puzzles.typeSpec(mode, percent, times, picks, many, speed, skip)
+        speed: Int = Puzzles.speed(spec), skip: Set<String> = Puzzles.skipped(spec),
+        size: Int = Puzzles.size(spec), cut: Boolean = Puzzles.cuts(spec)
+    ) = Puzzles.typeSpec(mode, percent, times, picks, many, speed, skip, size, cut)
     /** The ticks for [texts]; all of them, or none there to tick yet, is typing all. */
     fun ticked(new: Set<String>, texts: List<String> = lines) = texts.map(Puzzles::mark).toSet().let { all ->
         if (new.containsAll(all)) made(Puzzles.ALL, picks = emptySet()) else made(Puzzles.PICK, picks = new intersect all)
@@ -222,40 +224,72 @@ private fun Ui.typeOptions(spec: String, lines: List<String>, redraw: () -> Unit
     if (mode != Puzzles.ONE) setting("Fastest reading speed", "$speed words/min") {
         askNumber("Fastest reading speed (words a minute)", speed, Puzzles.SLOWEST_READING, Puzzles.FASTEST_READING, listOf(60, 120, 180, 240)) { set(made(speed = it), lines) }
     }
-    val none = lines.isNotEmpty() && picks.none { it in every }
-    label(if (mode == Puzzles.FOLLOW) (if (lines.isNotEmpty() && every.all { it in skip }) "REMINDERS (NONE TICKED: ALL ARE FOLLOWED)" else "REMINDERS (TICKED ONES ARE FOLLOWED)") else if (mode != Puzzles.PICK) "REMINDERS" else if (none) "REMINDERS (NONE TICKED: FOLLOW WITH FINGER)" else "REMINDERS (TICKED ONES ARE TYPED)")
-    if (mode == Puzzles.PICK && lines.isNotEmpty()) {
-        val all = picks.containsAll(every)
-        val b = plainButton(if (all) "Unselect all" else "Select all", false)
-        b.textSize = 12f
-        b.minHeight = dp(32)
-        b.minimumHeight = dp(32)
-        b.setPadding(dp(16), dp(2), dp(16), dp(2))
-        b.setOnClickListener { set(ticked(if (all) emptySet() else every), lines) }
-        box.addView(b, LinearLayout.LayoutParams(-2, dp(32)).also { it.topMargin = dp(4) })
+    fun add(l: String) {
+        val all = if (l in lines) lines else lines + l
+        set(if (mode == Puzzles.PICK) ticked(picks + Puzzles.mark(l), all) else spec, all)
     }
-    if (lines.isEmpty()) text("None yet, so it asks a random saved one", Theme.dim, 14f)
-    dragList(lines, { set(spec, it) }) { l, r ->
-        val name = LinearLayout(act)
-        name.orientation = LinearLayout.VERTICAL
-        if (mode == Puzzles.PICK) Ui(act, name, back).check(Rich.clean(l), Puzzles.mark(l) in picks) { on ->
-            set(ticked(if (on) picks + Puzzles.mark(l) else picks - Puzzles.mark(l)), lines)
-        }.styled(l) else if (mode == Puzzles.FOLLOW) Ui(act, name, back).check(Rich.clean(l), Puzzles.mark(l) !in skip) { on ->
-            set(made(skip = if (on) skip - Puzzles.mark(l) else skip + Puzzles.mark(l)), lines)
-        }.styled(l) else name.addView(label2(Rich.clean(l), 16f).also { it.styled(l); it.setPadding(dp(10), dp(8), dp(4), dp(8)) })
-        r.addView(name, LinearLayout.LayoutParams(0, -2, 1f))
-        r.addView(iconButton(R.drawable.ic_trash, "Remove " + Rich.clean(l), Theme.dim) { set(if (mode == Puzzles.PICK) ticked(picks - Puzzles.mark(l), lines - l) else spec, lines - l) },
-            LinearLayout.LayoutParams(dp(44), dp(44)))
+    val none = lines.isNotEmpty() && picks.none { it in every }
+    // What this alarm asks for stands on a card of its own.
+    innerCard {
+        label(if (mode == Puzzles.FOLLOW) (if (lines.isNotEmpty() && every.all { it in skip }) "REMINDERS (NONE TICKED: ALL ARE FOLLOWED)" else "REMINDERS (TICKED ONES ARE FOLLOWED)") else if (mode != Puzzles.PICK) "REMINDERS" else if (none) "REMINDERS (NONE TICKED: FOLLOW WITH FINGER)" else "REMINDERS (TICKED ONES ARE TYPED)")
+        val top = LinearLayout(act)
+        top.gravity = Gravity.CENTER_VERTICAL
+        fun small(name: String, run: () -> Unit) = plainButton(name, false).also { b ->
+            b.textSize = 12f
+            b.minHeight = dp(32)
+            b.minimumHeight = dp(32)
+            b.minWidth = 0
+            b.minimumWidth = 0
+            b.setPadding(dp(16), dp(2), dp(16), dp(2))
+            b.setOnClickListener { run() }
+            top.addView(b, LinearLayout.LayoutParams(-2, dp(32)).also { if (top.childCount > 0) it.marginStart = dp(8) })
+        }
+        if (mode != Puzzles.ONE && lines.isNotEmpty()) {
+            val all = if (mode == Puzzles.PICK) picks.containsAll(every) else every.none { it in skip }
+            small(if (all) "Unselect all" else "Select all") {
+                if (mode == Puzzles.PICK) set(ticked(if (all) emptySet() else every), lines) else set(made(skip = if (all) skip + every else skip - every), lines)
+            }
+        }
+        val cut = Puzzles.cuts(spec)
+        small("Skip after -") { set(made(cut = !cut), lines) }.also { b ->
+            val fill = Theme.buttonFill(back)
+            val mark = Tick(cut, if (cut) Theme.accent else Theme.bg, Theme.fineLine, Theme.onAccent, dp(18))
+            mark.setBounds(0, 0, dp(18), dp(18))
+            b.setCompoundDrawablesRelative(mark, null, null, null)
+            b.compoundDrawablePadding = dp(6)
+            b.setTextColor(Theme.ink(fill))
+            b.contentDescription = "Skip what comes after a dash, " + if (cut) "on" else "off"
+        }
+        box.addView(top, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = dp(4) })
+        if (lines.isEmpty()) text("None yet, so it asks a random saved one", Theme.dim, 14f)
+        dragList(lines, { set(spec, it) }) { l, r ->
+            val name = LinearLayout(act)
+            name.orientation = LinearLayout.VERTICAL
+            if (mode == Puzzles.PICK) Ui(act, name, back).check(Rich.clean(l), Puzzles.mark(l) in picks) { on ->
+                set(ticked(if (on) picks + Puzzles.mark(l) else picks - Puzzles.mark(l)), lines)
+            }.styled(l) else if (mode == Puzzles.FOLLOW) Ui(act, name, back).check(Rich.clean(l), Puzzles.mark(l) !in skip) { on ->
+                set(made(skip = if (on) skip - Puzzles.mark(l) else skip + Puzzles.mark(l)), lines)
+            }.styled(l) else name.addView(label2(Rich.clean(l), 16f).also { it.styled(l); it.setPadding(dp(10), dp(8), dp(4), dp(8)) })
+            r.addView(name, LinearLayout.LayoutParams(0, -2, 1f))
+            r.addView(iconButton(R.drawable.ic_trash, "Remove " + Rich.clean(l), Theme.dim) { set(if (mode == Puzzles.PICK) ticked(picks - Puzzles.mark(l), lines - l) else spec, lines - l) },
+                LinearLayout.LayoutParams(dp(44), dp(44)).also { it.marginStart = dp(4) })
+        }
     }
     val input = field(draft, "Type a reminder", rich = true)
     input.addTextChangedListener(afterRich { draft = it })
+    var size = Puzzles.size(spec)
+    input.textSize = size.toFloat()
+    // The words in the box grow and shrink under his finger; the alarm writes the reminders as large.
+    slider("Text size", size, Notes.SMALLEST, Notes.LARGEST, { set(made(size = size), lines) }, "") {
+        size = it
+        input.textSize = it.toFloat()
+    }
     row(
         "Add to alarm" to {
             val l = draft.trim()
             if (Puzzles.normalize(l).isNotEmpty()) {
                 draft = ""
-                val all = if (l in lines) lines else lines + l
-                set(if (mode == Puzzles.PICK) ticked(picks + Puzzles.mark(l), all) else spec, all)
+                add(l)
             }
         },
         "Save for later" to {
@@ -276,19 +310,26 @@ private fun Ui.typeOptions(spec: String, lines: List<String>, redraw: () -> Unit
         val all = (lines + new).distinct()
         set(if (mode == Puzzles.PICK) ticked(picks + new.map(Puzzles::mark), all) else spec, all)
     }
-    label("SAVED")
-    savedReminders(redraw, onDelete = { gone ->
-        Reminders.save(act, Reminders.all(act).filter { it.id != gone.id })
-        (act as? MainActivity)?.toast("Deleted")
-        redraw()
-    }, onEdit = { item ->
-        askText("Reminder", item.text, rich = true) { new ->
-            if (new.isNotBlank()) Reminders.save(act, Reminders.all(act).map { if (it.id == item.id) it.copy(text = new) else it })
+    expander("savedReminders", "Saved reminders", "${Reminders.all(act).size}", open, redraw, plain = true) {
+        savedReminders(redraw, onDelete = { gone ->
+            Reminders.save(act, Reminders.all(act).filter { it.id != gone.id })
+            (act as? MainActivity)?.toast("Deleted")
             redraw()
+        }, onEdit = { item ->
+            askText("Reminder", item.text, rich = true) { new ->
+                if (new.isNotBlank()) Reminders.save(act, Reminders.all(act).map { if (it.id == item.id) it.copy(text = new) else it })
+                redraw()
+            }
+        }, onTap = {
+            input.setText(Rich.show(it.text))
+            input.setSelection(input.text.length)
+        }) {
+            draft = ""
+            if (it.text in lines) {
+                input.setText("")
+                (act as? MainActivity)?.toast("Already in this alarm")
+            } else add(it.text)
         }
-    }) {
-        input.setText(Rich.show(it.text))
-        input.setSelection(input.text.length)
     }
     stepper("Times to solve it", times, 1, Puzzles.MOST_REPEATS) { set(Puzzles.with(spec, repeats = it), lines) }
 }
@@ -425,8 +466,8 @@ fun Ui.pasteList(later: (List<String>) -> Unit, done: (List<String>) -> Unit) = 
     }
 }
 
-/** The saved reminders, starred first; each part can be dragged into order. */
-private fun Ui.savedReminders(redraw: () -> Unit, onDelete: (Reminder) -> Unit, onEdit: (Reminder) -> Unit, onTap: (Reminder) -> Unit) {
+/** The saved reminders, starred first; each part can be dragged into order. One tap puts the words in the box, a second one adds them to the alarm. */
+private fun Ui.savedReminders(redraw: () -> Unit, onDelete: (Reminder) -> Unit, onEdit: (Reminder) -> Unit, onTap: (Reminder) -> Unit, onAdd: (Reminder) -> Unit) {
     val all = Reminders.all(act)
     if (all.isEmpty()) {
         note("None yet")
@@ -450,7 +491,7 @@ private fun Ui.savedReminders(redraw: () -> Unit, onDelete: (Reminder) -> Unit, 
             words.styled(item.text)
             words.setPadding(dp(16), dp(10), dp(12), dp(10))
             words.background = pressable(frame(14, Hex.POINTED), Theme.ink(back))
-            words.setOnClickListener { onTap(item) }
+            TwoTaps(words, { onTap(item) }) { onAdd(item) }
             r.addView(words, LinearLayout.LayoutParams(0, -2, 1f).also { it.marginStart = dp(3) })
             r.addView(iconButton(R.drawable.ic_edit, "Change " + Rich.clean(item.text), Theme.dim) { onEdit(item) }, LinearLayout.LayoutParams(dp(38), dp(44)).also { it.marginStart = dp(3) })
             r.addView(

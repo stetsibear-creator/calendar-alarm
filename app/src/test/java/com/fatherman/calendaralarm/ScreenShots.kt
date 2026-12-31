@@ -999,7 +999,7 @@ class ScreenShots {
             Ui(app, page, Theme.surface).puzzleRow(Puzzles.typeSpec(mode, 10, 1, setOf(Puzzles.mark(reads[1])), if (mode == Puzzles.ONE) 2 else 1), reads, mutableSetOf("puzzle"), {}, true, {}) { _, _ -> }
             org.junit.Assert.assertEquals(mode != Puzzles.FOLLOW, find(page) { it.text.startsWith("Spelling mistakes") } != null)
             org.junit.Assert.assertEquals(mode == Puzzles.PICK, find(page) { it.text.toString() == "Select all" } != null)
-            org.junit.Assert.assertEquals(mode == Puzzles.ALL, find(page) { it.text.toString() == "Unselect all" } != null)
+            org.junit.Assert.assertEquals(mode == Puzzles.ALL || mode == Puzzles.FOLLOW, find(page) { it.text.toString() == "Unselect all" } != null)
             org.junit.Assert.assertNotNull(find(page) { it.text.toString() == if (mode == Puzzles.ONE) "Type 2 random" else "Type 1 random" })
             org.junit.Assert.assertNull(find(page) { it.text.startsWith("First and last") || it.text.startsWith("3 random") })
             Fonts.dress(page)
@@ -3075,13 +3075,19 @@ class ScreenShots {
         val page = android.widget.LinearLayout(app)
         page.orientation = android.widget.LinearLayout.VERTICAL
         page.setBackgroundColor(Theme.surface)
-        Reminders.save(app, lines.map { Reminder(Reminders.newId(), it) })
-        Ui(app, page, Theme.surface).puzzleRow(Puzzles.typeSpec(Puzzles.ALL, 10, 1), lines, mutableSetOf("puzzle"), {}, true, {}) { _, _ -> }
+        var added = emptyList<String>()
+        Reminders.save(app, (lines + "Water the plants - only the big ones").map { Reminder(Reminders.newId(), it) })
+        Ui(app, page, Theme.surface).puzzleRow(Puzzles.typeSpec(Puzzles.ALL, 10, 1, cut = true), lines, mutableSetOf("puzzle", "savedReminders"), {}, true, {}) { _, new -> added = new }
         Fonts.dress(page)
-        save(page, "rich_list", 2400)
+        save(page, "rich_list", 3000)
+        // A double tap on a saved one adds it.
+        val saved = find(page) { it.text.toString() == "Water the plants - only the big ones" }!!
+        saved.performClick()
+        saved.performClick()
+        org.junit.Assert.assertEquals(lines + "Water the plants - only the big ones", added)
         val now = System.currentTimeMillis()
-        for ((puzzle, name) in listOf("" to "rich_note", Puzzles.typeSpec(Puzzles.ALL, 10, 1) to "rich_puzzle")) {
-            AlarmStore(app).save(listOf(Alarm("rem:n@$now", Alarm.SOURCE_REMINDER, "Laundry", "Reminder", now, now, ringing = true, ringingSince = now, puzzle = puzzle, read = if (puzzle.isEmpty()) emptyList() else lines,
+        for ((puzzle, name) in listOf("" to "rich_note", Puzzles.typeSpec(Puzzles.ALL, 10, 1, size = 28, cut = true) to "rich_puzzle")) {
+            AlarmStore(app).save(listOf(Alarm("rem:n@$now", Alarm.SOURCE_REMINDER, "Laundry", "Reminder", now, now, ringing = true, ringingSince = now, puzzle = puzzle, read = if (puzzle.isEmpty()) emptyList() else listOf("Water the plants - only the big ones") + lines,
                 ring = Ring(notesOn = puzzle.isEmpty(), notes = lines.joinToString("\n")))))
             val a = Robolectric.buildActivity(AlarmActivity::class.java).setup().get()
             ShadowLooper.idleMainLooper()

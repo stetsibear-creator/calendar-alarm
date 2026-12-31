@@ -439,7 +439,7 @@ fun Ui.stepper(name: String, value: Int, min: Int, max: Int, endless: Int? = nul
     r.addView(label2(name, 16f), LinearLayout.LayoutParams(0, -2, 1f))
     fun round(s: String, what: String, on: Boolean, to: Int, picked: Boolean = false) {
         val t = label2(s, 22f, Theme.text)
-        val fill = if (picked) Theme.accent else Theme.raised
+        val fill = if (picked) Theme.accent else Theme.buttonFill(back)
         t.gravity = Gravity.CENTER
         t.includeFontPadding = false
         t.background = pressable(outlined(fill, 20, style = Hex.REGULAR), Theme.ink(fill))
@@ -473,9 +473,9 @@ fun Ui.weekdays(mask: Int, onToggle: (Int) -> Unit) {
         t.textSize = 15f
         t.gravity = Gravity.CENTER
         t.contentDescription = day + if (on) " on" else " off"
-        val fill = if (on) Theme.accent else Theme.raised
+        val fill = if (on) Theme.accent else Theme.buttonFill(back)
         t.background = pressable(outlined(fill, 20, on, Hex.REGULAR), Theme.ink(fill))
-        t.setTextColor(if (on) Theme.onAccent else Theme.ink(Theme.raised))
+        t.setTextColor(if (on) Theme.onAccent else Theme.ink(fill))
         t.setOnClickListener { onToggle(bit) }
         val cell = LinearLayout(act)
         cell.gravity = Gravity.CENTER
@@ -521,7 +521,8 @@ fun <T> Ui.dragList(items: List<T>, onMove: (List<T>) -> Unit, height: Int = 52,
         val content = LinearLayout(act)
         content.orientation = LinearLayout.HORIZONTAL
         content.gravity = Gravity.CENTER_VERTICAL
-        r.addView(content, LinearLayout.LayoutParams(0, -2, 1f))
+        // No border touches the next one.
+        r.addView(content, LinearLayout.LayoutParams(0, -2, 1f).also { if (small == null && edge == null) it.marginStart = dp(4) })
         Ui(act, content, back).fill(item, content)
         if (small != null) {
             small.shape(this, handle)
