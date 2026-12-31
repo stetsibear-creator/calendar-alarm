@@ -334,6 +334,7 @@ class AlarmActivity : Activity() {
 
     override fun onDestroy() {
         stopPuzzle()
+        asking?.dismiss()
         handler.removeCallbacksAndMessages(null)
         super.onDestroy()
     }
@@ -463,7 +464,10 @@ class AlarmActivity : Activity() {
         }
         val ids = list.map { it.id }.toTypedArray()
         // Another alarm starts as its kind does.
-        if (!ids.contentEquals(shownIds)) later = null
+        if (!ids.contentEquals(shownIds)) {
+            later = null
+            unpick()
+        }
         val same = ids.any { it in shownIds }
         shownIds = ids
         val all = tasks(list)
@@ -654,6 +658,21 @@ class AlarmActivity : Activity() {
     /** The six times under "Not yet" are shown. Until he taps it, they are for calendar alarms and not for his own. */
     private var later: Boolean? = null
 
+    /** The minutes picked under "Not yet", 0 for none, and whether they came from "Custom". Nothing is picked each time it comes up. */
+    private var pick = 0
+    private var pickOwn = false
+    /** What "Custom" was set to on this screen, 0 while it still says so. */
+    private var custom = 0
+    private var asking: android.app.Dialog? = null
+
+    private fun unpick() {
+        pick = 0
+        pickOwn = false
+        custom = 0
+        asking?.dismiss()
+        asking = null
+    }
+
     /** "Not yet" opens six times to ring again in. The same for his own and for calendar alarms; each kind has its own times. */
     private fun notYet(list: List<Alarm>) {
         val prefs = Prefs(this)
@@ -665,6 +684,7 @@ class AlarmActivity : Activity() {
         val ui = Ui(this, middle, Theme.alarmBottom)
         val b = big(ui, "Not yet", false, 64) {
             later = !isOpen
+            unpick()
             render()
         }
         b.contentDescription = "Not yet, " + if (isOpen) "close" else "open"
@@ -686,16 +706,67 @@ class AlarmActivity : Activity() {
         middle.addView(panel, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = dp(8) })
         val inner = Ui(this, panel, Theme.surface)
         inner.label("RING AGAIN IN").gravity = Gravity.CENTER
-        val ids = shownIds
-        for (three in (if (calendar) prefs.laterMinutes else prefs.notYetMinutes).chunked(3)) {
-            inner.row(*three.map { m ->
-                hoursText(m) to {
-                    shownIds = ids
-                    if (calendar) send(AlarmService.ACTION_LATER, m)
-                    if (own) send(AlarmService.ACTION_NOT_DONE, m)
+        // Five times of his and "Custom", which is always the last. A tap picks one, the button at the bottom does it.
+        val times = (if (calendar) prefs.laterMinutes else prefs.notYetMinutes).take(5)
+        val buttons = times.map { m -> Triple(hoursText(m), !pickOwn && pick == m) {
+            pick = if (!pickOwn && pick == m) 0 else m
+            pickOwn = false
+            render()
+        } } + Triple(if (custom > 0) spanText(custom) else CUSTOM, pickOwn) { askCustom() }
+        for (three in buttons.chunked(3)) {
+            val r = LinearLayout(this)
+            for ((words, on, tap) in three) {
+                val t = inner.plainButton(words, false)
+                t.maxLines = 1
+                val room = (resources.displayMetrics.widthPixels - dp(40 + 28 + 16)) / 3 - t.paddingLeft - t.paddingRight
+                val need = t.paint.measureText(words)
+                if (need > room) t.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, t.textSize * room / need)
+                if (on) {
+                    t.background = pressable(inner.outlined(Theme.accent, 16, style = Hex.POINTED), Theme.onAccent)
+                    t.setTextColor(Theme.onAccent)
                 }
-            }.toTypedArray())
+                t.isSelected = on
+                t.setOnClickListener { tap() }
+                r.addView(t, LinearLayout.LayoutParams(0, -2, 1f).also { if (r.childCount > 0) it.marginStart = dp(8) })
+            }
+            panel.addView(r, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = dp(8) })
         }
+    }
+
+    /** Days, hours and minutes on wheels; confirmed, they stand on the button and are picked. */
+    private fun askCustom() {
+        val from = if (custom > 0) custom else 60
+        var days = from / 1440
+        var hours = from / 60 % 24
+        var minutes = from % 60
+        asking = Ui(this, LinearLayout(this), Theme.accent).sheet("Ring again in", tests = false) { d, _ ->
+            val r = columns()
+            lateinit var ok: Button
+            fun total() = days * 1440 + hours * 60 + minutes
+            fun check() = usable(ok, total() > 0)
+            wheel(r, 31, days, false, "Days", { "$it d" }) { days = it; check() }
+            wheel(r, 24, hours, true, "Hours", { "$it h" }) { hours = it; check() }
+            wheel(r, 60, minutes, true, "Minutes", { "$it m" }) { minutes = it; check() }
+            ok = button("Confirm", true) {}
+            twice(ok, "Tap again") {
+                if (total() > 0) {
+                    custom = total()
+                    pick = custom
+                    pickOwn = true
+                    d.dismiss()
+                    render()
+                }
+            }
+            wideButton(R.drawable.ic_close, "Cancel") { d.dismiss() }
+        }
+    }
+
+    /** Puts off what rings by the picked time. */
+    private fun putOff(list: List<Alarm>) {
+        val usual = Prefs(this).usualRing()
+        val minutes = pick
+        if (list.any { it.source == Alarm.SOURCE_CALENDAR }) send(AlarmService.ACTION_LATER, minutes)
+        if (list.any { Ring.of(it, usual).again > 0 }) send(AlarmService.ACTION_NOT_DONE, minutes)
     }
 
     private fun clock(format: String, size: Float, light: Boolean): TextClock {
@@ -882,7 +953,9 @@ class AlarmActivity : Activity() {
             return
         }
         val wait = Prefs(this).nagMinutes
+        val putOff = pick > 0 && stage == Stage.MAIN
         val name = when {
+            putOff -> "Ring again in " + spanText(pick)
             unread -> "Mark the note as read first"
             choosing -> if (wait > 0) "Ask me again in " + hoursText(wait) else "Dismiss"
             locked -> "Dismiss: " + puzzleName(list)
@@ -892,12 +965,13 @@ class AlarmActivity : Activity() {
         }
         val last = big(ui, name, !choosing) {
             if (sample != null) finish()
+            else if (putOff) putOff(list)
             else if (locked) {
                 stage = Stage.PUZZLE
                 render()
             } else turnOff(askAgain = choosing && wait > 0)
         }
-        if (unread) ui.usable(last, false)
+        if (unread && !putOff) ui.usable(last, false)
         besideQuiet(last)
     }
 

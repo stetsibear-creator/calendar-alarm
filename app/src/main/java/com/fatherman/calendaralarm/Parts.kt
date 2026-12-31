@@ -318,6 +318,13 @@ private class Fraction : android.text.style.ReplacementSpan() {
     }
 }
 
+/** "2 d 3 h 15 min", without what is zero. */
+fun spanText(minutes: Int): String =
+    listOf(minutes / 1440 to "d", minutes / 60 % 24 to "h", minutes % 60 to "min").filter { it.first > 0 }.joinToString(" ") { "${it.first} ${it.second}" }
+
+/** The last button under "Not yet". */
+const val CUSTOM = "Custom"
+
 fun hoursText(minutes: Int): String = when {
     minutes < 60 -> "$minutes min"
     minutes % 60 == 0 -> "${minutes / 60} h"
