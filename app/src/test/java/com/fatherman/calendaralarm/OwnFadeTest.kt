@@ -17,7 +17,6 @@ class OwnFadeTest {
         // Switched on, it starts from the longest, and one of 0 is still shared.
         assertEquals(20, own.share(true).soundIn)
         assertEquals(0, own.copy(synced = true, fade = 0).flashIn)
-        assertEquals(own.share(true), RingJson.read(RingJson.write(own.share(true))))
     }
 }
 
@@ -41,6 +40,8 @@ class UpSoundTest {
     @org.junit.Test
     fun theSoundOfAreYouUpIsKept() {
         val r = Ring(up = 5, upRing = Ring(sound = "n_chime", loudness = 40, fade = 3))
+        val one = Ring(soundFade = 5, synced = true)
+        org.junit.Assert.assertEquals(one, RingJson.parse(RingJson.write(one).toString()))
         org.junit.Assert.assertEquals(r.upRing, RingJson.parse(RingJson.write(r).toString())!!.upRing)
     }
 }
