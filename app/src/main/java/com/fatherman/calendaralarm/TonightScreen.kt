@@ -301,6 +301,11 @@ class TonightScreen(private val app: MainActivity) {
         val from = l.step(l.from)
         fun choose() {
             sheet("Start now from") { d, _ ->
+                setting("Not picked", "", "") {
+                    d.dismiss()
+                    Draft.stopNow()
+                    pick { it.copy(from = "") }
+                }
                 for (s in l.steps) if (!s.notify) setting(l.nameOf(s), hoursText(l.toEnd(s.id)), "") {
                     d.dismiss()
                     Draft.stopNow()
@@ -430,6 +435,10 @@ class TonightScreen(private val app: MainActivity) {
             }
             setting("Start now from", l.step(l.from)?.let { l.nameOf(it) } ?: "Not picked") {
                 sheet("Start now from") { d, _ ->
+                    setting("Not picked", "", "") {
+                        d.dismiss()
+                        changed { it.copy(from = "") }
+                    }
                     for (s in l.steps) if (!s.notify) setting(l.nameOf(s), hoursText(l.toEnd(s.id)), "") {
                         d.dismiss()
                         changed { it.copy(from = s.id) }
@@ -549,7 +558,7 @@ class TonightScreen(private val app: MainActivity) {
             fun put(at: Int) {
                 val id = if (kind == Planner.ADDED || kind == Planner.WAKE) kind + "#" + UUID.randomUUID().toString().take(8) else kind
                 val start = prefs.alarmDefault
-                val new = Step(id, if (kind == Planner.ADDED) name.ifEmpty { "My alarm" } else "", notify = notify,
+                val new = Step(id, if (kind == Planner.ADDED) name.ifEmpty { "My alarm" } else "", notify = notify, ring = if (notify) app.prefs.noticeDefault else null,
                     puzzle = if (kind == Planner.WAKE_FINAL) Puzzles.MATH else if (notify) "" else start.puzzle, read = if (notify || kind == Planner.WAKE_FINAL) emptyList() else start.read,
                     ring = start.ring!!.let { if (kind == Planner.WAKE_FINAL) it.copy(snoozes = 0) else it })
                 d.dismiss()

@@ -92,7 +92,7 @@ fun Ui.puzzleRow(
             val ticked = Puzzles.toggle(current, type, on).let { if (on) Puzzles.replace(it, new) else it }
             set(ticked, if (on && type == Puzzles.TYPE && lines.isEmpty()) texts else lines)
         }
-        if (spec == null && template) expander("spare:$type", "When switched on", "", open, redraw) {
+        if (spec == null && template) expander("spare:$type", "$name settings", "", open, redraw) {
             val (was, texts) = start(type)
             fun put(new: String, l: List<String> = texts) {
                 keep(new, l)

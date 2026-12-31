@@ -177,6 +177,8 @@ class MainActivity : Activity() {
     val timerRows = Rows("timer:")
     /** Changed default settings that are not saved yet; null while they are as saved. */
     var alarmDraft: CalendarExtras.Extra? = null
+    var noticeDraft: Ring? = null
+    val noticeRows = hashSetOf<String>()
     var calendarDraft: CalendarExtras.Extra? = null
     var timerDraft: Ring? = null
     val timerDefaultRows = Rows("timer default:")
@@ -278,9 +280,9 @@ class MainActivity : Activity() {
         // Under the card of the two generators.
         middle.addView(soft, middle.indexOfChild(ask), FrameLayout.LayoutParams(-1, -1))
         val top = LinearLayout(this)
+        top.orientation = LinearLayout.VERTICAL
         lucidTop = top
-        val gap = (16 * resources.displayMetrics.density).toInt()
-        middle.addView(top, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END).also { p -> p.marginEnd = gap })
+        middle.addView(top, FrameLayout.LayoutParams(-1, -2, Gravity.TOP))
         val side = (56 * resources.displayMetrics.density).toInt()
         wait = android.widget.ProgressBar(this).also { w ->
             w.indeterminateTintList = android.content.res.ColorStateList.valueOf(Theme.accent)
@@ -305,9 +307,11 @@ class MainActivity : Activity() {
         top.removeAllViews()
         top.visibility = if ((tab == LUCID || besideTab == LUCID) && lucidTopOk && !staged) View.VISIBLE else View.GONE
         if (top.visibility != View.VISIBLE) return
-        val ui = Ui(this, top, Theme.page)
-        warnKnob(ui, top)
-        top.addView(knob(ui, R.drawable.ic_gear, "Open settings") { show(SETTINGS) }, LinearLayout.LayoutParams(ui.dp(52), ui.dp(56)))
+        val pad = (16 * resources.displayMetrics.density).toInt()
+        top.setPadding(pad, pad, pad, 0)
+        header(Ui(this, top, Theme.page), LUCID)
+        // The page leaves as much room at its top as the header takes.
+        top.post { lucidTab?.room(top.height / resources.displayMetrics.density) }
     }
 
     /** Turns while the page is not there yet. */
@@ -969,10 +973,12 @@ class MainActivity : Activity() {
     }
 
     private fun header(ui: Ui, tab: String) {
+        val line = ui.hrow()
         val r = ui.hrow()
+        (r.layoutParams as? LinearLayout.LayoutParams)?.topMargin = ui.dp(6)
         if (tab == TONIGHT) r.addView(knob(ui, R.drawable.ic_back, "Back to alarms") { show(ALARMS) },
             LinearLayout.LayoutParams(ui.dp(52), ui.dp(56)).also { it.marginEnd = ui.dp(8) })
-        val title = ui.label2(if (tab == TONIGHT) prefs.tonightName else tab, 30f, light = true)
+        val title = ui.label2(if (tab == TONIGHT) prefs.tonightName else if (tab == LUCID) "Lucidity alarms\n& Sleep stats" else tab, 30f, light = true)
         // A plate behind it, so no line of the background runs through the words.
         title.background = ui.rounded(Theme.glass(Theme.ink(Theme.ink(Theme.page))), 16)
         title.setPadding(ui.dp(14), ui.dp(2), ui.dp(16), ui.dp(4))
@@ -985,20 +991,12 @@ class MainActivity : Activity() {
             val need = title.paint.measureText(title.text.toString())
             if (need > inside) title.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, title.textSize * inside / need * 0.98f)
         }
-        val names = if (tab == TONIGHT) LinearLayout(this).also { it.orientation = LinearLayout.VERTICAL } else null
-        if (names != null) {
-            names.addView(title, LinearLayout.LayoutParams(-2, -2))
-            r.addView(names, LinearLayout.LayoutParams(-2, -2))
-        } else r.addView(title, LinearLayout.LayoutParams(-2, -2))
+        r.addView(title, LinearLayout.LayoutParams(-2, -2))
         val version = ui.label2(Update.text(this), 12f, Theme.dim)
         version.background = ui.rounded(Theme.glass(Theme.ink(Theme.ink(Theme.page))), 10)
         version.setPadding(ui.dp(6), ui.dp(1), ui.dp(6), ui.dp(2))
-        // Behind a newer one it is too long for this row, so it gets the line under it.
-        val old = version.text.endsWith("(Old version)")
-        if (old) {
-            val line = LinearLayout(this)
-            line.gravity = Gravity.CENTER_VERTICAL
-            line.addView(version, LinearLayout.LayoutParams(-2, -2))
+        line.addView(version, LinearLayout.LayoutParams(-2, -2))
+        if (version.text.endsWith("(Old version)")) {
             val update = ui.label2("Update", 12f)
             val fill = Theme.buttonFill(ui.back)
             update.setTextColor(Theme.ink(fill))
@@ -1025,10 +1023,7 @@ class MainActivity : Activity() {
                 }
             }
             line.addView(security, LinearLayout.LayoutParams(-2, -2).also { it.marginStart = ui.dp(6) })
-            (r.parent as android.view.ViewGroup).addView(line, LinearLayout.LayoutParams(-2, -2).also { it.topMargin = ui.dp(4) })
         }
-        else if (names != null) names.addView(version, LinearLayout.LayoutParams(-2, -2).also { it.topMargin = ui.dp(2); it.marginStart = ui.dp(8) })
-        else r.addView(version, LinearLayout.LayoutParams(-2, -2).also { it.marginStart = ui.dp(6) })
         r.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
         warnKnob(ui, r)
         val closing = tab == SETTINGS

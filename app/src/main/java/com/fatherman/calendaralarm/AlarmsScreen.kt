@@ -969,6 +969,8 @@ class AlarmsScreen(private val app: MainActivity) {
             field(name, "Alarm title...").addTextChangedListener(afterText { name = it })
             kindChips(quiet, { name.ifBlank { "Alarm" } }) {
                 quiet = it
+                // A new one that he has not changed yet takes the defaults of what it now is.
+                if (old == null && ring == (if (it) start.ring!! else prefs.noticeDefault)) ring = if (it) prefs.noticeDefault else start.ring!!
                 redraw()
             }
             // A wake-up alarm belongs to its one night.

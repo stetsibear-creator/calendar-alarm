@@ -230,6 +230,10 @@ class Prefs(context: Context) {
     )
 
     /** What every new alarm starts with. Alarms that exist are not touched by a change here. */
+    /** What a new notification starts with; until he saves one, what a new alarm does. */
+    var noticeDefault: Ring
+        get() = CalendarExtras.decode(sp.getString("noticeDefault", "") ?: "", false)?.ring ?: alarmDefault.ring!!
+        set(v) { sp.edit().putString("noticeDefault", CalendarExtras.encode(CalendarExtras.Extra(v))).apply() }
     var alarmDefault: CalendarExtras.Extra
         get() = CalendarExtras.decode(sp.getString("alarmDefault", "") ?: "", false) ?: CalendarExtras.Extra(usualRing().copy(vibrate = "", up = 0))
         set(v) { sp.edit().putString("alarmDefault", CalendarExtras.encode(v)).apply() }

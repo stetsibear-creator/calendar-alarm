@@ -47,3 +47,19 @@
   function start(){new MutationObserver(look).observe(document.body,{subtree:true,attributes:true,attributeFilter:['class','style']});look()}
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
 })();
+// Clock draws its own header (version, title, gear) over the top of this page, the same as on its other tabs.
+// The page's title only holds that room.
+(function(){
+  var N=window.LucidNative,head=0;
+  if(!N||!N.head)return;
+  window.ckRoom=function(h){
+    head=h||head;
+    var row=document.getElementById('hdRow');
+    if(!row||!head)return;
+    var t=row.querySelector('h1');
+    if(t)t.style.display='none';
+    var top=row.getBoundingClientRect().top+window.scrollY;
+    row.style.minHeight=Math.max(0,head-top)+'px';
+  };
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){window.ckRoom(N.head())});else window.ckRoom(N.head());
+})();

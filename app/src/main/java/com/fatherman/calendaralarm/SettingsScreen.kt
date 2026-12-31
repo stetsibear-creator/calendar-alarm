@@ -30,6 +30,9 @@ class SettingsScreen(private val app: MainActivity) {
         const val CALENDAR_DEFAULTS = "Default calendar alarm settings"
         const val TIMERS = "Timer"
         const val RINGING = "When an alarm rings"
+        const val ALL_DEFAULTS = "Default settings"
+        const val ALARM_DEFAULTS_TITLE = "Alarms"
+        const val NOTICE_DEFAULTS = "Default notification settings"
         const val LOADOUT = "Default loadout"
         const val COLORS = "Appearance"
         const val ADVANCED = "Advanced"
@@ -41,6 +44,7 @@ class SettingsScreen(private val app: MainActivity) {
         fun uncover(open: MutableSet<String>, panel: String) {
             open.add(panel)
             if (panel == ECHO) open.add(RINGING)
+            if (panel in listOf(DEFAULTS, NOTICE_DEFAULTS, CALENDAR_DEFAULTS, LOADOUT, TIMERS)) open.add(ALL_DEFAULTS)
         }
     }
 
@@ -60,8 +64,14 @@ class SettingsScreen(private val app: MainActivity) {
                 }
             }
         }
-        ui.fold(RINGING, RINGING, forNew("alarms") + ", play after dismiss, lights, puzzles", app.open, app::render) {
+        ui.fold(ALL_DEFAULTS, ALL_DEFAULTS, "What new alarms, notifications, loadouts and timers start with", app.open, app::render) {
             defaults(this)
+            noticeDefaults(this)
+            calendarDefaults(this)
+            subfold(LOADOUT, "Loadouts", app.open, app::render, forNew("loadouts")) { TonightScreen(app).defaultLoadout(this) }
+            subfold(TIMERS, "Timers", app.open, app::render, forNew("timers")) { TimerScreen(app).defaults(this) }
+        }
+        ui.fold(RINGING, RINGING, "Play after dismiss, lights, puzzles", app.open, app::render) {
             subfold(ECHO, ECHO, app.open, app::render) { echoSettings(app) }
             subfold("Govee lights", "Govee lights", app.open, app::render) { lightSettings(app) }
             subfold("Puzzles", "Puzzles", app.open, app::render, "Quiet time, saved reminders") {
@@ -71,8 +81,6 @@ class SettingsScreen(private val app: MainActivity) {
             ringChecks(app)
         }
         calendar(ui)
-        ui.fold(LOADOUT, LOADOUT, forNew("loadouts"), app.open, app::render) { TonightScreen(app).defaultLoadout(this) }
-        ui.fold(TIMERS, TIMERS, forNew("timers"), app.open, app::render) { TimerScreen(app).defaults(this) }
         topEntries(ui)
         val under = if (prefs.customLook) "Colors, background, shapes, borders, font, app icon" else "Custom look, app icon"
         ui.fold(COLORS, COLORS, under, app.open, app::render) {
@@ -293,7 +301,7 @@ class SettingsScreen(private val app: MainActivity) {
     }
 
     /** Every setting an alarm has, as what a new one starts with. */
-    private fun defaults(ui: Ui) = ui.subfold(DEFAULTS, DEFAULTS, app.open, app::render, forNew("alarms")) {
+    private fun defaults(ui: Ui) = ui.subfold(DEFAULTS, ALARM_DEFAULTS_TITLE, app.open, app::render, forNew("alarms")) {
         // What he changes waits here until "Save as default".
         fun now() = app.alarmDraft ?: prefs.alarmDefault
         fun put(new: CalendarExtras.Extra) {
@@ -322,9 +330,29 @@ class SettingsScreen(private val app: MainActivity) {
         }
     }
 
+    /** What a new notification starts with. One tied to an alarm or timer is set under that one's "Notify before". */
+    private fun noticeDefaults(ui: Ui) = ui.subfold(NOTICE_DEFAULTS, "Notifications", app.open, app::render, forNew("notifications")) {
+        fun now() = app.noticeDraft ?: prefs.noticeDefault
+        fun put(new: Ring) {
+            val same = app.noticeDraft == null
+            app.noticeDraft = new.takeIf { it != prefs.noticeDefault }
+            if ((app.noticeDraft == null) != same) app.renderSoon()
+        }
+        ringRows(now(), app.noticeRows, app::render, chime = true, usual = true) { put(it) }
+        defaultBar(app.noticeDraft == null, save = {
+            prefs.noticeDefault = now()
+            app.noticeDraft = null
+            app.toast("Saved as default")
+            app.render()
+        }) {
+            app.noticeDraft = null
+            app.render()
+        }
+    }
+
     /** The same for calendar alarms, which follow it until they get settings of their own. */
     private fun calendarDefaults(ui: Ui) = ui.subfold(
-        CALENDAR_DEFAULTS, CALENDAR_DEFAULTS, app.open, app::render, forNew("calendar alarms")
+        CALENDAR_DEFAULTS, "Calendar alarms", app.open, app::render, forNew("calendar alarms")
     ) {
         fun now() = app.calendarDraft ?: prefs.calendarDefault
         fun put(new: CalendarExtras.Extra) {
@@ -351,9 +379,8 @@ class SettingsScreen(private val app: MainActivity) {
         }
     }
 
-    private fun calendar(ui: Ui) = ui.fold(CALENDAR, CALENDAR, forNew("calendar alarms"), app.open, app::render) {
+    private fun calendar(ui: Ui) = ui.fold(CALENDAR, CALENDAR, "Which calendars ring, and when", app.open, app::render) {
         calendars(this)
-        calendarDefaults(this)
         panel("When they ring") {
             switch("Ring when the event starts", prefs.alarmAtStart) {
                 prefs.alarmAtStart = it

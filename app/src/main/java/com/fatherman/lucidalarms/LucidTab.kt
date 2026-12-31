@@ -46,6 +46,16 @@ class LucidTab(val act: MainActivity) {
         private set
     val web = WebView(act)
 
+    /** How tall the header over the top of the page is, in dp; the page leaves that much room. */
+    @Volatile
+    var head = 0f
+        private set
+
+    fun room(dp: Float) {
+        head = dp
+        web.evaluateJavascript("window.ckRoom&&window.ckRoom($dp)", null)
+    }
+
     init {
         val loader = WebViewAssetLoader.Builder()
             .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(act))

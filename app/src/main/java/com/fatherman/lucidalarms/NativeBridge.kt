@@ -88,6 +88,9 @@ class NativeBridge(private val tab: LucidTab) {
 
     /** Clock's Appearance settings for the page (look.js). */
     @JavascriptInterface
+    fun head(): Float = tab.head
+
+    @android.webkit.JavascriptInterface
     fun look(): String = tab.look
 
     @JavascriptInterface
@@ -110,8 +113,6 @@ class NativeBridge(private val tab: LucidTab) {
             put("battery", pm.isIgnoringBatteryOptimizations(act.packageName))
             put("overlay", Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(act))
             put("ver", try { act.packageManager.getPackageInfo(act.packageName, 0).versionName } catch (e: Exception) { "" })
-            put("verLabel", Update.text(act))
-            put("verOld", Update.text(act).endsWith("(Old version)"))
             put("batt", (act.getSystemService(Context.BATTERY_SERVICE) as android.os.BatteryManager).getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY))
             put("nextAt", Store.prefs(act).getLong("nextAt", 0L))
             put("ringing", AlarmService.ringing)

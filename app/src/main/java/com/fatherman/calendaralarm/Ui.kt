@@ -396,7 +396,7 @@ class Ui(val act: Activity, val box: LinearLayout, val back: Int = Theme.bg) {
         var minutes = now % 60
         return sheet(title) { d, _ ->
             if (custom != null) {
-                val b = plainButton(if (taken) "Custom (another button is)" else CUSTOM, false)
+                val b = plainButton(if (taken) "Custom: only one button can be" else CUSTOM, false)
                 if (isCustom) {
                     b.background = pressable(outlined(Theme.accent, 16, style = Hex.POINTED), Theme.onAccent)
                     b.setTextColor(Theme.onAccent)
