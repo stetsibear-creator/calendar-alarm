@@ -88,6 +88,7 @@ class CalendarScreen(private val app: MainActivity) {
                     change(now.copy(ring = ring().copy(quiet = q)))
                 }, ring(), { s, l -> change(now.copy(ring = ring().copy(spare = s, spareRead = l))) }, prefs.calendarDefault) { p, r -> change(now.copy(puzzle = p, read = r)) }
             }, preview = { AlarmActivity.preview(app, a.copy(id = "preview", puzzle = now.puzzle, read = now.read, ring = it, ringing = false)) }, defaults = prefs.calendarDefault.ring, calendar = true) { change(now.copy(ring = it)) }
+            if (!now.quiet) testScreen({ a.copy(puzzle = now.puzzle, read = now.read) }, ::ring, prefs.calendarDefault)
             copyTo(CopyTargets.events(app, a), {
                 val c = java.util.Calendar.getInstance().also { it.timeInMillis = a.fireAt }
                 Twin(a.title, c.get(java.util.Calendar.HOUR_OF_DAY) * 60 + c.get(java.util.Calendar.MINUTE), date = a.fireAt)

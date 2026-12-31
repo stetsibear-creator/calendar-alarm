@@ -2923,4 +2923,60 @@ class ScreenShots {
         val all = mutableSetOf("sound", "vibration", "flash", "two", "snooze", "ahead", "up", "puzzle", "spare:math")
         save(page(Ring(vibrate = "", snoozes = 0, snoozeMinutes = 0, choose = true, up = 0), true, all), "z_template", 9000)
     }
+
+    /** "Test screen": filled up, skippable, and nothing of it is saved. And the words beside "Settings". */
+    @Test
+    @Config(sdk = [34], qualifiers = "w384dp-h832dp-xhdpi")
+    fun testScreen() {
+        val app = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        app.prefs.hiddenProblems = app.problems.map { it.name }.toSet()
+        val now = System.currentTimeMillis()
+        AlarmStore(app).save(emptyList())
+        val a = Alarm("x", Alarm.SOURCE_REMINDER, "Workout", "", now, now)
+        fun go(b: Alarm, name: String): AlarmActivity {
+            AlarmActivity.test(app, TestScreen.filled(app, b, app.prefs.alarmDefault.ring!!, app.prefs.alarmDefault))
+            val i = org.robolectric.Shadows.shadowOf(app).nextStartedActivity
+            val s = Robolectric.buildActivity(AlarmActivity::class.java, i).setup().get()
+            ShadowLooper.idleMainLooper()
+            save(s.window.decorView, name, 1660)
+            return s
+        }
+        val s = go(a, "y_test")
+        fun words(w: String) = find(s.window.decorView) { it.text.toString() == w }
+        org.junit.Assert.assertNull(words("Skip puzzle"))
+        words("Mark as read")!!.let { it.performClick(); ShadowLooper.idleMainLooper() }
+        words("Tap again")!!.performClick()
+        ShadowLooper.idleMainLooper()
+        words("Snooze")!!.performClick()
+        ShadowLooper.idleMainLooper()
+        save(s.window.decorView, "y_test_snooze", 1660)
+        find(s.window.decorView) { it.text.startsWith("Dismiss") }!!.performClick()
+        ShadowLooper.idleMainLooper()
+        save(s.window.decorView, "y_test_puzzle", 1660)
+        var n = 0
+        while (!s.isFinishing && n < 20) {
+            words("Skip puzzle")!!.performClick()
+            ShadowLooper.idleMainLooper()
+            n++
+        }
+        org.junit.Assert.assertTrue("puzzles skipped: $n", n in 4..6)
+        org.junit.Assert.assertTrue(AlarmEngine.all(app).none { it.id == "preview" })
+        go(a.copy(source = Alarm.SOURCE_TIMER, title = "Laundry", label = "Timer"), "y_test_timer").finish()
+        val r = go(a.copy(title = "Set alarm reminder", role = Planner.TOMORROW), "y_test_reminder")
+        org.junit.Assert.assertNotNull(find(r.window.decorView) { it.text.toString() == "Set alarm" || it.text.startsWith("Mark the note") })
+        r.finish()
+
+        val page = android.widget.LinearLayout(app)
+        page.orientation = android.widget.LinearLayout.VERTICAL
+        page.setPadding(30, 30, 30, 30)
+        page.setBackgroundColor(Theme.surface)
+        val ui = Ui(app, page, Theme.surface)
+        val full = Ring(loudness = 60, strobe = "slow", ahead = true, twoAfter = 60, stepTwo = Ring(), notesOn = true, fade = 20, up = 5)
+        for (w in listOf(ui.settingsWords(full, puzzle = "math+type"), ui.settingsWords(Ring(loudness = 60, vibrate = "", snoozes = 0)), ui.settingsWords(Ring(sound = Sounds.OFF, vibrate = "", snoozes = 0))))
+            ui.settingsFold(mutableSetOf(), {}, { w }) {}
+        Fonts.dress(page)
+        save(page, "y_lines", 700)
+        val high = (0 until page.childCount).map { page.getChildAt(it).height }.toSet()
+        org.junit.Assert.assertEquals("all as high: $high", 1, high.size)
+    }
 }

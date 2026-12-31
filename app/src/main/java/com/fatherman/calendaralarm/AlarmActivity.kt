@@ -44,6 +44,7 @@ class AlarmActivity : Activity() {
             private set
 
         private const val EXTRA_PREVIEW = "preview"
+        private const val EXTRA_TEST = "test"
 
         private fun kept(ctx: Context) = Storage.ctx(ctx).getSharedPreferences("alarm_screen", Context.MODE_PRIVATE)
         private fun ringingNow(ctx: Context) = AlarmEngine.ringing(ctx).joinToString { it.id + "|" + it.ringingSince }
@@ -59,6 +60,12 @@ class AlarmActivity : Activity() {
         fun preview(context: Context, a: Alarm) {
             shownSample = a
             context.startActivity(Intent(context, AlarmActivity::class.java).putExtra(EXTRA_PREVIEW, true))
+        }
+
+        /** The same to try out: every button does what it would, except that nothing is set, saved or turned off. */
+        fun test(context: Context, a: Alarm) {
+            shownSample = a
+            context.startActivity(Intent(context, AlarmActivity::class.java).putExtra(EXTRA_PREVIEW, true).putExtra(EXTRA_TEST, true))
         }
 
         /** For an alarm that is still being set up: [minutes] is its time of day. */
@@ -90,6 +97,11 @@ class AlarmActivity : Activity() {
     /** Set while this only shows what the screen would look like: nothing sounds, and every way out just closes it. */
     private var sample: Alarm? = null
     private var sampleUntil = 0L
+    /** The sample can be used like a real one, puzzles too, with a strip at the top that a real one does not have. */
+    private var trying = false
+    private var strip: LinearLayout? = null
+    private var sampleQuiet = 0L
+    private var sampleTwoAt = 0L
     /** The card with the notes: as tall as there is room for, and scrolling inside itself past that. */
     private var noteCard: Capped? = null
     private var noteScroll: ScrollView? = null
@@ -139,6 +151,7 @@ class AlarmActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         sample = if (intent.getBooleanExtra(EXTRA_PREVIEW, false)) shownSample else null
+        startTrying(intent)
         if (Build.VERSION.SDK_INT >= 27) {
             setShowWhenLocked(true)
             setTurnScreenOn(true)
@@ -157,6 +170,43 @@ class AlarmActivity : Activity() {
         } catch (t: Throwable) {
             plain(t.javaClass.simpleName + ": " + t.message)
         }
+    }
+
+    private fun startTrying(intent: Intent?) {
+        trying = sample != null && intent?.getBooleanExtra(EXTRA_TEST, false) == true
+        val after = sample?.ring?.takeIf { it.stepTwo != null }?.twoAfter ?: 0
+        sampleTwoAt = if (trying && after > 0) System.currentTimeMillis() + after * 1000L else 0L
+    }
+
+    /** Above the screen while it is only tried out: that it is a test, the way past a puzzle, and the way out. */
+    private fun drawStrip() {
+        val s = strip ?: return
+        s.removeAllViews()
+        s.visibility = if (trying && sample != null) android.view.View.VISIBLE else android.view.View.GONE
+        if (s.visibility != android.view.View.VISIBLE) return
+        val orange = 0xFFF2993A.toInt()
+        val ui = Ui(this, s, orange)
+        s.setBackgroundColor(orange)
+        s.gravity = Gravity.CENTER_VERTICAL
+        s.setPadding(dp(14), dp(4), dp(8), dp(4))
+        val t = ui.label2("TEST: this orange bar is not on the real screen", 13f, Color.BLACK)
+        t.typeface = Fonts.bold
+        t.maxLines = 2
+        s.addView(t, LinearLayout.LayoutParams(0, -2, 1f))
+        fun small(name: String, run: () -> Unit) {
+            val b = ui.plainButton(name, false)
+            b.textSize = 14f
+            b.maxLines = 1
+            b.minWidth = 0
+            b.minimumWidth = 0
+            b.minHeight = dp(40)
+            b.minimumHeight = dp(40)
+            b.setPadding(dp(14), 0, dp(14), 0)
+            b.setOnClickListener { run() }
+            s.addView(b, LinearLayout.LayoutParams(-2, dp(40)).also { it.marginStart = dp(8) })
+        }
+        if (stage == Stage.PUZZLE) small("Skip puzzle") { current?.let { solvedOne(it) } }
+        small("Exit") { finish() }
     }
 
     /** Set once the screen could not be drawn: from then on it is only words and buttons, which always work. */
@@ -238,6 +288,7 @@ class AlarmActivity : Activity() {
         upper.addView(top)
         upper.addView(middle, LinearLayout.LayoutParams(-1, -2, 1f))
         scroll.addView(upper, FrameLayout.LayoutParams(-1, -2))
+        strip = LinearLayout(this).also { root.addView(it, LinearLayout.LayoutParams(-1, -2)) }
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
         root.addView(bottom)
         if (Build.VERSION.SDK_INT >= 30) {
@@ -360,6 +411,7 @@ class AlarmActivity : Activity() {
     override fun onNewIntent(intent: Intent?) {
         super.onNewIntent(intent)
         sample = if (intent?.getBooleanExtra(EXTRA_PREVIEW, false) == true) shownSample else null
+        startTrying(intent)
         if (sample == null) {
             visible = true
             AlarmService.screenShown()
@@ -386,7 +438,7 @@ class AlarmActivity : Activity() {
     private var mayQuiet = true
     private var lastTouch = 0L
 
-    private fun quietLeft() = (AlarmService.quietUntil - android.os.SystemClock.elapsedRealtime() + 999) / 1000
+    private fun quietLeft() = ((if (sample != null) sampleQuiet else AlarmService.quietUntil) - android.os.SystemClock.elapsedRealtime() + 999) / 1000
 
     /** A touch or typing on the puzzle means he is busy with it, so it goes quiet; the checkbox shows for how long. */
     fun touched() {
@@ -395,7 +447,7 @@ class AlarmActivity : Activity() {
         val now = android.os.SystemClock.elapsedRealtime()
         if (now - lastTouch < 300) return
         lastTouch = now
-        AlarmService.quietNow()
+        if (sample != null) sampleQuiet = now + Prefs(this).quietSeconds * 1000L else AlarmService.quietNow()
         countdown.run()
     }
 
@@ -424,7 +476,13 @@ class AlarmActivity : Activity() {
     // ---------- actions ----------
 
     private fun send(action: String, minutes: Int = 0, solved: Boolean = false, askAgain: Boolean = false) {
-        if (sample != null) return finish()
+        if (sample != null) {
+            if (trying) android.widget.Toast.makeText(
+                this, "Test: " + if (action == AlarmService.ACTION_SNOOZE) "it would ring again in " + spanText(minutes.takeIf { it > 0 } ?: 5) else if (askAgain) "it would ask again later" else "it would be off now",
+                android.widget.Toast.LENGTH_LONG
+            ).show()
+            return finish()
+        }
         startService(
             Intent(this, AlarmService::class.java).setAction(action).putExtra(AlarmService.EXTRA_SOLVED, solved)
                 .putExtra(AlarmService.EXTRA_SHOWN, shownIds).putExtra(AlarmService.EXTRA_MINUTES, minutes)
@@ -506,11 +564,13 @@ class AlarmActivity : Activity() {
         val minutes = Prefs(this).placeMinutes
         list.mapNotNull { AlarmLogic.placeEnds(it, minutes) }.filter { it > now }.minOrNull()?.let { handler.postDelayed(placeOver, it - now + 200L) }
         header(list)
-        if (sample != null) Ui(this, top, Theme.alarmTop).text("Preview \u00B7 Back or Dismiss closes it", Theme.ink(Theme.alarmTop), 14f).gravity = Gravity.CENTER
+        drawStrip()
+        if (sample != null && !trying) Ui(this, top, Theme.alarmTop).text("Preview \u00B7 Back or Dismiss closes it", Theme.ink(Theme.alarmTop), 14f).gravity = Gravity.CENTER
         if (stage == Stage.PUZZLE) {
             noteCard = null
             noteScroll = null
             if (puzzleViews == null) puzzle(list)
+            drawStrip()
             // It broke or was solved while being built, and that already drew the screen again.
             if (stage != Stage.PUZZLE) return
         } else {
@@ -764,7 +824,7 @@ class AlarmActivity : Activity() {
                 if (!first && !t.isAttachedToWindow) return
                 first = false
                 val now = System.currentTimeMillis()
-                val since = if (sample != null) 0L else maxOf(now - at, 0L)
+                val since = if (sample != null && !trying) 0L else maxOf(now - at, 0L)
                 val minutes = since / 60_000L
                 val long = minutes > LONG_AGO
                 t.text = "Went off $minutes min ago"
@@ -860,7 +920,7 @@ class AlarmActivity : Activity() {
             if (part.isNotEmpty()) ui.text("Alarm $part", Theme.text, 22f, true).gravity = Gravity.CENTER
         }
         // The reminder says what is still to be set.
-        val left = if (a.role == Planner.TOMORROW && sample == null) AlarmEngine.open(this) else null
+        val left = if (a.role != Planner.TOMORROW) null else if (trying) AlarmEngine.Open(true, true) else if (sample == null) AlarmEngine.open(this) else null
         val label = when {
             left == null -> a.label
             !left.any -> "Everything is set"
@@ -915,15 +975,19 @@ class AlarmActivity : Activity() {
             quietBox = c
             countdown.run()
         }
-        if (sample == null) stepCount(ui)
+        if (sample == null || trying) stepCount(ui)
         // With everything set in the meantime there is nothing left to choose. No other alarm looks at any of it.
-        val open = if (asksTomorrow && !locked) AlarmEngine.open(this) else AlarmEngine.Open(false, false)
+        val open = if (asksTomorrow && trying) AlarmEngine.Open(true, true) else if (asksTomorrow && !locked) AlarmEngine.open(this) else AlarmEngine.Open(false, false)
         val choosing = open.any
         // Nothing turns it off until the notes are marked as read.
         val unread = stage == Stage.MAIN && unread(list)
         if (choosing && !unread) {
             // With both left, the alarms come first; once they are decided, the app leads on to the reality checks.
             big(ui, if (open.alarms) "Set alarm" else "Set reality checks", true) {
+                if (sample != null) {
+                    if (trying) android.widget.Toast.makeText(this, "Test: it would open " + Prefs(this).tonightName, android.widget.Toast.LENGTH_LONG).show()
+                    return@big finish()
+                }
                 val to = MainActivity.open(this, if (open.alarms) MainActivity.TONIGHT else MainActivity.LUCID).putExtra(MainActivity.EXTRA_DAY, !open.alarms).putExtra(MainActivity.EXTRA_GUIDE, open.alarms)
                 Prefs(this).askCard = Planner.comingMorning(System.currentTimeMillis())
                 // Nothing is set yet, so this counts as "Ask me again": no recording or lights until it is answered.
@@ -949,7 +1013,7 @@ class AlarmActivity : Activity() {
             else -> "Dismiss"
         }
         val last = big(ui, name, !choosing) {
-            if (sample != null) finish()
+            if (sample != null && !trying) finish()
             else if (locked) {
                 stage = Stage.PUZZLE
                 render()
@@ -1017,10 +1081,12 @@ class AlarmActivity : Activity() {
         t.visibility = android.view.View.GONE
         val tick = object : Runnable {
             override fun run() {
-                val left = AlarmService.stepTwoAt - System.currentTimeMillis()
-                val coming = AlarmService.stepTwoAt > 0 && left > 0
+                val at = if (sample != null) sampleTwoAt else AlarmService.stepTwoAt
+                val stops = if (sample != null) sample?.ring?.twoStop == true else AlarmService.stopsThen
+                val left = at - System.currentTimeMillis()
+                val coming = at > 0 && left > 0
                 t.visibility = if (coming) android.view.View.VISIBLE else android.view.View.GONE
-                if (coming) t.text = (if (AlarmService.stopsThen) "Turns off in " else "Step 2 alarm in ") + Counting.countdown(left + 999)
+                if (coming) t.text = (if (stops) "Turns off in " else "Step 2 alarm in ") + Counting.countdown(left + 999)
                 if (t.parent != null) t.postDelayed(this, 500L)
             }
         }
@@ -1051,6 +1117,21 @@ class AlarmActivity : Activity() {
         render()
     }
 
+    /** [task] is done: on to the next one, or the alarm goes off. */
+    private fun solvedOne(task: Task) {
+        done.add(task)
+        current = null
+        val now = sample?.let { listOf(it) } ?: AlarmEngine.ringing(this)
+        val still = open(tasks(now)).isNotEmpty()
+        // An alarm that joined in the meantime has puzzles of its own, and maybe a note nobody has seen yet.
+        if (still || unread(now)) {
+            if (!still) stage = Stage.MAIN
+            getSystemService(android.view.inputmethod.InputMethodManager::class.java)?.hideSoftInputFromWindow(window.decorView.windowToken, 0)
+            stopPuzzle()
+            render()
+        } else solved(AlarmEngine.ringing(this).any { it.role == Planner.TOMORROW })
+    }
+
     /** Builds the one that is due. After it comes the next, and after the last one the alarm goes off. */
     private fun puzzle(list: List<Alarm>) {
         val still = open(tasks(list))
@@ -1063,19 +1144,7 @@ class AlarmActivity : Activity() {
         val more = still.size > 1
         try {
             stopPuzzle()
-            puzzleViews = PuzzleViews(this, middle, middleBack) {
-                done.add(task)
-                current = null
-                val now = sample?.let { listOf(it) } ?: AlarmEngine.ringing(this)
-                val still = open(tasks(now)).isNotEmpty()
-                // An alarm that joined in the meantime has puzzles of its own, and maybe a note nobody has seen yet.
-                if (still || unread(now)) {
-                    if (!still) stage = Stage.MAIN
-                    getSystemService(android.view.inputmethod.InputMethodManager::class.java)?.hideSoftInputFromWindow(window.decorView.windowToken, 0)
-                    stopPuzzle()
-                    render()
-                } else solved(AlarmEngine.ringing(this).any { it.role == Planner.TOMORROW })
-            }
+            puzzleViews = PuzzleViews(this, middle, middleBack) { solvedOne(task) }
             puzzleViews?.ringing = list.joinToString { it.id + it.ringingSince }
             puzzleViews?.room = { left }
             puzzleViews?.lastLabel = if (more) "Next" else "Dismiss"

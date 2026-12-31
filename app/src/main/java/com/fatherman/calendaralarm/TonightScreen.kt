@@ -593,7 +593,7 @@ class TonightScreen(private val app: MainActivity) {
             // Read again each time: a volume change saves without drawing this anew.
             fun now() = shown().step(id) ?: s
             val upNow = UpCheck.old(prefs, s.role)
-            subfold("settings", "Settings", openRows, redraw) {
+            settingsFold(openRows, redraw, { now().let { x -> settingsWords(ringOf(x), x.notify, puzzle = x.puzzle, reads = x.read.isNotEmpty(), up = upNow) } }) { line ->
                 ringRows(ringOf(s), openRows, redraw, chime = s.notify, upNow = upNow, puzzle = {
                     if (!s.notify) puzzleRow(s.puzzle, s.read, openRows, redraw, ringOf(now()).quiet, { q ->
                         change { it.copy(ring = ringOf(now()).copy(quiet = q)) }
@@ -602,7 +602,10 @@ class TonightScreen(private val app: MainActivity) {
                     val x = now()
                     val minutes = Math.floorMod(shown().let { it.readyAt - it.lead - it.toEnd(id) }, 24 * 60)
                     AlarmActivity.preview(app, name(), minutes, x.puzzle, x.read, ring)
-                }, template = template) { r -> change { it.copy(ring = r) } }
+                }, template = template) { r ->
+                    change { it.copy(ring = r) }
+                    line()
+                }
                 // In Settings it reaches only the other alarms of the default loadout.
                 val targets = if (template) defaultTargets(id) else loadoutTargets(app, id) + CopyTargets.alarms(app)
                 if (targets.isNotEmpty()) copyTo(targets, if (template) null else ({
@@ -612,6 +615,11 @@ class TonightScreen(private val app: MainActivity) {
                     CalendarExtras.Extra(ringOf(x).let { it.copy(up = if (it.up >= 0) it.up else upNow) }, x.puzzle, x.read)
                 }, puzzle = !s.notify, chime = s.notify) { if (template) "" else unsavedWords(app) }
             }
+            if (!s.notify) testScreen({
+                val x = now()
+                val at = Planner.nextClock(System.currentTimeMillis(), Math.floorMod(shown().let { it.readyAt - it.lead - it.toEnd(id) }, 24 * 60))
+                Alarm("preview", Alarm.SOURCE_REMINDER, name(), "", at, at, puzzle = x.puzzle, read = x.read)
+            }, { ringOf(now()) })
             val buttons = ArrayList<Choice>()
             if (l.steps.size > 1) buttons.add(Choice(R.drawable.ic_trash, "", "Delete this alarm") {
                 d.dismiss()

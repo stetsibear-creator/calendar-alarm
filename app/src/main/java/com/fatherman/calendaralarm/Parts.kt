@@ -166,7 +166,7 @@ private fun Ui.lightUp(v: android.view.View) {
 /** The title of a dropdown, always with its arrow. Open, it has the border of something selected. Gives back the view of [picture]. */
 fun Ui.foldHead(
     title: String, under: String, isOpen: Boolean, tag: TextView? = null, good: String = "",
-    picture: android.graphics.drawable.Drawable? = null, bad: String = "", toggle: () -> Unit
+    picture: android.graphics.drawable.Drawable? = null, bad: String = "", side: TextView? = null, toggle: () -> Unit
 ): android.view.View? {
     val r = hrow()
     r.minimumHeight = dp(46)
@@ -183,9 +183,14 @@ fun Ui.foldHead(
     if (bad.isNotEmpty()) top.addView(label2(bad, 17f, Theme.bad).also { it.setPadding(dp(10), 0, 0, 0) })
     col.addView(top)
     if (under.isNotEmpty()) col.addView(label2(under, 13f, Theme.dim))
+    if (side != null) {
+        // The title takes what it needs, the words beside it the rest.
+        col.layoutParams = LinearLayout.LayoutParams(-2, -2)
+        r.addView(side, LinearLayout.LayoutParams(0, -2, 1f).also { it.marginStart = dp(10); it.marginEnd = dp(8) })
+    }
     if (tag != null) r.addView(tag, LinearLayout.LayoutParams(-2, -2).also { it.marginEnd = dp(10) })
     r.addView(arrow(isOpen))
-    r.contentDescription = title + (if (bad.isEmpty()) "" else ", $bad") + (if (under.isEmpty()) "" else ", $under") + if (isOpen) ", open" else ", closed"
+    r.contentDescription = title + (if (bad.isEmpty()) "" else ", $bad") + (if (under.isEmpty()) "" else ", $under") + (if (side == null) "" else ", ${side.text}") + if (isOpen) ", open" else ", closed"
     if (isOpen) r.tag = Folding.HEAD
     r.setOnClickListener { Folding.turn(r, isOpen) { toggle() } }
     return shown

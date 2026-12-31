@@ -856,7 +856,7 @@ class AlarmsScreen(private val app: MainActivity) {
             field(name, "Alarm title...").addTextChangedListener(afterText { name = it })
             label("REPEAT")
             repeatButtons(pick, once = false, redraw)
-            subfold("settings", "Settings", openRows, redraw) {
+            settingsFold(openRows, redraw, { settingsWords(ring) }) { told ->
                 special {
                     switch("Keep asking until tomorrow is set", wait > 0) {
                         wait = if (it) 30 else 0
@@ -872,6 +872,7 @@ class AlarmsScreen(private val app: MainActivity) {
                 ringRows(ring, openRows, redraw, preview = { AlarmActivity.preview(app, name.ifBlank { prefs.reminderName }, minutes, "", emptyList(), it) }) {
                     ring = it
                     changed = true
+                    told()
                 }
                 copyTo(CopyTargets.alarms(app), { Twin(name, minutes, pick.repeat, pick.days) }, {
                     CalendarExtras.Extra(ring.copy(up = maxOf(ring.up, 0)))
@@ -880,6 +881,10 @@ class AlarmsScreen(private val app: MainActivity) {
                     ""
                 }
             }
+            testScreen({
+                val at = Planner.nextClock(System.currentTimeMillis(), minutes)
+                Alarm("preview", Alarm.SOURCE_REMINDER, name.ifBlank { prefs.reminderName }, "", at, at, role = Planner.TOMORROW)
+            }, { ring })
             pictureRow(Choice(R.drawable.ic_close, "", "Cancel") { d.dismiss() }, Choice(0, "Save", main = true) {
                 val new = if (pick.days == 127) 0 else pick.days
                 if (pick.days == 0) app.toast("Pick at least one day") else {
@@ -980,14 +985,17 @@ class AlarmsScreen(private val app: MainActivity) {
             told()
             val chime = quiet
             val upNow = if (plan) UpCheck.old(prefs, old!!.role) else 0
-            subfold("settings", "Settings", openRows, redraw) {
+            settingsFold(openRows, redraw, { settingsWords(ring, chime, puzzle = puzzle, reads = read.isNotEmpty(), up = upNow) }) { line ->
                 ringRows(ring, openRows, redraw, chime = chime, upNow = upNow, puzzle = {
                     if (!chime) puzzleRow(puzzle, read, openRows, redraw, ring.quiet, { ring = ring.copy(quiet = it) },
                         ring, { s, l -> ring = ring.copy(spare = s, spareRead = l) }) { p, r ->
                         puzzle = p
                         read = r
                     }
-                }, preview = { AlarmActivity.preview(app, name.ifBlank { "Alarm" }, minutes, puzzle, read, it) }) { ring = it }
+                }, preview = { AlarmActivity.preview(app, name.ifBlank { "Alarm" }, minutes, puzzle, read, it) }) {
+                    ring = it
+                    line()
+                }
                 copyTo(
                     CopyTargets.alarms(app, old?.let { ListOrder.key(it) } ?: ""), { Twin(name.ifBlank { "Alarm" }, minutes, pick.repeat, pick.days, date) },
                     { CalendarExtras.Extra(ring.copy(up = if (ring.up >= 0) ring.up else upNow), puzzle, read) }, puzzle = !chime, chime = chime
@@ -996,6 +1004,10 @@ class AlarmsScreen(private val app: MainActivity) {
                     ""
                 }
             }
+            if (!chime) testScreen({
+                val at = AlarmLogic.ringsAt(System.currentTimeMillis(), minutes, date)
+                Alarm("preview", Alarm.SOURCE_REMINDER, name.ifBlank { "Alarm" }, "", at, at, puzzle = puzzle, read = read)
+            }, { ring })
             fun save() {
                 if (plan) {
                     val at = AlarmLogic.ringsAt(System.currentTimeMillis(), minutes, date)

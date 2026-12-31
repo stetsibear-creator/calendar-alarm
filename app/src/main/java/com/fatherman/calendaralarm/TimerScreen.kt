@@ -400,11 +400,12 @@ class TimerScreen(private val app: MainActivity) {
     /** Everything the timer being set does when it is over, and the way to and from the default. */
     private fun settingsRow(ui: Ui) {
         var r = app.timerRing ?: usual
-        ui.expander(SOUND, "Settings", ui.soundWords(r), app.open, { RingTest.stop(); app.render() }) {
+        ui.expander(SOUND, "Settings", ui.settingsWords(r, timer = true), app.open, { RingTest.stop(); app.render() }, brief = true) { line ->
             ringRows(r, app.timerRows, app::render, timer = true, defaults = usual) {
                 val same = r == usual
                 r = it
                 app.timerRing = it
+                line.text = ui.settingsWords(it, timer = true)
                 if ((it == usual) != same) app.renderSoon()
             }
             wideButton(R.drawable.ic_add, "Add to loadouts") { addLoadout(ui, r) }
@@ -495,6 +496,7 @@ class TimerScreen(private val app: MainActivity) {
         }
         name = field(app.timerName, "Timer name...").also { it.addTextChangedListener(afterText { t -> app.timerName = t }) }
         settingsRow(this)
+        testScreen({ System.currentTimeMillis().let { Alarm("preview", Alarm.SOURCE_TIMER, app.timerName.ifBlank { "Timer" }, "Timer", it, it) } }, { app.timerRing ?: usual })
         wideButton(R.drawable.ic_play, "", "Start", true) {
             if (app.timerSeconds <= 0) app.toast("Set a time first")
             else begin(app.timerName.trim(), app.timerSeconds)

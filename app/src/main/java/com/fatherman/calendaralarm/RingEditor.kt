@@ -52,7 +52,7 @@ fun Ui.askWhere(onPick: (Boolean) -> Unit) {
 /** One setting: its name on the left, what it is set to on the right, and its details underneath once tapped. */
 fun Ui.expander(
     key: String, title: String, value: String, open: MutableSet<String>, redraw: () -> Unit,
-    warn: String = "", plain: Boolean = false, build: Ui.(TextView) -> Unit
+    warn: String = "", plain: Boolean = false, brief: Boolean = false, build: Ui.(TextView) -> Unit
 ) {
     val isOpen = key in open
     val mark = ((open as? Rows)?.mark ?: "") + key
@@ -77,7 +77,7 @@ fun Ui.expander(
         r.addView(names)
     }
     // Anything picked or switched on reads green; paintOnOff turns "Off" red.
-    val v = label2(value, 14f, if (plain) Theme.ink(Theme.buttonFill(back)) else Theme.fit(Theme.good, Theme.buttonFill(back)))
+    val v = if (brief) settingsLine(value).also { it.setTextColor(Theme.fit(Theme.good, Theme.buttonFill(back))) } else label2(value, 14f, if (plain) Theme.ink(Theme.buttonFill(back)) else Theme.fit(Theme.good, Theme.buttonFill(back)))
     // A setting that says On or Off says it in green or red, also when it changes while open.
     v.addTextChangedListener(object : android.text.TextWatcher {
         override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
