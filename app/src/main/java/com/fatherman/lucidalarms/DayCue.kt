@@ -130,6 +130,9 @@ object DayCue {
     class Day(val day: String, val slot: Int, val cfg: JSONObject, val zone: String, val paused: Boolean, val none: Boolean, val list: List<Check>, val made: Int = list.size) {
         /** [made] is how many were set for the day at first; the ones that are over or deleted still count in it. */
         fun ahead(now: Long) = list.filter { it.at > now }
+        /** All its times are over; it stays [STAYS] longer, like the folder of a finished night. */
+        fun over(now: Long) = ahead(now).isEmpty()
+        fun gone(now: Long) = over(now) && (list.maxOfOrNull { it.at } ?: 0L) + STAYS <= now
         /** Something of it will still be heard. */
         fun on(now: Long) = !paused && list.any { it.on && it.at > now }
         fun with(cfg: JSONObject = this.cfg, zone: String = this.zone, paused: Boolean = this.paused, none: Boolean = this.none, list: List<Check> = this.list, slot: Int = this.slot, made: Int = this.made) =
@@ -180,9 +183,11 @@ object DayCue {
         edit.commit()
     }
 
-    /** The folders that still have a time ahead, the earliest day first. */
+    private const val STAYS = 60 * MIN
+
+    /** The folders that are there, also those that finished within the hour, the earliest day first. */
     fun days(c: Context, now: Long = System.currentTimeMillis()): List<Day> =
-        synchronized(lock) { stored(c).filter { it.ahead(now).isNotEmpty() }.sortedBy { window(it.day, it.cfg).first } }
+        synchronized(lock) { stored(c).filter { !it.gone(now) }.sortedBy { window(it.day, it.cfg).first } }
 
     private fun change(c: Context, day: String, edit: (Day) -> Day?) {
         synchronized(lock) {
@@ -202,14 +207,14 @@ object DayCue {
         }
     }
 
-    /** Has Android wake the app for the next one of all folders. Those that are over go, and are remembered as done. */
+    /** Has Android wake the app for the next one of all folders. Those that are over are remembered as done, and go an hour later. */
     private fun armNext(c: Context): String {
         val now = System.currentTimeMillis()
         val all = stored(c)
         val (live, over) = all.partition { it.ahead(now).isNotEmpty() }
         if (over.isNotEmpty()) {
             over.filter { !it.paused }.maxByOrNull { window(it.day, it.cfg).first }?.let { Store.prefs(c).edit().putString("dayOver", it.day).apply() }
-            save(c, live)
+            if (over.any { it.gone(now) }) save(c, all.filter { !it.gone(now) })
         }
         return arm(c, live.filter { !it.paused }.flatMap { it.list }.filter { it.on && it.at > now }.minOfOrNull { it.at } ?: 0L)
     }
@@ -223,8 +228,10 @@ object DayCue {
         val day = coming(now)
         val (from, until) = window(day, cfg)
         if (until <= now) return JSONObject().put("err", "over")
-        val list = times(cfg, maxOf(from, now), until).map { Check(it, true) }
-        if (list.isEmpty()) return JSONObject().put("err", "none")
+        val ahead = times(cfg, maxOf(from, now), until).map { Check(it, true) }
+        // Set after its hours began, the times before now are in it switched off, as in the folder of the alarms.
+        val list = (if (from < now) times(cfg, from, now).map { Check(it, false) } else emptyList()) + ahead
+        if (ahead.isEmpty()) return JSONObject().put("err", "none")
         val slot = cfg.optInt("slot").coerceIn(0, 9)
         cfg.remove("slot")
         val told = synchronized(lock) {
@@ -232,7 +239,7 @@ object DayCue {
             Prefs(c).skipChecks = ""
             armNext(c)
         }
-        return JSONObject().put("n", list.size).put("arm", told)
+        return JSONObject().put("n", ahead.size).put("arm", told)
     }
 
     /** Sound files that no folder uses. */
@@ -241,7 +248,7 @@ object DayCue {
     /** What the page shows of the coming day. */
     fun state(c: Context, now: Long = System.currentTimeMillis()): JSONObject = synchronized(lock) {
         val day = coming(now)
-        val f = days(c, now).firstOrNull { it.day == day }
+        val f = days(c, now).firstOrNull { it.day == day && !it.over(now) }
         JSONObject().put("day", day).put("name", name(day)).put("today", Planner.group(now).substringAfter(':') == day)
             .put("there", f != null).put("set", f?.on(now) == true).put("none", Prefs(c).skipChecks == day).put("slot", freeSlot(c))
     }
@@ -253,7 +260,7 @@ object DayCue {
     }
 
     /** The coming day has a folder, only it is switched off. */
-    fun switchedOff(c: Context, now: Long = System.currentTimeMillis()): Boolean = coming(now).let { day -> days(c, now).any { it.day == day && !it.on(now) } }
+    fun switchedOff(c: Context, now: Long = System.currentTimeMillis()): Boolean = coming(now).let { day -> days(c, now).any { it.day == day && !it.over(now) && !it.on(now) } }
 
     /** Everything [handled] goes by, for the log. */
     fun seen(c: Context, now: Long = System.currentTimeMillis()): String = "coming day " + coming(now) + ", none " + Prefs(c).skipChecks.ifEmpty { "-" } +
@@ -334,7 +341,7 @@ object DayCue {
 
     // ---------- backup: the folders travel with the page, which makes their sound files anew ----------
 
-    fun keep(c: Context): String = JSONArray().also { a -> for (d in days(c)) a.put(d.json()) }.toString()
+    fun keep(c: Context): String = JSONArray().also { a -> for (d in days(c)) if (!d.over(System.currentTimeMillis())) a.put(d.json()) }.toString()
 
     /** The page's data was replaced: what was planned goes, and the page puts the folders of the backup back. */
     fun replaced(c: Context) = synchronized(lock) {
