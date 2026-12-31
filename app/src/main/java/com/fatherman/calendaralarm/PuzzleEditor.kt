@@ -154,8 +154,12 @@ private fun Ui.typeOptions(spec: String, lines: List<String>, redraw: () -> Unit
     val many = Puzzles.many(spec)
     val every = lines.map(Puzzles::mark).toSet()
     val picks = if (typesAll) every else Puzzles.picks(spec)
-    fun made(mode: String = Puzzles.mode(spec), percent: Int = Puzzles.mistakes(spec), picks: Set<String> = Puzzles.picks(spec), many: Int = Puzzles.many(spec)) =
-        Puzzles.typeSpec(mode, percent, times, picks, many)
+    val speed = Puzzles.speed(spec)
+    val skip = Puzzles.skipped(spec)
+    fun made(
+        mode: String = Puzzles.mode(spec), percent: Int = Puzzles.mistakes(spec), picks: Set<String> = Puzzles.picks(spec), many: Int = Puzzles.many(spec),
+        speed: Int = Puzzles.speed(spec), skip: Set<String> = Puzzles.skipped(spec)
+    ) = Puzzles.typeSpec(mode, percent, times, picks, many, speed, skip)
     /** The ticks for [texts]; all of them, or none there to tick yet, is typing all. */
     fun ticked(new: Set<String>, texts: List<String> = lines) = texts.map(Puzzles::mark).toSet().let { all ->
         if (new.containsAll(all)) made(Puzzles.ALL, picks = emptySet()) else made(Puzzles.PICK, picks = new intersect all)
@@ -172,8 +176,11 @@ private fun Ui.typeOptions(spec: String, lines: List<String>, redraw: () -> Unit
     if (mode != Puzzles.FOLLOW) setting("Spelling mistakes allowed", "$percent%") {
         askNumber("Spelling mistakes allowed", percent, 0, Puzzles.MOST_MISTAKES, show = { "$it%" }) { set(made(percent = it), lines) }
     }
+    if (mode != Puzzles.ONE) setting("Fastest you may follow", "$speed words a minute") {
+        askNumber("Fastest you may follow (words a minute)", speed, Puzzles.SLOWEST_READING, Puzzles.FASTEST_READING, listOf(60, 120, 180, 240)) { set(made(speed = it), lines) }
+    }
     val none = lines.isNotEmpty() && picks.none { it in every }
-    label(if (mode != Puzzles.PICK) "REMINDERS" else if (none) "REMINDERS (NONE TICKED: FOLLOW WITH FINGER)" else "REMINDERS (TICKED ONES ARE TYPED)")
+    label(if (mode == Puzzles.FOLLOW) (if (lines.isNotEmpty() && every.all { it in skip }) "REMINDERS (NONE TICKED: ALL ARE FOLLOWED)" else "REMINDERS (TICKED ONES ARE FOLLOWED)") else if (mode != Puzzles.PICK) "REMINDERS" else if (none) "REMINDERS (NONE TICKED: FOLLOW WITH FINGER)" else "REMINDERS (TICKED ONES ARE TYPED)")
     if (mode == Puzzles.PICK && lines.isNotEmpty()) {
         val all = picks.containsAll(every)
         val b = plainButton(if (all) "Unselect all" else "Select all", false)
@@ -190,6 +197,8 @@ private fun Ui.typeOptions(spec: String, lines: List<String>, redraw: () -> Unit
         name.orientation = LinearLayout.VERTICAL
         if (mode == Puzzles.PICK) Ui(act, name, back).check(l, Puzzles.mark(l) in picks) { on ->
             set(ticked(if (on) picks + Puzzles.mark(l) else picks - Puzzles.mark(l)), lines)
+        } else if (mode == Puzzles.FOLLOW) Ui(act, name, back).check(l, Puzzles.mark(l) !in skip) { on ->
+            set(made(skip = if (on) skip - Puzzles.mark(l) else skip + Puzzles.mark(l)), lines)
         } else name.addView(label2(l, 16f).also { it.setPadding(dp(10), dp(8), dp(4), dp(8)) })
         r.addView(name, LinearLayout.LayoutParams(0, -2, 1f))
         r.addView(iconButton(R.drawable.ic_trash, "Remove " + l, Theme.dim) { set(if (mode == Puzzles.PICK) ticked(picks - Puzzles.mark(l), lines - l) else spec, lines - l) },
@@ -221,7 +230,7 @@ private fun Ui.typeOptions(spec: String, lines: List<String>, redraw: () -> Unit
         set(if (mode == Puzzles.PICK) ticked(picks + new.map(Puzzles::mark), all) else spec, all)
     }
     label("SAVED")
-    savedReminders(redraw, onDoubleTap = { gone ->
+    savedReminders(redraw, onDelete = { gone ->
         Reminders.save(act, Reminders.all(act).filter { it.id != gone.id })
         (act as? MainActivity)?.toast("Deleted")
         redraw()
@@ -367,7 +376,7 @@ fun Ui.pasteList(add: String, done: (List<String>) -> Unit) = wideButton(R.drawa
 }
 
 /** The saved reminders, starred first; each part can be dragged into order. */
-fun Ui.savedReminders(redraw: () -> Unit, onDoubleTap: ((Reminder) -> Unit)? = null, onTap: (Reminder) -> Unit) {
+fun Ui.savedReminders(redraw: () -> Unit, onDelete: ((Reminder) -> Unit)? = null, onTap: (Reminder) -> Unit) {
     val all = Reminders.all(act)
     if (all.isEmpty()) {
         note("None yet")
@@ -390,9 +399,12 @@ fun Ui.savedReminders(redraw: () -> Unit, onDoubleTap: ((Reminder) -> Unit)? = n
             val words = label2(item.text, 15f)
             words.setPadding(dp(16), dp(10), dp(12), dp(10))
             words.background = pressable(frame(14, Hex.POINTED), Theme.ink(back))
-            if (onDoubleTap == null) words.setOnClickListener { onTap(item) }
-            else TwoTaps(words, { onTap(item) }) { onDoubleTap(item) }
+            words.setOnClickListener { onTap(item) }
             r.addView(words, LinearLayout.LayoutParams(0, -2, 1f).also { it.marginStart = dp(3) })
+            if (onDelete != null) r.addView(
+                iconButton(R.drawable.ic_trash, "Delete " + item.text, Theme.dim, told = "It goes from your saved list") { onDelete(item) },
+                LinearLayout.LayoutParams(dp(44), dp(44))
+            )
         }
     if (starred.isNotEmpty()) part(starred) { it + others }
     if (others.isNotEmpty()) part(others) { starred + it }

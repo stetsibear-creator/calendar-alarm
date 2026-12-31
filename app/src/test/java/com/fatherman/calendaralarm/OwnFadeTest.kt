@@ -4,7 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 /** One fade for sound, vibration and flashlight, or each its own. */
-class FadeTest {
+class OwnFadeTest {
     @Test
     fun sharedOrEachItsOwn() {
         val own = Ring(soundFade = 5, buzzFade = 10, flashFade = 20, vibrate = "pulse", strobe = "slow")
@@ -14,5 +14,20 @@ class FadeTest {
         assertEquals(10, shared.sync(0).buzzIn)
         // One that only ever shared keeps fading as it did.
         assertEquals(15, Ring(fade = 15).sync(0).buzzIn)
+    }
+}
+
+/** Following with a finger: how fast, and which reminders. */
+class FollowPickTest {
+    @Test
+    fun speedAndTicks() {
+        val lines = listOf("one two", "three four")
+        val spec = Puzzles.typeSpec(Puzzles.FOLLOW, 10, 2, speed = 100, skip = setOf(Puzzles.mark(lines[1])))
+        assertEquals(100, Puzzles.speed(spec))
+        assertEquals(listOf(true, false), Puzzles.pieces(spec, lines).map { it.followed })
+        // Changing how often it is solved keeps both.
+        assertEquals(spec.replace(":10:2", ":10:3"), Puzzles.with(spec, repeats = 3))
+        // As before when neither was touched.
+        assertEquals("type:follow:10:1", Puzzles.typeSpec(Puzzles.FOLLOW, 10))
     }
 }

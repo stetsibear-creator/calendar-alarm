@@ -72,7 +72,7 @@ object Puzzles {
     /** The same puzzle with another level or number of repeats. */
     fun with(spec: String, level: String = level(spec), repeats: Int = repeats(spec)): String = when (type(spec)) {
         MATH -> mathSpec(level, kind(spec), repeats)
-        TYPE -> typeSpec(mode(spec), mistakes(spec), repeats, picks(spec), many(spec))
+        TYPE -> typeSpec(mode(spec), mistakes(spec), repeats, picks(spec), many(spec), speed(spec), skipped(spec))
         MEMORY, TILES -> type(spec) + ":$level:$repeats"
         SHAKE -> shakeSpec(level, shakes(spec))
         else -> spec
@@ -212,8 +212,19 @@ object Puzzles {
     const val MOST_RANDOM = 99
     /** Stands for a reminder in a choice, whatever its place in the list. */
     fun mark(line: String): String = Integer.toHexString(normalize(line).hashCode())
-    fun typeSpec(mode: String, mistakes: Int, repeats: Int = 1, picks: Set<String> = emptySet(), many: Int = 1) =
-        "$TYPE:$mode:$mistakes:$repeats" + (if (picks.isEmpty() && many == 1) "" else ":" + picks.sorted().joinToString(",")) + if (many == 1) "" else ":$many"
+    fun typeSpec(mode: String, mistakes: Int, repeats: Int = 1, picks: Set<String> = emptySet(), many: Int = 1, speed: Int = READING, skip: Set<String> = emptySet()): String {
+        val tail = mutableListOf(picks.sorted().joinToString(","), if (many == 1) "" else "$many", if (speed == READING) "" else "$speed", skip.sorted().joinToString(","))
+        while (tail.isNotEmpty() && tail.last().isEmpty()) tail.removeAt(tail.size - 1)
+        return (listOf("$TYPE:$mode:$mistakes:$repeats") + tail).joinToString(":")
+    }
+
+    /** Words a minute a finger may go at most, until he picks another. */
+    const val READING = 240
+    const val SLOWEST_READING = 40
+    const val FASTEST_READING = 600
+    fun speed(spec: String): Int = part(spec, 6).toIntOrNull()?.coerceIn(SLOWEST_READING, FASTEST_READING) ?: READING
+    /** The reminders he unticked for following, by [mark]; they are only shown. */
+    fun skipped(spec: String): Set<String> = part(spec, 7).split(',').filter { it.isNotEmpty() }.toSet()
 
     fun words(text: String): List<String> = text.split(Regex("\\s+")).filter { normalize(it).isNotEmpty() }
 
@@ -231,7 +242,7 @@ object Puzzles {
         val list = when (mode(spec)) {
             ONE -> lines.mapIndexed { i, l -> Piece(l, typed = i in some) }
             PICK -> lines.map { Piece(it, typed = mark(it) in picks) }
-            FOLLOW -> lines.map { Piece(it, followed = true) }
+            FOLLOW -> skipped(spec).let { skip -> lines.map { Piece(it, followed = mark(it) !in skip) } }
             else -> lines.map { Piece(it, typed = true) }
         }
         // With none ticked there would be nothing to do.
@@ -242,7 +253,7 @@ object Puzzles {
      * Following a line with a finger: a word lights up once the finger is on it, but no sooner than it takes to read,
      * about 240 words a minute. A finger far ahead of the light does not move it.
      */
-    class Follow(val text: String) {
+    class Follow(val text: String, private val speed: Int = READING) {
         val words: List<IntRange> = Regex("\\S+").findAll(text).map { it.range }.toList()
         /** How many words are behind him. */
         var reached = 0
@@ -250,7 +261,7 @@ object Puzzles {
         private var due = 0L
         val done get() = reached >= words.size
 
-        private fun ms(word: Int) = 125L + 25L * (words[word].last - words[word].first + 1)
+        private fun ms(word: Int) = (125L + 25L * (words[word].last - words[word].first + 1)) * READING / speed
 
         /** The word at the letter [at], or the one before it. */
         fun wordAt(at: Int): Int = words.indexOfLast { it.first <= at }.coerceAtLeast(0)

@@ -604,7 +604,7 @@ class PuzzleViews(
                 if (index != asking[0]) keys.showSoftInput(input, 0)
             } else {
                 keys.hideSoftInputFromWindow(box.windowToken, 0)
-                follow = Puzzles.Follow(piece.text)
+                follow = Puzzles.Follow(piece.text, Puzzles.speed(spec))
                 tooFast(false)
                 light()
             }
