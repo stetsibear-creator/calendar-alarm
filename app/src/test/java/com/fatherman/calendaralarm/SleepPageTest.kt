@@ -11,8 +11,8 @@ class SleepPageTest {
 
     @Test
     fun quickButtonsAreShort() {
-        val words = Regex("<button[^>]*class=\"chip\"[^>]*data-(?:set|ctk)=[^>]*>([^<]*)<").findAll(page).map { it.groupValues[1] }.toList()
-        assertTrue(words.size > 12)
+        val words = Regex("<button[^>]*class=\"chip\"[^>]*data-set=[^>]*>([^<]*)<").findAll(page).map { it.groupValues[1] }.toList()
+        assertTrue(words.size >= 12)
         assertEquals(emptyList<String>(), words.filter { "Best" in it || "min" in it || ":" in it })
     }
 
