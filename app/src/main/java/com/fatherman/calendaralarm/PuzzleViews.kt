@@ -432,9 +432,11 @@ class PuzzleViews(
         input.background = ui.outlined(Theme.field, 16, true)
         input.setPadding(ui.dp(16), ui.dp(14), ui.dp(16), ui.dp(14))
         input.hint = "Type here"
-        input.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or
-            InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
-        input.imeOptions = EditorInfo.IME_FLAG_NO_EXTRACT_UI
+        input.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+        // Long lines still wrap, but the Enter key is "Next" and not a new line.
+        input.setHorizontallyScrolling(false)
+        input.maxLines = Int.MAX_VALUE
+        input.imeOptions = EditorInfo.IME_FLAG_NO_EXTRACT_UI or EditorInfo.IME_ACTION_NEXT
         // No pasting the line in.
         input.isLongClickable = false
         input.setTextIsSelectable(false)
@@ -460,6 +462,11 @@ class PuzzleViews(
             }
         }
         if (gate == null) own = ui.button(lastLabel, true) { advance() }
+        // Enter does what "Next" does, once that can be tapped. Turning the alarm off stays with the button.
+        input.setOnEditorActionListener { _, _, e ->
+            if ((e == null || e.action == android.view.KeyEvent.ACTION_DOWN) && (index != asking.last() || lastLabel == "Next")) advance()
+            true
+        }
 
         fun offer() {
             val label = if (index == asking.last()) lastLabel else "Next"

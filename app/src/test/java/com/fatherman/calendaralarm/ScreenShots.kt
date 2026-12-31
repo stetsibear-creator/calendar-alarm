@@ -825,15 +825,28 @@ class ScreenShots {
             // With the keyboard up there is less room.
             lay(980)
             val box = find(a.window.decorView) { it is android.widget.EditText } as android.widget.EditText
+            // The keyboard's Enter is "Next", but only once the line is right; it never adds a new line.
+            fun enter() = box.onEditorAction(android.view.inputmethod.EditorInfo.IME_ACTION_NEXT)
+            box.setText("Reminder")
+            enter()
+            ShadowLooper.idleMainLooper()
+            org.junit.Assert.assertEquals("Reminder", box.text.toString())
+            org.junit.Assert.assertNotNull(find(a.window.decorView) { it.text.toString() == "Type it: 1 of 2" })
             box.setText(many[1])
             ShadowLooper.idleMainLooper()
-            find(a.window.decorView) { it.text.toString() == "Next" }!!.performClick()
+            enter()
             ShadowLooper.idleMainLooper(2, java.util.concurrent.TimeUnit.SECONDS)
             save(a.window.decorView, "r_card_next", 980)
             val third = find(a.window.decorView) { it.text.toString() == many[2] }!!
             val scroll = third.parent.parent as android.widget.ScrollView
             org.junit.Assert.assertEquals("the one after it is at the top", third.top, scroll.scrollY)
             org.junit.Assert.assertEquals("", box.text.toString())
+            org.junit.Assert.assertNotNull(find(a.window.decorView) { it.text.toString() == "Type it: 2 of 2" })
+            // On the last one it does not turn the alarm off.
+            box.setText(many[8])
+            enter()
+            ShadowLooper.idleMainLooper()
+            org.junit.Assert.assertTrue(AlarmEngine.ringing(app).isNotEmpty())
             AlarmStore(app).save(old)
             a.finish()
         }
