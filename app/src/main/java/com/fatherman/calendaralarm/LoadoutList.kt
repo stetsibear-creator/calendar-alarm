@@ -154,7 +154,7 @@ fun Ui.loadoutList(
     // Pinned and other ones are moved among themselves.
     val (pinned, loose) = slots.filter { !it.fixed }.partition { it.pinned }
     fun part(list: List<Slot>, whole: (List<Slot>) -> List<Slot>) {
-        if (list.isNotEmpty()) dragList(list, { does.arrange(whole(it).map { s -> s.id }) }, 42, { s -> frame(14, on = s.used) }, null, instead) { s, r -> row(s, r) }
+        if (list.isNotEmpty()) dragList(list, { does.arrange(whole(it).map { s -> s.id }) }, 42, { s -> frame(14, on = s.used) }, null, instead = instead) { s, r -> row(s, r) }
     }
     part(pinned) { it + loose }
     part(loose) { pinned + it }
