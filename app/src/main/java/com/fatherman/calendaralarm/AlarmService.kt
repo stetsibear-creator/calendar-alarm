@@ -106,8 +106,8 @@ class AlarmService : Service() {
             val since = android.os.SystemClock.elapsedRealtime() - (if (m != null) t - m.from else 0L)
             // Its strength grows to that of the stronger one.
             fun rise(low: Int, high: Int) = if (m != null && t >= m.from) Rise(low, high, since, m.length) else null
-            Buzz.start(this, r.vibrate, r.power, r.pace, if (ring.vibrate.isEmpty()) 0 else ring.fade, fadeFrom, rise(r.power, m?.target?.power ?: r.power))
-            Strobe.start(this, r.strobe, r.flash, r.blink, if (ring.strobe.isEmpty()) 0 else ring.fade, fadeFrom, rise(r.flash, m?.target?.flash ?: r.flash))
+            Buzz.start(this, r.vibrate, r.power, r.pace, if (ring.vibrate.isEmpty()) 0 else ring.buzzIn, fadeFrom, rise(r.power, m?.target?.power ?: r.power))
+            Strobe.start(this, r.strobe, r.flash, r.blink, if (ring.strobe.isEmpty()) 0 else ring.flashIn, fadeFrom, rise(r.flash, m?.target?.flash ?: r.flash))
         }
     }
 
@@ -152,7 +152,7 @@ class AlarmService : Service() {
         val t = now()
         val sound = if (ring.silent) RandomSound.pick(this, m.target.sound) else ring.sound
         // Another alarm's sound just goes on.
-        return ring.copy(sound = sound, loudness = m.loudness(t).coerceAtLeast(1), fade = if (ring.silent) 0 else ring.fade)
+        return ring.copy(sound = sound, loudness = m.loudness(t).coerceAtLeast(1), fade = if (ring.silent) 0 else ring.soundIn, soundFade = 0)
     }
 
     /** Brings the sound to what [heard] says. */
@@ -554,7 +554,7 @@ class AlarmService : Service() {
             if (past) {
                 ring = ring.stepped().let { it.copy(sound = RandomSound.pick(this, it.sound)) }
             }
-            if (!fresh) ring = ring.copy(fade = 0)
+            if (!fresh) ring = ring.copy(fade = 0, soundFade = 0, buzzFade = 0, flashFade = 0)
             fadeFrom = android.os.SystemClock.elapsedRealtime()
             remix(a)
             sound = sounding(try { heard() } catch (_: Throwable) { ring })
@@ -598,7 +598,7 @@ class AlarmService : Service() {
         val id = a.id + "|" + a.ringingSince
         if (MediaBack.stopped(this, id)) return
         blue = BluetoothRing(
-            this, s.key, s.loudness, heard().fade,
+            this, s.key, s.loudness, heard().soundIn,
             // Always the sound that plays now: step two brings a new one.
             here = { sound?.pauses(!it) },
             ended = { byPress -> if (byPress) MediaBack.stop(this, id) }
@@ -647,7 +647,7 @@ class AlarmService : Service() {
                     blue?.stop()
                     blue = null
                     onBluetooth(a)
-                } else blue?.change(s.key, s.loudness, plays.fade)
+                } else blue?.change(s.key, s.loudness, plays.soundIn)
             }
             if (mix != null) stepper.postDelayed(mixer, 1_000L)
             fadeFrom = android.os.SystemClock.elapsedRealtime()

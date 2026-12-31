@@ -21,7 +21,7 @@ fun Ui.settingsWords(r: Ring, chime: Boolean = false, timer: Boolean = false, pu
         if ((if (r.up >= 0) r.up else up) > 0) out.add("Are you up")
         if (!timer && r.notesOn) out.add("Notes")
     }
-    if (r.fade > 0) out.add("Fade")
+    if (r.slowest > 0) out.add("Fade")
     if (!chime && r.echo.ready) out.add("Music")
     return out.joinToString(" \u00B7 ").ifEmpty { "Off" }
 }

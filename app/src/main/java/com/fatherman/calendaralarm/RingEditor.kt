@@ -129,7 +129,7 @@ fun soundName(ui: Ui, key: String): String {
 
 /** Fade, volume, and as much of the song's name as fits. */
 fun Ui.soundWords(r: Ring, chime: Boolean = false, fade: Boolean = true) = if (r.silent && !chime) "Off" else
-    (if (fade && r.fade > 0) "fade ${fadeText(r.fade)} \u00B7 " else "") + "${r.loudness}% \u00B7 " +
+    (if (fade && r.soundIn > 0) "fade ${fadeText(r.soundIn)} \u00B7 " else "") + "${r.loudness}% \u00B7 " +
     if (!chime) soundName(this, r.sound)
     else if (RandomSound.on(r.sound)) "Random (${RandomSound.ticked(r.sound).size})"
     else Sounds.label(act, Prefs(act), Sounds.notice(act, r.sound))
@@ -154,7 +154,7 @@ fun Ui.ringRows(
     puzzle: (Ui.() -> Unit)? = null, preview: ((Ring) -> Unit)? = null, defaults: Ring? = null,
     template: Boolean = usual, calendar: Boolean = false, onChange: (Ring) -> Unit
 ) {
-    var r = if (chime) current.copy(fade = minOf(current.fade, ChimeService.MOST_FADE)) else current
+    var r = if (chime) current.copy(fade = minOf(current.soundIn, ChimeService.MOST_FADE), soundFade = 0) else current
     fun save(new: Ring) {
         r = new
         onChange(new)
@@ -204,6 +204,10 @@ fun Ui.ringRows(
                 if (testingTwo == null) RingTest.volume(it)
                 for (v in volumes) v()
             }
+            // Its own, while the three don't share one.
+            if (!chime && r.fade <= 0) setting("Fade in", fadeWord(r.soundFade)) {
+                askLength("Sound fade in", r.soundFade, 30) { set(r.copy(soundFade = it)) }
+            }
             if (chime || !r.silent) testButtons(RingTest.SOUND, "Test")
         }
         if (usual) {
@@ -248,6 +252,9 @@ fun Ui.ringRows(
                 r = r.copy(pace = it)
                 shown.text = buzzText()
             }
+            if (r.fade <= 0) setting("Fade in", fadeWord(r.buzzFade)) {
+                askLength("Vibration fade in", r.buzzFade, 30) { set(r.copy(buzzFade = it)) }
+            }
             if (r.vibrate.isNotEmpty()) testButton(RingTest.VIBRATION, "Test vibration")
         }
     }
@@ -267,11 +274,15 @@ fun Ui.ringRows(
             r = r.copy(blink = it)
             shown.text = flashText()
         }
+        if (r.fade <= 0 && dims) setting("Fade in", fadeWord(r.flashFade)) {
+            askLength("Flashlight fade in", r.flashFade, 30) { set(r.copy(flashFade = it)) }
+        }
         if (r.strobe.isNotEmpty()) testButton(RingTest.FLASH, "Test flashlight")
     }
 
+    // Green with a time: one fade for sound, vibration and flashlight. Red "Off": each has its own, in its drop-down.
     setting("Fade in", fadeWord(r.fade)) {
-        askLength("Fade in", r.fade, 30) { set(r.copy(fade = it)) }
+        askLength("One fade in for all (0 is off)", r.fade, 30) { set(r.sync(it)) }
     }
 
     val scenes = Govee.scenes(act)
@@ -473,7 +484,7 @@ private fun Ui.stepTwoRow(r: Ring, open: MutableSet<String>, redraw: () -> Unit,
             }
             if (two.strobe.isNotEmpty()) test(RingTest.FLASH, "Test flashlight")
         }
-        setting("Fade in", fadeWord(two.fade)) { askLength("Fade in", two.fade, 30) { change(two.copy(fade = it)) } }
+        setting("Fade in", fadeWord(two.soundIn)) { askLength("Fade in", two.soundIn, 30) { change(two.copy(fade = it, soundFade = 0, flashFade = 0)) } }
         val scenes = Govee.scenes(act)
         val scene = scenes.firstOrNull { it.id == two.scene }
         val fade = if (two.lightFade >= 0) two.lightFade else (scene?.fadeMinutes ?: 0) * 60

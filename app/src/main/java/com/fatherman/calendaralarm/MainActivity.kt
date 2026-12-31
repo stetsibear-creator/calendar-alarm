@@ -162,9 +162,21 @@ class MainActivity : Activity() {
         fun whole(name: String) = if (name == TONIGHT) ALARMS else name
         if (to != TONIGHT) guided = false
         closeLeft()
-        if (whole(tab) != whole(to)) foldLater(whole(tab))
         leftOpen.back(whole(to))
+        if (whole(tab) != whole(to)) foldNow(whole(tab))
     }
+
+    /** Another tab: all he had open on this one is closed when he comes back. */
+    private fun foldNow(name: String) {
+        open.removeAll(drawn)
+        drawn.clear()
+        for (rows in listOf(alarmRows, calendarRows, timerRows, noticeRows, timerDefaultRows)) rows.clear()
+        leftOpen.back(name)
+        if (name == LUCID) lucidTab?.fold()
+    }
+
+    /** What was open when the page was last drawn. */
+    private val drawn = HashSet<String>()
 
     private fun foldLater(name: String) {
         leftOpen.leave(name, android.os.SystemClock.elapsedRealtime())
@@ -1071,6 +1083,8 @@ class MainActivity : Activity() {
         startAt = 0
         content.removeAllViews()
         draw(tab, content)
+        drawn.clear()
+        drawn.addAll(open)
         around()
         // Before anything of it is seen, so nothing jumps.
         scroll.beforeDraw { scroll.scrollTo(0, y) }

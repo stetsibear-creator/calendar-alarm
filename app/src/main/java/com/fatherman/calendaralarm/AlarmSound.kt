@@ -272,7 +272,7 @@ class AlarmSound(
     }
 
     private fun rampLevel(): Float {
-        return fadeShare(SystemClock.elapsedRealtime() - startedAt, ring.fade)
+        return fadeShare(SystemClock.elapsedRealtime() - startedAt, ring.soundIn)
     }
 
     private fun applyRamp() {

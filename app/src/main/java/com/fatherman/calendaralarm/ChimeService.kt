@@ -91,7 +91,7 @@ class ChimeService : Service() {
         val n = build(intent?.getStringExtra(EXTRA_TITLE) ?: "Heads-up", intent?.getStringExtra(EXTRA_TEXT) ?: "")
         note = n
         foreground(n)
-        val ring = (RingJson.parse(intent?.getStringExtra(EXTRA_RING) ?: "") ?: Prefs(this).usualRing()).let { it.copy(fade = minOf(it.fade, MOST_FADE)) }
+        val ring = (RingJson.parse(intent?.getStringExtra(EXTRA_RING) ?: "") ?: Prefs(this).usualRing()).let { it.copy(fade = minOf(it.soundIn, MOST_FADE), soundFade = 0) }
         val lasts = Sounds.NOTICE_MS
         silence()
         if (AlarmService.running) {

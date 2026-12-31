@@ -2940,8 +2940,9 @@ class ScreenShots {
         app.open.add(SettingsScreen.NOTICE_DEFAULTS)
         app.render()
         shot("h_notice", 2400)
-        app.open.clear()
+        // Another tab and back: everything is closed, at once.
         app.show(MainActivity.ALARMS)
+        org.junit.Assert.assertTrue(app.open.isEmpty())
         shot("h_alarms", 1660)
     }
 

@@ -93,8 +93,29 @@ data class Ring(
     val upSet: Int = 0,
     /** The settings of puzzles that are not ticked, and the reminders of theirs. */
     val spare: String = "",
-    val spareRead: List<String> = emptyList()
+    val spareRead: List<String> = emptyList(),
+    /** Each one's own fade in seconds, used while [fade], the one for all three, is off. */
+    val soundFade: Int = 0,
+    val buzzFade: Int = 0,
+    val flashFade: Int = 0
 ) {
+    /** How long the sound, the vibration and the flashlight each take to come up. */
+    val soundIn: Int get() = if (fade > 0) fade else soundFade
+    val buzzIn: Int get() = if (fade > 0) fade else buzzFade
+    val flashIn: Int get() = if (fade > 0) fade else flashFade
+    /** The longest of those that are on. */
+    val slowest: Int get() = maxOf(if (silent) 0 else soundIn, if (vibrate.isEmpty()) 0 else buzzIn, if (strobe.isEmpty()) 0 else flashIn)
+
+    /**
+     * One fade of [seconds] for all three, or with 0 each its own again. Then, if none ever had its own,
+     * each starts from the one they shared.
+     */
+    fun sync(seconds: Int): Ring = when {
+        seconds > 0 -> copy(fade = seconds)
+        fade > 0 && soundFade == 0 && buzzFade == 0 && flashFade == 0 -> copy(fade = 0, soundFade = fade, buzzFade = fade, flashFade = fade)
+        else -> copy(fade = 0)
+    }
+
     /** Vibration or light only. */
     val silent get() = sound == Sounds.OFF
 
@@ -126,7 +147,7 @@ data class Ring(
     fun stepped(): Ring {
         val t = stepTwo ?: return this
         return copy(
-            sound = t.sound, loudness = t.loudness, fade = t.fade, strobe = t.strobe, flash = t.flash, blink = t.blink,
+            sound = t.sound, loudness = t.loudness, fade = t.fade, soundFade = t.soundFade, flashFade = t.flashFade, strobe = t.strobe, flash = t.flash, blink = t.blink,
             scene = t.scene, lightFade = t.lightFade, lightWhen = "", twoAfter = 0, stepTwo = null, twoStop = false
         )
     }
@@ -215,8 +236,8 @@ data class Ring(
      * and felt, and "Are you up?" ([up]) stays as it is here if one of the two can't show it.
      */
     fun given(o: Ring, chime: Boolean, up: Boolean, toChime: Boolean = false): Ring =
-        if (toChime) copy(sound = if (chime) o.sound else sound, loudness = o.loudness, fade = minOf(o.fade, ChimeService.MOST_FADE))
-        else if (chime) copy(sound = if (o.sound.isEmpty() || o.sound.startsWith("n_") || o.sound.startsWith(Sounds.NOTE)) sound else o.sound, loudness = o.loudness, fade = o.fade)
+        if (toChime) copy(sound = if (chime) o.sound else sound, loudness = o.loudness, fade = minOf(o.soundIn, ChimeService.MOST_FADE), soundFade = 0)
+        else if (chime) copy(sound = if (o.sound.isEmpty() || o.sound.startsWith("n_") || o.sound.startsWith(Sounds.NOTE)) sound else o.sound, loudness = o.loudness, fade = o.fade, soundFade = 0)
         else o.copy(up = if (up) o.up else this.up).let {
             // Copied settings without notes never wipe the notes written here.
             if (o.notesOn) it else it.copy(notesOn = notesOn, notes = notes, notesHush = notesHush, notesSec = notesSec, notesSize = notesSize)
@@ -227,7 +248,7 @@ data class Ring(
 
     /** Everything that is heard, felt or seen from [o]; snoozing stays as it is here. */
     fun withOutputOf(o: Ring) = copy(
-        sound = o.sound, loudness = o.loudness, fade = o.fade, vibrate = o.vibrate, power = o.power, pace = o.pace,
+        sound = o.sound, loudness = o.loudness, fade = o.fade, soundFade = o.soundFade, buzzFade = o.buzzFade, flashFade = o.flashFade, vibrate = o.vibrate, power = o.power, pace = o.pace,
         strobe = o.strobe, flash = o.flash, blink = o.blink, scene = o.scene, lightFade = o.lightFade, lightWhen = o.lightWhen, lightEnd = o.lightEnd,
         twoAfter = o.twoAfter, stepTwo = o.stepTwo, twoStop = o.twoStop
     )

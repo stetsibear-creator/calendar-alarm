@@ -15,6 +15,7 @@ import org.json.JSONObject
 object RingJson {
     fun write(r: Ring): JSONObject = JSONObject()
         .put("sound", r.sound).put("loudness", r.loudness).put("fade", r.fade)
+        .put("soundFade", r.soundFade).put("buzzFade", r.buzzFade).put("flashFade", r.flashFade)
         .put("snoozeMinutes", r.snoozeMinutes).put("snoozes", r.snoozes).put("choose", r.choose)
         .put("vibrate", r.vibrate).put("power", r.power).put("strobe", r.strobe).put("scene", r.scene)
         .put("lightFade", r.lightFade).put("lightWhen", r.lightWhen).put("lightEnd", r.lightEnd).put("countdown", r.countdown).put("pace", r.pace).put("quiet", r.quiet).put("flash", r.flash).put("blink", r.blink).put("up", r.up)
@@ -58,7 +59,7 @@ object RingJson {
         val minutes = o.optInt("snoozeMinutes", d.snoozeMinutes)
         return Ring(
             sound = o.optString("sound", d.sound), loudness = o.optInt("loudness", d.loudness),
-            fade = o.optInt("fade", d.fade), snoozeMinutes = if (old && snoozes == 0) 0 else minutes,
+            fade = o.optInt("fade", d.fade), soundFade = o.optInt("soundFade"), buzzFade = o.optInt("buzzFade"), flashFade = o.optInt("flashFade"), snoozeMinutes = if (old && snoozes == 0) 0 else minutes,
             snoozes = if (old) Ring.NO_LIMIT else snoozes, choose = old || o.optBoolean("choose"),
             vibrate = o.optString("vibrate", d.vibrate), power = o.optInt("power", d.power),
             strobe = o.optString("strobe", d.strobe), scene = o.optString("scene", d.scene),
@@ -431,7 +432,7 @@ object RingTest {
             val plays = if (chime) key else Sounds.played(c, Prefs(c), key)
             lateinit var mine: BluetoothRing
             // It ends by itself after a press on the device, and when that is gone.
-            mine = BluetoothRing(c, plays, r.loudness, r.fade, chime, test = true, ended = { if (blue === mine) stop() })
+            mine = BluetoothRing(c, plays, r.loudness, r.soundIn, chime, test = true, ended = { if (blue === mine) stop() })
             blue = mine
             mine.start()
         } else if (heard) sound = AlarmSound(c, r.copy(sound = key), chime).also {
@@ -440,12 +441,12 @@ object RingTest {
             it.start()
         }
         if (chime && part == ALL) Buzz.notice(c)
-        if (!chime && (part == ALL || part == VIBRATION)) Buzz.start(c, r.vibrate, r.power, r.pace, if (part == ALL) r.fade else 0)
-        if (!chime && (part == ALL || part == FLASH)) Strobe.start(c, r.strobe, r.flash, r.blink, if (part == ALL) r.fade else 0)
+        if (!chime && (part == ALL || part == VIBRATION)) Buzz.start(c, r.vibrate, r.power, r.pace, if (part == ALL) r.buzzIn else 0)
+        if (!chime && (part == ALL || part == FLASH)) Strobe.start(c, r.strobe, r.flash, r.blink, if (part == ALL) r.flashIn else 0)
         // Long enough to listen through a song, and all together at least until it is as loud as it gets.
         val lasts = if (chime) Sounds.NOTICE_MS else when (part) {
             SOUND -> 600_000L
-            ALL -> maxOf(20_000L, (if (onBluetooth) BlueRules.fade(r.fade) else r.fade) * 1000L + 10_000L)
+            ALL -> maxOf(20_000L, (if (onBluetooth) maxOf(BlueRules.fade(r.soundIn), r.slowest) else r.slowest) * 1000L + 10_000L)
             else -> 20_000L
         }
         until = SystemClock.elapsedRealtime() + lasts
