@@ -846,7 +846,7 @@ class AlarmActivity : Activity() {
      */
     private fun closeUp(over: TextView, under: TextView, space: Int = dp(8)): Int {
         fun inked(t: TextView) = android.graphics.Rect().also { t.paint.getTextBounds(t.text.toString(), 0, t.text.length, it) }
-        val below = over.paint.fontMetricsInt.descent - inked(over).bottom
+        val below = over.paint.fontMetricsInt.descent
         val above = inked(under).top - under.paint.fontMetricsInt.ascent
         return space - maxOf(below, 0) - maxOf(above, 0)
     }

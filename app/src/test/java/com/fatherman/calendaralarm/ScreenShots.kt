@@ -975,6 +975,26 @@ class ScreenShots {
         a.finish()
     }
 
+    /** A wake-up alarm that rang a while ago: the next one is counted from now, on its own card. */
+    @Test
+    @Config(sdk = [34], qualifiers = "w384dp-h832dp-xhdpi")
+    fun nextOnItsOwnCard() {
+        val app = org.robolectric.RuntimeEnvironment.getApplication()
+        val now = System.currentTimeMillis()
+        val was = now - 20 * 60_000L
+        val later = now + 500 * 60_000L
+        AlarmStore(app).save(
+            listOf(
+                Alarm("n:wake:0:$was", Alarm.SOURCE_PLAN, "Sleep time", "x", was, was, group = "n", ringing = true, ringingSince = was),
+                Alarm("n:wake:1:$later", Alarm.SOURCE_PLAN, "Wake-up warning 1/3", "x", later, later, group = "n")
+            )
+        )
+        val screen = Robolectric.buildActivity(AlarmActivity::class.java).setup().get()
+        ShadowLooper.idleMainLooper()
+        save(screen.window.decorView, "p_next_card", 1660)
+        screen.finish()
+    }
+
     /** One event with three alarms: the ringing screen says which of them this is. */
     @Test
     @Config(sdk = [34], qualifiers = "w384dp-h832dp-xhdpi")

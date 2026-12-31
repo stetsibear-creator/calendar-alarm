@@ -364,12 +364,12 @@ object Shapes {
         val flat = sqrt(2.0 / 3)
         val towards = sqrt(1.0 / 3)
         val lit = flat * 0.75 * cos(Math.toRadians(facing + turn - CUBE_LIGHT)) + towards * 0.66
-        return (0.44 + 0.86 * lit.coerceAtLeast(0.0)).toFloat()
+        return (0.74 + 0.6 * lit).toFloat()
     }
 
     private const val CUBE_LIGHT = -68.0
     /** The dent where cubes meet, as a part of its color: darker than any side, so the corners around it stand out. */
-    const val CUBE_GAP = 0.3f
+    const val CUBE_GAP = 0.45f
 
     /** Which way each of the three sides of [cubes] points. */
     val cubeFacing = doubleArrayOf(-90.0, 150.0, 30.0)
