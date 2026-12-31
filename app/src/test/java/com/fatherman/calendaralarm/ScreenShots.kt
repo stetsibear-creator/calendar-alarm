@@ -2236,7 +2236,7 @@ class ScreenShots {
             val at = android.graphics.Rect(0, 0, title.width, title.height)
             page.offsetDescendantRectToMyCoords(title, at)
             val most = maxOf(0, page.getChildAt(0).height - page.height)
-            println("DBG late $key child=${page.getChildAt(0).height} page=${page.height} y=${page.scrollY} " + (page.getChildAt(0) as android.view.ViewGroup).let { l -> List(l.childCount) { l.getChildAt(it).height } })
+            java.io.File("build/shots/dbg.txt").appendText("DBG late $key child=${page.getChildAt(0).height} page=${page.height} y=${page.scrollY} " + (page.getChildAt(0) as android.view.ViewGroup).let { l -> List(l.childCount) { l.getChildAt(it).height } } + "\n")
             save(app.window.decorView, "dbg_${name.substringBefore(' ')}_top${at.top}_most${most}_at${page.scrollY}", 1664)
             org.junit.Assert.assertEquals("$key top=${at.top} most=$most", minOf(at.top - 16, most), page.scrollY)
             return page.scrollY to most
