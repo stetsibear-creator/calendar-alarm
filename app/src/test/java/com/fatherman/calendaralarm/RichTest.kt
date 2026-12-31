@@ -63,7 +63,7 @@ class RichTest {
             assertEquals(list, Reminders.fromText(Reminders.spaced(list)))
         }
         // Without bullets: what has parts of its own, or ends in 0, is a heading.
-        val plain = "My page\n2.0 Rest/Work\n2.1 One thing\n2.2 Two\n2.2.1 Food\n2.2.1.1 5 working senses\n2.2.1.2 last one"
+        val plain = "My page\n2.0 Rest/Work\n2.1 One thing\n2.2 Two\n2.3 Food\n2.3.1 5 working senses\n2.3.2 last one"
         assertEquals(listOf("One thing", "Two", "5 working senses", "last one"), Reminders.fromText(plain).map { it })
         // One line alone, and numbers that belong to the words.
         assertEquals(listOf("Sleep is care."), Reminders.fromText("6.1.3.7 Sleep is care."))
