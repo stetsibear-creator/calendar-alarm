@@ -286,10 +286,10 @@ class TogetherTest {
         p.nightOver = ""
         // The folder's fraction: what is left, of what was set at first.
         val f = DayCue.days(c).first { it.day == DayCue.coming() }
-        DayCue.removeCheck(c, f.day, f.list.first().at)
+        DayCue.removeCheck(c, f.day, f.ahead(now).last().at)
         val g = DayCue.days(c).first { it.day == DayCue.coming() }
         assertEquals(f.list.size, g.made)
-        assertEquals(f.list.size - 1, g.ahead(now).size)
+        assertEquals(f.ahead(now).size - 1, g.ahead(now).size)
         // Switched off, it asks for nothing any more.
         p.tomorrowAt = -1
         AlarmEngine.ensureTomorrow(c)
